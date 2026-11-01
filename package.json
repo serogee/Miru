@@ -3,10 +3,15 @@
   "version": "0.0.0",
   "private": true,
   "scripts": {
-    "client:install": "npm --prefix client install",
-    "client:dev": "npm --prefix client run dev",
-    "client:build": "npm --prefix client run build",
-    "client:preview": "npm --prefix client run preview",
-    "client:scripts": "npm --prefix client run"
+    "c:install": "npm --prefix client install",
+    "c:dev": "npm --prefix client run dev",
+    "c:build": "npm --prefix client run build",
+    "c:preview": "npm --prefix client run preview",
+    "c:scripts": "npm --prefix client run",
+    "c:test": "npm --prefix client run test",
+    "c:test:watch": "npm --prefix client run test:watch",
+    "c:test:e2e:install": "npm --prefix client run test:e2e:install",
+    "c:test:e2e": "npm --prefix client run test:e2e",
+    "c:check": "npm run c:test && npm run c:test:e2e"
   }
 }
