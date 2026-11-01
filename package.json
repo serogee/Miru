@@ -1,0 +1,12 @@
+{
+  "name": "miru",
+  "version": "0.0.0",
+  "private": true,
+  "scripts": {
+    "client:install": "npm --prefix client install",
+    "client:dev": "npm --prefix client run dev",
+    "client:build": "npm --prefix client run build",
+    "client:preview": "npm --prefix client run preview",
+    "client:scripts": "npm --prefix client run"
+  }
+}
