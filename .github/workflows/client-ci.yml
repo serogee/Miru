@@ -29,12 +29,12 @@ jobs:
       - name: Install client dependencies
         run: npm ci --prefix client
       - name: Run unit tests
-        run: npm run client:test
+        run: npm run c:test
       - name: Install browser engines and system dependencies
         working-directory: client
         run: npx playwright install --with-deps chromium firefox webkit
       - name: Build and run browser tests
-        run: npm run client:test:e2e
+        run: npm run c:test:e2e
       - name: Upload browser reports and failure artifacts
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4

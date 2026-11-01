@@ -3,22 +3,22 @@
 Run the frontend commands from this repository's root directory:
 
 ```sh
-npm run client:install
-npm run client:dev
+npm run c:install
+npm run c:dev
 ```
 
 | Command | Purpose |
 | --- | --- |
-| `npm run client:install` | Install client dependencies. |
-| `npm run client:dev` | Start the client development server. |
-| `npm run client:build` | Check TypeScript and build the client for production. |
-| `npm run client:preview` | Preview the production build after building it. |
-| `npm run client:scripts` | List the available client scripts. |
-| `npm run client:test` | Run unit tests once. |
-| `npm run client:test:watch` | Watch for unit test changes. |
-| `npm run client:test:e2e:install` | Install Chromium, Firefox, and WebKit for browser tests. |
-| `npm run client:test:e2e` | Build the client and run browser smoke tests in all three engines. |
-| `npm run client:check` | Run unit tests, the production build, and browser tests. |
+| `npm run c:install` | Install client dependencies. |
+| `npm run c:dev` | Start the client development server. |
+| `npm run c:build` | Check TypeScript and build the client for production. |
+| `npm run c:preview` | Preview the production build after building it. |
+| `npm run c:scripts` | List the available client scripts. |
+| `npm run c:test` | Run unit tests once. |
+| `npm run c:test:watch` | Watch for unit test changes. |
+| `npm run c:test:e2e:install` | Install Chromium, Firefox, and WebKit for browser tests. |
+| `npm run c:test:e2e` | Build the client and run browser smoke tests in all three engines. |
+| `npm run c:check` | Run unit tests, the production build, and browser tests. |
 
 The root package forwards commands to the separate client package. For frontend
 details, see [the client README](client/README.md).
@@ -28,8 +28,8 @@ details, see [the client README](client/README.md).
 After installing client dependencies, install the test browsers once and run all checks:
 
 ```sh
-npm run client:test:e2e:install
-npm run client:check
+npm run c:test:e2e:install
+npm run c:check
 ```
 
 Vitest is configured for future unit tests. There are currently no unit tests:
