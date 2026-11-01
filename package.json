@@ -7,6 +7,11 @@
     "client:dev": "npm --prefix client run dev",
     "client:build": "npm --prefix client run build",
     "client:preview": "npm --prefix client run preview",
-    "client:scripts": "npm --prefix client run"
+    "client:scripts": "npm --prefix client run",
+    "client:test": "npm --prefix client run test",
+    "client:test:watch": "npm --prefix client run test:watch",
+    "client:test:e2e:install": "npm --prefix client run test:e2e:install",
+    "client:test:e2e": "npm --prefix client run test:e2e",
+    "client:check": "npm run client:test && npm run client:test:e2e"
   }
 }
