@@ -1,0 +1,586 @@
+/* Campsite motion styles. Scene registration is the production 1671 x 941 frame. */
+/* Reserve the full layout while fonts/art decode and the starting anchors settle. */
+.hero.scene-initializing .hero-world,
+.hero.scene-initializing .hero-copy {
+  visibility: hidden;
+}
+.hero,
+.hero-world {
+  background: #092f33;
+}
+.atmosphere-layer {
+  background: linear-gradient(
+    180deg,
+    #092f33 0%,
+    rgba(9, 47, 51, 0.87) 21%,
+    rgba(9, 47, 51, 0.18) 53%,
+    transparent 65%
+  );
+}
+.depth-motion {
+  position: absolute;
+  inset: 0;
+  transform: translate3d(0, var(--parallax-y, 0px), 0);
+  will-change: transform;
+  pointer-events: none;
+}
+.forest-slice {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  object-fit: fill;
+  image-rendering: pixelated;
+}
+.far-depth {
+  z-index: 0;
+}
+.far-depth .forest-slice {
+  opacity: 0.32;
+}
+.middle-depth {
+  z-index: 1;
+}
+.middle-depth .forest-slice {
+  opacity: 0.7;
+}
+.near-depth {
+  z-index: 2;
+}
+.camp-depth {
+  z-index: 3;
+}
+.forest-slice.tree-headroom {
+  top: -100%;
+  bottom: auto;
+  height: 100%;
+}
+.grass-motion-1 {
+  z-index: 5;
+}
+.grass-motion-2 {
+  z-index: 6;
+}
+.grass-motion-3 {
+  z-index: 7;
+}
+.grass-motion-4 {
+  z-index: 8;
+}
+.grass-motion-5 {
+  z-index: 9;
+}
+.grass-motion-6 {
+  z-index: 10;
+}
+.grass-motion-6 {
+  transform: none;
+  will-change: auto;
+}
+.grass-extension {
+  position: absolute;
+  top: 100%;
+  left: -100%;
+  width: 300%;
+  height: 150%;
+  background: var(--grass-color);
+  pointer-events: none;
+}
+@media (max-width: 760px) {
+  .atmosphere-layer {
+    background: linear-gradient(
+      180deg,
+      #092f33 0%,
+      rgba(9, 47, 51, 0.94) 30%,
+      rgba(9, 47, 51, 0.14) 58%,
+      transparent 69%
+    );
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .depth-motion {
+    will-change: auto;
+  }
+}
+/* Keep the distant crowns above the clearing as the camp enters the first screen. */
+.far-depth .forest-slice {
+  top: -34%;
+  bottom: auto;
+  opacity: 0.44;
+}
+.middle-depth .forest-slice {
+  top: -27%;
+  bottom: auto;
+  opacity: 0.82;
+}
+/* Lift the rear grass progressively while leaving the nearest layer untouched. */
+.grass-motion-1 .grass-band {
+  bottom: 116px;
+}
+.grass-motion-2 .grass-band {
+  bottom: 77px;
+}
+.grass-motion-3 .grass-band {
+  bottom: 39px;
+}
+.grass-motion-4 .grass-band {
+  bottom: 4px;
+}
+.grass-motion-5 .grass-band {
+  bottom: -30px;
+}
+@media (min-width: 761px) {
+  .hero {
+    --hero-height: clamp(640px, 100svh, 960px);
+    --scene-height: calc(var(--hero-height) - 112px);
+  }
+  .camp-scene {
+    bottom: -56px;
+  }
+  .grass-motion-1 .grass-band {
+    bottom: calc(var(--hero-height) * 0.14);
+    height: calc(var(--hero-height) * 0.18);
+    transform: scaleX(-1);
+  }
+  .grass-motion-2 .grass-band {
+    bottom: calc(var(--hero-height) * 0.102);
+    height: calc(var(--hero-height) * 0.194);
+    transform: scaleX(1.18);
+  }
+  .grass-motion-3 .grass-band {
+    bottom: calc(var(--hero-height) * 0.064);
+    height: calc(var(--hero-height) * 0.208);
+    transform: scaleX(-1.4);
+  }
+  .grass-motion-4 .grass-band {
+    bottom: calc(var(--hero-height) * 0.026);
+    height: calc(var(--hero-height) * 0.222);
+    transform: scaleX(1.68);
+  }
+  .grass-motion-5 .grass-band {
+    bottom: calc(var(--hero-height) * -0.012);
+    height: calc(var(--hero-height) * 0.236);
+    transform: scaleX(-2);
+  }
+  .grass-motion-6 .grass-band {
+    bottom: 0;
+    height: calc(var(--hero-height) * 0.25);
+    transform: scaleX(2.4);
+  }
+  .grass-extension {
+    z-index: -1;
+    height: 120%;
+  }
+  .grass-motion-1 .grass-extension {
+    top: calc(var(--hero-height) * 0.842);
+  }
+  .grass-motion-2 .grass-extension {
+    top: calc(var(--hero-height) * 0.8786);
+  }
+  .grass-motion-3 .grass-extension {
+    top: calc(var(--hero-height) * 0.9152);
+  }
+  .grass-motion-4 .grass-extension {
+    top: calc(var(--hero-height) * 0.9518);
+  }
+  .grass-motion-5 .grass-extension {
+    top: calc(var(--hero-height) * 0.9884);
+  }
+  .grass-motion-6 .grass-extension {
+    top: 100%;
+  }
+}
+@media (min-width: 761px) and (max-height: 820px) {
+  .camp-scene {
+    bottom: -16px;
+  }
+  .hero-copy {
+    padding-top: 92px;
+  }
+  .hero h1 {
+    font-size: clamp(54px, 4.7vw, 68px);
+    line-height: 1.02;
+    margin: 12px auto 16px;
+  }
+  .hero-description {
+    font-size: 14px;
+    line-height: 1.7;
+  }
+  .hero-actions {
+    margin-top: 20px;
+  }
+  .speech-bubble {
+    left: calc(100% + 12px);
+    bottom: 90%;
+    transform: none;
+    width: 153px;
+  }
+  .speech-bubble:after {
+    left: -7px;
+    bottom: 18px;
+    transform: rotate(135deg);
+  }
+}
+@media (max-width: 760px) {
+  .far-depth .forest-slice {
+    top: -27%;
+  }
+  .middle-depth .forest-slice {
+    top: -34%;
+  }
+  .near-depth .forest-slice {
+    top: -3%;
+    bottom: auto;
+  }
+  .near-depth .tree-headroom {
+    top: -103%;
+  }
+  .grass-motion-1 .grass-band {
+    bottom: 112px;
+  }
+  .grass-motion-2 .grass-band {
+    bottom: 83px;
+  }
+  .grass-motion-3 .grass-band {
+    bottom: 50px;
+  }
+  .grass-motion-4 .grass-band {
+    bottom: 18px;
+  }
+  .grass-motion-5 .grass-band {
+    bottom: -11px;
+  }
+}
+/* Uniformly enlarged PNGs; lower excess is clipped at the hero boundary. */
+.hero-world {
+  container-type: inline-size;
+  overflow: hidden;
+  --grass-lower: 48px;
+}
+.grass-motion > .grass-band {
+  display: block;
+  left: 50%;
+  right: auto;
+  top: calc(
+    100% - var(--grass-reveal) - (100cqw * var(--grass-zoom) / 3 * 0.75) +
+      var(--grass-lower) - var(--grass-lift, 0px)
+  );
+  bottom: auto;
+  width: calc(100cqw * var(--grass-zoom));
+  height: auto;
+  max-width: none;
+  object-fit: contain;
+  transform: translateX(-50%) scaleX(var(--grass-flip, 1));
+  transform-origin: 50% 100%;
+}
+.grass-motion {
+  --grass-edge: calc(
+    100% - var(--grass-reveal) + (100cqw * var(--grass-zoom) / 3 * 0.25) +
+      var(--grass-lower) - var(--grass-lift, 0px)
+  );
+  --grass-blend: calc(100cqw * var(--grass-zoom) / 3 * 0.08);
+}
+.grass-motion .grass-extension {
+  top: calc(var(--grass-edge) - 1px);
+  height: 150%;
+  z-index: -1;
+}
+/* Blend only the PNG's fully opaque bottom rows into its matching solid fill. */
+.grass-motion::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(var(--grass-edge) - var(--grass-blend));
+  height: calc(var(--grass-blend) + 1px);
+  background: linear-gradient(to bottom, transparent, var(--grass-color));
+  pointer-events: none;
+  z-index: 1;
+}
+.grass-motion-1 {
+  --grass-zoom: 1;
+  --grass-reveal: calc(var(--hero-height) * 0.22);
+  --grass-flip: -1;
+}
+.grass-motion-2 {
+  --grass-zoom: 1.05;
+  --grass-reveal: calc(var(--hero-height) * 0.2);
+}
+.grass-motion-3 {
+  --grass-zoom: 1.1;
+  --grass-reveal: calc(var(--hero-height) * 0.18);
+  --grass-flip: -1;
+}
+.grass-motion-4 {
+  --grass-zoom: 1.15;
+  --grass-reveal: calc(var(--hero-height) * 0.16);
+}
+.grass-motion-5 {
+  --grass-zoom: 1.2;
+  --grass-reveal: calc(var(--hero-height) * 0.14);
+  --grass-flip: -1;
+}
+.grass-motion-6 {
+  --grass-zoom: 1.25;
+  --grass-reveal: calc(var(--hero-height) * 0.12);
+}
+@media (max-width: 760px) {
+  .hero-world {
+    --grass-lower: 28px;
+  }
+}
+/* Reserve foreground room and lower the grass without moving the camp. */
+.hero {
+  --foreground-room: 140px;
+  --scene-drop: 0px;
+  --grass-drop: 48px;
+  height: calc(
+    var(--hero-height) + var(--foreground-room) + var(--scene-drop) +
+      var(--grass-drop)
+  );
+}
+.hero-world {
+  top: var(--scene-drop);
+}
+.hero-world {
+  --grass-lower: 80px;
+}
+.grass-motion {
+  top: var(--grass-drop);
+  height: var(--hero-height);
+  bottom: auto;
+}
+.atmosphere-layer {
+  height: var(--hero-height);
+  bottom: auto;
+}
+.camp-scene {
+  bottom: calc(-56px + var(--foreground-room) + var(--grass-drop));
+}
+.how-section {
+  padding-top: 48px;
+  padding-bottom: 56px;
+}
+.gallery-section {
+  padding-top: 56px;
+  padding-bottom: 48px;
+}
+.closing-section {
+  padding-top: 48px;
+  padding-bottom: 48px;
+}
+@media (min-width: 761px) and (max-height: 820px) {
+  .camp-scene {
+    bottom: calc(-16px + var(--foreground-room) + var(--grass-drop));
+  }
+}
+/* Give the desktop pond and its reflection more space above the foreground. */
+@media (min-width: 761px) {
+  .hero {
+    --grass-drop: 120px;
+  }
+}
+@media (max-width: 760px) {
+  .hero {
+    --foreground-room: 110px;
+  }
+  .hero-world {
+    --grass-lower: 56px;
+  }
+  .camp-scene {
+    bottom: calc(84px + var(--foreground-room) + var(--grass-drop));
+  }
+  .how-section,
+  .gallery-section,
+  .closing-section {
+    padding-top: 36px;
+    padding-bottom: 40px;
+  }
+}
+/* Continuous clearing base with an independent, hard-alpha pond insert. */
+.camp-depth {
+  --tent-offset: -2%;
+  --pond-offset: 2%;
+  --clearing-x: -3%;
+  transform: translate3d(var(--clearing-x), var(--parallax-y, 0px), 0);
+}
+.tent-plate,
+.pond-plate {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.tent-plate {
+  transform: translateX(var(--tent-offset));
+  z-index: 0;
+}
+.pond-plate {
+  transform: translateX(var(--pond-offset));
+  z-index: 1;
+}
+.clearing-base {
+  position: absolute;
+  left: 2%;
+  top: 6%;
+  width: 160%;
+  height: auto;
+  max-width: none;
+  image-rendering: pixelated;
+}
+.pond-insert,
+.fire-reflection-window {
+  position: absolute;
+  left: 39%;
+  top: 42.5%;
+  width: 80%;
+  height: auto;
+  max-width: none;
+  image-rendering: pixelated;
+}
+.pond-plate .speech-bubble {
+  --bubble-nudge: 16px;
+  left: calc(80% + var(--bubble-nudge));
+  bottom: calc(100% - 2px);
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  transform: translateX(-50%);
+  font-size: var(--text-xs);
+  text-align: center;
+}
+.pond-plate .speech-bubble:after {
+  left: calc(50% - var(--bubble-nudge) - var(--mimu-width) * 0.2);
+  bottom: -9px;
+  transform: translateX(-50%) rotate(45deg);
+}
+@media (min-width: 1100px) {
+  .camp-depth {
+    --tent-offset: -8%;
+    --pond-offset: 16%;
+  }
+  .hero-copy {
+    padding-top: 112px;
+  }
+  .hero h1 {
+    font-size: clamp(64px, 6.3vw, 92px);
+    line-height: 1.02;
+    margin: 18px auto 21px;
+  }
+  .hero-description {
+    font-size: 15px;
+    line-height: 1.8;
+  }
+  .hero-actions {
+    margin-top: 28px;
+  }
+}
+@media (max-width: 760px) {
+  .hero-copy {
+    padding-top: 118px;
+  }
+  .camp-depth {
+    --tent-offset: -2%;
+    --pond-offset: 0%;
+  }
+  .pond-plate .speech-bubble {
+    --bubble-nudge: 12px;
+    font-size: var(--text-xs);
+  }
+}
+@media (max-width: 360px) {
+  .pond-plate .speech-bubble {
+    left: calc(50% + 12px);
+  }
+  .pond-plate .speech-bubble:after {
+    left: calc(50% - 12px);
+  }
+}
+@media (max-width: 480px) {
+  .hero-copy {
+    padding-top: 116px;
+  }
+}
+/* Separate water glints, enabled only within the campfire's proximity. */
+.fire-reflection[hidden] {
+  display: none;
+}
+.fire-source-anchor,
+.fire-water-anchor {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+.fire-source-anchor {
+  left: 56.3%;
+  top: 66%;
+}
+.fire-water-anchor {
+  left: 57%;
+  top: 84%;
+}
+/* Water-only clipping remains fixed to the pond; the glints track the fire. */
+.fire-reflection-window {
+  aspect-ratio: 1987 / 791;
+  pointer-events: none;
+  overflow: hidden;
+}
+.fire-reflection {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: auto;
+  max-width: none;
+  image-rendering: pixelated;
+  transform: translateX(var(--fire-glare-x, 0px));
+}
+/* Avoid promoting nearly static grass to dedicated layers. */
+.grass-motion-4,
+.grass-motion-5,
+.grass-motion-6 {
+  will-change: auto;
+}
+/* Raise the complete paths of the rear five grass layers, retaining their speeds. */
+.grass-motion-1,
+.grass-motion-2,
+.grass-motion-3,
+.grass-motion-4,
+.grass-motion-5 {
+  --grass-lift: 24px;
+}
+/* Match the laptop reference at normal zoom: Mimu's feet sit around 86% of
+   the visible window, leaving the pond face visible just below. The artwork
+   retains its shared coordinate system and the hero keeps its existing size. */
+@media (min-width: 761px) {
+  .camp-scene {
+    top: calc(86svh + var(--mimu-height) * 0.14);
+    bottom: auto;
+    transform: translate(-50%, -77.35%);
+  }
+  .camp-depth {
+    --tent-offset: -10%;
+  }
+  /* Register the grass to the resting pond, rather than a separate hero offset.
+     The 87% line lies at the center grass silhouette; opaque bases continue
+     into the existing extensions all the way to the section boundary. */
+  .grass-motion {
+    top: 0;
+    --grass-start: calc(
+      var(--camp-grass-anchor, calc(86svh + 80px)) + var(--hero-height) * 0.22 -
+        var(--grass-reveal) - (100cqw * var(--grass-zoom) / 3 * 0.87) -
+        var(--grass-lift, 0px)
+    );
+    --grass-edge: calc(var(--grass-start) + 100cqw * var(--grass-zoom) / 3);
+  }
+  .grass-motion > .grass-band {
+    top: var(--grass-start);
+  }
+  .grass-motion .grass-extension {
+    height: max(150%, calc(100% + var(--foreground-room) + var(--grass-drop)));
+  }
+}
+@media (min-width: 1100px) {
+  .camp-depth {
+    --tent-offset: -16%;
+  }
+}
