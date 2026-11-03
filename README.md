@@ -1,46 +1,79 @@
 # Miru
 
-Run the frontend commands from this repository's root directory:
+Miru is a wellness reflection experience with Mimu, a blue slime companion. The current client reproduces the original forest-campsite homepage, including its layered parallax, water reflections, responsive navigation, explanation cards, four featured Mimu forms, and footer.
 
-```sh
-npm run c:install
-npm run c:dev
+## Architecture and scope
+
+```text
+/
+├── client/                 Independent Vite frontend
+│   ├── src/assets/         Homepage artwork, characters, icons and licensed fonts
+│   ├── src/components/home/
+│   ├── src/hooks/          Parallax controller and React lifecycle hook
+│   ├── src/pages/          Homepage and empty destination page
+│   └── tests/e2e/          Cross-browser checks
+├── package.json            Root convenience commands
+└── README.md
 ```
 
-| Command | Purpose |
+The future server belongs in `backend/`. **The backend has not yet been implemented**, and that directory is intentionally not created. Authentication, questionnaires, scoring, saved reflections, results dashboards, API connections and persistence are outside this implementation.
+
+The client uses React, TypeScript, Vite, Tailwind CSS and React Router. Tests use Vitest and Playwright. Mimu is the character; Miru is the application and browser title.
+
+## Local development
+
+Use Node 24 to match CI. Start from the client directory:
+
+```sh
+cd client
+npm ci
+npm run dev
+```
+
+For a production build and local preview:
+
+```sh
+npm run build
+npm run preview
+```
+
+Existing root commands remain available: `npm run c:install`, `c:dev`, `c:build`, `c:preview`, `c:scripts`, `c:test`, `c:test:watch`, `c:test:e2e:install`, `c:test:e2e`, and `c:check`.
+
+## Routes
+
+| Route | Current behavior / future purpose |
 | --- | --- |
-| `npm run c:install` | Install client dependencies. |
-| `npm run c:dev` | Start the client development server. |
-| `npm run c:build` | Check TypeScript and build the client for production. |
-| `npm run c:preview` | Preview the production build after building it. |
-| `npm run c:scripts` | List the available client scripts. |
-| `npm run c:test` | Run unit tests once. |
-| `npm run c:test:watch` | Watch for unit test changes. |
-| `npm run c:test:e2e:install` | Install Chromium, Firefox, and WebKit for browser tests. |
-| `npm run c:test:e2e` | Build the client and run browser smoke tests in all three engines. |
-| `npm run c:check` | Run unit tests, the production build, and browser tests. |
+| `/` | Complete homepage |
+| `/login` | Blank; future sign-in |
+| `/register` | Blank; future registration |
+| `/checkin-test` | Blank; temporary destination for the future wellness questionnaire |
+| `/mimu` | Blank; future Mimu forms guide |
+| `/about`, `/privacy`, `/contact` | Blank; future project information |
 
-The root package forwards commands to the separate client package. For frontend
-details, see [the client README](client/README.md).
+All non-homepage destinations, including unknown routes, are completely white and empty, with no homepage header/footer. Home links retain section anchors. Every check-in action routes to `/checkin-test`; out-of-scope source dialogs are replaced with navigation.
 
-## Testing and CI
+Vite development and preview support direct route loading. A future static host must serve `client/dist/index.html` for application routes while serving built assets normally. Deployment is not configured.
 
-After installing client dependencies, install the test browsers once and run all checks:
+## Assets and motion
+
+Original homepage assets are bundled under `client/src/assets/`: `images/home/` for independent scene/grass layers, `characters/mimu/` for homepage character art, `icons/` for original SVGs, and `fonts/` for local DM Sans and Fraunces plus their SIL licenses. Components and styles import assets through Vite; there are no external artwork substitutes or duplicated public copies.
+
+The reference in ignored `.local/v2/` is preserved unchanged. Runtime files are copied into tracked client source, so the application does not depend on `.local/`. Tailwind utilities and theme variables handle shared styling; dedicated CSS preserves reference measurements, clipping and scene registration.
+
+Parallax retains the original depth speeds, pond-anchored foreground and independent water reflections. It pauses offscreen and respects reduced motion. `/?static` disables scroll offsets for inspection. Listeners, observers and animation frames are cleaned up when leaving the homepage.
+
+## Validation
+
+From `client/`:
 
 ```sh
-npm run c:test:e2e:install
-npm run c:check
+npm run test:e2e:install
+npm run test
+npm run test:e2e
 ```
 
-Vitest is configured for future unit tests. There are currently no unit tests:
-an empty suite is explicitly allowed and does not demonstrate unit test coverage.
-Remove `passWithNoTests` from the Vitest configuration when adding the first
-meaningful unit test. Browser tests already check that Miru loads successfully
-without application errors in Chromium, Firefox, and WebKit.
+`npm run c:check` runs unit tests, the production build and the browser suite from the root. Browser tests use Chromium, Firefox and WebKit, cover blank routes, keyboard/mobile navigation, artwork loading, responsive geometry and parallax, and save reports under `client/playwright-report/`. On Linux, browser system dependencies may require `npx playwright install --with-deps chromium firefox webkit`.
 
-GitHub Actions runs these checks on pull requests to `main`, pushes to `main`,
-and manual runs. It uses Node 24 on Ubuntu 24.04. Browser reports and failure
-artifacts are kept for seven days; test artifacts are ignored by Git.
+GitHub Actions runs these checks on pushes and pull requests to `main`, and manual runs. Hosted CI is only verified after it runs on GitHub. Browser emulation does not establish real-device performance, physical Safari/iOS behavior, or screen-reader verification.
 
-The workflow must run on GitHub after it is pushed before hosted CI can be
-considered verified. This setup does not change branch protection or deploy the app.
+On this Windows host, Firefox 157 stalls on Playwright's live viewport resize command, including on blank pages. That single check is explicitly skipped for Firefox 157 on Windows. All seven fixed-size layouts still run in Firefox; Chromium and WebKit cover live resizing. The Linux CI suite retains the resize check.
