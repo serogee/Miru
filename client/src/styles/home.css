@@ -181,6 +181,10 @@ button:disabled {
   min-height: 44px;
   padding: 8px 3px;
 }
+.nav-actions > .text-button {
+  @apply inline-flex items-center justify-center;
+  line-height: 1.4;
+}
 .text-button span {
   margin-left: 10px;
   color: var(--mint);
