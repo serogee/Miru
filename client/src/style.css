@@ -1,1 +1,34 @@
-@import "tailwindcss";
+@import 'tailwindcss';
+@import './styles/home.css';
+@import './styles/parallax.css';
+
+@theme {
+  --color-forest: #092f33;
+  --color-forest-deep: #07282c;
+  --color-forest-light: #123c3f;
+  --color-cream: #f4f3df;
+  --color-mint: #c6e6a8;
+  --color-sage: #a6bdb0;
+  --color-ink: #153d3c;
+  --font-body: 'DM Sans', Arial, sans-serif;
+  --font-display: 'Fraunces', Georgia, serif;
+}
+
+html,
+body,
+#app {
+  min-height: 100%;
+}
+body {
+  margin: 0;
+  background: #fff;
+}
+.home-page {
+  min-height: 100svh;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-page .slime-card:focus-visible {
+    transform: none;
+  }
+}
