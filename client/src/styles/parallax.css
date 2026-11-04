@@ -588,7 +588,7 @@
 /* Phone-only framing; tablets retain the existing shared artwork coordinates. */
 @media (max-width: 480px) {
   .hero {
-    --phone-art-drop: 160px;
+    --phone-art-drop: 240px;
     height: calc(
       var(--hero-height) + var(--foreground-room) + var(--scene-drop) +
         var(--grass-drop) + var(--phone-art-drop)
