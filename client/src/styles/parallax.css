@@ -584,3 +584,17 @@
     --tent-offset: -16%;
   }
 }
+
+/* Phone-only framing; tablets retain the existing shared artwork coordinates. */
+@media (max-width: 480px) {
+  .hero {
+    --phone-art-drop: 160px;
+    height: calc(
+      var(--hero-height) + var(--foreground-room) + var(--scene-drop) +
+        var(--grass-drop) + var(--phone-art-drop)
+    );
+  }
+  .hero-world {
+    top: calc(var(--scene-drop) + var(--phone-art-drop));
+  }
+}
