@@ -585,16 +585,15 @@
   }
 }
 
-/* Phone-only framing; tablets retain the existing shared artwork coordinates. */
+/* Frame phones by their stable viewport height, with room for copy on short
+   screens. Mimu's feet stay at 86% of that frame as the campsite moves together. */
 @media (max-width: 480px) {
   .hero {
-    --phone-art-drop: 240px;
-    height: calc(
-      var(--hero-height) + var(--foreground-room) + var(--scene-drop) +
-        var(--grass-drop) + var(--phone-art-drop)
-    );
+    --hero-height: max(700px, 100svh);
   }
-  .hero-world {
-    top: calc(var(--scene-drop) + var(--phone-art-drop));
+  .camp-scene {
+    top: calc(var(--hero-height) * 0.86 + var(--mimu-height) * 0.14);
+    bottom: auto;
+    transform: translate(-50%, -77.35%);
   }
 }

@@ -90,7 +90,7 @@ export function Hero() {
           <div
             className="depth-motion near-depth"
             data-depth="near"
-            data-speed="0.66"
+            data-speed="0.5"
           >
             <img
               className="forest-slice tree-headroom"
