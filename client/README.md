@@ -1,30 +1,45 @@
 # Miru client
 
-Blank frontend foundation for Miru, built with Vite, TypeScript, and Tailwind CSS. The page starts empty with the browser tab title `Miru`.
+React + TypeScript frontend built with Vite, Tailwind CSS and React Router. Only the homepage is implemented. Application destinations are blank white pages; there is no backend, authentication, questionnaire, scoring, persistence or mock API.
 
 ## Development
 
-From this directory, run:
+Use Node 24. From this directory:
 
 ```sh
-npm install
+npm ci
 npm run dev
 ```
-
-## Production
 
 ```sh
 npm run build
 npm run preview
 ```
 
-The build checks TypeScript and writes production assets to `dist/`.
+The build runs TypeScript and writes fingerprinted assets to `dist/`. A production static host needs an SPA rewrite to `index.html` for client routes; do not rewrite valid asset requests.
 
-Tailwind CSS is configured through `@tailwindcss/vite` in `vite.config.ts` and imported in `src/style.css`. Add future UI through `src/main.ts` and style it with Tailwind utility classes.
+## Source organization
+
+- `src/components/home/`: navigation, campsite, explanation cards, featured Mimu, closing invitation and footer.
+- `src/hooks/parallax.ts`: typed controller adapted from the original v2; `useHomeParallax.ts` connects its cleanup to React.
+- `src/pages/`: the homepage and a component returning no content for all other routes.
+- `src/styles/`: homepage presentation and complex parallax registration. `src/style.css` imports Tailwind and defines the shared theme.
+- `src/assets/images/home/`: forest, clearing, pond, reflection and separate grass layers.
+- `src/assets/characters/mimu/`: seated Mimu, instruction sprites, closing illustration and the four featured forms only.
+- `src/assets/icons/`: original logo and favicon SVGs. Shared inline SVG symbols preserve the reference's icons.
+- `src/assets/fonts/`: local DM Sans, Fraunces regular/italic and their SIL Open Font Licenses.
+
+Import artwork through Vite, as the existing components do. Font and favicon URLs are also processed by Vite. Only files requiring fixed public URLs should go in `public/`; none are required now. Preserve image dimensions, transparent edges, aspect ratios and independent parallax layers.
+
+## Behavior
+
+`/` presents Miru and Mimu. Check-in buttons navigate to `/checkin-test`, login links to `/login`, and the forms link to `/mimu`. `/register`, `/about`, `/privacy`, `/contact` and unknown URLs also render blank white pages with no header or footer. Registration has no new homepage control. Existing section anchors and mobile navigation remain functional.
+
+Forest speeds are 0.22× / 0.43× / 0.66×; the campsite moves at 0.5×. The six grass layers move at 0.78× / 0.83× / 0.87× / 0.91× / 0.95× / 1×. Geometry is cached between layout changes, updates are coalesced with animation frames, and offscreen work pauses. Reduced motion or `?static` produces zero scroll offsets. The hero waits for fonts, image decoding and its final measurement before revealing its scene.
+
+The source reference is in the repository's ignored `.local/v2/`, which remains unchanged. It is not a runtime dependency. Original modal, questionnaire and full forms-guide code is excluded.
 
 ## Tests
-
-Use Node 24 for local checks to match CI. From this directory, run:
 
 ```sh
 npm run test:e2e:install
@@ -32,33 +47,14 @@ npm run test
 npm run test:e2e
 ```
 
-`npm run test:watch` starts Vitest in watch mode. Unit tests belong in
-`src/**/*.test.ts` and explicitly import test functions from `vitest`. They use
-the Node environment; DOM simulation and coverage thresholds are not configured.
-No unit tests exist yet. `passWithNoTests` permits the empty suite; remove that
-option when the first meaningful unit test is added. Do not add placeholder tests.
+Vitest runs Node-based controller tests without a DOM simulation dependency. They cover speeds, grass/pond registration, frame coalescing, cached measurement, visibility, motion preferences, startup, reflection clipping and teardown. Use `npm run test:watch` during changes.
 
-Browser tests belong in `tests/e2e/`. The smoke test loads the home page, checks
-the `Miru` title, and reports application errors and failed JavaScript or CSS
-requests. It runs in desktop Chromium, Firefox, and WebKit without requiring the
-page to stay blank. WebKit coverage does not replace tests on actual Safari devices.
+Playwright builds the client, starts its own preview on `http://127.0.0.1:4173`, then checks Chromium, Firefox and WebKit with one worker and no retries. Keep that port free. It checks application/resource errors, direct route loading and refresh, history remounting, keyboard/mobile navigation, scroll speeds and responsive/reload geometry. Reinstall browsers after upgrading Playwright. Browser-level screenshots and traces are saved for failures; representative Chromium page captures are also saved by the responsive test.
 
-`npm run test:e2e` builds the client before running Playwright. Playwright starts
-and stops the preview server at `http://127.0.0.1:4173`. Keep that port free:
-tests deliberately do not reuse an existing server. Tests use one worker and
-no retries. Re-run browser installation after upgrading Playwright.
+Reports are ignored under `playwright-report/` and `test-results/`. View them with `npx playwright show-report`. On Linux, install browser system dependencies with `npx playwright install --with-deps chromium firefox webkit` if needed.
 
-Open the latest HTML report with:
+A Windows environment that restricts the default browser cache can use a writable local folder. From the repository root in PowerShell, set `$env:PLAYWRIGHT_BROWSERS_PATH = Join-Path (Get-Location).Path '.local/playwright'` before browser installation and checks. Use the same setting for both commands.
 
-```sh
-npx playwright show-report
-```
+Automated browser checks do not prove a frame-rate target, physical-device behavior, Lighthouse scores, or screen-reader compatibility. The root README documents future architecture and project commands.
 
-Reports are in `playwright-report/`. Failed tests retain screenshots and traces
-under `test-results/`; open a trace from the HTML report or use
-`npx playwright show-trace` with the trace file path. These generated files,
-Vitest artifacts, and coverage output are ignored by Git.
-
-On a Linux machine without browser dependencies, install them with
-`npx playwright install --with-deps chromium firefox webkit`. GitHub Actions
-performs this step automatically before running the tests.
+Firefox 157 on this Windows host stalls on `page.setViewportSize`, even before the application loads. Fixed-size browser contexts cover all seven layout sizes without that command. The separate live-resize test is explicitly skipped for Firefox 157 on Windows and remains enabled for Chromium, WebKit and Linux CI. WebKit's platform Tab-to-links policy is handled by focusing the skip link before testing keyboard activation.
