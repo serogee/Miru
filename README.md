@@ -41,14 +41,14 @@ Existing root commands remain available: `npm run c:install`, `c:dev`, `c:build`
 
 ## Routes
 
-| Route | Current behavior / future purpose |
-| --- | --- |
-| `/` | Complete homepage |
-| `/login` | Blank; future sign-in |
-| `/register` | Blank; future registration |
-| `/checkin-test` | Blank; temporary destination for the future wellness questionnaire |
-| `/mimu` | Blank; future Mimu forms guide |
-| `/about`, `/privacy`, `/contact` | Blank; future project information |
+| Route                            | Current behavior / future purpose                                  |
+| -------------------------------- | ------------------------------------------------------------------ |
+| `/`                              | Complete homepage                                                  |
+| `/login`                         | Blank; future sign-in                                              |
+| `/register`                      | Blank; future registration                                         |
+| `/checkin-test`                  | Blank; temporary destination for the future wellness questionnaire |
+| `/mimu`                          | Blank; future Mimu forms guide                                     |
+| `/about`, `/privacy`, `/contact` | Blank; future project information                                  |
 
 All non-homepage destinations, including unknown routes, are completely white and empty, with no homepage header/footer. Home links retain section anchors. Every check-in action routes to `/checkin-test`; out-of-scope source dialogs are replaced with navigation.
 
@@ -58,9 +58,9 @@ Vite development and preview support direct route loading. A future static host 
 
 Original homepage assets are bundled under `client/src/assets/`: `images/home/` for independent scene/grass layers, `characters/mimu/` for homepage character art, `icons/` for original SVGs, and `fonts/` for local DM Sans and Fraunces plus their SIL licenses. Components and styles import assets through Vite; there are no external artwork substitutes or duplicated public copies.
 
-The reference in ignored `.local/v2/` is preserved unchanged. Runtime files are copied into tracked client source, so the application does not depend on `.local/`. Tailwind utilities and theme variables handle shared styling; dedicated CSS preserves reference measurements, clipping and scene registration.
+The reference in ignored `.local/v2/` is preserved unchanged. Runtime files are copied into tracked client source, so the application does not depend on `.local/`. Homepage presentation uses Tailwind utilities beside the React markup, with shared button and container utility strings. Theme tokens, fonts, and base rules live in `client/src/style.css`. The intentional CSS exception is `client/src/styles/parallax.css`, which preserves artwork coordinates, sprite crops, masks, reflection clipping, and scene registration.
 
-Parallax retains the original depth speeds, pond-anchored foreground and independent water reflections. It pauses offscreen and respects reduced motion. `/?static` disables scroll offsets for inspection. Listeners, observers and animation frames are cleaned up when leaving the homepage.
+Parallax retains the current depth speeds, pond-anchored foreground and independent water reflections. The near trees and campsite both use a 0.5 scroll speed. Phone framing uses the stable viewport height with a 700px minimum; tablet composition remains separate. It pauses offscreen and respects reduced motion. `/?static` disables scroll offsets for inspection. Listeners, observers and animation frames are cleaned up when leaving the homepage.
 
 ## Validation
 
@@ -73,6 +73,8 @@ npm run test:e2e
 ```
 
 `npm run c:check` runs unit tests, the production build and the browser suite from the root. Browser tests use Chromium, Firefox and WebKit, cover blank routes, keyboard/mobile navigation, artwork loading, responsive geometry and parallax, and save reports under `client/playwright-report/`. On Linux, browser system dependencies may require `npx playwright install --with-deps chromium firefox webkit`.
+
+For styling refactors, `npm run test:visual` from `client/` compares the candidate production build with a separately running, frozen reference. It checks full-page pixels, computed styles, pseudo-elements, breakpoint boundaries, scroll positions, and interaction states in all three browsers. See the client README for reference setup and artifact locations. The original page used for a migration comparison must come from the revision being preserved, rather than an older design archive.
 
 GitHub Actions runs these checks on pushes and pull requests to `main`, and manual runs. Hosted CI is only verified after it runs on GitHub. Browser emulation does not establish real-device performance, physical Safari/iOS behavior, or screen-reader verification.
 
