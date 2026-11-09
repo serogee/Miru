@@ -833,6 +833,7 @@
     --foreground-room: 140px;
     --scene-drop: 0px;
     --grass-drop: 48px;
+    --grass-tail-room: 0px;
     height: calc(
         var(--hero-height) + var(--foreground-room) + var(--scene-drop) +
             var(--grass-drop)
@@ -862,6 +863,11 @@
 @media (min-width: 761px) {
     .hero {
         --grass-drop: 120px;
+        /* Reserve the complete foreground blend at wide aspect ratios. */
+        height: calc(
+            var(--hero-height) + var(--foreground-room) + var(--scene-drop) +
+                var(--grass-drop) + var(--grass-tail-room)
+        );
     }
 }
 @media (max-width: 760px) {
