@@ -17,6 +17,8 @@ dist-ssr
 coverage/
 test-results/
 playwright-report/
+test-results-visual/
+playwright-report-visual/
 
 # Editor directories and files
 .vscode/*
