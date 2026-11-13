@@ -5,21 +5,71 @@ import { useHomeParallax } from '../../hooks/useHomeParallax';
 import { homeAssets } from './assets';
 
 const grassLayers = [
-    { image: homeAssets.grass1, speed: 0.78, endSpeed: 0.86, color: '#1A3F39' },
-    { image: homeAssets.grass2, speed: 0.83, endSpeed: 0.89, color: '#1B403B' },
-    { image: homeAssets.grass3, speed: 0.87, endSpeed: 0.92, color: '#1A3F3C' },
-    { image: homeAssets.grass4, speed: 0.91, endSpeed: 0.95, color: '#153B3A' },
+    {
+        image: homeAssets.grass1,
+        speed: 0.78,
+        endSpeed: 0.86,
+        color: '#1A3F39',
+        zoom: 1,
+        flip: -1,
+        reveal: 0.22,
+        lift: 24,
+        willChange: 'transform',
+    },
+    {
+        image: homeAssets.grass2,
+        speed: 0.83,
+        endSpeed: 0.89,
+        color: '#1B403B',
+        zoom: 1.05,
+        flip: 1,
+        reveal: 0.2,
+        lift: 24,
+        willChange: 'transform',
+    },
+    {
+        image: homeAssets.grass3,
+        speed: 0.87,
+        endSpeed: 0.92,
+        color: '#1A3F3C',
+        zoom: 1.1,
+        flip: -1,
+        reveal: 0.18,
+        lift: 24,
+        willChange: 'transform',
+    },
+    {
+        image: homeAssets.grass4,
+        speed: 0.91,
+        endSpeed: 0.95,
+        color: '#153B3A',
+        zoom: 1.15,
+        flip: 1,
+        reveal: 0.16,
+        lift: 24,
+        willChange: 'auto',
+    },
     {
         image: homeAssets.grass5,
         speed: 0.95,
         endSpeed: 0.975,
         color: '#0F3536',
+        zoom: 1.2,
+        flip: -1,
+        reveal: 0.14,
+        lift: 24,
+        willChange: 'auto',
     },
     {
         image: homeAssets.grass6,
         speed: 1,
         endSpeed: undefined,
         color: '#092F33',
+        zoom: 1.25,
+        flip: 1,
+        reveal: 0.12,
+        lift: 0,
+        willChange: 'auto',
     },
 ] as const;
 
@@ -220,7 +270,15 @@ export function Hero() {
                         data-speed={layer.speed}
                         data-end-speed={layer.endSpeed}
                         style={
-                            { '--grass-color': layer.color } as CSSProperties
+                            {
+                                '--grass-color': layer.color,
+                                '--grass-zoom': layer.zoom,
+                                '--grass-flip': layer.flip,
+                                '--grass-reveal-ratio': layer.reveal,
+                                '--grass-lift': layer.lift + 'px',
+                                '--grass-z': index + 5,
+                                '--grass-will-change': layer.willChange,
+                            } as CSSProperties
                         }
                     >
                         <img

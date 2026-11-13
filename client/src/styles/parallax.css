@@ -1,264 +1,12 @@
 /* Shared artwork coordinates, clipping, and scroll registration. */
 .hero {
     @apply relative isolate overflow-hidden;
-    height: 1040px;
-}
-.hero-world {
-    @apply absolute overflow-hidden;
-    inset: 0;
-    z-index: 0;
-}
-.atmosphere-layer {
-    @apply absolute;
-    inset: 0;
-    background: linear-gradient(
-        180deg,
-        rgba(6, 31, 34, 0.87) 0%,
-        rgba(6, 31, 34, 0.68) 27%,
-        rgba(6, 31, 34, 0.28) 47%,
-        transparent 62%
-    );
-}
-.mimu-position {
-    @apply absolute;
-    left: 61.5%;
-    top: 69%;
-    width: 180px;
-    height: 150px;
-    z-index: 4;
-}
-.hero-mimu {
-    @apply absolute;
-    width: 180px;
-    height: 180px;
-    object-fit: contain;
-    bottom: 0;
-    image-rendering: pixelated;
-    filter: drop-shadow(0 4px 0 #092c35);
-}
-.speech-bubble {
-    @apply absolute;
-    width: 178px;
-    bottom: 174px;
-    left: 45px;
-    transform: rotate(2deg);
-}
-.speech-bubble:after {
-    @apply absolute;
-    left: 22px;
-    bottom: -10px;
-    width: 14px;
-    height: 14px;
-    transform: rotate(45deg);
-}
-.mimu-reflection {
-    @apply absolute;
-    top: 149px;
-    left: 0;
-    width: 180px;
-    height: 150px;
-    object-fit: contain;
-    image-rendering: pixelated;
-    transform: scaleY(-1) skewX(-8deg);
-    opacity: 0.24;
-    filter: saturate(0.6);
-    mask-image: linear-gradient(to top, #000 5%, transparent 88%);
-}
-.pond-ripple {
-    @apply absolute;
-    height: 5px;
-    border-top: 2px solid #91c5b97a;
-    border-bottom: 1px solid #91c5b94a;
-}
-.ripple-one {
-    top: 170px;
-    left: -23px;
-    width: 216px;
-}
-.ripple-two {
-    top: 205px;
-    left: 14px;
-    width: 165px;
-}
-.grass-layer {
-    @apply absolute w-full pointer-events-none;
-    left: 0;
-    height: 340px;
-    object-fit: fill;
-    image-rendering: pixelated;
-    z-index: 5;
-}
-@media (min-width: 1600px) {
-    .hero {
-        height: 1140px;
-    }
-    .mimu-position {
-        top: 70%;
-        width: 210px;
-        height: 180px;
-    }
-    .hero-mimu {
-        width: 210px;
-        height: 210px;
-    }
-    .mimu-reflection {
-        width: 210px;
-        height: 180px;
-        top: 178px;
-    }
-    .speech-bubble {
-        bottom: 205px;
-    }
-    .ripple-one {
-        top: 200px;
-    }
-    .ripple-two {
-        top: 230px;
-    }
-}
-@media (max-width: 1100px) {
-    .hero {
-        height: 980px;
-    }
-    .mimu-position {
-        left: 60%;
-        top: 69%;
-    }
-}
-@media (max-width: 760px) {
-    .hero {
-        height: 950px;
-    }
-    .atmosphere-layer {
-        background: linear-gradient(
-            180deg,
-            #06262bea 0%,
-            #06262bc9 32%,
-            #06262b44 56%,
-            transparent 72%
-        );
-    }
-    .mimu-position {
-        left: 57%;
-        top: 70%;
-        width: 150px;
-        height: 130px;
-    }
-    .hero-mimu {
-        width: 150px;
-        height: 150px;
-    }
-    .mimu-reflection {
-        width: 150px;
-        height: 130px;
-        top: 130px;
-    }
-    .speech-bubble {
-        left: -10px;
-        bottom: 144px;
-        width: 153px;
-    }
-    .pond-ripple {
-        height: 4px;
-    }
-    .ripple-one {
-        top: 148px;
-        left: -14px;
-        width: 170px;
-    }
-    .ripple-two {
-        top: 177px;
-        width: 120px;
-    }
-    .grass-layer {
-        width: 150%;
-        left: -25%;
-        height: 280px;
-    }
-}
-@media (max-width: 480px) {
-    .hero {
-        height: 900px;
-    }
-    .mimu-position {
-        left: 55%;
-        top: 72%;
-        width: 140px;
-        height: 115px;
-    }
-    .hero-mimu {
-        width: 140px;
-        height: 140px;
-    }
-    .mimu-reflection {
-        top: 114px;
-        width: 140px;
-        height: 120px;
-    }
-    .speech-bubble {
-        bottom: 135px;
-        left: -13px;
-    }
-    .ripple-one {
-        top: 132px;
-    }
-    .ripple-two {
-        top: 157px;
-    }
-    .grass-layer {
-        width: 200%;
-        left: -50%;
-        height: 240px;
-    }
-}
-.mimu-position {
-    top: 50%;
-}
-.mimu-reflection {
-    opacity: 0.5;
-    filter: saturate(0.8);
-    mask-image: linear-gradient(
-        to top,
-        #000 10%,
-        rgba(0, 0, 0, 0.4) 55%,
-        transparent 94%
-    );
-}
-@media (min-width: 1600px) {
-    .mimu-position {
-        top: 49%;
-    }
-}
-@media (max-width: 760px) {
-    .atmosphere-layer {
-        background: linear-gradient(
-            180deg,
-            #06262b 0%,
-            #06262bea 28%,
-            #06262b77 46%,
-            transparent 66%
-        );
-    }
-    .mimu-position {
-        top: 60%;
-    }
-    .speech-bubble {
-        left: -175px;
-        bottom: 45px;
-    }
-}
-@media (max-width: 480px) {
-    .mimu-position {
-        top: 62%;
-    }
-    .speech-bubble {
-        left: -29px;
-        bottom: 137px;
-    }
-}
-.hero {
     --hero-height: 1040px;
     --scene-height: calc(var(--hero-height) - 112px);
+    --foreground-room: 140px;
+    --scene-drop: 0px;
+    --grass-drop: 48px;
+    --grass-tail-room: 0px;
     --mimu-width: 140px;
     --mimu-height: 138px;
     --mimu-image-width: 180px;
@@ -266,180 +14,27 @@
     --mimu-image-left: -23px;
     --mimu-image-top: -23px;
     --reflection-shift: -15px;
-    height: var(--hero-height);
-}
-.camp-scene {
-    @apply absolute;
-    bottom: 0;
-    left: 50%;
-    width: max(100%, calc(var(--scene-height) * 1.77577));
-    aspect-ratio: 1671 / 941;
-    transform: translateX(-50%);
-    z-index: 1;
-}
-.atmosphere-layer {
-    @apply pointer-events-none;
-    z-index: 2;
-    background: linear-gradient(
-        180deg,
-        #07282c 0%,
-        rgba(7, 40, 44, 0.87) 21%,
-        rgba(7, 40, 44, 0.18) 53%,
-        transparent 65%
+    height: calc(
+        var(--hero-height) + var(--foreground-room) + var(--scene-drop) +
+            var(--grass-drop)
     );
-}
-.mimu-position {
-    @apply absolute;
-    left: 62.36%;
-    top: 77.35%;
-    width: var(--mimu-width);
-    height: var(--mimu-height);
-    transform: translate(-50%, -100%);
-    z-index: 3;
-}
-.hero-mimu,
-.mimu-reflection {
-    @apply overflow-hidden;
-    width: var(--mimu-width);
-    height: var(--mimu-height);
-    filter: none;
-    object-fit: initial;
-    image-rendering: pixelated;
-}
-.mimu-crop > img {
-    @apply absolute max-w-none;
-    left: var(--mimu-image-left);
-    top: var(--mimu-image-top);
-    width: var(--mimu-image-width);
-    height: var(--mimu-image-height);
-    image-rendering: pixelated;
-}
-.hero-mimu {
-    @apply absolute;
-    bottom: 0;
-    z-index: 2;
-}
-.water-reflection-window {
-    @apply absolute pointer-events-none;
-    inset: 0;
-    z-index: 2;
-    clip-path: polygon(
-        58.65% 77.26%,
-        65.47% 77.58%,
-        67.92% 78.64%,
-        69.48% 80.13%,
-        70.44% 82.47%,
-        71.33% 84.17%,
-        70.8% 86.18%,
-        70.14% 88.2%,
-        68.04% 89.9%,
-        65.47% 90.75%,
-        62.18% 90.97%,
-        59.31% 90.22%,
-        56.67% 89.48%,
-        54.28% 87.88%,
-        52.96% 86.29%,
-        52.6% 84.59%,
-        53.02% 82.78%,
-        53.8% 81.4%,
-        55.36% 79.7%,
-        56.85% 78.32%
-    );
-}
-.mimu-reflection {
-    @apply absolute pointer-events-none;
-    left: 62.36%;
-    top: 78.2%;
-    transform-origin: center;
-    transform: translate(-50%, var(--reflection-shift)) scaleY(-1);
-    opacity: 0.48;
-    filter: brightness(0.9) saturate(0.8);
-    mask-image: none;
-    z-index: 1;
-}
-.speech-bubble {
-    @apply absolute;
-    bottom: calc(100% - 2px);
-    left: 50%;
-    width: 178px;
-    z-index: 3;
-    transform: translateX(-50%);
-}
-.speech-bubble:after {
-    left: 50%;
-    bottom: -9px;
-    width: 12px;
-    height: 12px;
-    transform: translateX(-50%) rotate(45deg);
-}
-.pond-ripple {
-    @apply absolute pointer-events-none;
-    left: 62.36%;
-    transform: translateX(-50%);
-    z-index: 2;
-}
-.ripple-one {
-    top: 80.3%;
-    width: calc(var(--mimu-width) * 0.82);
-}
-.ripple-two {
-    top: 84.7%;
-    width: calc(var(--mimu-width) * 0.65);
-}
-.grass-band {
-    @apply absolute w-full max-w-none pointer-events-none;
-    left: 0;
-    height: 300px;
-    object-fit: fill;
-    opacity: 1;
-    filter: none;
-    image-rendering: pixelated;
-    transform-origin: 50% 100%;
-}
-.grass-band-1 {
-    bottom: 68px;
-    transform: scale(-1, 1);
-    z-index: 5;
-}
-.grass-band-2 {
-    bottom: 41px;
-    transform: scale(1.18);
-    z-index: 6;
-}
-.grass-band-3 {
-    bottom: 15px;
-    transform: scale(-1.4, 1.4);
-    z-index: 7;
-}
-.grass-band-4 {
-    bottom: -12px;
-    transform: scale(1.68);
-    z-index: 8;
-}
-.grass-band-5 {
-    bottom: -38px;
-    transform: scale(-2, 2);
-    z-index: 9;
-}
-.grass-band-6 {
-    bottom: -64px;
-    transform: scale(2.4);
-    z-index: 10;
-}
-@media (min-width: 1600px) {
-    .hero {
-        --hero-height: 1140px;
-        --scene-height: calc(var(--hero-height) - 145px);
-    }
-}
-@media (max-width: 1100px) {
-    .hero {
+
+    @media (max-width: 1100px) {
         --hero-height: 980px;
     }
-}
-@media (max-width: 760px) {
-    .hero {
-        --hero-height: 950px;
+    @media (min-width: 761px) {
+        --hero-height: clamp(640px, 100svh, 960px);
+        --grass-drop: 120px;
+        /* The controller reserves the full blend without changing registration. */
+        height: calc(
+            var(--hero-height) + var(--foreground-room) + var(--scene-drop) +
+                var(--grass-drop) + var(--grass-tail-room)
+        );
+    }
+    @media (max-width: 760px) {
+        --hero-height: 800px;
+        --scene-height: 868px;
+        --foreground-room: 110px;
         --mimu-width: 105px;
         --mimu-height: 104px;
         --mimu-image-width: 135px;
@@ -448,77 +43,8 @@
         --mimu-image-top: -17.25px;
         --reflection-shift: -12px;
     }
-    .camp-scene {
-        bottom: 84px;
-        left: calc(50% - 55px);
-        width: 900px;
-        aspect-ratio: 1671 / 941;
-    }
-    .atmosphere-layer {
-        background: linear-gradient(
-            180deg,
-            #07282c 0%,
-            rgba(7, 40, 44, 0.94) 30%,
-            rgba(7, 40, 44, 0.14) 58%,
-            transparent 69%
-        );
-    }
-    .speech-bubble {
-        bottom: calc(100% - 2px);
-        left: 50%;
-        width: 153px;
-    }
-    .grass-band {
-        left: -25%;
-        width: 150%;
-        height: 190px;
-    }
-    .grass-band-1 {
-        bottom: 84px;
-    }
-    .grass-band-2 {
-        bottom: 62px;
-    }
-    .grass-band-3 {
-        bottom: 36px;
-    }
-    .grass-band-4 {
-        bottom: 10px;
-    }
-    .grass-band-5 {
-        bottom: -15px;
-    }
-    .grass-band-6 {
-        bottom: -39px;
-    }
-}
-@media (max-width: 480px) {
-    .hero {
-        --hero-height: 900px;
-    }
-    .grass-band {
-        left: -50%;
-        width: 200%;
-    }
-}
-@media (max-width: 760px) {
-    .hero {
-        --hero-height: 800px;
-        --scene-height: 868px;
-    }
-}
-@media (max-width: 480px) {
-    .hero {
-        --hero-height: 760px;
-    }
-}
-.speech-bubble,
-.pond-plate .speech-bubble {
-    width: 190px;
-}
-@media (max-width: 760px) {
-    .pond-plate .speech-bubble {
-        width: 170px;
+    @media (max-width: 480px) {
+        --hero-height: max(700px, 100svh);
     }
 }
 .hero.scene-initializing .hero-world,
@@ -526,9 +52,49 @@
     visibility: hidden;
 }
 .hero-world {
+    @apply absolute overflow-hidden;
+    inset: 0;
+    top: var(--scene-drop);
+    z-index: 0;
     background: #092f33;
+    container-type: inline-size;
+    --grass-lower: 80px;
+
+    @media (max-width: 760px) {
+        --grass-lower: 56px;
+    }
+}
+.camp-scene {
+    @apply absolute;
+    bottom: calc(-56px + var(--foreground-room) + var(--grass-drop));
+    left: 50%;
+    width: max(100%, calc(var(--scene-height) * 1.77577));
+    aspect-ratio: 1671 / 941;
+    transform: translateX(-50%);
+    z-index: 1;
+
+    @media (min-width: 761px) {
+        top: calc(86svh + var(--mimu-height) * 0.14);
+        bottom: auto;
+        transform: translate(-50%, -77.35%);
+    }
+    @media (max-width: 760px) {
+        bottom: calc(84px + var(--foreground-room) + var(--grass-drop));
+        left: calc(50% - 55px);
+        width: 900px;
+    }
+    @media (max-width: 480px) {
+        top: calc(var(--hero-height) * 0.86 + var(--mimu-height) * 0.14);
+        bottom: auto;
+        transform: translate(-50%, -77.35%);
+    }
 }
 .atmosphere-layer {
+    @apply absolute pointer-events-none;
+    inset: 0;
+    bottom: auto;
+    height: var(--hero-height);
+    z-index: 2;
     background: linear-gradient(
         180deg,
         #092f33 0%,
@@ -536,6 +102,16 @@
         rgba(9, 47, 51, 0.18) 53%,
         transparent 65%
     );
+
+    @media (max-width: 760px) {
+        background: linear-gradient(
+            180deg,
+            #092f33 0%,
+            rgba(9, 47, 51, 0.94) 30%,
+            rgba(9, 47, 51, 0.14) 58%,
+            transparent 69%
+        );
+    }
 }
 .depth-motion {
     position: absolute;
@@ -543,6 +119,10 @@
     transform: translate3d(0, var(--parallax-y, 0px), 0);
     will-change: transform;
     pointer-events: none;
+
+    @media (prefers-reduced-motion: reduce) {
+        will-change: auto;
+    }
 }
 .forest-slice {
     position: absolute;
@@ -553,183 +133,38 @@
     object-fit: fill;
     image-rendering: pixelated;
 }
-.far-depth {
-    z-index: 0;
-}
-.far-depth .forest-slice {
-    opacity: 0.32;
-}
-.middle-depth {
-    z-index: 1;
-}
-.middle-depth .forest-slice {
-    opacity: 0.7;
-}
-.near-depth {
-    z-index: 2;
-}
-.camp-depth {
-    z-index: 3;
-}
 .forest-slice.tree-headroom {
     top: -100%;
     bottom: auto;
-    height: 100%;
 }
-.grass-motion-1 {
-    z-index: 5;
-}
-.grass-motion-2 {
-    z-index: 6;
-}
-.grass-motion-3 {
-    z-index: 7;
-}
-.grass-motion-4 {
-    z-index: 8;
-}
-.grass-motion-5 {
-    z-index: 9;
-}
-.grass-motion-6 {
-    z-index: 10;
-    transform: none;
-    will-change: auto;
-}
-.grass-extension {
-    position: absolute;
-    top: 100%;
-    left: -100%;
-    width: 300%;
-    height: 150%;
-    background: var(--grass-color);
-    pointer-events: none;
-}
-@media (max-width: 760px) {
-    .atmosphere-layer {
-        background: linear-gradient(
-            180deg,
-            #092f33 0%,
-            rgba(9, 47, 51, 0.94) 30%,
-            rgba(9, 47, 51, 0.14) 58%,
-            transparent 69%
-        );
-    }
-}
-@media (prefers-reduced-motion: reduce) {
-    .depth-motion {
-        will-change: auto;
-    }
+.far-depth {
+    z-index: 0;
 }
 .far-depth .forest-slice {
     top: -34%;
     bottom: auto;
     opacity: 0.44;
+
+    @media (max-width: 760px) {
+        top: -27%;
+    }
+}
+.middle-depth {
+    z-index: 1;
 }
 .middle-depth .forest-slice {
     top: -27%;
     bottom: auto;
     opacity: 0.82;
-}
-.grass-motion-1 .grass-band {
-    bottom: 116px;
-}
-.grass-motion-2 .grass-band {
-    bottom: 77px;
-}
-.grass-motion-3 .grass-band {
-    bottom: 39px;
-}
-.grass-motion-4 .grass-band {
-    bottom: 4px;
-}
-.grass-motion-5 .grass-band {
-    bottom: -30px;
-}
-@media (min-width: 761px) {
-    .hero {
-        --hero-height: clamp(640px, 100svh, 960px);
-        --scene-height: calc(var(--hero-height) - 112px);
-    }
-    .camp-scene {
-        bottom: -56px;
-    }
-    .grass-motion-1 .grass-band {
-        bottom: calc(var(--hero-height) * 0.14);
-        height: calc(var(--hero-height) * 0.18);
-        transform: scaleX(-1);
-    }
-    .grass-motion-2 .grass-band {
-        bottom: calc(var(--hero-height) * 0.102);
-        height: calc(var(--hero-height) * 0.194);
-        transform: scaleX(1.18);
-    }
-    .grass-motion-3 .grass-band {
-        bottom: calc(var(--hero-height) * 0.064);
-        height: calc(var(--hero-height) * 0.208);
-        transform: scaleX(-1.4);
-    }
-    .grass-motion-4 .grass-band {
-        bottom: calc(var(--hero-height) * 0.026);
-        height: calc(var(--hero-height) * 0.222);
-        transform: scaleX(1.68);
-    }
-    .grass-motion-5 .grass-band {
-        bottom: calc(var(--hero-height) * -0.012);
-        height: calc(var(--hero-height) * 0.236);
-        transform: scaleX(-2);
-    }
-    .grass-motion-6 .grass-band {
-        bottom: 0;
-        height: calc(var(--hero-height) * 0.25);
-        transform: scaleX(2.4);
-    }
-    .grass-extension {
-        z-index: -1;
-        height: 120%;
-    }
-    .grass-motion-1 .grass-extension {
-        top: calc(var(--hero-height) * 0.842);
-    }
-    .grass-motion-2 .grass-extension {
-        top: calc(var(--hero-height) * 0.8786);
-    }
-    .grass-motion-3 .grass-extension {
-        top: calc(var(--hero-height) * 0.9152);
-    }
-    .grass-motion-4 .grass-extension {
-        top: calc(var(--hero-height) * 0.9518);
-    }
-    .grass-motion-5 .grass-extension {
-        top: calc(var(--hero-height) * 0.9884);
-    }
-    .grass-motion-6 .grass-extension {
-        top: 100%;
-    }
-}
-@media (min-width: 761px) and (max-height: 820px) {
-    .camp-scene {
-        bottom: -16px;
-    }
-    .speech-bubble {
-        left: calc(100% + 12px);
-        bottom: 90%;
-        transform: none;
-        width: 153px;
-    }
-    .speech-bubble:after {
-        left: -7px;
-        bottom: 18px;
-        transform: rotate(135deg);
-    }
-}
-@media (max-width: 760px) {
-    .far-depth .forest-slice {
-        top: -27%;
-    }
-    .middle-depth .forest-slice {
+
+    @media (max-width: 760px) {
         top: -34%;
     }
+}
+.near-depth {
+    z-index: 2;
+}
+@media (max-width: 760px) {
     .near-depth .forest-slice {
         top: -3%;
         bottom: auto;
@@ -737,155 +172,24 @@
     .near-depth .tree-headroom {
         top: -103%;
     }
-    .grass-motion-1 .grass-band {
-        bottom: 112px;
-    }
-    .grass-motion-2 .grass-band {
-        bottom: 83px;
-    }
-    .grass-motion-3 .grass-band {
-        bottom: 50px;
-    }
-    .grass-motion-4 .grass-band {
-        bottom: 18px;
-    }
-    .grass-motion-5 .grass-band {
-        bottom: -11px;
-    }
-}
-.hero-world {
-    container-type: inline-size;
-    overflow: hidden;
-    --grass-lower: 48px;
-}
-.grass-motion > .grass-band {
-    display: block;
-    left: 50%;
-    right: auto;
-    top: calc(
-        100% - var(--grass-reveal) - (100cqw * var(--grass-zoom) / 3 * 0.75) +
-            var(--grass-lower) - var(--grass-lift, 0px)
-    );
-    bottom: auto;
-    width: calc(100cqw * var(--grass-zoom));
-    height: auto;
-    max-width: none;
-    object-fit: contain;
-    transform: translateX(-50%) scaleX(var(--grass-flip, 1));
-    transform-origin: 50% 100%;
-}
-.grass-motion {
-    --grass-edge: calc(
-        100% - var(--grass-reveal) + (100cqw * var(--grass-zoom) / 3 * 0.25) +
-            var(--grass-lower) - var(--grass-lift, 0px)
-    );
-    --grass-blend: calc(100cqw * var(--grass-zoom) / 3 * 0.08);
-}
-.grass-motion .grass-extension {
-    top: calc(var(--grass-edge) - 1px);
-    height: 150%;
-    z-index: -1;
-}
-.grass-motion::after {
-    content: '';
-    position: absolute;
-    left: 0;
-    right: 0;
-    top: calc(var(--grass-edge) - var(--grass-blend));
-    height: calc(var(--grass-blend) + 1px);
-    background: linear-gradient(to bottom, transparent, var(--grass-color));
-    pointer-events: none;
-    z-index: 1;
-}
-.grass-motion-1 {
-    --grass-zoom: 1;
-    --grass-reveal: calc(var(--hero-height) * 0.22);
-    --grass-flip: -1;
-}
-.grass-motion-2 {
-    --grass-zoom: 1.05;
-    --grass-reveal: calc(var(--hero-height) * 0.2);
-}
-.grass-motion-3 {
-    --grass-zoom: 1.1;
-    --grass-reveal: calc(var(--hero-height) * 0.18);
-    --grass-flip: -1;
-}
-.grass-motion-4 {
-    --grass-zoom: 1.15;
-    --grass-reveal: calc(var(--hero-height) * 0.16);
-}
-.grass-motion-5 {
-    --grass-zoom: 1.2;
-    --grass-reveal: calc(var(--hero-height) * 0.14);
-    --grass-flip: -1;
-}
-.grass-motion-6 {
-    --grass-zoom: 1.25;
-    --grass-reveal: calc(var(--hero-height) * 0.12);
-}
-@media (max-width: 760px) {
-    .hero-world {
-        --grass-lower: 28px;
-    }
-}
-.hero {
-    --foreground-room: 140px;
-    --scene-drop: 0px;
-    --grass-drop: 48px;
-    --grass-tail-room: 0px;
-    height: calc(
-        var(--hero-height) + var(--foreground-room) + var(--scene-drop) +
-            var(--grass-drop)
-    );
-}
-.hero-world {
-    top: var(--scene-drop);
-    --grass-lower: 80px;
-}
-.grass-motion {
-    top: var(--grass-drop);
-    height: var(--hero-height);
-    bottom: auto;
-}
-.atmosphere-layer {
-    height: var(--hero-height);
-    bottom: auto;
-}
-.camp-scene {
-    bottom: calc(-56px + var(--foreground-room) + var(--grass-drop));
-}
-@media (min-width: 761px) and (max-height: 820px) {
-    .camp-scene {
-        bottom: calc(-16px + var(--foreground-room) + var(--grass-drop));
-    }
-}
-@media (min-width: 761px) {
-    .hero {
-        --grass-drop: 120px;
-        /* Reserve the complete foreground blend at wide aspect ratios. */
-        height: calc(
-            var(--hero-height) + var(--foreground-room) + var(--scene-drop) +
-                var(--grass-drop) + var(--grass-tail-room)
-        );
-    }
-}
-@media (max-width: 760px) {
-    .hero {
-        --foreground-room: 110px;
-    }
-    .hero-world {
-        --grass-lower: 56px;
-    }
-    .camp-scene {
-        bottom: calc(84px + var(--foreground-room) + var(--grass-drop));
-    }
 }
 .camp-depth {
     --tent-offset: -2%;
     --pond-offset: 2%;
     --clearing-x: -3%;
+    z-index: 3;
     transform: translate3d(var(--clearing-x), var(--parallax-y, 0px), 0);
+
+    @media (min-width: 761px) {
+        --tent-offset: -10%;
+    }
+    @media (min-width: 1100px) {
+        --tent-offset: -16%;
+        --pond-offset: 16%;
+    }
+    @media (max-width: 760px) {
+        --pond-offset: 0%;
+    }
 }
 .tent-plate,
 .pond-plate {
@@ -920,44 +224,122 @@
     max-width: none;
     image-rendering: pixelated;
 }
-.pond-plate .speech-bubble {
+.mimu-position {
+    @apply absolute;
+    left: 62.36%;
+    top: 77.35%;
+    width: var(--mimu-width);
+    height: var(--mimu-height);
+    transform: translate(-50%, -100%);
+    z-index: 3;
+}
+.hero-mimu,
+.mimu-reflection {
+    @apply absolute overflow-hidden;
+    width: var(--mimu-width);
+    height: var(--mimu-height);
+    object-fit: initial;
+    image-rendering: pixelated;
+}
+.mimu-crop > img {
+    @apply absolute max-w-none;
+    left: var(--mimu-image-left);
+    top: var(--mimu-image-top);
+    width: var(--mimu-image-width);
+    height: var(--mimu-image-height);
+    image-rendering: pixelated;
+}
+.hero-mimu {
+    bottom: 0;
+    z-index: 2;
+}
+.water-reflection-window {
+    @apply absolute pointer-events-none;
+    inset: 0;
+    z-index: 2;
+    clip-path: polygon(
+        58.65% 77.26%,
+        65.47% 77.58%,
+        67.92% 78.64%,
+        69.48% 80.13%,
+        70.44% 82.47%,
+        71.33% 84.17%,
+        70.8% 86.18%,
+        70.14% 88.2%,
+        68.04% 89.9%,
+        65.47% 90.75%,
+        62.18% 90.97%,
+        59.31% 90.22%,
+        56.67% 89.48%,
+        54.28% 87.88%,
+        52.96% 86.29%,
+        52.6% 84.59%,
+        53.02% 82.78%,
+        53.8% 81.4%,
+        55.36% 79.7%,
+        56.85% 78.32%
+    );
+}
+.mimu-reflection {
+    @apply pointer-events-none;
+    left: 62.36%;
+    top: 78.2%;
+    transform-origin: center;
+    transform: translate(-50%, var(--reflection-shift)) scaleY(-1);
+    opacity: 0.48;
+    filter: brightness(0.9) saturate(0.8);
+    mask-image: none;
+    z-index: 1;
+}
+.speech-bubble {
+    @apply absolute;
     --bubble-nudge: 16px;
     left: calc(80% + var(--bubble-nudge));
     bottom: calc(100% - 2px);
     width: max-content;
     max-width: calc(100vw - 32px);
+    z-index: 3;
     transform: translateX(-50%);
-}
-.pond-plate .speech-bubble:after {
-    left: calc(50% - var(--bubble-nudge) - var(--mimu-width) * 0.2);
-    bottom: -9px;
-    transform: translateX(-50%) rotate(45deg);
-}
-@media (min-width: 1100px) {
-    .camp-depth {
-        --tent-offset: -8%;
-        --pond-offset: 16%;
-    }
-}
-@media (max-width: 760px) {
-    .camp-depth {
-        --tent-offset: -2%;
-        --pond-offset: 0%;
-    }
-    .pond-plate .speech-bubble {
+
+    @media (max-width: 760px) {
         --bubble-nudge: 12px;
     }
-}
-@media (max-width: 360px) {
-    .pond-plate .speech-bubble {
+    @media (max-width: 360px) {
         left: calc(50% + 12px);
     }
-    .pond-plate .speech-bubble:after {
+}
+.speech-bubble:after {
+    @apply absolute;
+    left: calc(50% - var(--bubble-nudge) - var(--mimu-width) * 0.2);
+    bottom: -9px;
+    width: 12px;
+    height: 12px;
+    transform: translateX(-50%) rotate(45deg);
+
+    @media (max-width: 360px) {
         left: calc(50% - 12px);
     }
 }
-.fire-reflection[hidden] {
-    display: none;
+.pond-ripple {
+    @apply absolute pointer-events-none;
+    left: 62.36%;
+    height: 5px;
+    border-top: 2px solid #91c5b97a;
+    border-bottom: 1px solid #91c5b94a;
+    transform: translateX(-50%);
+    z-index: 2;
+
+    @media (max-width: 760px) {
+        height: 4px;
+    }
+}
+.ripple-one {
+    top: 80.3%;
+    width: calc(var(--mimu-width) * 0.82);
+}
+.ripple-two {
+    top: 84.7%;
+    width: calc(var(--mimu-width) * 0.65);
 }
 .fire-source-anchor,
 .fire-water-anchor {
@@ -988,28 +370,23 @@
     image-rendering: pixelated;
     transform: translateX(var(--fire-glare-x, 0px));
 }
-.grass-motion-4,
-.grass-motion-5,
-.grass-motion-6 {
-    will-change: auto;
+.fire-reflection[hidden] {
+    display: none;
 }
-.grass-motion-1,
-.grass-motion-2,
-.grass-motion-3,
-.grass-motion-4,
-.grass-motion-5 {
-    --grass-lift: 24px;
-}
-@media (min-width: 761px) {
-    .camp-scene {
-        top: calc(86svh + var(--mimu-height) * 0.14);
-        bottom: auto;
-        transform: translate(-50%, -77.35%);
-    }
-    .camp-depth {
-        --tent-offset: -10%;
-    }
-    .grass-motion {
+.grass-motion {
+    --grass-reveal: calc(var(--hero-height) * var(--grass-reveal-ratio));
+    top: var(--grass-drop);
+    height: var(--hero-height);
+    bottom: auto;
+    z-index: var(--grass-z);
+    will-change: var(--grass-will-change);
+    --grass-edge: calc(
+        100% - var(--grass-reveal) + (100cqw * var(--grass-zoom) / 3 * 0.25) +
+            var(--grass-lower) - var(--grass-lift, 0px)
+    );
+    --grass-blend: calc(100cqw * var(--grass-zoom) / 3 * 0.08);
+
+    @media (min-width: 761px) {
         top: 0;
         --grass-start: calc(
             var(--camp-grass-anchor, calc(86svh + 80px)) + var(--hero-height) *
@@ -1018,28 +395,60 @@
         );
         --grass-edge: calc(var(--grass-start) + 100cqw * var(--grass-zoom) / 3);
     }
-    .grass-motion > .grass-band {
+    @media (prefers-reduced-motion: reduce) {
+        will-change: auto;
+    }
+}
+.grass-motion-6 {
+    transform: none;
+}
+.grass-motion > .grass-band {
+    @apply absolute block pointer-events-none;
+    left: 50%;
+    right: auto;
+    top: calc(
+        100% - var(--grass-reveal) - (100cqw * var(--grass-zoom) / 3 * 0.75) +
+            var(--grass-lower) - var(--grass-lift, 0px)
+    );
+    bottom: auto;
+    width: calc(100cqw * var(--grass-zoom));
+    height: auto;
+    max-width: none;
+    object-fit: contain;
+    image-rendering: pixelated;
+    z-index: var(--grass-z);
+    transform: translateX(-50%) scaleX(var(--grass-flip));
+    transform-origin: 50% 100%;
+
+    @media (min-width: 761px) {
         top: var(--grass-start);
     }
-    .grass-motion .grass-extension {
+}
+.grass-motion .grass-extension {
+    position: absolute;
+    top: calc(var(--grass-edge) - 1px);
+    left: -100%;
+    width: 300%;
+    height: 150%;
+    background: var(--grass-color);
+    pointer-events: none;
+    z-index: -1;
+
+    @media (min-width: 761px) {
         height: max(
             150%,
             calc(100% + var(--foreground-room) + var(--grass-drop))
         );
     }
 }
-@media (min-width: 1100px) {
-    .camp-depth {
-        --tent-offset: -16%;
-    }
-}
-@media (max-width: 480px) {
-    .hero {
-        --hero-height: max(700px, 100svh);
-    }
-    .camp-scene {
-        top: calc(var(--hero-height) * 0.86 + var(--mimu-height) * 0.14);
-        bottom: auto;
-        transform: translate(-50%, -77.35%);
-    }
+.grass-motion::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: calc(var(--grass-edge) - var(--grass-blend));
+    height: calc(var(--grass-blend) + 1px);
+    background: linear-gradient(to bottom, transparent, var(--grass-color));
+    pointer-events: none;
+    z-index: 1;
 }
