@@ -9,7 +9,7 @@ export const buttonPresentation = [
 ].join(' ');
 
 export const containerPresentation = [
-    'home-container w-[min(var(--container),_calc(100%_-_112px))] mx-[auto]',
-    '[@media(width<=760px)]:w-[calc(100%_-_44px)]',
-    '[@media(width>760px)_and_(width<=1100px)]:w-[calc(100%_-_72px)]',
+    'home-container w-[min(var(--container),_calc(100%_-_112px))] mx-auto',
+    'compact:w-[calc(100%_-_44px)]',
+    'mid-size:w-[calc(100%_-_72px)]',
 ].join(' ');

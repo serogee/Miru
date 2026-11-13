@@ -35,7 +35,9 @@ export function Hero() {
         >
             <div className={styles.heroCopy} data-figma-layer="Hero copy">
                 <p className={styles.eyebrow} aria-hidden="true">
-                    <span className={styles.tinySpark}>✦</span>
+                    <span className="tiny-spark [color:rgb(232,_201,_128)] text-[16px] mr-[2px] compact:leading-[1]">
+                        ✦
+                    </span>
                 </p>
                 <h1 className={styles.heading} id="hero-title">
                     How are you
@@ -54,7 +56,7 @@ export function Hero() {
                     </a>
                     <Link className={styles.checkinButton} to="/checkin-test">
                         Start my check-in{' '}
-                        <svg className={styles.checkinIcon}>
+                        <svg className="w-[20px] h-[20px] [stroke-width:1.8]">
                             <use href="#arrow" />
                         </svg>
                     </Link>
@@ -247,7 +249,6 @@ export function Hero() {
     );
 }
 
-// Exact presentation values; scene coordinates remain in parallax.css.
 const styles = {
     hero: [
         'hero scene-initializing relative isolate overflow-hidden [isolation:isolate]',
@@ -255,72 +256,69 @@ const styles = {
     ].join(' '),
     heroCopy: [
         containerPresentation,
-        'hero-copy pointer-events-none relative text-center z-[5] pt-[112px] [@media(width<=480px)]:pt-[116px]',
-        '[@media(width>480px)_and_(width<=760px)]:pt-[118px]',
-        '[@media(width>=761px)_and_(width<1100px)_and_(height<=820px)]:pt-[92px]',
+        'hero-copy pointer-events-none relative text-center z-[5] pt-[112px] phone:pt-[116px]',
+        'tablet:pt-[118px]',
+        'short-laptop:pt-[92px]',
     ].join(' '),
     eyebrow: [
-        'eyebrow flex items-center text-[10px] font-[600] tracking-[0.18em] leading-[1.7] text-mint justify-center',
-        'gap-[10px] [@media(width<=760px)]:tracking-[0.14em] [@media(width<=760px)]:leading-[1]',
+        'eyebrow flex items-center text-[10px] font-semibold tracking-[0.18em] leading-[1.7] text-mint justify-center',
+        'gap-[10px] compact:tracking-[0.14em] compact:leading-[1]',
     ].join(' '),
-    tinySpark:
-        'tiny-spark [color:rgb(232,_201,_128)] text-[16px] mr-[2px] [@media(width<=760px)]:leading-[1]',
     heading: [
         'text-[clamp(64px,_6.3vw,_92px)] mt-[18px] mb-[21px] leading-[1.02] tracking-[-0.058em]',
-        '[text-shadow:rgb(6,_39,_42)_0px_2px_30px] mx-[auto]',
-        '[@media(width<=480px)]:text-[clamp(46px,_14.8vw,_58px)]',
-        '[@media(width>480px)_and_(width<=760px)]:text-[60px] [@media(width>760px)_and_(width<761px)]:text-[82px]',
-        '[@media(width>=761px)_and_(width<1100px)_and_(height<=820px)]:text-[clamp(54px,_4.7vw,_68px)]',
-        '[@media(width>=761px)_and_(width<1100px)_and_(height<=820px)]:mt-[12px]',
-        '[@media(width>=761px)_and_(width<1100px)_and_(height<=820px)]:mb-[16px]',
-        '[@media(width>=761px)_and_(width<1100px)_and_(height>820px)]:text-[82px] [@media(width<=760px)]:mt-[12px]',
-        '[@media(width<=760px)]:mb-[16px]',
+        '[text-shadow:rgb(6,_39,_42)_0px_2px_30px] mx-auto',
+        'phone:text-[clamp(46px,_14.8vw,_58px)]',
+        'tablet:text-[60px] desktop-seam:text-[82px]',
+        'short-laptop:text-[clamp(54px,_4.7vw,_68px)]',
+        'short-laptop:mt-[12px]',
+        'short-laptop:mb-[16px]',
+        'tall-laptop:text-[82px] compact:mt-[12px]',
+        'compact:mb-[16px]',
     ].join(' '),
     heroDescription: [
-        'hero-description text-[15px] leading-[1.8] [color:rgb(199,_213,_202)] font-[400]',
-        '[@media(width<761px)]:text-[length:var(--text-sm)]',
-        '[@media(width>=761px)_and_(width<1100px)_and_(height<=820px)]:text-[14px]',
-        '[@media(width>=761px)_and_(width<1100px)_and_(height<=820px)]:leading-[1.7]',
-        '[@media(width>=761px)_and_(width<1100px)_and_(height>820px)]:text-[length:var(--text-sm)]',
-        '[@media(width<=760px)]:leading-[1.7]',
+        'hero-description text-[15px] leading-[1.8] [color:rgb(199,_213,_202)] font-normal',
+        'below-desktop:text-[length:var(--text-sm)]',
+        'short-laptop:text-[14px]',
+        'short-laptop:leading-[1.7]',
+        'tall-laptop:text-[length:var(--text-sm)]',
+        'compact:leading-[1.7]',
     ].join(' '),
     heroActions: [
-        'hero-actions flex items-center justify-center mt-[28px] gap-[28px] [@media(width<=350px)]:gap-[8px]',
-        '[@media(width>350px)_and_(width<=480px)]:gap-[17px] [@media(width>480px)_and_(width<=760px)]:gap-[22px]',
-        '[@media(width<=760px)]:mt-[22px] [@media(width>=761px)_and_(width<1100px)_and_(height<=820px)]:mt-[20px]',
+        'hero-actions flex items-center justify-center mt-[28px] gap-[28px] narrow:gap-[8px]',
+        'roomy-phone:gap-[17px] tablet:gap-[22px]',
+        'compact:mt-[22px] short-laptop:mt-[20px]',
     ].join(' '),
     quietLink: [
         'quiet-link text-[14px] text-cream pointer-events-auto inline-flex items-center justify-center min-h-[53px]',
-        '[background-image:initial] [background-color:transparent] font-[500] leading-[1.4]',
+        '[background-image:initial] [background-color:transparent] font-medium leading-[1.4]',
         '[text-decoration-line:none] [text-decoration-thickness:initial] [text-decoration-style:initial]',
         '[text-decoration-color:initial] [white-space-collapse:collapse] [text-wrap-mode:nowrap]',
         '[transition-duration:0.2s,_0.2s] [transition-timing-function:ease,_ease] [transition-delay:0s,_0s]',
         '[transition-property:background,_border-color] px-[20px] py-[12px] border-[1px] border-solid',
         '[border-color:rgb(138,_167,_149)] rounded-[7px] gap-[12px]',
-        '[@media(width<=350px)]:text-[length:var(--text-xs)] [@media(width<=350px)]:px-[12px]',
-        '[@media(width<=350px)]:gap-[6px] [@media(width>350px)_and_(width<=760px)]:text-[12px]',
-        '[@media(width>350px)_and_(width<=760px)]:px-[16px] [@media(width>350px)_and_(width<=760px)]:gap-[8px]',
-        '[@media(width<=760px)]:min-h-[48px] [&:hover:not(:active)]:[background-color:rgba(198,_230,_168,_0.07)]',
+        'narrow:text-[length:var(--text-xs)] narrow:px-[12px]',
+        'narrow:gap-[6px] roomy-compact:text-[12px]',
+        'roomy-compact:px-[16px] roomy-compact:gap-[8px]',
+        'compact:min-h-[48px] [&:hover:not(:active)]:[background-color:rgba(198,_230,_168,_0.07)]',
         'active:[background-color:rgba(198,_230,_168,_0.125)]',
     ].join(' '),
     checkinButton: [
         buttonPresentation,
         'button-primary checkin-trigger min-h-[53px] text-forest text-[14px] font-[650] bg-mint',
         '[background-image:none] [box-shadow:rgb(95,_132,_90)_0px_4px_0px] pointer-events-auto px-[25px] py-[13px]',
-        '[border-color:transparent] rounded-[7px] gap-[27px] [@media(width<=760px)]:min-h-[48px]',
-        '[@media(width<=350px)]:text-[length:var(--text-xs)] [@media(width<=350px)]:[white-space-collapse:collapse]',
-        '[@media(width<=350px)]:[text-wrap-mode:nowrap] [@media(width<=350px)]:px-[12px]',
-        '[@media(width<=350px)]:gap-[12px] [@media(width>350px)_and_(width<=760px)]:text-[12px]',
-        '[@media(width>350px)_and_(width<=760px)]:px-[20px] [@media(width>350px)_and_(width<=760px)]:gap-[20px]',
+        '[border-color:transparent] rounded-[7px] gap-[27px] compact:min-h-[48px]',
+        'narrow:text-[length:var(--text-xs)] narrow:[white-space-collapse:collapse]',
+        'narrow:[text-wrap-mode:nowrap] narrow:px-[12px]',
+        'narrow:gap-[12px] roomy-compact:text-[12px]',
+        'roomy-compact:px-[20px] roomy-compact:gap-[20px]',
         '[&:hover]:[background-color:rgb(217,_242,_188)] [&:hover]:[background-image:initial]',
     ].join(' '),
-    checkinIcon: 'w-[20px] h-[20px] [stroke-width:1.8]',
     speechBubble: [
         'speech-bubble [background-image:initial] [background-color:rgb(246,_241,_219)] [color:rgb(37,_74,_68)]',
-        'text-[length:var(--text-xs)] font-[500] leading-[1.7] [box-shadow:rgba(9,_47,_51,_0.467)_3px_4px_0px]',
+        'text-[length:var(--text-xs)] font-medium leading-[1.7] [box-shadow:rgba(9,_47,_51,_0.467)_3px_4px_0px]',
         '[white-space-collapse:collapse] [text-wrap-mode:wrap] text-center px-[15px] py-[12px] border-[3px]',
-        'border-solid [border-color:rgb(33,_73,_67)] rounded-[8px] [@media(width<=760px)]:px-[11px]',
-        '[@media(width<=760px)]:py-[10px] after:[content:""] after:[background-image:initial]',
+        'border-solid [border-color:rgb(33,_73,_67)] rounded-[8px] compact:px-[11px]',
+        'compact:py-[10px] after:[content:""] after:[background-image:initial]',
         'after:[background-color:rgb(246,_241,_219)] after:[border-right-width:3px]',
         'after:[border-right-style:solid] after:[border-right-color:rgb(33,_73,_67)]',
         'after:[border-bottom-width:3px] after:[border-bottom-style:solid]',
@@ -328,13 +326,13 @@ const styles = {
     ].join(' '),
     scrollCue: [
         'scroll-cue absolute flex items-center bottom-[20px] left-[50%] [transform:translateX(-50%)] z-[12]',
-        'text-[12px] [color:rgb(196,_210,_184)] [white-space-collapse:collapse] [text-wrap-mode:nowrap] font-[500]',
-        'leading-[1.4] min-h-[44px] gap-[10px] [@media(width<=760px)]:bottom-[21px]',
-        '[@media(width<=760px)]:text-[length:var(--text-xs)] [@media(width<=760px)]:gap-[8px]',
+        'text-[12px] [color:rgb(196,_210,_184)] [white-space-collapse:collapse] [text-wrap-mode:nowrap] font-medium',
+        'leading-[1.4] min-h-[44px] gap-[10px] compact:bottom-[21px]',
+        'compact:text-[length:var(--text-xs)] compact:gap-[8px]',
     ].join(' '),
     scrollCueIcon: [
         'scroll-cue-icon shrink-0 w-[18px] h-[18px] [fill:none] [stroke:var(--mint)] [stroke-width:1.5]',
-        '[stroke-linecap:round] [stroke-linejoin:round] [@media(width<=760px)]:w-[16px]',
-        '[@media(width<=760px)]:h-[16px]',
+        '[stroke-linecap:round] [stroke-linejoin:round] compact:w-[16px]',
+        'compact:h-[16px]',
     ].join(' '),
 } as const;
