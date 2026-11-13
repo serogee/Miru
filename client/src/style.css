@@ -1,6 +1,23 @@
 @import 'tailwindcss';
 @import './styles/parallax.css';
 
+/* Ordered to preserve precedence where the existing media ranges overlap. */
+@custom-variant below-wide (@media (width<=1100px));
+@custom-variant narrow (@media (width<=350px));
+@custom-variant phone (@media (width<=480px));
+@custom-variant compact (@media (width<=760px));
+@custom-variant tight-copy (@media (width < 520px));
+@custom-variant below-desktop (@media (width<761px));
+@custom-variant short-laptop (@media (width>=761px) and (width<1100px) and (height<=820px));
+@custom-variant tall-laptop (@media (width>=761px) and (width<1100px) and (height>820px));
+@custom-variant laptop (@media (width>=761px) and (width<=1100px));
+@custom-variant roomy-phone (@media (width>350px) and (width<=480px));
+@custom-variant roomy-compact (@media (width>350px) and (width<=760px));
+@custom-variant tablet (@media (width>480px) and (width<=760px));
+@custom-variant desktop-seam (@media (width>760px) and (width<761px));
+@custom-variant expanded (@media (width>760px));
+@custom-variant mid-size (@media (width>760px) and (width<=1100px));
+
 @theme {
     --color-forest: #092f33;
     --color-forest-deep: #07282c;

@@ -1,7 +1,7 @@
 export function IconDefinitions() {
     return (
         <svg
-            className={styles.svgDefinitions}
+            className="svg-definitions absolute w-0 h-0 overflow-hidden"
             xmlns="http://www.w3.org/2000/svg"
             aria-hidden="true"
         >
@@ -59,10 +59,3 @@ export function Icon({
         </svg>
     );
 }
-
-// Exact presentation values; scene coordinates remain in parallax.css.
-const styles = {
-    svgDefinitions: [
-        'svg-definitions absolute w-[0px] h-[0px] overflow-hidden',
-    ].join(' '),
-} as const;
