@@ -1,0 +1,332 @@
+import {
+    ResultSchema,
+    ProfileSchema,
+    type Profile,
+    type Answer,
+    type AssessmentResult,
+    type AnswerRow,
+    type MimuForm,
+} from '../../shared/contracts.ts';
+import type { Release, Reference } from './model.ts';
+import { calendarDay, completedYears, today } from './dates.ts';
+import { ServiceError } from './errors.ts';
+
+export function validateProfile(value: Profile, now = new Date()): Profile {
+    const profile = ProfileSchema.parse(value);
+    const current = calendarDay(today(now));
+    for (const [field, date] of [
+        ['dateOfBirth', profile.dateOfBirth],
+        ['measuredOn', profile.measuredOn],
+    ] as const) {
+        if (!date) continue;
+        try {
+            if (calendarDay(date) > current) throw new Error();
+        } catch {
+            throw new ServiceError(
+                'VALIDATION',
+                'Check the profile dates.',
+                400,
+                { [field]: 'Enter a real date that is not in the future.' },
+            );
+        }
+    }
+    if (
+        profile.dateOfBirth &&
+        profile.measuredOn &&
+        profile.measuredOn < profile.dateOfBirth
+    )
+        throw new ServiceError(
+            'VALIDATION',
+            'The measurement date must be on or after the birth date.',
+            400,
+            { measuredOn: 'Measurements cannot be taken before birth.' },
+        );
+    if (
+        profile.height?.unit === 'ft-in' &&
+        profile.height.feet === 0 &&
+        profile.height.inches === 0
+    )
+        throw new ServiceError(
+            'VALIDATION',
+            'Height must be greater than zero.',
+            400,
+            { height: 'Enter a positive height.' },
+        );
+    return profile;
+}
+export function validateAnswers(
+    release: Release,
+    answers: Answer[],
+    complete = false,
+): Map<string, string> {
+    const selections = new Map<string, string>();
+    for (const answer of answers) {
+        const question = release.questions.questions.find(
+            (q) => q.id === answer.questionId,
+        );
+        if (
+            !question ||
+            !question.choices.some((c) => c.id === answer.choiceId) ||
+            selections.has(answer.questionId)
+        )
+            throw new ServiceError(
+                'VALIDATION',
+                'Choose one valid response for each question.',
+            );
+        selections.set(answer.questionId, answer.choiceId);
+    }
+    if (complete && selections.size !== release.questions.questions.length)
+        throw new ServiceError(
+            'VALIDATION',
+            'Respond to every question, including Not sure where needed.',
+        );
+    return selections;
+}
+function zAt(bmi: number, row: number[]): number {
+    const [, l, m, s] = row;
+    return l === 0 ? Math.log(bmi / m) / s : ((bmi / m) ** l - 1) / (l * s);
+}
+export function referenceZ(
+    bmi: number,
+    ageMonths: number,
+    table: Reference['tables']['female'],
+): number | null {
+    const low = table.find((row) => row[0] === Math.floor(ageMonths));
+    const high = table.find((row) => row[0] === Math.ceil(ageMonths));
+    if (!low || !high) return null;
+    const fraction = ageMonths - low[0];
+    const row = low.map((value, i) => value + fraction * (high[i] - value));
+    const raw = zAt(bmi, row);
+    const [, l, m, s] = row;
+    const atSd = (sd: number) =>
+        l === 0 ? m * Math.exp(s * sd) : m * (1 + l * s * sd) ** (1 / l);
+    if (raw > 3) return 3 + (bmi - atSd(3)) / (atSd(3) - atSd(2));
+    if (raw < -3) return -3 + (bmi - atSd(-3)) / (atSd(-2) - atSd(-3));
+    return raw;
+}
+export function determineBody(
+    release: Release,
+    profile: Profile,
+): AssessmentResult['body'] {
+    const rules = release.bodyRules;
+    const body: AssessmentResult['body'] = {
+        variant: rules.fallback,
+        source: 'default',
+        reason: 'Profile information is incomplete. This is the default appearance.',
+        bmi: null,
+        ageAtMeasurementDays: null,
+        ageAtMeasurementMonths: null,
+        ageAtMeasurementYears: null,
+        ageMethod: 'date-of-birth',
+        referenceId: rules.referenceId,
+    };
+    if (
+        !profile.dateOfBirth ||
+        !profile.measuredOn ||
+        !profile.height ||
+        !profile.weight ||
+        !profile.referenceSex
+    )
+        return body;
+    const ageDays =
+        calendarDay(profile.measuredOn) - calendarDay(profile.dateOfBirth);
+    const ageYears = completedYears(profile.dateOfBirth, profile.measuredOn);
+    if (ageDays < 0)
+        throw new ServiceError(
+            'VALIDATION',
+            'Measurements cannot be taken before birth.',
+        );
+    body.ageAtMeasurementDays = ageDays;
+    body.ageAtMeasurementMonths = ageDays / rules.daysPerMonth;
+    body.ageAtMeasurementYears = ageYears;
+    if (
+        ageYears < rules.supportedAgeYears[0] ||
+        ageYears > rules.supportedAgeYears[1]
+    ) {
+        body.reason =
+            'This age is outside the demo’s supported reference range. This is the default appearance.';
+        return body;
+    }
+    const cm =
+        profile.height.unit === 'cm'
+            ? profile.height.value
+            : (profile.height.feet * 12 + profile.height.inches) * 2.54;
+    const kg =
+        profile.weight.value * (profile.weight.unit === 'lb' ? 0.45359237 : 1);
+    const bmi = kg / (cm / 100) ** 2;
+    if (!Number.isFinite(bmi) || bmi <= 0)
+        throw new ServiceError('VALIDATION', 'Check height and weight.');
+    const z = referenceZ(
+        bmi,
+        body.ageAtMeasurementMonths,
+        release.reference.tables[profile.referenceSex],
+    );
+    if (z === null) {
+        body.reason =
+            'The reference does not cover this measurement age. This is the default appearance.';
+        return body;
+    }
+    body.bmi = bmi;
+    body.variant =
+        z < rules.lowerZ
+            ? rules.below
+            : z > rules.upperZ
+              ? rules.above
+              : rules.within;
+    body.source = 'bmi-for-age';
+    body.reason = null;
+    return body;
+}
+function artwork(asset: Release['forms']['unassigned']) {
+    return {
+        url: `/media/${asset.file}`,
+        width: asset.width,
+        height: asset.height,
+        alt: asset.alt,
+    };
+}
+export function publicForm(
+    release: Release,
+    code: string,
+    variant: AssessmentResult['body']['variant'] = 'medium',
+): MimuForm | null {
+    const form = release.forms.forms.find((f) => f.code === code.toUpperCase());
+    return form
+        ? {
+              code: form.code,
+              name: form.name,
+              description: form.description,
+              traits: form.traits,
+              artwork: artwork(form.artwork[variant]),
+          }
+        : null;
+}
+export function calculate(
+    release: Release,
+    answers: Answer[],
+    profile: Profile,
+    profileRevision = 0,
+): AssessmentResult {
+    const selections = validateAnswers(release, answers, true);
+    const dimensions = release.rules.dimensions.map((dimension) => {
+        let numerator = 0;
+        let denominator = 0;
+        let answered = 0;
+        for (const id of dimension.questionIds) {
+            const question = release.questions.questions.find(
+                (q) => q.id === id,
+            )!;
+            const choice = question.choices.find(
+                (c) => c.id === selections.get(id),
+            )!;
+            if (choice.percentage === null || question.weight === 0) continue;
+            numerator += choice.percentage * question.weight;
+            denominator += question.weight;
+            answered++;
+        }
+        const percentage = denominator ? numerator / denominator : null;
+        const band =
+            percentage === null
+                ? undefined
+                : dimension.bands.find(
+                      (b) =>
+                          percentage >= b.min &&
+                          (b.maxInclusive
+                              ? percentage <= b.max
+                              : percentage < b.max),
+                  );
+        return {
+            id: dimension.id,
+            label: dimension.label,
+            percentage,
+            letter: band?.letter || null,
+            answered,
+            total: dimension.questionIds.length,
+        };
+    });
+    const code = dimensions.every((d) => d.letter !== null)
+        ? dimensions.map((d) => d.letter).join('')
+        : null;
+    const body = determineBody(release, profile);
+    const form = code ? publicForm(release, code, body.variant) : null;
+    return ResultSchema.parse({
+        status: code ? 'complete' : 'partial',
+        code,
+        name: form?.name || 'Your Mimu this week',
+        description:
+            form?.description ||
+            'Some dimensions have no numeric responses. Your selected answers are retained without assigning a complete form.',
+        dimensions,
+        categories: release.questions.categories.map((category) => {
+            const questions = release.questions.questions.filter(
+                (question) => question.categoryId === category.id,
+            );
+            let numerator = 0,
+                denominator = 0,
+                answered = 0;
+            for (const question of questions) {
+                const choice = question.choices.find(
+                    (item) => item.id === selections.get(question.id),
+                )!;
+                if (choice.percentage === null || question.weight === 0)
+                    continue;
+                numerator += choice.percentage * question.weight;
+                denominator += question.weight;
+                answered++;
+            }
+            return {
+                id: category.id,
+                label: category.label,
+                percentage: denominator ? numerator / denominator : null,
+                letter: null,
+                answered,
+                total: questions.length,
+            };
+        }),
+        body,
+        artwork: form?.artwork || artwork(release.forms.unassigned),
+        releaseId: release.manifest.releaseId,
+        versions: {
+            questionnaire: release.questions.version,
+            scoring: release.rules.version,
+            body: release.bodyRules.version,
+            forms: release.forms.version,
+            artwork: release.forms.artVersion,
+            reference: release.reference.version,
+        },
+        profileRevision,
+        disclosure: release.rules.disclosure,
+    });
+}
+export function answerRows(release: Release, answers: Answer[]): AnswerRow[] {
+    const selections = validateAnswers(release, answers, true);
+    return release.questions.questions.map((question) => {
+        const choice = question.choices.find(
+            (c) => c.id === selections.get(question.id),
+        )!;
+        return {
+            questionId: question.id,
+            question: question.prompt,
+            category: release.questions.categories.find(
+                (c) => c.id === question.categoryId,
+            )!.label,
+            choiceId: choice.id,
+            choice: choice.label,
+            notSure: choice.kind === 'not-sure',
+        };
+    });
+}
+export function displayQuestions(release: Release) {
+    return release.questions.questions.map(
+        ({ id, categoryId, prompt, choices }) => ({
+            id,
+            categoryId,
+            prompt,
+            choices: choices.map(({ id, label, kind }) => ({
+                id,
+                label,
+                kind,
+            })),
+        }),
+    );
+}

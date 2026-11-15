@@ -1,0 +1,22 @@
+{
+    "name": "miru-demo-server",
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "dev": "tsx watch src/main.ts",
+        "build": "tsc --noEmit && esbuild src/main.ts --bundle --platform=node --format=esm --packages=external --outfile=dist/main.js",
+        "start": "node dist/main.js",
+        "test": "tsx --test src/assessment.test.ts src/server.test.ts src/session.test.ts",
+        "config:check": "tsx src/config-cli.ts check",
+        "config:publish": "tsx src/config-cli.ts publish"
+    },
+    "dependencies": {
+        "fastify": "^5.0.0"
+    },
+    "devDependencies": {
+        "@types/node": "^24.0.0",
+        "esbuild": "^0.25.0",
+        "tsx": "^4.20.0",
+        "typescript": "^5.9.0"
+    }
+}

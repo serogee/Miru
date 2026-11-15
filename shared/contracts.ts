@@ -1,0 +1,257 @@
+import { z } from 'zod';
+
+export const ChoiceSchema = z
+    .object({
+        id: z.string(),
+        label: z.string(),
+        kind: z.enum(['frequency', 'not-sure']),
+    })
+    .strict();
+export const QuestionSchema = z
+    .object({
+        id: z.string(),
+        categoryId: z.string(),
+        prompt: z.string(),
+        choices: z.array(ChoiceSchema),
+    })
+    .strict();
+export const CategorySchema = z
+    .object({
+        id: z.string(),
+        label: z.string(),
+        description: z.string(),
+        themeKey: z.string(),
+    })
+    .strict();
+export const ArtworkSchema = z
+    .object({
+        url: z.string(),
+        width: z.number().positive(),
+        height: z.number().positive(),
+        alt: z.string(),
+    })
+    .strict();
+export const ProfileSchema = z
+    .object({
+        displayName: z.string().trim().max(60),
+        dateOfBirth: z.string().nullable(),
+        referenceSex: z.enum(['female', 'male']).nullable(),
+        height: z
+            .discriminatedUnion('unit', [
+                z
+                    .object({
+                        unit: z.literal('cm'),
+                        value: z.number().finite().positive(),
+                    })
+                    .strict(),
+                z
+                    .object({
+                        unit: z.literal('ft-in'),
+                        feet: z.number().finite().nonnegative(),
+                        inches: z.number().finite().min(0).lt(12),
+                    })
+                    .strict(),
+            ])
+            .nullable(),
+        weight: z
+            .object({
+                unit: z.enum(['kg', 'lb']),
+                value: z.number().finite().positive(),
+            })
+            .strict()
+            .nullable(),
+        measuredOn: z.string().nullable(),
+        provenance: z.enum(['measured', 'estimated', 'unknown']),
+    })
+    .strict();
+export const emptyProfile: Profile = {
+    displayName: '',
+    dateOfBirth: null,
+    referenceSex: null,
+    height: null,
+    weight: null,
+    measuredOn: null,
+    provenance: 'unknown',
+};
+export const PreferencesSchema = z
+    .object({
+        weekStartsOn: z.number().int().min(0).max(6),
+        reducedMotion: z.boolean(),
+        suggestions: z.boolean(),
+    })
+    .strict();
+export const AnswerSchema = z
+    .object({ questionId: z.string(), choiceId: z.string() })
+    .strict();
+export const DraftInputSchema = z
+    .object({
+        answers: z.array(AnswerSchema).max(1000),
+        note: z.string().max(5000),
+        expectedRevision: z.number().int().nonnegative(),
+    })
+    .strict();
+export const SubmitInputSchema = DraftInputSchema.extend({
+    idempotencyKey: z.string().min(8).max(100),
+});
+export const DimensionSchema = z
+    .object({
+        id: z.string(),
+        label: z.string(),
+        percentage: z.number().min(0).max(100).nullable(),
+        letter: z.string().nullable(),
+        answered: z.number().int(),
+        total: z.number().int(),
+    })
+    .strict();
+export const BodySchema = z
+    .object({
+        variant: z.enum(['slender', 'medium', 'fuller']),
+        source: z.enum(['bmi-for-age', 'default']),
+        reason: z.string().nullable(),
+        bmi: z.number().nullable(),
+        ageAtMeasurementDays: z.number().nullable(),
+        ageAtMeasurementMonths: z.number().nullable(),
+        ageAtMeasurementYears: z.number().nullable(),
+        ageMethod: z.literal('date-of-birth'),
+        referenceId: z.string(),
+    })
+    .strict();
+export const ResultSchema = z
+    .object({
+        status: z.enum(['complete', 'partial']),
+        code: z.string().nullable(),
+        name: z.string(),
+        description: z.string(),
+        dimensions: z.array(DimensionSchema),
+        categories: z.array(DimensionSchema),
+        body: BodySchema,
+        artwork: ArtworkSchema,
+        releaseId: z.string(),
+        versions: z.record(z.string(), z.string()),
+        profileRevision: z.number().int(),
+        disclosure: z.string(),
+    })
+    .strict();
+export const ReflectionSchema = z
+    .object({
+        id: z.string(),
+        weekStart: z.string(),
+        weekEnd: z.string(),
+        createdAt: z.string(),
+        updatedAt: z.string(),
+        revision: z.number().int(),
+        sample: z.boolean(),
+        result: ResultSchema,
+    })
+    .strict();
+export const AnswerRowSchema = z
+    .object({
+        questionId: z.string(),
+        question: z.string(),
+        category: z.string(),
+        choiceId: z.string(),
+        choice: z.string(),
+        notSure: z.boolean(),
+    })
+    .strict();
+export const SessionSchema = z
+    .object({
+        id: z.string(),
+        releaseId: z.string(),
+        questionnaireVersion: z.string(),
+        weekStart: z.string(),
+        weekEnd: z.string(),
+        revision: z.number().int(),
+        retakeId: z.string().nullable(),
+        categories: z.array(CategorySchema),
+        questions: z.array(QuestionSchema),
+        answers: z.array(AnswerSchema),
+        note: z.string(),
+    })
+    .strict();
+export const FormSchema = z
+    .object({
+        code: z.string(),
+        name: z.string(),
+        description: z.string(),
+        traits: z.array(
+            z.object({ label: z.string(), value: z.string() }).strict(),
+        ),
+        artwork: ArtworkSchema,
+    })
+    .strict();
+export const AccountSchema = z
+    .object({
+        signedIn: z.boolean(),
+        demo: z.literal(true),
+        displayName: z.string(),
+        profileRevision: z.number().int(),
+        preferences: PreferencesSchema,
+    })
+    .strict();
+export const ProfileResponseSchema = z
+    .object({
+        profile: ProfileSchema,
+        revision: z.number().int(),
+        ageYears: z.number().int().nullable(),
+        measurementGuidance: z.string(),
+    })
+    .strict();
+export const PreviewSchema = z
+    .object({
+        previewId: z.string(),
+        reflection: ReflectionSchema,
+    })
+    .strict();
+export const AnswersResponseSchema = z
+    .object({
+        answers: z.array(AnswerRowSchema),
+        note: z.string(),
+        releaseId: z.string(),
+    })
+    .strict();
+export const HistoryPageSchema = z
+    .object({
+        items: z.array(ReflectionSchema),
+        nextCursor: z.string().nullable(),
+    })
+    .strict();
+export const AppErrorSchema = z
+    .object({
+        error: z
+            .object({
+                code: z.enum([
+                    'VALIDATION',
+                    'UNAUTHENTICATED',
+                    'FORBIDDEN',
+                    'NOT_FOUND',
+                    'CONFLICT',
+                    'OFFLINE',
+                    'TIMEOUT',
+                    'RATE_LIMITED',
+                    'UNAVAILABLE',
+                    'ABORTED',
+                    'UNEXPECTED',
+                ]),
+                message: z.string(),
+                retryable: z.boolean(),
+                fieldErrors: z.record(z.string(), z.string()).optional(),
+            })
+            .strict(),
+    })
+    .strict();
+export type Profile = z.infer<typeof ProfileSchema>;
+export type Preferences = z.infer<typeof PreferencesSchema>;
+export type Answer = z.infer<typeof AnswerSchema>;
+export type DraftInput = z.infer<typeof DraftInputSchema>;
+export type CheckinSession = z.infer<typeof SessionSchema>;
+export type AssessmentResult = z.infer<typeof ResultSchema>;
+export type Reflection = z.infer<typeof ReflectionSchema>;
+export type AnswerRow = z.infer<typeof AnswerRowSchema>;
+export type MimuForm = z.infer<typeof FormSchema>;
+export type Account = z.infer<typeof AccountSchema>;
+export type ProfileResponse = z.infer<typeof ProfileResponseSchema>;
+export type Preview = z.infer<typeof PreviewSchema>;
+export type AnswersResponse = z.infer<typeof AnswersResponseSchema>;
+export type HistoryPage = z.infer<typeof HistoryPageSchema>;
+export type ApiError = z.infer<typeof AppErrorSchema>['error'];

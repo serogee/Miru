@@ -1,0 +1,27 @@
+{
+    "schemaVersion": 1,
+    "releaseId": "miru-weekly-demo-1",
+    "documents": {
+        "questions": {
+            "file": "questions.json",
+            "sha256": ""
+        },
+        "rules": {
+            "file": "rules.json",
+            "sha256": ""
+        },
+        "bodyRules": {
+            "file": "body-rules.json",
+            "sha256": ""
+        },
+        "forms": {
+            "file": "forms.json",
+            "sha256": ""
+        },
+        "reference": {
+            "file": "reference.json",
+            "sha256": ""
+        }
+    },
+    "assets": {}
+}

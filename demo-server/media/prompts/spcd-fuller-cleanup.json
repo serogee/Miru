@@ -1,0 +1,6 @@
+{
+    "name": "spcd-fuller",
+    "prompt": "Remove the entire background and all surrounding smoke, dark haze, gray texture and colored halo from this image. Produce a clean transparent PNG cutout of the blue pixel-art Mimu character only. Outside the character's black pixel outline, every pixel must be fully transparent alpha zero, including the canvas corners and the spaces between arms and torso and between legs. No replacement background, no checkerboard pattern, no glow, no shadow. Preserve the existing exact character, face, outline, build, pose, height, size, placement and all internal pixels. 1024x1536 canvas. This is background removal only.",
+    "source": "C:\\Users\\serosero\\.codex\\generated_images\\01a1ddb6-af72-78f3-b25b-6839d2b06554\\exec-728282f6-e56b-4957-adf1-b5de526f292c.png",
+    "reference": "C:\\Users\\serosero\\Downloads\\Miru\\demo-server\\media\\v1\\spcd-fuller.png"
+}
