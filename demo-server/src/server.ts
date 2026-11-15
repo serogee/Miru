@@ -26,7 +26,7 @@ import {
     validateAnswers,
     validateProfile,
 } from './assessment.ts';
-import { loadRelease, sha256 } from './config.ts';
+import { activeReleaseId, loadRelease, sha256 } from './config.ts';
 import type { Release } from './model.ts';
 import {
     calendarDay,
@@ -73,6 +73,7 @@ export async function createApp(options: Options) {
     const releases = new Map<string, Release>();
     const media = new Map<string, string>();
     const release = async (id?: string) => {
+        if (!id && !options.configuration) id = await activeReleaseId(root);
         if (id && releases.has(id)) return releases.get(id)!;
         const loaded = await (options.configuration?.load(id) ||
             loadRelease(root, id));

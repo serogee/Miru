@@ -171,15 +171,20 @@ export async function readRelease(
     }
     return release;
 }
-export async function loadRelease(root: string, id?: string): Promise<Release> {
-    const releaseId =
-        id ||
-        JSON.parse(await readFile(join(root, 'config/active.json'), 'utf8'))
-            .releaseId;
+export async function activeReleaseId(root: string): Promise<string> {
+    const releaseId = JSON.parse(
+        await readFile(join(root, 'config/active.json'), 'utf8'),
+    ).releaseId;
     if (
         typeof releaseId !== 'string' ||
         !/^[a-z0-9][a-z0-9.-]*$/.test(releaseId)
     )
+        throw new Error('Invalid release ID.');
+    return releaseId;
+}
+export async function loadRelease(root: string, id?: string): Promise<Release> {
+    const releaseId = id || (await activeReleaseId(root));
+    if (!/^[a-z0-9][a-z0-9.-]*$/.test(releaseId))
         throw new Error('Invalid release ID.');
     return readRelease(root, join(root, 'config/releases', releaseId));
 }
