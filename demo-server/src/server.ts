@@ -310,7 +310,17 @@ export async function createApp(options: Options) {
                     .filter((c) => c.ownerId === guestOwner)
                     .forEach((c) => {
                         c.ownerId = browser.ownerId;
+                        Object.values(c.submissions).forEach((submission) => {
+                            submission.preview.ownerId = browser.ownerId;
+                        });
                     });
+                if (
+                    guestOwner !== browser.ownerId &&
+                    !Object.values(state.browserSessions).some(
+                        (session) => session.ownerId === guestOwner,
+                    )
+                )
+                    delete state.owners[guestOwner];
             }
             browser.signedIn = true;
             browser.lastAccountId = browser.ownerId;

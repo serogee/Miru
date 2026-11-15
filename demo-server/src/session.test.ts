@@ -5,15 +5,20 @@ import { fixture, answersFor } from './test-fixture.ts';
 import { cp, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { publishRelease } from './config.ts';
+import { emptyProfile } from '../../shared/contracts.ts';
 
-test('returning demo account adopts a guest preview and lists the saved result', async (t) => {
+test('returning demo account adopts a guest preview and clears its profile data', async (t) => {
     const f = await fixture();
     t.after(f.cleanup);
     const app = await createApp({ root: f.root });
     t.after(() => app.close());
     const first = await app.inject('/api/v1/account');
     const cookie = first.headers['set-cookie']!.toString().split(';')[0];
-    const call = (method: 'GET' | 'POST', url: string, payload?: object) =>
+    const call = (
+        method: 'GET' | 'POST' | 'PUT',
+        url: string,
+        payload?: object,
+    ) =>
         app.inject({
             method,
             url,
@@ -22,6 +27,12 @@ test('returning demo account adopts a guest preview and lists the saved result',
         });
     await call('POST', '/api/v1/auth/preview', { mode: 'first' });
     await call('POST', '/api/v1/auth/signout');
+    const guestBirthDate = '2011-02-13';
+    const profileResponse = await call('PUT', '/api/v1/profile', {
+        profile: { ...emptyProfile, dateOfBirth: guestBirthDate },
+        expectedRevision: 0,
+    });
+    assert.equal(profileResponse.statusCode, 200, profileResponse.body);
     const session = (await call('POST', '/api/v1/checkins', {})).json();
     const preview = (
         await call('POST', `/api/v1/checkins/${session.id}/submit`, {
@@ -54,6 +65,19 @@ test('returning demo account adopts a guest preview and lists the saved result',
             await call('GET', `/api/v1/reflections/${saved.json().id}/answers`)
         ).json().note,
         'Guest note',
+    );
+    assert.equal(
+        (
+            await call('POST', '/api/v1/account/clear', {
+                confirm: 'clear-demo-data',
+            })
+        ).statusCode,
+        200,
+    );
+    assert.ok(
+        !(await readFile(join(f.root, '.data/state.json'), 'utf8')).includes(
+            guestBirthDate,
+        ),
     );
 });
 test('expired cookies return a typed error and account recovery restores saved history', async (t) => {
