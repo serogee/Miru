@@ -1,10 +1,13 @@
 # Miru client
 
-React + TypeScript frontend built with Vite, Tailwind CSS and React Router. Only the homepage is implemented. Application destinations are blank white pages; there is no backend, authentication, questionnaire, scoring, persistence or mock API.
+React + TypeScript frontend built with Vite, Tailwind CSS and React Router. The main app includes the original homepage and the approved questionnaire, dashboard, profile, account and form-guide pages. The local HTTP demo server supplies questions, calculations, results and history. See the root README and `docs/assessment-demo.md` for setup and data ownership.
 
 ## Development
 
 Use Node 24. From this directory:
+
+Install root and demo-server dependencies as described in the root README first.
+Run `npm run ds:dev` from the root alongside the client for API-backed pages.
 
 ```sh
 npm ci
@@ -22,7 +25,10 @@ The build runs TypeScript and writes fingerprinted assets to `dist/`. A producti
 
 - `src/components/home/`: navigation, campsite, explanation cards, featured Mimu, closing invitation and footer.
 - `src/hooks/parallax.ts`: typed controller adapted from the original v2; `useHomeParallax.ts` connects its cleanup to React.
-- `src/pages/`: the homepage and a component returning no content for all other routes.
+- `src/pages/`: homepage, questionnaire, dashboard, account and form-guide views.
+- `src/app/`: lazy-loaded route tree and injected application services.
+- `src/integrations/`: public service interface and validated HTTP connector.
+- `src/components/ui/`: Tailwind primitives and native modal dialogs.
 - `src/components/home/presentation.ts`: complete shared Tailwind utility strings for buttons and containers. Component-specific utility groups remain beside their markup.
 - `src/styles/parallax.css`: the intentional custom-CSS boundary for scene geometry, shared artwork coordinates, sprite crops, masks, reflections, grass seams, and scroll transforms. Ordinary hero copy and controls use Tailwind.
 - `src/style.css`: Tailwind import, theme tokens, local font declarations, and global base rules. The old presentation stylesheet has been removed.
@@ -35,7 +41,7 @@ Import artwork through Vite, as the existing components do. Font and favicon URL
 
 ## Behavior
 
-`/` presents Miru and Mimu. Check-in buttons navigate to `/checkin-test`, login links to `/login`, and the forms link to `/mimu`. `/register`, `/about`, `/privacy`, `/contact` and unknown URLs also render blank white pages with no header or footer. Registration has no new homepage control. Existing section anchors and mobile navigation remain functional.
+`/` preserves Miru's homepage. Existing check-in and form links redirect to `/checkin` and `/mimu-forms`. Login opens the local Google demo chooser; registration redirects there. The dashboard, settings, profile and recovery routes are implemented in main. Existing section anchors and mobile navigation remain functional.
 
 Forest speeds are 0.22× / 0.43× / 0.5×; the campsite moves at 0.5×. The six grass layers move at 0.78× / 0.83× / 0.87× / 0.91× / 0.95× / 1×. Geometry is cached between layout changes, updates are coalesced with animation frames, and offscreen work pauses. Reduced motion or `?static` produces zero scroll offsets. The hero waits for fonts, image decoding and its final measurement before revealing its scene. Phones up to 480px wide use a frame of `max(700px, 100svh)` and the existing 86% campsite anchor; tablet layout remains separate.
 
@@ -49,19 +55,20 @@ The original hover rules also apply on touch-capable contexts. Preserve that beh
 
 Preserve meaningful JSX text runs around inline typography when formatting markup. Splitting one text node into separate whitespace expressions can change text shaping by a fraction of a pixel even when computed font styles match.
 
-The source reference is in the repository's ignored `.local/v2/`, which remains unchanged. It is not a runtime dependency. Original modal, questionnaire and full forms-guide code is excluded.
+The homepage source reference in ignored `.local/v2/` remains unchanged. New page references come from `.local/route-designs/`; see `docs/page-designs.md`. Neither reference is a runtime dependency.
 
 ## Tests
 
 ```sh
 npm run test:e2e:install
 npm run test
+npm --prefix ../demo-server run build
 npm run test:e2e
 ```
 
 Vitest runs Node-based controller tests without a DOM simulation dependency. They cover speeds, grass/pond registration, frame coalescing, cached measurement, visibility, motion preferences, startup, reflection clipping and teardown. Use `npm run test:watch` during changes.
 
-Playwright builds the client, starts its own preview on `http://127.0.0.1:4173`, then checks Chromium, Firefox and WebKit with one worker and no retries. Keep that port free. It checks application/resource errors, direct route loading and refresh, history remounting, keyboard/mobile navigation, scroll speeds and responsive/reload geometry. Reinstall browsers after upgrading Playwright. Browser-level screenshots and traces are saved for failures; representative Chromium page captures are also saved by the responsive test.
+Playwright builds the client and starts a preview on port 4173 and the compiled demo API on 5187, then checks Chromium, Firefox and WebKit with one worker and no retries. Keep both ports free. It covers draft restoration, guest/demo save, export, retake, uncertain answers, failure recovery, profile/preferences, examples and form navigation, alongside the existing homepage checks. Root `c:test:e2e` builds the server automatically. Reinstall browsers after upgrading Playwright. Screenshots and traces are saved for failures.
 
 Reports are ignored under `playwright-report/` and `test-results/`. View them with `npx playwright show-report`. On Linux, install browser system dependencies with `npx playwright install --with-deps chromium firefox webkit` if needed.
 

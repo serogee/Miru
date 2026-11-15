@@ -1,81 +1,89 @@
 # Miru
 
-Miru is a wellness reflection experience with Mimu, a blue slime companion. The current client reproduces the original forest-campsite homepage, including its layered parallax, water reflections, responsive navigation, explanation cards, four featured Mimu forms, and footer.
+Miru is a weekly reflection demo with Mimu, a blue slime companion. The main
+React app includes the original campsite homepage, the Quiet Focus questionnaire,
+the Forest Clearing dashboard, profile and account pages, and the form guide.
+New pages use Tailwind CSS 4 and the existing local fonts and artwork.
 
-## Architecture and scope
+## Run locally
 
-```text
-/
-├── client/                 Independent Vite frontend
-│   ├── src/assets/         Homepage artwork, characters, icons and licensed fonts
-│   ├── src/components/home/
-│   ├── src/hooks/          Parallax controller and React lifecycle hook
-│   ├── src/pages/          Homepage and empty destination page
-│   └── tests/e2e/          Cross-browser checks
-├── package.json            Root convenience commands
-└── README.md
-```
-
-The future server belongs in `backend/`. **The backend has not yet been implemented**, and that directory is intentionally not created. Authentication, questionnaires, scoring, saved reflections, results dashboards, API connections and persistence are outside this implementation.
-
-The client uses React, TypeScript, Vite, Tailwind CSS and React Router. Tests use Vitest and Playwright. Mimu is the character; Miru is the application and browser title.
-
-## Local development
-
-Use Node 24 to match CI. Start from the client directory:
+Use Node 24. Install dependencies from the repository root:
 
 ```sh
-cd client
 npm ci
-npm run dev
+npm ci --prefix demo-server
+npm ci --prefix client
 ```
 
-For a production build and local preview:
+Start the API and client in separate terminals:
 
 ```sh
-npm run build
-npm run preview
+npm run ds:dev
+npm run c:dev
 ```
 
-Existing root commands remain available: `npm run c:install`, `c:dev`, `c:build`, `c:preview`, `c:scripts`, `c:test`, `c:test:watch`, `c:test:e2e:install`, `c:test:e2e`, and `c:check`.
+The API listens on `127.0.0.1:5187`. Vite proxies `/api/v1` and `/media` to it.
+Root `ds:*` commands operate on `demo-server/`; `c:*` commands operate on
+`client/`. For a production-mode local preview, run `ds:build`, `ds:start`,
+`c:build`, and `c:preview`. Deployment is not configured.
 
-## Routes
+## Pages
 
-| Route                            | Current behavior / future purpose                                  |
-| -------------------------------- | ------------------------------------------------------------------ |
-| `/`                              | Complete homepage                                                  |
-| `/login`                         | Blank; future sign-in                                              |
-| `/register`                      | Blank; future registration                                         |
-| `/checkin-test`                  | Blank; temporary destination for the future wellness questionnaire |
-| `/mimu`                          | Blank; future Mimu forms guide                                     |
-| `/about`, `/privacy`, `/contact` | Blank; future project information                                  |
+| Route                              | Behavior                                                                       |
+| ---------------------------------- | ------------------------------------------------------------------------------ |
+| `/`                                | Original campsite homepage with parallax and reflections                       |
+| `/login`, `/register`              | Google demo chooser; registration redirects to login                           |
+| `/welcome`                         | Optional name, date of birth and measurement profile                           |
+| `/checkin`                         | Server questionnaire, draft and result calculation                             |
+| `/dashboard`                       | Unsaved results, saved weeks, examples, answers, trends, comparison and export |
+| `/settings`                        | Week start and motion preferences                                              |
+| `/account-settings`                | Profile editing and local demo data removal                                    |
+| `/mimu-forms`, `/mimu-forms/:code` | Sixteen forms and traits; medium artwork shown                                 |
+| `/checkin-test`, `/mimu`           | Compatibility redirects for existing homepage links                            |
+| `/about`, `/privacy`, `/contact`   | Information about this local demo                                              |
+| Other paths                        | Recovery page                                                                  |
 
-All non-homepage destinations, including unknown routes, are completely white and empty, with no homepage header/footer. Home links retain section anchors. Every check-in action routes to `/checkin-test`; out-of-scope source dialogs are replaced with navigation.
+Direct links and refresh work through Vite. A future host must serve the client
+entry point for app routes and proxy API/media paths to the service.
 
-Vite development and preview support direct route loading. A future static host must serve `client/dist/index.html` for application routes while serving built assets normally. Deployment is not configured.
+## Data
 
-## Assets and motion
+The server owns questions, scoring, BMI-for-age rules, versioned releases,
+selected artwork, profiles, drafts, history, revisions and exports. The browser
+requests display data and individual artwork rather than downloading private
+rules, WHO tables or all 48 appearances.
 
-Original homepage assets are bundled under `client/src/assets/`: `images/home/` for independent scene/grass layers, `characters/mimu/` for homepage character art, `icons/` for original SVGs, and `fonts/` for local DM Sans and Fraunces plus their SIL licenses. Components and styles import assets through Vite; there are no external artwork substitutes or duplicated public copies.
+The initial assessment has 28 questions and 16 codes. Each code has three actual
+artwork builds at a fixed stature. Date of birth determines age at measurement;
+height and weight choose the build separately from the weekly code. Incomplete
+or unsupported measurement profiles use a labeled default. These are demo
+artwork rules, not clinical interpretations.
 
-The reference in ignored `.local/v2/` is preserved unchanged. Runtime files are copied into tracked client source, so the application does not depend on `.local/`. Homepage presentation uses Tailwind utilities beside the React markup, with shared button and container utility strings. Theme tokens, fonts, and base rules live in `client/src/style.css`. The intentional CSS exception is `client/src/styles/parallax.css`, which preserves artwork coordinates, sprite crops, masks, reflection clipping, and scene registration.
+Data is stored atomically in ignored `demo-server/.data/state.json`. HTTP-only
+cookies identify local demo sessions. Google OAuth, production authentication,
+a database, and AI descriptions/recommendations are not connected. Examples
+are labeled and stored separately from saved weeks. Use development data only.
 
-Parallax retains the current depth speeds, pond-anchored foreground and independent water reflections. The near trees and campsite both use a 0.5 scroll speed. Phone framing uses the stable viewport height with a 700px minimum; tablet composition remains separate. It pauses offscreen and respects reduced motion. `/?static` disables scroll offsets for inspection. Listeners, observers and animation frames are cleaned up when leaving the homepage.
+See [assessment/API behavior](docs/assessment-demo.md),
+[design sources](docs/page-designs.md), [save formatting](docs/formatting.md),
+and [verification evidence](docs/verification.md).
 
-## Validation
-
-From `client/`:
+## Validate
 
 ```sh
-npm run test:e2e:install
-npm run test
-npm run test:e2e
+npm run format:changed
+npm run format:check
+npm run ds:config:check
+npm run ds:test
+npm run c:test
+npm run c:test:e2e:install
+npm run c:test:e2e
 ```
 
-`npm run c:check` runs unit tests, the production build and the browser suite from the root. Browser tests use Chromium, Firefox and WebKit, cover blank routes, keyboard/mobile navigation, artwork loading, responsive geometry and parallax, and save reports under `client/playwright-report/`. On Linux, browser system dependencies may require `npx playwright install --with-deps chromium firefox webkit`.
-
-For styling refactors, `npm run test:visual` from `client/` compares the candidate production build with a separately running, frozen reference. It checks full-page pixels, computed styles, pseudo-elements, breakpoint boundaries, scroll positions, and interaction states in all three browsers. See the client README for reference setup and artifact locations. The original page used for a migration comparison must come from the revision being preserved, rather than an older design archive.
-
-GitHub Actions runs these checks on pushes and pull requests to `main`, and manual runs. Hosted CI is only verified after it runs on GitHub. Browser emulation does not establish real-device performance, physical Safari/iOS behavior, or screen-reader verification.
-
-On this Windows host, Firefox 157 stalls on Playwright's live viewport resize command, including on blank pages. That single check is explicitly skipped for Firefox 157 on Windows. All seven fixed-size layouts still run in Firefox; Chromium and WebKit cover live resizing. The Linux CI suite retains the resize check.
+The browser command builds both applications and runs Chromium, Firefox and
+WebKit against local services with a separate ignored data file. Linux may need
+`npx playwright install --with-deps chromium firefox webkit` from `client/`.
+Existing frozen-homepage visual comparison remains available through the client
+visual-test command. CI installs root, demo and client dependencies and runs
+configuration, engine, HTTP, unit and browser checks. Hosted CI is verified only
+after it runs on GitHub.
