@@ -353,7 +353,13 @@ test('profile units, menu sign-out and artwork retry controls work', async ({
                     .signedIn,
         )
         .toBe(false);
-    await page.route('**/media/**', (route) => route.abort());
+    await page.route('**/media/**', (route) =>
+        route.fulfill({
+            status: 503,
+            contentType: 'text/plain',
+            body: 'Artwork temporarily unavailable',
+        }),
+    );
     await page.getByRole('button', { name: 'Show example history' }).click();
     await page.getByRole('button', { name: 'Retry artwork' }).waitFor();
     await page.unroute('**/media/**');
