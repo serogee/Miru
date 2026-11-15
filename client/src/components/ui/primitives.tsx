@@ -246,22 +246,22 @@ export function Loading({
         </p>
     );
 }
-export function Portrait({
-    artwork,
-    className = '',
-    priority = false,
-}: {
+type PortraitProps = {
     artwork: AssessmentResult['artwork'];
     className?: string;
     priority?: boolean;
-}) {
+};
+export function Portrait(props: PortraitProps) {
+    return <PortraitImage key={props.artwork.url} {...props} />;
+}
+function PortraitImage({
+    artwork,
+    className = '',
+    priority = false,
+}: PortraitProps) {
     const { api } = useServices();
     const [failed, setFailed] = useState(false);
     const [attempt, setAttempt] = useState(0);
-    useEffect(() => {
-        setFailed(false);
-        setAttempt(0);
-    }, [artwork.url]);
     return failed ? (
         <div className="grid place-items-center gap-2 p-4 text-center text-xs">
             <span>Artwork could not load.</span>

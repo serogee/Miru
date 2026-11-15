@@ -353,15 +353,40 @@ test('profile units, menu sign-out and artwork retry controls work', async ({
                     .signedIn,
         )
         .toBe(false);
-    await page.route('**/media/**', (route) =>
-        route.fulfill({
-            status: 503,
-            contentType: 'text/plain',
-            body: 'Artwork temporarily unavailable',
-        }),
-    );
+    const failArtwork = () =>
+        page.route('**/media/**', (route) =>
+            route.fulfill({
+                status: 503,
+                contentType: 'text/plain',
+                body: 'Artwork temporarily unavailable',
+            }),
+        );
+    await failArtwork();
     await page.getByRole('button', { name: 'Show example history' }).click();
-    await page.getByRole('button', { name: 'Retry artwork' }).waitFor();
+    await expect(
+        page.getByRole('button', { name: 'Retry artwork' }),
+    ).toBeVisible();
+    await page.unroute('**/media/**');
+    await page
+        .getByRole('button', { name: /Sleepy Mimu Illustrative example/ })
+        .click();
+    await expect
+        .poll(() =>
+            page
+                .getByRole('img', { name: /Sleepy Mimu/ })
+                .evaluate((node) => (node as HTMLImageElement).naturalWidth),
+        )
+        .toBeGreaterThan(0);
+    await expect(
+        page.getByRole('button', { name: 'Retry artwork' }),
+    ).toHaveCount(0);
+    await failArtwork();
+    await page
+        .getByRole('button', { name: /Sunny Mimu Illustrative example/ })
+        .click();
+    await expect(
+        page.getByRole('button', { name: 'Retry artwork' }),
+    ).toBeVisible();
     await page.unroute('**/media/**');
     await page.getByRole('button', { name: 'Retry artwork' }).click();
     const artwork = page.getByRole('img', { name: /Sunny Mimu/ });

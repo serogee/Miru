@@ -118,26 +118,29 @@ test('all check-in CTAs navigate, and history remounts a working hero', async ({
         await page.goBack();
         await ready(page);
     }
-    await page.evaluate(() => {
-        document.documentElement.style.scrollBehavior = 'auto';
-        window.scrollTo(0, 200);
-    });
     await expect
-        .poll(() =>
-            page.locator('[data-depth="far"]').evaluate((layer) => {
+        .poll(async () => {
+            await page.evaluate(() => {
+                document.documentElement.style.scrollBehavior = 'auto';
+                window.scrollTo(0, 200);
+            });
+            return page.locator('[data-depth="far"]').evaluate((layer) => {
                 const heroTop =
                     document.querySelector('.hero')!.getBoundingClientRect()
                         .top + scrollY;
                 const expected = Math.max(0, scrollY - heroTop) * 0.78;
-                return Math.abs(
-                    parseFloat(
-                        (layer as HTMLElement).style.getPropertyValue(
-                            '--parallax-y',
-                        ),
-                    ) - expected,
+                return Math.max(
+                    Math.abs(scrollY - 200),
+                    Math.abs(
+                        parseFloat(
+                            (layer as HTMLElement).style.getPropertyValue(
+                                '--parallax-y',
+                            ),
+                        ) - expected,
+                    ),
                 );
-            }),
-        )
+            });
+        })
         .toBeLessThan(0.5);
 });
 
