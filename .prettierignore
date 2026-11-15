@@ -1,0 +1,9 @@
+node_modules
+**/node_modules
+**/dist
+.local
+**/.data
+**/playwright-report*
+**/test-results*
+demo-server/media
+demo-server/config/releases

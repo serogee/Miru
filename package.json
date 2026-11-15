@@ -1,17 +1,25 @@
 {
-  "name": "miru",
-  "version": "0.0.0",
-  "private": true,
-  "scripts": {
-    "c:install": "npm --prefix client install",
-    "c:dev": "npm --prefix client run dev",
-    "c:build": "npm --prefix client run build",
-    "c:preview": "npm --prefix client run preview",
-    "c:scripts": "npm --prefix client run",
-    "c:test": "npm --prefix client run test",
-    "c:test:watch": "npm --prefix client run test:watch",
-    "c:test:e2e:install": "npm --prefix client run test:e2e:install",
-    "c:test:e2e": "npm --prefix client run test:e2e",
-    "c:check": "npm run c:test && npm run c:test:e2e"
-  }
+    "name": "miru",
+    "version": "0.0.0",
+    "private": true,
+    "scripts": {
+        "c:install": "npm --prefix client install",
+        "c:dev": "npm --prefix client run dev",
+        "c:build": "npm --prefix client run build",
+        "c:preview": "npm --prefix client run preview",
+        "c:scripts": "npm --prefix client run",
+        "c:test": "npm --prefix client run test",
+        "c:test:watch": "npm --prefix client run test:watch",
+        "c:test:e2e:install": "npm --prefix client run test:e2e:install",
+        "c:test:e2e": "npm --prefix client run test:e2e",
+        "c:check": "npm run c:test && npm run c:test:e2e",
+        "format:changed": "node scripts/format-changed.mjs",
+        "format:check": "node scripts/format-changed.mjs --check"
+    },
+    "dependencies": {
+        "zod": "^4.0.0"
+    },
+    "devDependencies": {
+        "prettier": "3.7.4"
+    }
 }
