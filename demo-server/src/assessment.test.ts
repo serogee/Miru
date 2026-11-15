@@ -1,0 +1,266 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { emptyProfile } from '../../shared/contracts.ts';
+import {
+    calculate,
+    validateProfile,
+    referenceZ,
+    determineBody,
+    displayQuestions,
+    validateAnswers,
+} from './assessment.ts';
+import { calendarDay, today, weekRange } from './dates.ts';
+import { validateRelease, loadRelease, publishRelease } from './config.ts';
+import { draftRelease, fixture, answersFor } from './test-fixture.ts';
+
+test('all 16 independent binary combinations select their catalog forms', async () => {
+    const config = await draftRelease();
+    for (const form of config.forms.forms) {
+        const result = calculate(
+            config,
+            answersFor(config, form.code),
+            emptyProfile,
+        );
+        assert.equal(result.code, form.code);
+        assert.equal(result.name, form.name);
+        assert.equal(result.body.source, 'default');
+        assert.match(
+            result.artwork.url,
+            new RegExp(form.code.toLowerCase() + '-medium'),
+        );
+    }
+});
+test('nonlinear percentages and unequal weights calculate a weighted mean', async () => {
+    const config = await draftRelease();
+    const group = config.questions.questions.filter(
+        (q) => q.categoryId === 'rest',
+    );
+    group[0].weight = 2;
+    group[1].weight = 1;
+    group[2].weight = 0;
+    group[3].weight = 0;
+    group[0].choices[2].percentage = 60;
+    group[1].choices[2].percentage = 40;
+    const answers = answersFor(config).map((a) =>
+        a.questionId.startsWith('rest-') ? { ...a, choiceId: 'sometimes' } : a,
+    );
+    assert.ok(
+        Math.abs(
+            calculate(config, answers, emptyProfile).dimensions[0].percentage! -
+                160 / 3,
+        ) < 1e-12,
+    );
+});
+test('Not sure is excluded, all-uncertain dimensions remain unresolved, and boundaries use raw values', async () => {
+    const config = await draftRelease();
+    let answers = answersFor(config).map((a) =>
+        a.questionId.startsWith('rest-') ? { ...a, choiceId: 'not-sure' } : a,
+    );
+    let result = calculate(config, answers, emptyProfile);
+    assert.equal(result.code, null);
+    assert.equal(result.dimensions[0].percentage, null);
+    answers[0].choiceId = 'sometimes';
+    result = calculate(config, answers, emptyProfile);
+    assert.equal(result.dimensions[0].percentage, 50);
+    assert.equal(result.dimensions[0].letter, 'R');
+    assert.equal(result.dimensions[0].answered, 1);
+    config.questions.questions[0].choices[2].percentage = 49.9999;
+    assert.equal(
+        calculate(config, answers, emptyProfile).dimensions[0].letter,
+        'S',
+    );
+    config.questions.questions[0].choices[2].percentage = 50.0001;
+    assert.equal(
+        calculate(config, answers, emptyProfile).dimensions[0].letter,
+        'R',
+    );
+});
+test('duplicate selections, invalid choices, and incomplete submissions fail validation', async () => {
+    const config = await draftRelease(),
+        answers = answersFor(config);
+    assert.throws(() =>
+        validateAnswers(config, [...answers, answers[0]], true),
+    );
+    assert.throws(() =>
+        validateAnswers(config, [
+            { questionId: 'rest-01', choiceId: 'injected' },
+        ]),
+    );
+    assert.throws(() => calculate(config, answers.slice(1), emptyProfile));
+    const publicData = JSON.stringify(displayQuestions(config));
+    assert.ok(!publicData.includes('percentage'));
+    assert.ok(!publicData.includes('weight'));
+});
+test('configuration rejects broken references, duplicate IDs, zero weights, range gaps, and missing forms', async () => {
+    const original = await draftRelease();
+    for (const mutate of [
+        (c: typeof original) => {
+            c.questions.questions[1].id = c.questions.questions[0].id;
+        },
+        (c: typeof original) => {
+            c.rules.dimensions[0].questionIds[0] = 'missing';
+        },
+        (c: typeof original) => {
+            c.questions.questions
+                .filter((q) => q.categoryId === 'rest')
+                .forEach((q) => {
+                    q.weight = 0;
+                });
+        },
+        (c: typeof original) => {
+            c.rules.dimensions[0].bands[1].min = 51;
+        },
+        (c: typeof original) => {
+            c.forms.forms.pop();
+        },
+    ]) {
+        const config = structuredClone(original);
+        mutate(config);
+        assert.throws(() => validateRelease(config));
+    }
+});
+test('WHO independently published examples match BMI z-scores after LMS interpolation', async () => {
+    const { reference } = await draftRelease();
+    // Golden examples: WHO anthroplus tests/testthat/test-zscores.R, commit 7cfcdb3.
+    assert.ok(
+        Math.abs(
+            referenceZ(18.7 / 1.138 ** 2, 60.32, reference.tables.female)! -
+                -0.58,
+        ) < 0.005,
+    );
+    assert.ok(
+        Math.abs(
+            referenceZ(20.5 / 1.136 ** 2, 60.911701, reference.tables.female)! -
+                0.42,
+        ) < 0.005,
+    );
+});
+test('DOB and measurement dates determine age without a midpoint or timezone dependence', async () => {
+    const config = await draftRelease();
+    const profile = {
+        ...emptyProfile,
+        dateOfBirth: '2010-11-15',
+        measuredOn: '2026-11-14',
+        referenceSex: 'female' as const,
+        height: { unit: 'cm' as const, value: 160 },
+        weight: { unit: 'kg' as const, value: 50 },
+    };
+    const result = determineBody(config, profile);
+    assert.equal(result.ageAtMeasurementYears, 15);
+    assert.equal(
+        result.ageAtMeasurementDays,
+        calendarDay('2026-11-14') - calendarDay('2010-11-15'),
+    );
+    assert.equal(
+        result.ageAtMeasurementMonths,
+        result.ageAtMeasurementDays! / 30.4375,
+    );
+    assert.equal(
+        determineBody(config, { ...profile, measuredOn: '2026-11-15' })
+            .ageAtMeasurementYears,
+        16,
+    );
+    assert.equal(today(new Date('2026-11-14T17:00:00Z')), '2026-11-15');
+    assert.equal(calendarDay('2024-03-01') - calendarDay('2024-02-28'), 2);
+    assert.throws(() => calendarDay('2025-02-29'));
+    assert.throws(() =>
+        validateProfile(
+            { ...profile, dateOfBirth: '2030-01-01' },
+            new Date('2026-11-15'),
+        ),
+    );
+    assert.throws(() =>
+        validateProfile(
+            { ...profile, measuredOn: '2009-01-01' },
+            new Date('2026-11-15'),
+        ),
+    );
+    assert.equal(
+        determineBody(config, { ...profile, dateOfBirth: '1990-01-01' }).source,
+        'default',
+    );
+});
+test('unit conversions produce equivalent BMI and do not change the weekly code', async () => {
+    const config = await draftRelease(),
+        answers = answersFor(config);
+    const metric = {
+        ...emptyProfile,
+        dateOfBirth: '2010-06-01',
+        measuredOn: '2026-06-01',
+        referenceSex: 'male' as const,
+        height: { unit: 'cm' as const, value: 165.1 },
+        weight: { unit: 'kg' as const, value: 54.4310844 },
+    };
+    const imperial = {
+        ...metric,
+        height: { unit: 'ft-in' as const, feet: 5, inches: 5 },
+        weight: { unit: 'lb' as const, value: 120 },
+    };
+    const a = calculate(config, answers, metric),
+        b = calculate(config, answers, imperial);
+    assert.ok(Math.abs(a.body.bmi! - b.body.bmi!) < 1e-10);
+    assert.equal(a.body.variant, b.body.variant);
+    assert.equal(a.code, b.code);
+    assert.deepEqual(weekRange('2026-01-01', 1), {
+        weekStart: '2025-12-29',
+        weekEnd: '2026-01-04',
+    });
+});
+test('body bands include both boundaries and JSON edits change only the appearance', async () => {
+    const config = await draftRelease();
+    for (const sex of ['female', 'male'] as const)
+        config.reference.tables[sex] = config.reference.tables[sex].map(
+            ([month]) => [month, 1, 20, 0.25],
+        );
+    const profile = {
+        ...emptyProfile,
+        dateOfBirth: '2010-01-01',
+        measuredOn: '2026-01-01',
+        referenceSex: 'female' as const,
+        height: { unit: 'cm' as const, value: 100 },
+        weight: { unit: 'kg' as const, value: 10 },
+    };
+    const answers = answersFor(config);
+    const expectedCode = calculate(config, answers, profile).code;
+    for (const [weight, variant] of [
+        [9, 'slender'],
+        [10, 'medium'],
+        [25, 'medium'],
+        [26, 'fuller'],
+    ] as const) {
+        const result = calculate(config, answers, {
+            ...profile,
+            weight: { unit: 'kg', value: weight },
+        });
+        assert.equal(result.body.variant, variant);
+        assert.equal(result.code, expectedCode);
+    }
+    config.bodyRules.upperZ = 0;
+    assert.equal(
+        calculate(config, answers, {
+            ...profile,
+            weight: { unit: 'kg', value: 21 },
+        }).body.variant,
+        'fuller',
+    );
+});
+test('publication is immutable and catches changed documents and changed artwork', async (t) => {
+    const f = await fixture();
+    t.after(f.cleanup);
+    await assert.rejects(
+        () => publishRelease(f.root, f.draft),
+        /cannot be overwritten/,
+    );
+    const file = join(f.root, 'config/releases/miru-weekly-demo-1/rules.json');
+    const before = await readFile(file);
+    await writeFile(file, before.toString() + ' ');
+    await assert.rejects(
+        () => loadRelease(f.root),
+        /Published document changed/,
+    );
+    await writeFile(file, before);
+    await writeFile(join(f.root, 'media/v1/rpce-medium.png'), Buffer.alloc(30));
+    await assert.rejects(() => loadRelease(f.root), /Artwork dimensions/);
+});

@@ -1,0 +1,7 @@
+{
+    "code": "rltd",
+    "variant": "slender",
+    "reference": "rainy-rltd.png",
+    "tool": "built-in image_gen",
+    "prompt": "Use case: precise-object-edit. Asset: Rainy Mimu RLTD slender build portrait. Edit ONLY the torso, upper arms and legs to a noticeably slender build with torso about 25 percent narrower. Preserve the supplied character's head size and head drip, EXACT eyes and mouth expression, brow and shoulder tension, arm gestures, limb pose, two arms, two separate legs, height, ground baseline, framing, pixel-art style and blue highlights. Same centered 1024x1536 portrait canvas and transparent background with subtle blue halo. Do not squeeze or stretch the full image. No text, props or extra limbs. Preserve the form's low-feeling expression and pose exactly; only body build changes."
+}

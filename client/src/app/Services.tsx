@@ -1,0 +1,113 @@
+import {
+    createContext,
+    useContext,
+    useEffect,
+    useMemo,
+    useState,
+    type DependencyList,
+    type ReactNode,
+} from 'react';
+import type { Account } from '../../../shared/contracts';
+import { createHttpServices } from '../integrations/connectors/http';
+import {
+    ApiFailure,
+    type ApplicationServices,
+} from '../integrations/contracts';
+
+type ContextValue = {
+    api: ApplicationServices;
+    account: Account | null;
+    accountError: Error | null;
+    refreshAccount: () => Promise<void>;
+    setAccount: (account: Account) => void;
+};
+const Context = createContext<ContextValue | null>(null);
+export function ServicesProvider({
+    children,
+    services,
+}: {
+    children: ReactNode;
+    services?: ApplicationServices;
+}) {
+    const api = useMemo(() => services || createHttpServices(), [services]);
+    const [account, setAccount] = useState<Account | null>(null);
+    const [accountError, setAccountError] = useState<Error | null>(null);
+    async function refreshAccount() {
+        try {
+            setAccount(await api.getAccount());
+            setAccountError(null);
+        } catch (error) {
+            setAccountError(asError(error));
+        }
+    }
+    useEffect(() => {
+        const controller = new AbortController();
+        api.getAccount(controller.signal)
+            .then(setAccount)
+            .catch((error: unknown) => {
+                if (!controller.signal.aborted) setAccountError(asError(error));
+            });
+        return () => controller.abort();
+    }, [api]);
+    return (
+        <Context.Provider
+            value={{ api, account, accountError, refreshAccount, setAccount }}
+        >
+            {account || accountError ? (
+                children
+            ) : (
+                <main className="min-h-dvh bg-forest p-8 font-body text-cream">
+                    <p role="status">Opening Miru…</p>
+                </main>
+            )}
+        </Context.Provider>
+    );
+}
+export function useServices() {
+    const value = useContext(Context);
+    if (!value) throw new Error('Application services are unavailable.');
+    return value;
+}
+export function asError(value: unknown): Error {
+    return value instanceof Error
+        ? value
+        : new Error('This action could not be completed.');
+}
+export function useResource<T>(
+    load: (signal: AbortSignal) => Promise<T>,
+    dependencies: DependencyList,
+) {
+    const [value, setValue] = useState<T | null>(null);
+    const [error, setError] = useState<Error | null>(null);
+    const [loading, setLoading] = useState(true);
+    const [revision, setRevision] = useState(0);
+    useEffect(() => {
+        const controller = new AbortController();
+        let current = true;
+        setLoading(true);
+        setError(null);
+        setValue(null);
+        load(controller.signal)
+            .then((next) => {
+                if (current) setValue(next);
+            })
+            .catch((reason: unknown) => {
+                if (
+                    current &&
+                    !(
+                        reason instanceof ApiFailure &&
+                        reason.detail.code === 'ABORTED'
+                    )
+                )
+                    setError(asError(reason));
+            })
+            .finally(() => {
+                if (current) setLoading(false);
+            });
+        return () => {
+            current = false;
+            controller.abort();
+        };
+    }, [...dependencies, revision]);
+    return { value, error, loading, reload: () => setRevision((n) => n + 1) };
+}

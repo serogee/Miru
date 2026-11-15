@@ -1,0 +1,7 @@
+{
+    "code": "spce",
+    "variant": "slender",
+    "prompt": "Edit this exact existing Mimu portrait into its slender build variant. Preserve the exact head silhouette, facial expression, eye shape, pose, total height, ground baseline, blue pixel-art style and transparent alpha halo. Change only the torso, upper arms and legs to be about 25% narrower and leaner. Maintain the same hand positions and seated or standing pose. No extra limbs, text, props or opaque background. 1024x1536 portrait canvas. It must remain recognizably the same character and code; do not squash or stretch the head or the whole image.",
+    "source": "C:\\Users\\serosero\\.codex\\generated_images\\01a1ddb6-af72-78f3-b25b-6839d2b06554\\exec-3249d356-a11a-47ec-8ea6-d269a382e5e0.png",
+    "reference": "C:\\Users\\serosero\\Downloads\\Miru\\demo-server\\media\\v1\\spce-medium.png"
+}

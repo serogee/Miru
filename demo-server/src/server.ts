@@ -1,0 +1,1062 @@
+import Fastify, { type FastifyRequest } from 'fastify';
+import { z } from 'zod';
+import { randomUUID } from 'node:crypto';
+import { readFile, readdir } from 'node:fs/promises';
+import { join, resolve } from 'node:path';
+import {
+    AccountSchema,
+    ProfileSchema,
+    PreferencesSchema,
+    DraftInputSchema,
+    SubmitInputSchema,
+    emptyProfile,
+    SessionSchema,
+    ResultSchema,
+    ReflectionSchema,
+    FormSchema,
+    ProfileResponseSchema,
+    type Profile,
+    type CheckinSession,
+} from '../../shared/contracts.ts';
+import {
+    calculate,
+    publicForm,
+    displayQuestions,
+    answerRows,
+    validateAnswers,
+    validateProfile,
+} from './assessment.ts';
+import { activeReleaseId, loadRelease, sha256 } from './config.ts';
+import type { Release } from './model.ts';
+import {
+    calendarDay,
+    today,
+    weekRange,
+    addDays,
+    completedYears,
+} from './dates.ts';
+import {
+    DemoStore,
+    type State,
+    type StoredReflection,
+    type CheckinRecord,
+    type DemoRepository,
+} from './store.ts';
+import { ServiceError } from './errors.ts';
+
+type Options = {
+    root: string;
+    dataFile?: string;
+    repository?: DemoRepository;
+    configuration?: { load(releaseId?: string): Promise<Release> };
+    now?: () => Date;
+    scenario?: (request: FastifyRequest) =>
+        | {
+              delayMs?: number;
+              error?: 'UNAVAILABLE' | 'RATE_LIMITED' | 'TIMEOUT';
+          }
+        | undefined;
+};
+const defaultPreferences = {
+    weekStartsOn: 1,
+    reducedMotion: false,
+    suggestions: false,
+};
+export async function createApp(options: Options) {
+    const root = resolve(options.root);
+    const now = options.now || (() => new Date());
+    const store =
+        options.repository ||
+        (await DemoStore.open(
+            options.dataFile || join(root, '.data/state.json'),
+        ));
+    const releases = new Map<string, Release>();
+    const media = new Map<string, string>();
+    const release = async (id?: string) => {
+        if (!id && !options.configuration) id = await activeReleaseId(root);
+        if (id && releases.has(id)) return releases.get(id)!;
+        const loaded = await (options.configuration?.load(id) ||
+            loadRelease(root, id));
+        releases.set(loaded.manifest.releaseId, loaded);
+        Object.entries(loaded.manifest.assets).forEach(([file, hash]) =>
+            media.set(file, hash),
+        );
+        return loaded;
+    };
+    const initialRelease = await release();
+    if (Object.keys(store.snapshot().examples).length === 0) {
+        await store.update((state) =>
+            seedExamples(state, initialRelease, now()),
+        );
+    }
+    const app = Fastify({ logger: false, bodyLimit: 262144 });
+    const requestBrowser = new WeakMap<FastifyRequest, string>();
+    const actor = (state: State, request: FastifyRequest, signedIn = false) => {
+        const session = state.browserSessions[requestBrowser.get(request)!];
+        if (!session || session.expiresAt <= now().getTime())
+            throw new ServiceError(
+                'UNAUTHENTICATED',
+                'Your demo session expired. Open the account preview again.',
+                401,
+            );
+        if (signedIn && !session.signedIn)
+            throw new ServiceError(
+                'UNAUTHENTICATED',
+                'Continue with the demo account to save your check-in.',
+                401,
+            );
+        return session;
+    };
+    const owner = (state: State, request: FastifyRequest, signedIn = false) =>
+        state.owners[actor(state, request, signedIn).ownerId];
+    const checkin = (state: State, request: FastifyRequest, id: string) => {
+        const record = state.checkins[id];
+        if (!record)
+            throw new ServiceError(
+                'NOT_FOUND',
+                'That check-in is no longer available.',
+                404,
+            );
+        if (record.ownerId !== actor(state, request).ownerId)
+            throw new ServiceError(
+                'FORBIDDEN',
+                'This check-in belongs to another demo session.',
+                403,
+            );
+        if (record.expiresAt <= now().getTime())
+            throw new ServiceError(
+                'UNAUTHENTICATED',
+                'This draft expired. Start another check-in.',
+                401,
+            );
+        return record;
+    };
+    const reflection = (state: State, request: FastifyRequest, id: string) => {
+        const record = state.reflections[id] || state.examples[id];
+        if (!record)
+            throw new ServiceError(
+                'NOT_FOUND',
+                'That saved check-in was not found.',
+                404,
+            );
+        if (
+            !record.summary.sample &&
+            record.ownerId !== actor(state, request).ownerId
+        )
+            throw new ServiceError(
+                'FORBIDDEN',
+                'This check-in belongs to another demo session.',
+                403,
+            );
+        return record;
+    };
+    const sessionDto = async (
+        record: CheckinRecord,
+    ): Promise<CheckinSession> => {
+        const config = await release(record.releaseId);
+        return SessionSchema.parse({
+            id: record.id,
+            releaseId: record.releaseId,
+            questionnaireVersion: config.questions.version,
+            weekStart: record.weekStart,
+            weekEnd: record.weekEnd,
+            revision: record.revision,
+            retakeId: record.retakeId,
+            categories: config.questions.categories,
+            questions: displayQuestions(config),
+            answers: record.answers,
+            note: record.note,
+        });
+    };
+    const accountDto = (state: State, request: FastifyRequest) => {
+        const browser = actor(state, request);
+        const account = state.owners[browser.ownerId];
+        return AccountSchema.parse({
+            signedIn: browser.signedIn,
+            demo: true,
+            displayName: state.profiles[account.profileId].displayName,
+            profileRevision: account.profileRevision,
+            preferences: account.preferences,
+        });
+    };
+    async function measurementGuidance() {
+        const [minimum, maximum] = (await release()).bodyRules
+            .supportedAgeYears;
+        return `Build selection uses BMI for age at measurement, for ages ${minimum} through ${maximum}. This is a customizable artwork rule, not a health assessment.`;
+    }
+    function newOwner(state: State) {
+        const id = randomUUID(),
+            profileId = randomUUID();
+        state.profiles[profileId] = structuredClone(emptyProfile);
+        state.owners[id] = {
+            id,
+            profileId,
+            profileRevision: 0,
+            preferences: structuredClone(defaultPreferences),
+        };
+        return id;
+    }
+    app.setErrorHandler((error, _request, reply) => {
+        if (error instanceof ServiceError)
+            return reply.code(error.status).send({
+                error: {
+                    code: error.code,
+                    message: error.message,
+                    retryable: [
+                        'UNAVAILABLE',
+                        'TIMEOUT',
+                        'RATE_LIMITED',
+                    ].includes(error.code),
+                    ...(error.fieldErrors
+                        ? { fieldErrors: error.fieldErrors }
+                        : {}),
+                },
+            });
+        if (
+            error instanceof z.ZodError ||
+            (error as { statusCode?: number }).statusCode === 400
+        )
+            return reply.code(400).send({
+                error: {
+                    code: 'VALIDATION',
+                    message: 'Check the submitted fields and try again.',
+                    retryable: false,
+                },
+            });
+        return reply.code(500).send({
+            error: {
+                code: 'UNEXPECTED',
+                message:
+                    'The demo could not complete that request. Your saved check-ins have not been replaced.',
+                retryable: true,
+            },
+        });
+    });
+    app.addHook('onRequest', async (request, reply) => {
+        if (!request.url.startsWith('/api/')) return;
+        reply.header('Cache-Control', 'no-store');
+        const simulated = options.scenario?.(request);
+        if (simulated?.delayMs)
+            await new Promise((resolve) =>
+                setTimeout(resolve, simulated.delayMs),
+            );
+        if (simulated?.error)
+            throw new ServiceError(
+                simulated.error,
+                'The demo service is temporarily unavailable. Try again.',
+                simulated.error === 'RATE_LIMITED' ? 429 : 503,
+            );
+        let token = request.headers.cookie
+            ?.split(';')
+            .map((part) => part.trim())
+            .find((part) => part.startsWith('miru-demo='))
+            ?.slice(10);
+        const existing = token && store.snapshot().browserSessions[token];
+        if (
+            existing &&
+            existing.expiresAt <= now().getTime() &&
+            ![
+                '/api/v1/account',
+                '/api/v1/auth/preview',
+                '/api/v1/auth/signout',
+            ].includes(request.url.split('?')[0])
+        ) {
+            throw new ServiceError(
+                'UNAUTHENTICATED',
+                'Your demo session expired. Open the account preview again.',
+                401,
+            );
+        }
+        if (!existing || existing.expiresAt <= now().getTime()) {
+            token = randomUUID();
+            await store.update((state) => {
+                state.browserSessions[token!] = {
+                    ownerId: newOwner(state),
+                    signedIn: false,
+                    lastAccountId: existing
+                        ? existing.lastAccountId ||
+                          (existing.signedIn ? existing.ownerId : null)
+                        : null,
+                    expiresAt: now().getTime() + 86400000,
+                };
+            });
+            reply.header(
+                'Set-Cookie',
+                `miru-demo=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=86400`,
+            );
+        }
+        requestBrowser.set(request, token!);
+    });
+    app.get('/health', async () => ({ status: 'ok', mode: 'demo' }));
+    app.get('/api/v1/account', async (request) =>
+        accountDto(store.snapshot(), request),
+    );
+    app.post('/api/v1/auth/preview', async (request) => {
+        const input = z
+            .object({ mode: z.enum(['first', 'returning']) })
+            .strict()
+            .parse(request.body);
+        const config = await release();
+        await store.update((state) => {
+            const browser = actor(state, request);
+            if (
+                input.mode === 'returning' &&
+                browser.lastAccountId &&
+                state.owners[browser.lastAccountId]
+            ) {
+                const guestOwner = browser.ownerId;
+                browser.ownerId = browser.lastAccountId;
+                Object.values(state.checkins)
+                    .filter((c) => c.ownerId === guestOwner)
+                    .forEach((c) => {
+                        c.ownerId = browser.ownerId;
+                        Object.values(c.submissions).forEach((submission) => {
+                            submission.preview.ownerId = browser.ownerId;
+                        });
+                    });
+                if (
+                    guestOwner !== browser.ownerId &&
+                    !Object.values(state.browserSessions).some(
+                        (session) => session.ownerId === guestOwner,
+                    )
+                )
+                    delete state.owners[guestOwner];
+            }
+            browser.signedIn = true;
+            browser.lastAccountId = browser.ownerId;
+            if (
+                input.mode === 'returning' &&
+                Object.keys(state.examples).length === 0
+            )
+                seedExamples(state, config, now());
+        });
+        return accountDto(store.snapshot(), request);
+    });
+    app.post('/api/v1/auth/signout', async (request) => {
+        await store.update((state) => {
+            const browser = actor(state, request);
+            browser.lastAccountId = browser.signedIn
+                ? browser.ownerId
+                : browser.lastAccountId;
+            browser.ownerId = newOwner(state);
+            browser.signedIn = false;
+        });
+        return accountDto(store.snapshot(), request);
+    });
+    app.get('/api/v1/profile', async (request) => {
+        const state = store.snapshot(),
+            account = owner(state, request);
+        const profile = state.profiles[account.profileId];
+        return ProfileResponseSchema.parse({
+            measurementGuidance: await measurementGuidance(),
+            profile,
+            revision: account.profileRevision,
+            ageYears: profile.dateOfBirth
+                ? completedYears(profile.dateOfBirth, today(now()))
+                : null,
+        });
+    });
+    app.put('/api/v1/profile', async (request) => {
+        const input = z
+            .object({
+                profile: ProfileSchema,
+                expectedRevision: z.number().int(),
+            })
+            .strict()
+            .parse(request.body);
+        const profile = validateProfile(input.profile, now());
+        await store.update((state) => {
+            const account = owner(state, request);
+            if (account.profileRevision !== input.expectedRevision)
+                throw new ServiceError(
+                    'CONFLICT',
+                    'The profile changed. Reload it before saving.',
+                    409,
+                );
+            const id = randomUUID();
+            state.profiles[id] = profile;
+            account.profileId = id;
+            account.profileRevision++;
+        });
+        const state = store.snapshot(),
+            account = owner(state, request);
+        return ProfileResponseSchema.parse({
+            measurementGuidance: await measurementGuidance(),
+            profile,
+            revision: account.profileRevision,
+            ageYears: profile.dateOfBirth
+                ? completedYears(profile.dateOfBirth, today(now()))
+                : null,
+        });
+    });
+    app.put('/api/v1/preferences', async (request) => {
+        const preferences = PreferencesSchema.parse(request.body);
+        await store.update((state) => {
+            owner(state, request).preferences = preferences;
+        });
+        return preferences;
+    });
+    app.post('/api/v1/checkins', async (request) => {
+        const input = z
+            .object({
+                weekDate: z.string().optional(),
+                retakeId: z.string().optional(),
+            })
+            .strict()
+            .parse(request.body || {});
+        const active = await release();
+        const result = await store.update(async (state) => {
+            const account = owner(state, request);
+            const original = input.retakeId
+                ? reflection(state, request, input.retakeId)
+                : null;
+            if (
+                input.weekDate &&
+                calendarDay(input.weekDate) > calendarDay(today(now()))
+            )
+                throw new ServiceError(
+                    'VALIDATION',
+                    'Choose the current week or a past week.',
+                );
+            const range = original
+                ? {
+                      weekStart: original.summary.weekStart,
+                      weekEnd: original.summary.weekEnd,
+                  }
+                : weekRange(
+                      input.weekDate || today(now()),
+                      account.preferences.weekStartsOn,
+                  );
+            if (
+                !original &&
+                Object.values(state.reflections).some(
+                    (r) =>
+                        r.ownerId === account.id &&
+                        r.summary.weekStart === range.weekStart,
+                )
+            )
+                throw new ServiceError(
+                    'CONFLICT',
+                    'This week already has an entry. Open it in History and choose Update.',
+                    409,
+                );
+            const existing = Object.values(state.checkins).find(
+                (c) =>
+                    c.ownerId === account.id &&
+                    c.weekStart === range.weekStart &&
+                    c.retakeId === (input.retakeId || null) &&
+                    c.expiresAt > now().getTime() &&
+                    Object.keys(c.submissions).length === 0,
+            );
+            if (existing) return existing;
+            const id = randomUUID();
+            const record: CheckinRecord = {
+                id,
+                ownerId: account.id,
+                profileId: original?.profileId || account.profileId,
+                profileRevision:
+                    original?.summary.result.profileRevision ??
+                    account.profileRevision,
+                releaseId:
+                    original?.summary.result.releaseId ||
+                    active.manifest.releaseId,
+                ...range,
+                revision: 0,
+                answers: original?.selections || [],
+                note: original?.note || '',
+                retakeId: input.retakeId || null,
+                retakeRevision: original?.summary.revision ?? null,
+                expiresAt: now().getTime() + 86400000,
+                submissions: {},
+            };
+            await release(record.releaseId);
+            state.checkins[id] = record;
+            return record;
+        });
+        return sessionDto(result);
+    });
+    app.get<{ Params: { id: string } }>(
+        '/api/v1/checkins/:id',
+        async (request) =>
+            sessionDto(checkin(store.snapshot(), request, request.params.id)),
+    );
+    app.put<{ Params: { id: string } }>(
+        '/api/v1/checkins/:id/draft',
+        async (request) => {
+            const input = DraftInputSchema.parse(request.body);
+            const current = checkin(
+                store.snapshot(),
+                request,
+                request.params.id,
+            );
+            const config = await release(current.releaseId);
+            validateAnswers(config, input.answers);
+            const record = await store.update((state) => {
+                const record = checkin(state, request, request.params.id);
+                if (record.revision !== input.expectedRevision)
+                    throw new ServiceError(
+                        'CONFLICT',
+                        'This draft changed. Reload the draft before retrying.',
+                        409,
+                    );
+                record.answers = input.answers;
+                record.note = input.note;
+                record.revision++;
+                return record;
+            });
+            return sessionDto(record);
+        },
+    );
+    app.post<{ Params: { id: string } }>(
+        '/api/v1/checkins/:id/submit',
+        async (request) => {
+            const input = SubmitInputSchema.parse(request.body);
+            const config = await release(
+                checkin(store.snapshot(), request, request.params.id).releaseId,
+            );
+            const fingerprint = sha256(
+                JSON.stringify({ answers: input.answers, note: input.note }),
+            );
+            const preview = await store.update((state) => {
+                const record = checkin(state, request, request.params.id);
+                const cached = record.submissions[input.idempotencyKey];
+                if (cached) {
+                    if (cached.fingerprint !== fingerprint)
+                        throw new ServiceError(
+                            'CONFLICT',
+                            'This submission key was already used for different answers.',
+                            409,
+                        );
+                    return cached.preview;
+                }
+                if (record.revision !== input.expectedRevision)
+                    throw new ServiceError(
+                        'CONFLICT',
+                        'This draft changed. Reload it before submitting.',
+                        409,
+                    );
+                validateAnswers(config, input.answers, true);
+                const result = calculate(
+                    config,
+                    input.answers,
+                    state.profiles[record.profileId],
+                    record.profileRevision,
+                );
+                const timestamp = now().toISOString();
+                const preview: StoredReflection = {
+                    ownerId: record.ownerId,
+                    profileId: record.profileId,
+                    summary: {
+                        id: randomUUID(),
+                        weekStart: record.weekStart,
+                        weekEnd: record.weekEnd,
+                        createdAt: timestamp,
+                        updatedAt: timestamp,
+                        revision: 0,
+                        sample: false,
+                        result,
+                    },
+                    selections: input.answers,
+                    answers: answerRows(config, input.answers),
+                    note: input.note,
+                };
+                record.answers = input.answers;
+                record.note = input.note;
+                record.submissions[input.idempotencyKey] = {
+                    fingerprint,
+                    preview,
+                };
+                return preview;
+            });
+            return {
+                previewId: preview.summary.id,
+                reflection: ReflectionSchema.parse(preview.summary),
+            };
+        },
+    );
+    app.get<{ Params: { id: string; previewId: string } }>(
+        '/api/v1/checkins/:id/previews/:previewId',
+        async (request) => {
+            const record = checkin(
+                store.snapshot(),
+                request,
+                request.params.id,
+            );
+            const preview = Object.values(record.submissions).find(
+                (item) => item.preview.summary.id === request.params.previewId,
+            )?.preview;
+            if (!preview)
+                throw new ServiceError(
+                    'NOT_FOUND',
+                    'That unsaved result is no longer available.',
+                    404,
+                );
+            return {
+                previewId: preview.summary.id,
+                reflection: ReflectionSchema.parse(preview.summary),
+            };
+        },
+    );
+    app.get<{ Params: { id: string; previewId: string } }>(
+        '/api/v1/checkins/:id/previews/:previewId/answers',
+        async (request) => {
+            const record = checkin(
+                store.snapshot(),
+                request,
+                request.params.id,
+            );
+            const preview = Object.values(record.submissions).find(
+                (item) => item.preview.summary.id === request.params.previewId,
+            )?.preview;
+            if (!preview)
+                throw new ServiceError(
+                    'NOT_FOUND',
+                    'That unsaved result is no longer available.',
+                    404,
+                );
+            return {
+                answers: preview.answers,
+                note: preview.note,
+                releaseId: preview.summary.result.releaseId,
+            };
+        },
+    );
+    app.post<{ Params: { id: string } }>(
+        '/api/v1/checkins/:id/save',
+        async (request) => {
+            const input = z
+                .object({
+                    previewId: z.string(),
+                    idempotencyKey: z.string().min(8).max(100),
+                })
+                .strict()
+                .parse(request.body);
+            const saved = await store.update((state) => {
+                const account = owner(state, request, true);
+                const record = checkin(state, request, request.params.id);
+                const submitted = Object.values(record.submissions).find(
+                    (s) => s.preview.summary.id === input.previewId,
+                )?.preview;
+                if (!submitted)
+                    throw new ServiceError(
+                        'NOT_FOUND',
+                        'Calculate this check-in before saving it.',
+                        404,
+                    );
+                const key = account.id + ':' + input.idempotencyKey;
+                const fingerprint = sha256(record.id + ':' + input.previewId);
+                const cached = state.saveKeys[key];
+                if (cached) {
+                    if (cached.fingerprint !== fingerprint)
+                        throw new ServiceError(
+                            'CONFLICT',
+                            'This save key was already used for another result.',
+                            409,
+                        );
+                    const existing = state.reflections[cached.reflectionId];
+                    if (!existing)
+                        throw new ServiceError(
+                            'CONFLICT',
+                            'This saved entry was removed.',
+                            409,
+                        );
+                    return existing.summary;
+                }
+                const old = record.retakeId
+                    ? reflection(state, request, record.retakeId)
+                    : null;
+                if (
+                    old &&
+                    !old.summary.sample &&
+                    old.summary.revision !== record.retakeRevision
+                )
+                    throw new ServiceError(
+                        'CONFLICT',
+                        'This week was updated elsewhere. Its newer result is retained.',
+                        409,
+                    );
+                const duplicate = Object.values(state.reflections).find(
+                    (r) =>
+                        r.ownerId === account.id &&
+                        r.summary.weekStart === record.weekStart,
+                );
+                if (duplicate && duplicate.summary.id !== old?.summary.id)
+                    throw new ServiceError(
+                        'CONFLICT',
+                        'This week already has a saved entry.',
+                        409,
+                    );
+                const next = structuredClone(submitted);
+                next.ownerId = account.id;
+                if (old && !old.summary.sample) {
+                    next.summary.id = old.summary.id;
+                    next.summary.createdAt = old.summary.createdAt;
+                    next.summary.revision = old.summary.revision + 1;
+                    (state.revisions[old.summary.id] ||= []).push(old);
+                } else next.summary.revision = 1;
+                next.summary.updatedAt = now().toISOString();
+                state.reflections[next.summary.id] = next;
+                state.saveKeys[key] = {
+                    fingerprint,
+                    reflectionId: next.summary.id,
+                };
+                return next.summary;
+            });
+            return ReflectionSchema.parse(saved);
+        },
+    );
+    app.get('/api/v1/reflections', async (request) => {
+        const query = z
+            .object({
+                source: z.enum(['saved', 'examples']).default('saved'),
+                cursor: z.string().optional(),
+                limit: z.coerce.number().int().min(1).max(50).default(20),
+            })
+            .strict()
+            .parse(request.query);
+        const state = store.snapshot(),
+            account = owner(state, request);
+        const records = Object.values(
+            query.source === 'examples' ? state.examples : state.reflections,
+        )
+            .filter(
+                (r) => query.source === 'examples' || r.ownerId === account.id,
+            )
+            .sort(
+                (a, b) =>
+                    b.summary.weekStart.localeCompare(a.summary.weekStart) ||
+                    a.summary.id.localeCompare(b.summary.id),
+            );
+        const offset = query.cursor
+            ? records.findIndex((r) => r.summary.id === query.cursor) + 1
+            : 0;
+        if (query.cursor && offset === 0)
+            throw new ServiceError(
+                'VALIDATION',
+                'The history page is no longer available. Reload History.',
+            );
+        const page = records.slice(offset, offset + query.limit);
+        return {
+            items: page.map((r) => ReflectionSchema.parse(r.summary)),
+            nextCursor:
+                offset + query.limit < records.length
+                    ? page.at(-1)!.summary.id
+                    : null,
+        };
+    });
+    app.get<{ Params: { id: string } }>(
+        '/api/v1/reflections/:id',
+        async (request) =>
+            ReflectionSchema.parse(
+                reflection(store.snapshot(), request, request.params.id)
+                    .summary,
+            ),
+    );
+    app.get<{ Params: { id: string } }>(
+        '/api/v1/reflections/:id/answers',
+        async (request) => {
+            const record = reflection(
+                store.snapshot(),
+                request,
+                request.params.id,
+            );
+            return {
+                answers: record.answers,
+                note: record.note,
+                releaseId: record.summary.result.releaseId,
+            };
+        },
+    );
+    app.delete<{ Params: { id: string } }>(
+        '/api/v1/reflections/:id',
+        async (request) => {
+            const input = z
+                .object({ expectedRevision: z.number().int() })
+                .strict()
+                .parse(request.body);
+            await store.update((state) => {
+                owner(state, request, true);
+                const record = reflection(state, request, request.params.id);
+                if (record.summary.sample)
+                    throw new ServiceError(
+                        'FORBIDDEN',
+                        'Examples are read-only.',
+                        403,
+                    );
+                if (record.summary.revision !== input.expectedRevision)
+                    throw new ServiceError(
+                        'CONFLICT',
+                        'This entry changed. Reload before removing it.',
+                        409,
+                    );
+                delete state.reflections[request.params.id];
+                delete state.revisions[request.params.id];
+            });
+            return { removed: true };
+        },
+    );
+    app.post<{ Params: { id: string } }>(
+        '/api/v1/reflections/:id/export',
+        async (request, reply) => {
+            const input = z
+                .object({
+                    answers: z.boolean(),
+                    result: z.boolean(),
+                    format: z.enum(['json', 'text']),
+                })
+                .strict()
+                .parse(request.body);
+            if (!input.answers && !input.result)
+                throw new ServiceError(
+                    'VALIDATION',
+                    'Choose something to export.',
+                );
+            const record = reflection(
+                store.snapshot(),
+                request,
+                request.params.id,
+            );
+            const data = {
+                demo: true,
+                sample: record.summary.sample,
+                weekStart: record.summary.weekStart,
+                weekEnd: record.summary.weekEnd,
+                ...(input.answers
+                    ? { answers: record.answers, note: record.note }
+                    : {}),
+                ...(input.result
+                    ? { result: exportedResult(record.summary.result) }
+                    : {}),
+            };
+            const body =
+                input.format === 'json'
+                    ? JSON.stringify(data, null, 4)
+                    : exportText(data);
+            reply.header(
+                'Content-Disposition',
+                `attachment; filename="miru-${record.summary.weekStart}.${input.format === 'json' ? 'json' : 'txt'}"`,
+            );
+            return reply
+                .type(
+                    input.format === 'json'
+                        ? 'application/json; charset=utf-8'
+                        : 'text/plain; charset=utf-8',
+                )
+                .send(body);
+        },
+    );
+    app.post('/api/v1/account/clear', async (request) => {
+        z.object({ confirm: z.literal('clear-demo-data') })
+            .strict()
+            .parse(request.body);
+        await store.update((state) => {
+            const browser = actor(state, request);
+            const id = browser.ownerId;
+            for (const [key, record] of Object.entries(state.reflections))
+                if (record.ownerId === id) {
+                    delete state.reflections[key];
+                    delete state.revisions[key];
+                }
+            for (const [key, record] of Object.entries(state.checkins))
+                if (record.ownerId === id) delete state.checkins[key];
+            for (const key of Object.keys(state.saveKeys))
+                if (key.startsWith(id + ':')) delete state.saveKeys[key];
+            browser.ownerId = newOwner(state);
+            browser.lastAccountId = null;
+            browser.signedIn = false;
+            delete state.owners[id];
+            const used = new Set([
+                ...Object.values(state.owners).map((o) => o.profileId),
+                ...Object.values(state.checkins).map((c) => c.profileId),
+                ...Object.values(state.reflections).map((r) => r.profileId),
+                ...Object.values(state.examples).map((r) => r.profileId),
+                ...Object.values(state.revisions)
+                    .flat()
+                    .map((r) => r.profileId),
+            ]);
+            for (const key of Object.keys(state.profiles))
+                if (!used.has(key)) delete state.profiles[key];
+        });
+        return accountDto(store.snapshot(), request);
+    });
+    app.get('/api/v1/forms', async () => {
+        const config = await release();
+        return {
+            forms: config.forms.forms.map((form) =>
+                FormSchema.parse(publicForm(config, form.code)),
+            ),
+        };
+    });
+    app.get<{ Params: { code: string } }>(
+        '/api/v1/forms/:code',
+        async (request) => {
+            const config = await release();
+            const form = publicForm(config, request.params.code);
+            if (!form)
+                throw new ServiceError(
+                    'NOT_FOUND',
+                    'Choose a Mimu from the form guide.',
+                    404,
+                );
+            return FormSchema.parse(form);
+        },
+    );
+    app.get<{ Params: { '*': string } }>('/media/*', async (request, reply) => {
+        const file = request.params['*'];
+        if (!media.has(file)) {
+            for (const directory of await readdir(
+                join(root, 'config/releases'),
+                { withFileTypes: true },
+            ))
+                if (
+                    directory.isDirectory() &&
+                    /^[a-z0-9][a-z0-9.-]*$/.test(directory.name)
+                )
+                    await release(directory.name);
+        }
+        const hash = media.get(file);
+        if (!hash)
+            throw new ServiceError(
+                'NOT_FOUND',
+                'This artwork is unavailable.',
+                404,
+            );
+        const bytes = await readFile(join(root, 'media', file));
+        if (sha256(bytes) !== hash)
+            throw new ServiceError(
+                'UNAVAILABLE',
+                'This artwork needs to be restored from its published version.',
+                503,
+            );
+        return reply
+            .header('ETag', `"${hash}"`)
+            .header('Cache-Control', 'public, max-age=31536000, immutable')
+            .type('image/png')
+            .send(bytes);
+    });
+    app.setNotFoundHandler((_request, reply) =>
+        reply.code(404).send({
+            error: {
+                code: 'NOT_FOUND',
+                message: 'That demo API resource was not found.',
+                retryable: false,
+            },
+        }),
+    );
+    return app;
+}
+
+function exportedResult(result: z.infer<typeof ResultSchema>) {
+    return {
+        status: result.status,
+        code: result.code,
+        name: result.name,
+        description: result.description,
+        dimensions: result.dimensions,
+        categories: result.categories,
+        build: {
+            variant: result.body.variant,
+            source: result.body.source,
+            ageMethod: result.body.ageMethod,
+        },
+        releaseId: result.releaseId,
+        versions: result.versions,
+        disclosure: result.disclosure,
+    };
+}
+function exportText(value: {
+    demo: boolean;
+    sample: boolean;
+    weekStart: string;
+    weekEnd: string;
+    answers?: StoredReflection['answers'];
+    note?: string;
+    result?: ReturnType<typeof exportedResult>;
+}) {
+    const lines = [
+        'Miru demo check-in',
+        `${value.weekStart} to ${value.weekEnd}`,
+        ...(value.sample ? ['Illustrative example'] : []),
+    ];
+    if (value.answers)
+        lines.push(
+            '',
+            ...value.answers.flatMap((answer) => [
+                answer.question,
+                answer.choice,
+                '',
+            ]),
+            'Note',
+            value.note || '',
+        );
+    if (value.result)
+        lines.push(
+            '',
+            `${value.result.name}${value.result.code ? ` (${value.result.code})` : ''}`,
+            value.result.description,
+            ...value.result.dimensions.map(
+                (d) =>
+                    `${d.label}: ${d.percentage === null ? 'Unresolved' : `${d.percentage.toFixed(1)} points`} (${d.answered}/${d.total})`,
+            ),
+            `Build: ${value.result.build.variant} (${value.result.build.source})`,
+            `Release: ${value.result.releaseId}`,
+            value.result.disclosure,
+        );
+    return lines.join('\n') + '\n';
+}
+function seedExamples(state: State, config: Release, date: Date) {
+    const profileId = randomUUID();
+    state.profiles[profileId] = {
+        ...structuredClone(emptyProfile),
+        dateOfBirth: `${date.getUTCFullYear() - 15}-01-15`,
+        referenceSex: 'female',
+        height: { unit: 'cm', value: 165 },
+        weight: { unit: 'kg', value: 56 },
+        measuredOn: today(date),
+        provenance: 'estimated',
+    };
+    const codes = ['RPCE', 'SPCD', 'RLTE', 'SLTD'];
+    codes.forEach((code, index) => {
+        const selections = config.questions.questions.map((question) => {
+            const dimensionIndex = config.rules.dimensions.findIndex((d) =>
+                d.questionIds.includes(question.id),
+            );
+            const high =
+                dimensionIndex >= 0 &&
+                config.rules.dimensions[dimensionIndex].bands[1].letter ===
+                    code[dimensionIndex];
+            const choices = question.choices
+                .filter((c) => c.percentage !== null)
+                .sort((a, b) => a.percentage! - b.percentage!);
+            return {
+                questionId: question.id,
+                choiceId:
+                    dimensionIndex < 0
+                        ? choices[2].id
+                        : (high ? choices.at(-1)! : choices[0]).id,
+            };
+        });
+        const range = weekRange(addDays(today(date), -(index + 1) * 7), 1);
+        const id = 'example-' + code.toLowerCase();
+        state.examples[id] = {
+            ownerId: 'examples',
+            profileId,
+            summary: {
+                id,
+                ...range,
+                createdAt: date.toISOString(),
+                updatedAt: date.toISOString(),
+                revision: 1,
+                sample: true,
+                result: calculate(
+                    config,
+                    selections,
+                    state.profiles[profileId],
+                ),
+            },
+            selections,
+            answers: answerRows(config, selections),
+            note: 'Illustrative example for the demo. These are not personal responses.',
+        };
+    });
+}

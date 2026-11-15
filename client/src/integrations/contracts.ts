@@ -1,0 +1,77 @@
+import type {
+    Account,
+    ApiError,
+    AnswersResponse,
+    CheckinSession,
+    DraftInput,
+    HistoryPage,
+    MimuForm,
+    Preferences,
+    Preview,
+    Profile,
+    ProfileResponse,
+    Reflection,
+} from '../../../shared/contracts';
+
+export class ApiFailure extends Error {
+    readonly detail: ApiError;
+    constructor(detail: ApiError) {
+        super(detail.message);
+        this.detail = detail;
+    }
+}
+export interface ApplicationServices {
+    getAccount(signal?: AbortSignal): Promise<Account>;
+    signIn(mode: 'first' | 'returning'): Promise<Account>;
+    signOut(): Promise<Account>;
+    getProfile(signal?: AbortSignal): Promise<ProfileResponse>;
+    saveProfile(
+        profile: Profile,
+        expectedRevision: number,
+    ): Promise<ProfileResponse>;
+    savePreferences(value: Preferences): Promise<Preferences>;
+    startCheckin(input: {
+        weekDate?: string;
+        retakeId?: string;
+    }): Promise<CheckinSession>;
+    getCheckin(id: string, signal?: AbortSignal): Promise<CheckinSession>;
+    saveDraft(id: string, input: DraftInput): Promise<CheckinSession>;
+    submit(
+        id: string,
+        input: DraftInput & { idempotencyKey: string },
+    ): Promise<Preview>;
+    getPreview(
+        id: string,
+        previewId: string,
+        signal?: AbortSignal,
+    ): Promise<Preview>;
+    getPreviewAnswers(
+        id: string,
+        previewId: string,
+        signal?: AbortSignal,
+    ): Promise<AnswersResponse>;
+    save(
+        id: string,
+        previewId: string,
+        idempotencyKey: string,
+    ): Promise<Reflection>;
+    listHistory(
+        input?: {
+            source?: 'saved' | 'examples';
+            cursor?: string;
+            limit?: number;
+        },
+        signal?: AbortSignal,
+    ): Promise<HistoryPage>;
+    getReflection(id: string, signal?: AbortSignal): Promise<Reflection>;
+    getAnswers(id: string, signal?: AbortSignal): Promise<AnswersResponse>;
+    getForms(signal?: AbortSignal): Promise<MimuForm[]>;
+    getForm(code: string, signal?: AbortSignal): Promise<MimuForm>;
+    removeReflection(id: string, expectedRevision: number): Promise<void>;
+    clearData(): Promise<Account>;
+    exportReflection(
+        id: string,
+        input: { answers: boolean; result: boolean; format: 'json' | 'text' },
+    ): Promise<Blob>;
+    assetUrl(path: string): string;
+}

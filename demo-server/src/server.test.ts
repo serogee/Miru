@@ -1,0 +1,331 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { createApp } from './server.ts';
+import { fixture, answersFor } from './test-fixture.ts';
+import { emptyProfile } from '../../shared/contracts.ts';
+
+test('HTTP flow computes, saves, exports, retakes, and restores history without leaking DOB', async (t) => {
+    const f = await fixture();
+    t.after(f.cleanup);
+    let app = await createApp({
+        root: f.root,
+        now: () => new Date('2026-11-15T03:00:00Z'),
+    });
+    t.after(async () => {
+        await app.close();
+    });
+    const first = await app.inject('/api/v1/account');
+    const cookie = first.headers['set-cookie']!.toString().split(';')[0];
+    const call = (
+        method: 'GET' | 'POST' | 'PUT' | 'DELETE',
+        url: string,
+        payload?: object,
+    ) =>
+        app.inject({
+            method,
+            url,
+            headers: { cookie },
+            ...(payload ? { payload } : {}),
+        });
+    assert.equal(first.statusCode, 200);
+    assert.ok(!first.body.includes('dateOfBirth'));
+    await call('POST', '/api/v1/auth/preview', { mode: 'first' });
+    const profile = {
+        ...emptyProfile,
+        dateOfBirth: '2010-11-15',
+        referenceSex: 'female',
+        height: { unit: 'cm', value: 160 },
+        weight: { unit: 'kg', value: 50 },
+        measuredOn: '2026-11-14',
+    };
+    const updated = await call('PUT', '/api/v1/profile', {
+        profile,
+        expectedRevision: 0,
+    });
+    assert.equal(updated.statusCode, 200, updated.body);
+    assert.equal(
+        (await call('GET', '/api/v1/profile')).json().profile.dateOfBirth,
+        profile.dateOfBirth,
+    );
+    assert.ok(
+        !(await call('GET', '/api/v1/account')).body.includes('dateOfBirth'),
+    );
+    const started = await call('POST', '/api/v1/checkins', {});
+    assert.equal(started.statusCode, 200, started.body);
+    const session = started.json();
+    assert.equal(session.questions.length, 28);
+    assert.ok(!started.body.includes('percentage'));
+    assert.ok(!started.body.includes('weight'));
+    const answers = answersFor(f.release, 'RLTE');
+    const draft = await call('PUT', `/api/v1/checkins/${session.id}/draft`, {
+        answers,
+        note: 'Keep this note.',
+        expectedRevision: 0,
+    });
+    assert.equal(draft.statusCode, 200, draft.body);
+    assert.equal(
+        (
+            await call('PUT', `/api/v1/checkins/${session.id}/draft`, {
+                answers,
+                note: '',
+                expectedRevision: 0,
+            })
+        ).statusCode,
+        409,
+    );
+    const submission = {
+        answers,
+        note: 'Keep this note.',
+        expectedRevision: 1,
+        idempotencyKey: 'submission-key-1',
+    };
+    const response = await call(
+        'POST',
+        `/api/v1/checkins/${session.id}/submit`,
+        submission,
+    );
+    assert.equal(response.statusCode, 200, response.body);
+    const preview = response.json();
+    assert.equal(preview.reflection.result.categories.length, 7);
+    assert.deepEqual(
+        (
+            await call(
+                'GET',
+                `/api/v1/checkins/${session.id}/previews/${preview.previewId}`,
+            )
+        ).json(),
+        preview,
+    );
+    assert.equal(
+        (
+            await call(
+                'GET',
+                `/api/v1/checkins/${session.id}/previews/${preview.previewId}/answers`,
+            )
+        ).json().answers.length,
+        28,
+    );
+    assert.equal(preview.reflection.result.code, 'RLTE');
+    assert.equal(preview.reflection.result.body.ageAtMeasurementYears, 15);
+    assert.ok(!response.body.includes('dateOfBirth'));
+    assert.deepEqual(
+        (
+            await call(
+                'POST',
+                `/api/v1/checkins/${session.id}/submit`,
+                submission,
+            )
+        ).json(),
+        preview,
+    );
+    assert.equal(
+        (
+            await call('POST', `/api/v1/checkins/${session.id}/submit`, {
+                ...submission,
+                note: 'Changed',
+            })
+        ).statusCode,
+        409,
+    );
+    const saved = await call('POST', `/api/v1/checkins/${session.id}/save`, {
+        previewId: preview.previewId,
+        idempotencyKey: 'save-key-one',
+    });
+    assert.equal(saved.statusCode, 200, saved.body);
+    const record = saved.json();
+    assert.deepEqual(
+        (
+            await call('POST', `/api/v1/checkins/${session.id}/save`, {
+                previewId: preview.previewId,
+                idempotencyKey: 'save-key-one',
+            })
+        ).json(),
+        record,
+    );
+    assert.equal((await call('POST', '/api/v1/checkins', {})).statusCode, 409);
+    const history = await call('GET', '/api/v1/reflections');
+    assert.equal(history.json().items.length, 1);
+    assert.ok(!history.body.includes('dateOfBirth'));
+    const exported = await call(
+        'POST',
+        `/api/v1/reflections/${record.id}/export`,
+        { answers: true, result: true, format: 'json' },
+    );
+    assert.equal(exported.json().answers.length, 28);
+    for (const privateField of [
+        'dateOfBirth',
+        'referenceSex',
+        'height',
+        'weight',
+        'ageAtMeasurement',
+        'AI description',
+    ])
+        assert.ok(
+            !new RegExp('"' + privateField + '[^"]*"\\s*:').test(exported.body),
+            privateField,
+        );
+    const resultOnly = (
+        await call('POST', `/api/v1/reflections/${record.id}/export`, {
+            answers: false,
+            result: true,
+            format: 'text',
+        })
+    ).body;
+    assert.ok(!resultOnly.includes('Keep this note.'));
+    assert.ok(resultOnly.includes('Ember Mimu'));
+    await call('PUT', '/api/v1/profile', {
+        profile: { ...profile, dateOfBirth: '2000-01-01' },
+        expectedRevision: 1,
+    });
+    assert.deepEqual(
+        (await call('GET', `/api/v1/reflections/${record.id}`)).json(),
+        record,
+    );
+    await call('PUT', '/api/v1/preferences', {
+        weekStartsOn: 0,
+        reducedMotion: true,
+        suggestions: false,
+    });
+    const retake = (
+        await call('POST', '/api/v1/checkins', { retakeId: record.id })
+    ).json();
+    assert.equal(retake.weekStart, record.weekStart);
+    assert.equal(retake.releaseId, record.result.releaseId);
+    const retakePreview = (
+        await call('POST', `/api/v1/checkins/${retake.id}/submit`, {
+            ...submission,
+            expectedRevision: 0,
+            idempotencyKey: 'retake-submit',
+        })
+    ).json();
+    assert.equal(
+        retakePreview.reflection.result.body.ageAtMeasurementYears,
+        15,
+    );
+    const revised = await call('POST', `/api/v1/checkins/${retake.id}/save`, {
+        previewId: retakePreview.previewId,
+        idempotencyKey: 'retake-save',
+    });
+    assert.equal(revised.json().id, record.id);
+    assert.equal(revised.json().revision, 2);
+    const state = JSON.parse(
+        await readFile(join(f.root, '.data/state.json'), 'utf8'),
+    );
+    assert.equal(state.revisions[record.id].length, 1);
+    assert.ok(!JSON.stringify(state.reflections).includes('dateOfBirth'));
+    await app.close();
+    app = await createApp({
+        root: f.root,
+        now: () => new Date('2026-11-15T03:00:00Z'),
+    });
+    assert.equal(
+        (await call('GET', '/api/v1/reflections')).json().items[0].revision,
+        2,
+    );
+    const other = await app.inject(`/api/v1/reflections/${record.id}`);
+    assert.equal(other.statusCode, 403);
+    const originalCookie = { cookie };
+    assert.equal(
+        (
+            await app.inject({
+                method: 'DELETE',
+                url: `/api/v1/reflections/${record.id}`,
+                headers: originalCookie,
+                payload: { expectedRevision: 1 },
+            })
+        ).statusCode,
+        409,
+    );
+    assert.equal(
+        (
+            await app.inject({
+                method: 'DELETE',
+                url: `/api/v1/reflections/${record.id}`,
+                headers: originalCookie,
+                payload: { expectedRevision: 2 },
+            })
+        ).statusCode,
+        200,
+    );
+});
+test('tampered fields, unavailable services, incomplete submissions, examples and clear actions are explicit', async (t) => {
+    const f = await fixture();
+    t.after(f.cleanup);
+    const app = await createApp({ root: f.root });
+    t.after(() => app.close());
+    const cookie = (await app.inject('/api/v1/account')).headers[
+        'set-cookie'
+    ]!.toString().split(';')[0];
+    const call = (
+        method: 'GET' | 'POST' | 'PUT',
+        url: string,
+        payload?: object,
+    ) =>
+        app.inject({
+            method,
+            url,
+            headers: { cookie },
+            ...(payload ? { payload } : {}),
+        });
+    await call('POST', '/api/v1/auth/preview', { mode: 'returning' });
+    const examples = (
+        await call('GET', '/api/v1/reflections?source=examples')
+    ).json().items;
+    assert.equal(examples.length, 4);
+    assert.ok(examples.every((r: { sample: boolean }) => r.sample));
+    assert.equal(
+        (await call('GET', '/api/v1/reflections')).json().items.length,
+        0,
+    );
+    const session = (await call('POST', '/api/v1/checkins', {})).json();
+    const invalid = await call(
+        'POST',
+        `/api/v1/checkins/${session.id}/submit`,
+        {
+            answers: answersFor(f.release),
+            note: '',
+            expectedRevision: 0,
+            idempotencyKey: 'tampered-key',
+            score: 100,
+        },
+    );
+    assert.equal(invalid.statusCode, 400);
+    const incomplete = await call(
+        'POST',
+        `/api/v1/checkins/${session.id}/submit`,
+        {
+            answers: [],
+            note: '',
+            expectedRevision: 0,
+            idempotencyKey: 'incomplete-key',
+        },
+    );
+    assert.equal(incomplete.statusCode, 400);
+    const cleared = await call('POST', '/api/v1/account/clear', {
+        confirm: 'clear-demo-data',
+    });
+    assert.equal(cleared.statusCode, 200);
+    assert.equal(cleared.json().signedIn, false);
+    const unavailable = await createApp({
+        root: f.root,
+        dataFile: join(f.root, '.data/scenario.json'),
+        scenario: () => ({ error: 'UNAVAILABLE' }),
+    });
+    t.after(() => unavailable.close());
+    const failure = await unavailable.inject('/api/v1/account');
+    assert.equal(failure.statusCode, 503);
+    assert.equal(failure.json().error.code, 'UNAVAILABLE');
+});
+test('invalid stored data is preserved and never silently replaced', async (t) => {
+    const f = await fixture();
+    t.after(f.cleanup);
+    const file = join(f.root, 'invalid.json');
+    await writeFile(file, '{broken');
+    await assert.rejects(
+        () => createApp({ root: f.root, dataFile: file }),
+        /Preserve the existing data/,
+    );
+    assert.equal(await readFile(file, 'utf8'), '{broken');
+});
