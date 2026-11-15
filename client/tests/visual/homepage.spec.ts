@@ -99,6 +99,9 @@ async function settle(page: Page, decodeAll: boolean) {
     }, decodeAll);
     // Let the reference's 200ms interaction transitions reach the same end state.
     await page.waitForTimeout(250);
+    // Prime offscreen layout before Chromium resolves automatic margins.
+    if (decodeAll)
+        await page.screenshot({ fullPage: true, animations: 'disabled' });
 }
 
 async function measurements(page: Page) {

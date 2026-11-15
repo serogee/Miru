@@ -1,0 +1,708 @@
+import { useState, type FormEvent } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router';
+import type {
+    Preferences,
+    Profile,
+    ProfileResponse,
+} from '../../../shared/contracts';
+import { asError, useResource, useServices } from '../app/Services';
+import {
+    Dialog,
+    Header,
+    inputStyle,
+    Loading,
+    Notice,
+    Page,
+    paper,
+    primary,
+    quiet,
+    SeatedMimu,
+    secondary,
+} from '../components/ui/primitives';
+
+export function LoginPage() {
+    const { api, setAccount } = useServices();
+    const navigate = useNavigate();
+    const [params] = useSearchParams();
+    const destination = params.get('returnTo');
+    const safeDestination = destination?.startsWith('/dashboard?')
+        ? destination
+        : '/dashboard';
+    const [open, setOpen] = useState(false);
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState<Error | null>(null);
+    async function signIn(mode: 'first' | 'returning') {
+        setBusy(true);
+        setError(null);
+        try {
+            setAccount(await api.signIn(mode));
+            navigate(
+                mode === 'first'
+                    ? `/welcome?returnTo=${encodeURIComponent(safeDestination)}`
+                    : safeDestination,
+            );
+        } catch (reason) {
+            setError(asError(reason));
+        } finally {
+            setBusy(false);
+        }
+    }
+    return (
+        <>
+            <Header />
+            <main
+                id="main"
+                tabIndex={-1}
+                className="grid min-h-[calc(100dvh-68px)] place-items-center overflow-hidden px-5 py-24"
+            >
+                <div className="relative w-full max-w-[420px]">
+                    <SeatedMimu className="pointer-events-none absolute -right-4 -top-40 z-0 h-60 w-44 rotate-12 sm:-right-20 sm:-top-44 sm:h-64 sm:w-48" />
+                    <section
+                        className={
+                            paper + ' relative z-10 py-10 text-center sm:py-12'
+                        }
+                    >
+                        <h1 className="font-display text-4xl font-normal tracking-[-0.04em]">
+                            Welcome to Miru.
+                        </h1>
+                        <button
+                            className={secondary + ' mt-7 w-full bg-[#fffef4]'}
+                            onClick={() => setOpen(true)}
+                        >
+                            <span
+                                aria-hidden="true"
+                                className="mr-3 text-lg font-bold"
+                            >
+                                G
+                            </span>
+                            Continue with Google
+                        </button>
+                        <p className="mt-4 text-xs leading-relaxed">
+                            Demo only. Google sign-in is not connected.
+                        </p>
+                        <Link className={quiet + ' mt-4'} to="/checkin">
+                            Continue as a guest
+                        </Link>
+                    </section>
+                    {destination && (
+                        <Link className={quiet + ' mt-5'} to={safeDestination}>
+                            Back to my unsaved result
+                        </Link>
+                    )}
+                </div>
+            </main>
+            {open && (
+                <Dialog
+                    title="Google sign-in demo"
+                    onClose={() => setOpen(false)}
+                >
+                    <p className="text-sm leading-relaxed">
+                        This opens a local demo account. It does not contact
+                        Google or create a real account. Demo data stays on this
+                        server.
+                    </p>
+                    {error && <Notice error={error} />}
+                    <div className="mt-6 flex flex-wrap gap-3">
+                        <button
+                            className={secondary}
+                            disabled={busy}
+                            onClick={() => void signIn('first')}
+                        >
+                            Preview first visit
+                        </button>
+                        <button
+                            className={primary}
+                            disabled={busy}
+                            onClick={() => void signIn('returning')}
+                        >
+                            {busy ? 'Opening…' : 'Preview returning visit'}
+                        </button>
+                    </div>
+                </Dialog>
+            )}
+        </>
+    );
+}
+function SettingsNav() {
+    return (
+        <nav
+            aria-label="Settings pages"
+            className="mb-8 flex flex-wrap gap-4 border-b border-[#496b60] pb-4"
+        >
+            <Link className={quiet} to="/settings">
+                Preferences
+            </Link>
+            <Link className={quiet} to="/account-settings">
+                Account settings
+            </Link>
+            <Link className={quiet} to="/dashboard">
+                Back to my clearing
+            </Link>
+        </nav>
+    );
+}
+function ProfileEditor({
+    initial,
+    welcome = false,
+}: {
+    initial: ProfileResponse;
+    welcome?: boolean;
+}) {
+    const { api, refreshAccount } = useServices();
+    const navigate = useNavigate();
+    const [params] = useSearchParams();
+    const [profile, setProfile] = useState<Profile>(initial.profile);
+    const [weightUnit, setWeightUnit] = useState<'kg' | 'lb'>(
+        initial.profile.weight?.unit || 'kg',
+    );
+    const [revision, setRevision] = useState(initial.revision);
+    const [ageYears, setAgeYears] = useState(initial.ageYears);
+    const [busy, setBusy] = useState(false);
+    const [saved, setSaved] = useState(false);
+    const [error, setError] = useState<Error | null>(null);
+    function change<K extends keyof Profile>(key: K, value: Profile[K]) {
+        setSaved(false);
+        setProfile((current) => ({ ...current, [key]: value }));
+    }
+    async function submit(event: FormEvent) {
+        event.preventDefault();
+        setBusy(true);
+        setError(null);
+        try {
+            const value = await api.saveProfile(profile, revision);
+            setProfile(value.profile);
+            setRevision(value.revision);
+            setAgeYears(value.ageYears);
+            setSaved(true);
+            await refreshAccount();
+            if (welcome) {
+                const target = params.get('returnTo');
+                navigate(
+                    target?.startsWith('/dashboard?') ? target : '/dashboard',
+                );
+            }
+        } catch (reason) {
+            setError(asError(reason));
+        } finally {
+            setBusy(false);
+        }
+    }
+    const height = profile.height;
+    return (
+        <form
+            onSubmit={(event) => void submit(event)}
+            className={paper + ' max-w-[720px]'}
+        >
+            <h2 className="font-display text-2xl">
+                {welcome ? 'A little about you' : 'Your profile'}
+            </h2>
+            <p className="mb-6 mt-2 text-sm leading-relaxed">
+                These details are optional. A complete measurement profile
+                chooses Mimu’s build. Your weekly answers choose the form.
+                Missing or unsupported measurements use a default build.
+            </p>
+            <fieldset disabled={busy} className="grid gap-5">
+                <label className="grid gap-2 text-sm">
+                    What should we call you?
+                    <input
+                        className={inputStyle}
+                        autoComplete="nickname"
+                        maxLength={60}
+                        value={profile.displayName}
+                        onChange={(event) =>
+                            change('displayName', event.target.value)
+                        }
+                    />
+                </label>
+                <div className="grid gap-5 sm:grid-cols-2">
+                    <label className="grid gap-2 text-sm">
+                        Date of birth
+                        <input
+                            className={inputStyle}
+                            type="date"
+                            aria-label="Date of birth"
+                            aria-describedby="dob-help"
+                            autoComplete="bday"
+                            value={profile.dateOfBirth || ''}
+                            onChange={(event) =>
+                                change(
+                                    'dateOfBirth',
+                                    event.target.value || null,
+                                )
+                            }
+                        />
+                        <span id="dob-help" className="text-xs">
+                            Age is calculated from this date.
+                            {ageYears !== null &&
+                                ` Last saved age: ${ageYears} years.`}
+                        </span>
+                    </label>
+                    <label className="grid gap-2 self-start text-sm">
+                        WHO reference sex
+                        <select
+                            className={inputStyle}
+                            value={profile.referenceSex || ''}
+                            onChange={(event) =>
+                                change(
+                                    'referenceSex',
+                                    event.target.value === 'male'
+                                        ? 'male'
+                                        : event.target.value === 'female'
+                                          ? 'female'
+                                          : null,
+                                )
+                            }
+                        >
+                            <option value="">Prefer not to provide</option>
+                            <option value="female">Female reference</option>
+                            <option value="male">Male reference</option>
+                        </select>
+                        <span className="text-xs leading-relaxed">
+                            Used only for the sex-specific growth reference.
+                        </span>
+                    </label>
+                </div>
+                <div className="grid gap-5 sm:grid-cols-2">
+                    <div className="grid gap-2 text-sm">
+                        <label htmlFor="height-unit">Height units</label>
+                        <select
+                            id="height-unit"
+                            className={inputStyle}
+                            value={height?.unit || 'cm'}
+                            onChange={(event) => {
+                                if (event.target.value === 'ft-in') {
+                                    const total =
+                                        height?.unit === 'cm'
+                                            ? height.value / 2.54
+                                            : 0;
+                                    const rounded = Math.round(total * 10) / 10;
+                                    change('height', {
+                                        unit: 'ft-in',
+                                        feet: Math.floor(rounded / 12),
+                                        inches:
+                                            Math.round((rounded % 12) * 10) /
+                                            10,
+                                    });
+                                } else
+                                    change(
+                                        'height',
+                                        height?.unit === 'ft-in' &&
+                                            height.feet + height.inches > 0
+                                            ? {
+                                                  unit: 'cm',
+                                                  value:
+                                                      Math.round(
+                                                          (height.feet * 12 +
+                                                              height.inches) *
+                                                              2.54 *
+                                                              10,
+                                                      ) / 10,
+                                              }
+                                            : null,
+                                    );
+                            }}
+                        >
+                            <option value="cm">Centimetres</option>
+                            <option value="ft-in">Feet and inches</option>
+                        </select>
+                        {height?.unit === 'ft-in' ? (
+                            <div className="grid grid-cols-2 gap-2">
+                                <label className="grid gap-1 text-xs">
+                                    Feet
+                                    <input
+                                        className={inputStyle}
+                                        type="number"
+                                        min={0}
+                                        step={1}
+                                        value={height.feet}
+                                        onChange={(event) =>
+                                            change('height', {
+                                                ...height,
+                                                feet: Number(
+                                                    event.target.value,
+                                                ),
+                                            })
+                                        }
+                                    />
+                                </label>
+                                <label className="grid gap-1 text-xs">
+                                    Inches
+                                    <input
+                                        className={inputStyle}
+                                        type="number"
+                                        min={0}
+                                        max={11.99}
+                                        step="any"
+                                        value={height.inches}
+                                        onChange={(event) =>
+                                            change('height', {
+                                                ...height,
+                                                inches: Number(
+                                                    event.target.value,
+                                                ),
+                                            })
+                                        }
+                                    />
+                                </label>
+                            </div>
+                        ) : (
+                            <label className="grid gap-1 text-xs">
+                                Height in centimetres
+                                <input
+                                    className={inputStyle}
+                                    type="number"
+                                    min={1}
+                                    step="any"
+                                    value={height?.value ?? ''}
+                                    onChange={(event) =>
+                                        change(
+                                            'height',
+                                            event.target.value
+                                                ? {
+                                                      unit: 'cm',
+                                                      value: Number(
+                                                          event.target.value,
+                                                      ),
+                                                  }
+                                                : null,
+                                        )
+                                    }
+                                />
+                            </label>
+                        )}
+                    </div>
+                    <div className="grid content-start gap-2 text-sm">
+                        <label htmlFor="weight-unit">Weight units</label>
+                        <select
+                            id="weight-unit"
+                            className={inputStyle}
+                            value={weightUnit}
+                            onChange={(event) => {
+                                const unit = event.target.value as 'kg' | 'lb';
+                                setWeightUnit(unit);
+                                change(
+                                    'weight',
+                                    profile.weight
+                                        ? {
+                                              unit,
+                                              value:
+                                                  Math.round(
+                                                      profile.weight.value *
+                                                          (unit ===
+                                                          profile.weight.unit
+                                                              ? 1
+                                                              : unit === 'lb'
+                                                                ? 2.2046226218
+                                                                : 1 /
+                                                                  2.2046226218) *
+                                                          10,
+                                                  ) / 10,
+                                          }
+                                        : null,
+                                );
+                            }}
+                        >
+                            <option value="kg">Kilograms</option>
+                            <option value="lb">Pounds</option>
+                        </select>
+                        <label className="grid gap-1 text-xs">
+                            Weight in{' '}
+                            {weightUnit === 'lb' ? 'pounds' : 'kilograms'}
+                            <input
+                                className={inputStyle}
+                                type="number"
+                                min={0.1}
+                                step="any"
+                                value={profile.weight?.value ?? ''}
+                                onChange={(event) =>
+                                    change(
+                                        'weight',
+                                        event.target.value
+                                            ? {
+                                                  unit:
+                                                      profile.weight?.unit ||
+                                                      weightUnit,
+                                                  value: Number(
+                                                      event.target.value,
+                                                  ),
+                                              }
+                                            : null,
+                                    )
+                                }
+                            />
+                        </label>
+                    </div>
+                </div>
+                <div className="grid gap-5 sm:grid-cols-2">
+                    <label className="grid gap-2 text-sm">
+                        Measurement date
+                        <input
+                            className={inputStyle}
+                            type="date"
+                            value={profile.measuredOn || ''}
+                            onChange={(event) =>
+                                change('measuredOn', event.target.value || null)
+                            }
+                        />
+                    </label>
+                    <label className="grid gap-2 text-sm">
+                        Measurement source
+                        <select
+                            className={inputStyle}
+                            value={profile.provenance}
+                            onChange={(event) =>
+                                change(
+                                    'provenance',
+                                    event.target.value as Profile['provenance'],
+                                )
+                            }
+                        >
+                            <option value="unknown">Not specified</option>
+                            <option value="measured">Measured</option>
+                            <option value="estimated">Estimated</option>
+                        </select>
+                    </label>
+                </div>
+                <p className="text-xs leading-relaxed">
+                    {initial.measurementGuidance} Date of birth stays in your
+                    profile and is left out of results and exports. Profile
+                    changes apply to new check-ins; saved weeks and retakes keep
+                    their original context.
+                </p>
+                {error && <Notice error={error} />}
+                {saved && <Notice>Profile saved.</Notice>}
+                <div className="flex flex-wrap gap-3">
+                    <button type="submit" className={primary}>
+                        {busy
+                            ? 'Saving…'
+                            : welcome
+                              ? 'Continue to my clearing'
+                              : 'Save profile'}
+                    </button>
+                    <button
+                        type="button"
+                        className={quiet}
+                        onClick={() => {
+                            setProfile({
+                                ...profile,
+                                dateOfBirth: null,
+                                referenceSex: null,
+                                height: null,
+                                weight: null,
+                                measuredOn: null,
+                                provenance: 'unknown',
+                            });
+                            setSaved(false);
+                        }}
+                    >
+                        Clear measurement fields
+                    </button>
+                </div>
+            </fieldset>
+        </form>
+    );
+}
+export function ProfilePage({ welcome = false }: { welcome?: boolean }) {
+    const { api, account, setAccount } = useServices();
+    const resource = useResource((signal) => api.getProfile(signal), [api]);
+    const [clear, setClear] = useState(false);
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState<Error | null>(null);
+    return (
+        <Page
+            heading={welcome ? 'Welcome to Miru.' : 'Account settings'}
+            caption={
+                welcome
+                    ? 'A little space for your weekly reflections.'
+                    : 'Your local demo profile and saved data.'
+            }
+        >
+            {!welcome && (
+                <div className="mt-8">
+                    <SettingsNav />
+                </div>
+            )}
+            <div className="mt-8">
+                {resource.loading ? (
+                    <Loading />
+                ) : resource.error ? (
+                    <Notice error={resource.error} onRetry={resource.reload} />
+                ) : (
+                    resource.value && (
+                        <ProfileEditor
+                            key={resource.value.revision}
+                            initial={resource.value}
+                            welcome={welcome}
+                        />
+                    )
+                )}
+            </div>
+            {!welcome && (
+                <section className={paper + ' mt-8 max-w-[720px]'}>
+                    <h2 className="font-display text-2xl">Demo data</h2>
+                    <p className="mt-3 text-sm leading-relaxed">
+                        {account?.signedIn
+                            ? 'You are using a local demo account.'
+                            : 'You are browsing as a guest.'}{' '}
+                        Clear your profile, drafts and saved check-ins from this
+                        demo server. Illustrative examples stay available.
+                    </p>
+                    <button
+                        className={secondary + ' mt-5'}
+                        onClick={() => setClear(true)}
+                    >
+                        Clear my demo data
+                    </button>
+                </section>
+            )}
+            {clear && (
+                <Dialog
+                    title="Clear your demo data?"
+                    onClose={() => setClear(false)}
+                >
+                    <p className="text-sm leading-relaxed">
+                        This deletes your local demo profile, drafts and saved
+                        check-ins. It cannot be undone.
+                    </p>
+                    {error && <Notice error={error} />}
+                    <div className="mt-5 flex gap-3">
+                        <button
+                            className={primary}
+                            disabled={busy}
+                            onClick={async () => {
+                                setBusy(true);
+                                try {
+                                    setAccount(await api.clearData());
+                                    setClear(false);
+                                    resource.reload();
+                                } catch (reason) {
+                                    setError(asError(reason));
+                                } finally {
+                                    setBusy(false);
+                                }
+                            }}
+                        >
+                            {busy ? 'Clearing…' : 'Clear my demo data'}
+                        </button>
+                        <button
+                            className={secondary}
+                            onClick={() => setClear(false)}
+                        >
+                            Keep my data
+                        </button>
+                    </div>
+                </Dialog>
+            )}
+        </Page>
+    );
+}
+function PreferencesEditor({ initial }: { initial: Preferences }) {
+    const { api, refreshAccount } = useServices();
+    const [draft, setDraft] = useState(initial);
+    const [busy, setBusy] = useState(false);
+    const [saved, setSaved] = useState(false);
+    const [error, setError] = useState<Error | null>(null);
+    return (
+        <form
+            className={paper + ' max-w-[650px]'}
+            onSubmit={async (event) => {
+                event.preventDefault();
+                setBusy(true);
+                setSaved(false);
+                setError(null);
+                try {
+                    setDraft(await api.savePreferences(draft));
+                    await refreshAccount();
+                    setSaved(true);
+                } catch (reason) {
+                    setError(asError(reason));
+                } finally {
+                    setBusy(false);
+                }
+            }}
+        >
+            <fieldset className="grid gap-6" disabled={busy}>
+                <label className="grid gap-2 text-sm">
+                    Start my week on
+                    <select
+                        className={inputStyle}
+                        value={draft.weekStartsOn}
+                        onChange={(event) => {
+                            setSaved(false);
+                            setDraft({
+                                ...draft,
+                                weekStartsOn: Number(event.target.value),
+                            });
+                        }}
+                    >
+                        {[
+                            'Sunday',
+                            'Monday',
+                            'Tuesday',
+                            'Wednesday',
+                            'Thursday',
+                            'Friday',
+                            'Saturday',
+                        ].map((day, i) => (
+                            <option key={day} value={i}>
+                                {day}
+                            </option>
+                        ))}
+                    </select>
+                    <span className="text-xs">
+                        Applies to new check-ins. Existing weeks keep their
+                        dates. Time zone: Asia/Manila.
+                    </span>
+                </label>
+                <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm">
+                    <input
+                        className="size-5 accent-[#153d3c]"
+                        type="checkbox"
+                        checked={draft.reducedMotion}
+                        onChange={(event) => {
+                            setSaved(false);
+                            setDraft({
+                                ...draft,
+                                reducedMotion: event.target.checked,
+                            });
+                        }}
+                    />
+                    Reduce interface motion
+                </label>
+                <p className="text-xs leading-relaxed">
+                    Your system’s reduced-motion preference is always respected.
+                    AI descriptions and recommendations are unavailable in this
+                    demo.
+                </p>
+                {error && <Notice error={error} />}
+                {saved && <Notice>Preferences saved.</Notice>}
+                <button
+                    className={primary + ' justify-self-start'}
+                    type="submit"
+                >
+                    {busy ? 'Saving…' : 'Save preferences'}
+                </button>
+            </fieldset>
+        </form>
+    );
+}
+export function SettingsPage() {
+    const { account, accountError, refreshAccount } = useServices();
+    return (
+        <Page heading="Your preferences">
+            <div className="mt-8">
+                <SettingsNav />
+                {account ? (
+                    <PreferencesEditor initial={account.preferences} />
+                ) : accountError ? (
+                    <Notice
+                        error={accountError}
+                        onRetry={() => void refreshAccount()}
+                    />
+                ) : (
+                    <Loading />
+                )}
+            </div>
+        </Page>
+    );
+}

@@ -1,0 +1,367 @@
+import { expect, test, type Page } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
+
+async function chooseWeek(page: Page, uncertain = false) {
+    for (let i = 0; i < 28; i++) {
+        await expect(
+            page.getByText(`Question ${i + 1} of 28`, { exact: true }),
+        ).toBeVisible();
+        await page
+            .getByRole('radio')
+            .nth(uncertain ? 5 : 2)
+            .check();
+        await page
+            .getByRole('button', {
+                name: i === 27 ? 'Meet this week’s Mimu' : 'Next',
+                exact: true,
+            })
+            .click();
+    }
+    await expect(page).toHaveURL(/\/dashboard\?session=.*preview=/);
+    await expect(
+        page.getByText('Unsaved result', { exact: true }),
+    ).toBeVisible();
+}
+test('guest draft, refresh, calculation, demo sign-in, save, export and retake retain their context', async ({
+    page,
+}) => {
+    test.slow();
+    const pageErrors: string[] = [];
+    page.on('pageerror', (error) => pageErrors.push(error.message));
+    await page.goto('/checkin');
+    await expect(page.getByRole('radio')).toHaveCount(6);
+    await page.getByRole('radio').nth(2).check();
+    await page.getByRole('button', { name: 'Next', exact: true }).click();
+    await expect(
+        page.getByText('Question 2 of 28', { exact: true }),
+    ).toBeVisible();
+    await page.reload();
+    await expect(
+        page.getByText('Question 2 of 28', { exact: true }),
+    ).toBeVisible();
+    await page.getByRole('button', { name: 'Back', exact: true }).click();
+    await expect(page.getByRole('radio').nth(2)).toBeChecked();
+    await page.getByRole('button', { name: 'Reset', exact: true }).click();
+    await page.getByRole('button', { name: 'Clear draft answers' }).click();
+    await expect(
+        page.getByRole('button', { name: 'Next', exact: true }),
+    ).toBeDisabled();
+    await chooseWeek(page);
+    const guestUrl = page.url();
+    const result = await (
+        await page.request.get(
+            guestUrl
+                .replace(/^.*\/dashboard\?/, '/api/v1/checkins/')
+                .replace(/session=([^&]+)&preview=(.+)/, '$1/previews/$2'),
+        )
+    ).json();
+    expect(result.reflection.result.categories).toHaveLength(7);
+    expect(result.reflection.result.body.source).toBe('default');
+    expect(JSON.stringify(result)).not.toContain('dateOfBirth');
+    await page.reload();
+    await page.getByRole('button', { name: 'Answers', exact: true }).click();
+    await expect(page.getByRole('dialog').locator('li')).toHaveCount(28);
+    await page.keyboard.press('Escape');
+    await expect(
+        page.getByRole('button', { name: 'Answers', exact: true }),
+    ).toBeFocused();
+    await page
+        .getByRole('button', { name: 'Log in to save this check-in' })
+        .click();
+    await page.getByRole('button', { name: 'Continue with Google' }).click();
+    await page.getByRole('button', { name: 'Preview first visit' }).click();
+    await page.getByLabel('What should we call you?').fill('Demo visitor');
+    await page.getByLabel('Date of birth', { exact: true }).fill('2010-01-01');
+    await page.getByLabel('WHO reference sex').selectOption('female');
+    await page.getByLabel('Height in centimetres').fill('160');
+    await page.getByLabel('Weight in kilograms').fill('50');
+    await page.getByLabel('Measurement date').fill('2026-11-01');
+    await page.getByRole('button', { name: 'Continue to my clearing' }).click();
+    await expect(page).toHaveURL(guestUrl);
+    await page
+        .getByRole('button', { name: 'Save this check-in', exact: true })
+        .click();
+    await expect(
+        page.getByText('Saved · revision 1', { exact: true }),
+    ).toBeVisible();
+    const savedUrl = page.url();
+    await page.getByRole('button', { name: 'Export', exact: true }).click();
+    await page.getByLabel('File format').selectOption('json');
+    const downloadPromise = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Download export' }).click();
+    const download = await downloadPromise;
+    const exportData = JSON.parse(
+        await readFile((await download.path())!, 'utf8'),
+    );
+    expect(exportData.answers).toHaveLength(28);
+    expect(exportData.result.code).toBe(result.reflection.result.code);
+    expect(JSON.stringify(exportData)).not.toMatch(
+        /dateOfBirth|2010-01-01|ageAtMeasurement|referenceSex/,
+    );
+    await page.keyboard.press('Escape');
+    await page.getByRole('link', { name: 'Update this week' }).click();
+    await expect(page.getByRole('radio')).toHaveCount(6);
+    await page.getByRole('radio').nth(0).check();
+    await page.getByRole('button', { name: 'Next', exact: true }).click();
+    await page.getByRole('button', { name: 'Access', exact: false }).click();
+    for (let i = 0; i < 4; i++)
+        await page
+            .getByRole('button', {
+                name: i === 3 ? 'Meet this week’s Mimu' : 'Next',
+                exact: true,
+            })
+            .click();
+    await page
+        .getByRole('button', { name: 'Save this check-in', exact: true })
+        .click();
+    await expect(page).toHaveURL(savedUrl);
+    await expect(
+        page.getByText('Saved · revision 2', { exact: true }),
+    ).toBeVisible();
+    await page.reload();
+    await expect(page.getByText(/default artwork/)).toBeVisible();
+    expect(pageErrors).toEqual([]);
+});
+test('Not sure remains unresolved and request failures retain selected answers', async ({
+    page,
+}) => {
+    test.slow();
+    await page.goto('/checkin');
+    await expect(page.getByRole('radio')).toHaveCount(6);
+    await page.route('**/api/v1/checkins/*/draft', (route) =>
+        route.fulfill({
+            status: 503,
+            contentType: 'application/json',
+            body: JSON.stringify({
+                error: {
+                    code: 'UNAVAILABLE',
+                    message:
+                        'The demo service is temporarily unavailable. Try again.',
+                    retryable: true,
+                },
+            }),
+        }),
+    );
+    await page.getByRole('radio').nth(5).check();
+    await page.getByRole('button', { name: 'Next', exact: true }).click();
+    await expect(page.getByRole('alert')).toContainText(
+        'temporarily unavailable',
+    );
+    await expect(page.getByRole('radio').nth(5)).toBeChecked();
+    await page.unroute('**/api/v1/checkins/*/draft');
+    await chooseWeek(page, true);
+    await expect(page.getByText('Unresolved', { exact: true })).toBeVisible();
+    await expect(
+        page.getByText('At least one dimension', { exact: false }),
+    ).not.toBeVisible();
+    await page.getByText('How this result was chosen', { exact: true }).click();
+    await expect(
+        page.getByText('At least one dimension', { exact: false }),
+    ).toBeVisible();
+});
+test('examples, trends, comparison, form filters and data controls work', async ({
+    page,
+}) => {
+    test.slow();
+    await page.goto('/dashboard');
+    await page.getByRole('button', { name: 'Show example history' }).click();
+    await page.getByRole('button', { name: 'Trends', exact: true }).click();
+    await expect(page.getByRole('dialog').locator('tbody tr')).toHaveCount(4);
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: 'Compare', exact: true }).click();
+    await page.getByLabel('Compare with').selectOption({ index: 1 });
+    await expect(page.getByRole('dialog').locator('section')).toHaveCount(2);
+    await page.keyboard.press('Escape');
+    await page.goto('/mimu-forms');
+    await expect(page.locator('main li')).toHaveCount(16);
+    await page.getByLabel('Find a form').selectOption('R');
+    await expect(page.locator('main li')).toHaveCount(8);
+    await page.locator('main li a').first().click();
+    await expect(
+        page.getByText('Medium build shown', { exact: false }),
+    ).toBeVisible();
+    await page.goto('/settings');
+    await page.getByLabel('Start my week on').selectOption('0');
+    await page.getByLabel('Reduce interface motion').check();
+    await page.getByRole('button', { name: 'Save preferences' }).click();
+    await expect(page.getByRole('status')).toContainText('Preferences saved');
+    await page.reload();
+    await expect(page.getByLabel('Start my week on')).toHaveValue('0');
+    await page.goto('/account-settings');
+    await page.getByLabel('What should we call you?').fill('Guest data');
+    await page.getByRole('button', { name: 'Save profile' }).click();
+    await expect(page.getByRole('status')).toContainText('Profile saved');
+    await page
+        .getByRole('button', { name: 'Clear my demo data', exact: true })
+        .click();
+    await page
+        .getByRole('dialog')
+        .getByRole('button', { name: 'Keep my data' })
+        .click();
+    await expect(page.getByLabel('What should we call you?')).toHaveValue(
+        'Guest data',
+    );
+    await page
+        .getByRole('button', { name: 'Clear my demo data', exact: true })
+        .click();
+    await page
+        .getByRole('dialog')
+        .getByRole('button', { name: 'Clear my demo data', exact: true })
+        .click();
+    await expect(page.getByLabel('What should we call you?')).toHaveValue('');
+});
+test.describe('phone questionnaire', () => {
+    test.use({ viewport: { width: 320, height: 700 } });
+    test('question content scrolls with the answer controls kept visible', async ({
+        page,
+    }, testInfo) => {
+        await page.goto('/checkin');
+        await expect(page.getByRole('radio')).toHaveCount(6);
+        await page
+            .getByRole('combobox', { name: 'Question category' })
+            .selectOption('access');
+        await expect(
+            page.getByText('Question 25 of 28', { exact: true }),
+        ).toBeVisible();
+        await page.getByRole('radio').last().check();
+        await expect(
+            page.getByRole('button', { name: 'Next', exact: true }),
+        ).toBeInViewport();
+        expect(
+            await page.evaluate(
+                () => document.documentElement.scrollWidth <= innerWidth,
+            ),
+        ).toBe(true);
+        await page.screenshot({
+            path: testInfo.outputPath('questionnaire-320.png'),
+        });
+        await page.getByRole('button', { name: 'Exit', exact: false }).click();
+        await page.getByRole('button', { name: 'Save draft and exit' }).click();
+        await expect(page).toHaveURL(/\/dashboard$/);
+    });
+});
+test('week selection keeps the previous draft and deletion requires a choice', async ({
+    page,
+}) => {
+    await page.goto('/checkin');
+    await expect(page.getByRole('radio')).toHaveCount(6);
+    const originalUrl = page.url();
+    await page.getByRole('radio').nth(2).check();
+    await page.getByRole('button', { name: 'Next', exact: true }).click();
+    await page
+        .getByRole('button', { name: 'Change week', exact: true })
+        .click();
+    await page.getByLabel('A day in this week').fill('2026-10-28');
+    await page.getByRole('button', { name: 'Open this week' }).click();
+    await expect(
+        page.getByText('Question 1 of 28', { exact: true }),
+    ).toBeVisible();
+    const sessionId = new URL(page.url()).searchParams.get('session');
+    const session = await (
+        await page.request.get(`/api/v1/checkins/${sessionId}`)
+    ).json();
+    expect(session.weekStart).toBe('2026-10-26');
+    const preview = await (
+        await page.request.post(`/api/v1/checkins/${sessionId}/submit`, {
+            data: {
+                answers: session.questions.map(
+                    (question: { id: string; choices: { id: string }[] }) => ({
+                        questionId: question.id,
+                        choiceId: question.choices[2].id,
+                    }),
+                ),
+                note: '',
+                expectedRevision: session.revision,
+                idempotencyKey: 'week-selection-submit',
+            },
+        })
+    ).json();
+    await page.request.post('/api/v1/auth/preview', {
+        data: { mode: 'first' },
+    });
+    const saved = await (
+        await page.request.post(`/api/v1/checkins/${sessionId}/save`, {
+            data: {
+                previewId: preview.previewId,
+                idempotencyKey: 'week-selection-save',
+            },
+        })
+    ).json();
+    await page.goto(originalUrl);
+    await expect(
+        page.getByText('Question 2 of 28', { exact: true }),
+    ).toBeVisible();
+    await page.goto(`/dashboard?id=${saved.id}`);
+    await page
+        .getByRole('button', { name: 'Delete this week', exact: true })
+        .click();
+    await page
+        .getByRole('button', { name: 'Keep this week', exact: true })
+        .click();
+    await expect(
+        page.getByText('Saved · revision 1', { exact: true }),
+    ).toBeVisible();
+    await page
+        .getByRole('button', { name: 'Delete this week', exact: true })
+        .click();
+    await page
+        .getByRole('dialog')
+        .getByRole('button', { name: 'Delete this week', exact: true })
+        .click();
+    await expect(
+        page.getByRole('heading', { name: 'Room for your first week.' }),
+    ).toBeVisible();
+});
+test('profile units, menu sign-out and artwork retry controls work', async ({
+    page,
+}) => {
+    test.slow();
+    await page.goto('/account-settings');
+    await page.getByLabel('Height in centimetres').fill('182.8');
+    await page.getByLabel('Height units').selectOption('ft-in');
+    await expect(page.getByLabel('Feet', { exact: true })).toHaveValue('6');
+    await expect(page.getByLabel('Inches', { exact: true })).toHaveValue('0');
+    await page.getByLabel('Weight units').selectOption('lb');
+    await expect(page.getByLabel('Weight in pounds')).toHaveValue('');
+    await page.getByLabel('Weight in pounds').fill('120');
+    await page.getByLabel('Measurement source').selectOption('estimated');
+    await page
+        .getByRole('button', { name: 'Save profile', exact: true })
+        .click();
+    await expect(page.getByRole('status')).toContainText('Profile saved');
+    await page.reload();
+    await expect(page.getByLabel('Weight in pounds')).toHaveValue('120');
+    await page
+        .getByRole('button', { name: 'Clear measurement fields' })
+        .click();
+    await page
+        .getByRole('button', { name: 'Save profile', exact: true })
+        .click();
+    await expect(page.getByRole('status')).toContainText('Profile saved');
+    await page.goto('/login');
+    await page.getByRole('button', { name: 'Continue with Google' }).click();
+    await page.getByRole('button', { name: 'Close dialog' }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Continue with Google' }).click();
+    await page.getByRole('button', { name: 'Preview returning visit' }).click();
+    await page.locator('summary').filter({ hasText: 'Menu' }).click();
+    await page.getByRole('button', { name: 'Sign out of demo' }).click();
+    await expect
+        .poll(
+            async () =>
+                (await (await page.request.get('/api/v1/account')).json())
+                    .signedIn,
+        )
+        .toBe(false);
+    await page.route('**/media/**', (route) => route.abort());
+    await page.getByRole('button', { name: 'Show example history' }).click();
+    await page.getByRole('button', { name: 'Retry artwork' }).waitFor();
+    await page.unroute('**/media/**');
+    await page.getByRole('button', { name: 'Retry artwork' }).click();
+    const artwork = page.getByRole('img', { name: /Sunny Mimu/ });
+    await expect
+        .poll(() =>
+            artwork.evaluate((node) => (node as HTMLImageElement).naturalWidth),
+        )
+        .toBeGreaterThan(0);
+});
