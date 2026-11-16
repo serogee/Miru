@@ -13,14 +13,19 @@ export async function draftRelease(): Promise<Release> {
         false,
     );
 }
-export async function fixture() {
+export async function fixture(draftName = 'miru-weekly-demo-1') {
     await mkdir(testBase, { recursive: true });
     const root = await mkdtemp(join(testBase, 'run-'));
-    const draft = join(root, 'config/drafts/miru-weekly-demo-1');
-    await cp(join(serverRoot, 'config/drafts/miru-weekly-demo-1'), draft, {
+    const draft = join(root, 'config/drafts', draftName);
+    await cp(join(serverRoot, 'config/drafts', draftName), draft, {
         recursive: true,
     });
-    const config = await draftRelease();
+    const config = await readRelease(
+        serverRoot,
+        join(serverRoot, 'config/drafts', draftName),
+        false,
+        false,
+    );
     const forms = structuredClone(config.forms);
     const pixel = Buffer.from(
         'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLttAAAAABJRU5ErkJggg==',

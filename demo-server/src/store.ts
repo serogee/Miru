@@ -16,6 +16,10 @@ const OwnerSchema = z
         profileId: z.string(),
         profileRevision: z.number().int(),
         preferences: PreferencesSchema,
+        setupStatus: z
+            .enum(['not-started', 'completed', 'skipped'])
+            .default('not-started'),
+        hasSignedIn: z.boolean().default(false),
     })
     .strict();
 const BrowserSessionSchema = z
@@ -49,6 +53,7 @@ const CheckinSchema = z
         answers: z.array(AnswerSchema),
         note: z.string(),
         retakeId: z.string().nullable(),
+        replacesId: z.string().nullable().default(null),
         retakeRevision: z.number().nullable(),
         expiresAt: z.number(),
         submissions: z.record(
@@ -106,12 +111,25 @@ export class DemoStore implements DemoRepository {
     ) {}
     static async open(file: string): Promise<DemoStore> {
         try {
-            const state = StateSchema.parse(
-                JSON.parse(await readFile(file, 'utf8')),
-            );
+            const raw = JSON.parse(await readFile(file, 'utf8'));
+            const state = StateSchema.parse(raw);
             for (const owner of Object.values(state.owners)) {
                 if (!state.profiles[owner.profileId])
                     throw new Error('Missing profile revision.');
+                if (
+                    raw.owners[owner.id]?.setupStatus === undefined &&
+                    owner.profileRevision > 0
+                )
+                    owner.setupStatus = 'completed';
+                if (
+                    raw.owners[owner.id]?.hasSignedIn === undefined &&
+                    Object.values(state.browserSessions).some(
+                        (s) =>
+                            s.lastAccountId === owner.id ||
+                            (s.signedIn && s.ownerId === owner.id),
+                    )
+                )
+                    owner.hasSignedIn = true;
             }
             return new DemoStore(file, state);
         } catch (error) {

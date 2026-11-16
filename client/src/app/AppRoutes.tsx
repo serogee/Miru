@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router';
 import { ServicesProvider, useServices } from './Services';
 import { CheckinPage } from '../pages/CheckinPage';
@@ -10,6 +10,38 @@ import {
     InformationPage,
     NotFoundPage,
 } from '../pages/FormPages';
+import { Loading, Notice } from '../components/ui/primitives';
+
+function ProfileGate({
+    children,
+    signedInOnly = false,
+}: {
+    children: ReactNode;
+    signedInOnly?: boolean;
+}) {
+    const { account, accountError, refreshAccount } = useServices();
+    const location = useLocation();
+    if (accountError)
+        return (
+            <Notice
+                error={accountError}
+                onRetry={() => void refreshAccount()}
+            />
+        );
+    if (!account) return <Loading />;
+    if (account.needsProfileSetup && (!signedInOnly || account.signedIn))
+        return (
+            <Navigate
+                to={`/welcome?returnTo=${encodeURIComponent(location.pathname + location.search)}`}
+                replace
+            />
+        );
+    return children;
+}
+function Alias({ to }: { to: string }) {
+    const location = useLocation();
+    return <Navigate to={to + location.search + location.hash} replace />;
+}
 
 function RouteContent() {
     const location = useLocation();
@@ -45,18 +77,26 @@ function RouteContent() {
                     element={<Navigate to="/login" replace />}
                 />
                 <Route path="/welcome" element={<ProfilePage welcome />} />
-                <Route path="/checkin" element={<CheckinPage />} />
                 <Route
-                    path="/checkin-test"
-                    element={<Navigate to="/checkin" replace />}
+                    path="/checkin"
+                    element={
+                        <ProfileGate>
+                            <CheckinPage />
+                        </ProfileGate>
+                    }
                 />
-                <Route path="/dashboard" element={<DashboardPage />} />
+                <Route path="/checkin-test" element={<Alias to="/checkin" />} />
+                <Route
+                    path="/dashboard"
+                    element={
+                        <ProfileGate signedInOnly>
+                            <DashboardPage />
+                        </ProfileGate>
+                    }
+                />
                 <Route path="/settings" element={<SettingsPage />} />
                 <Route path="/account-settings" element={<ProfilePage />} />
-                <Route
-                    path="/mimu"
-                    element={<Navigate to="/mimu-forms" replace />}
-                />
+                <Route path="/mimu" element={<Alias to="/mimu-forms" />} />
                 <Route path="/mimu-forms" element={<FormsPage />} />
                 <Route path="/mimu-forms/:code" element={<FormDetailPage />} />
                 {(['about', 'privacy', 'contact'] as const).map((kind) => (

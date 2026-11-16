@@ -1,5 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
+import { acknowledgeProfile } from './setup';
+
+test.beforeEach(async ({ page }) => acknowledgeProfile(page));
 
 async function chooseWeek(page: Page, uncertain = false) {
     for (let i = 0; i < 28; i++) {
@@ -76,8 +79,11 @@ test('guest draft, refresh, calculation, demo sign-in, save, export and retake r
     await page.getByLabel('Height in centimetres').fill('160');
     await page.getByLabel('Weight in kilograms').fill('50');
     await page.getByLabel('Measurement date').fill('2026-11-01');
-    await page.getByRole('button', { name: 'Continue to my clearing' }).click();
-    await expect(page).toHaveURL(guestUrl);
+    await page
+        .getByRole('button', { name: 'Save profile and continue' })
+        .click();
+    await expect(page).toHaveURL(/\/dashboard\?session=.*preview=/);
+    expect(page.url()).not.toBe(guestUrl);
     await page
         .getByRole('button', { name: 'Save this check-in', exact: true })
         .click();
@@ -119,7 +125,7 @@ test('guest draft, refresh, calculation, demo sign-in, save, export and retake r
         page.getByText('Saved · revision 2', { exact: true }),
     ).toBeVisible();
     await page.reload();
-    await expect(page.getByText(/default artwork/)).toBeVisible();
+    await expect(page.getByText(/from measurement profile/)).toBeVisible();
     expect(pageErrors).toEqual([]);
 });
 test('Not sure remains unresolved and request failures retain selected answers', async ({
@@ -370,6 +376,10 @@ test('profile units, menu sign-out and artwork retry controls work', async ({
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await page.getByRole('button', { name: 'Continue with Google' }).click();
     await page.getByRole('button', { name: 'Preview returning visit' }).click();
+    await page
+        .getByRole('button', { name: 'Continue without measurements' })
+        .click();
+    await page.goto('/dashboard');
     await page.locator('summary').filter({ hasText: 'Menu' }).click();
     await page.getByRole('button', { name: 'Sign out of demo' }).click();
     await expect

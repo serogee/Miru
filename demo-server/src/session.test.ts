@@ -7,6 +7,150 @@ import { join } from 'node:path';
 import { publishRelease } from './config.ts';
 import { emptyProfile } from '../../shared/contracts.ts';
 
+test('profile setup, unsaved profile replacement and preview exports preserve private and historical data', async (t) => {
+    const f = await fixture('miru-weekly-demo-2');
+    t.after(f.cleanup);
+    let app = await createApp({ root: f.root });
+    t.after(() => app.close());
+    const first = await app.inject('/api/v1/account');
+    const cookie = first.headers['set-cookie']!.toString().split(';')[0];
+    const call = (
+        method: 'GET' | 'POST' | 'PUT',
+        url: string,
+        payload?: object,
+    ) =>
+        app.inject({
+            method,
+            url,
+            headers: { cookie },
+            ...(payload ? { payload } : {}),
+        });
+    assert.equal(first.json().needsProfileSetup, true);
+    assert.equal(
+        (
+            await call('POST', '/api/v1/profile/skip', { expectedRevision: 0 })
+        ).json().setupStatus,
+        'skipped',
+    );
+    const original = (await call('POST', '/api/v1/checkins', {})).json();
+    const submitted = (
+        await call('POST', `/api/v1/checkins/${original.id}/submit`, {
+            answers: answersFor(f.release),
+            note: 'Private weekly note',
+            expectedRevision: 0,
+            idempotencyKey: 'profile-original',
+        })
+    ).json();
+    const exportPath = `/api/v1/checkins/${original.id}/previews/${submitted.previewId}/export`;
+    const exported = await call('POST', exportPath, {
+        answers: false,
+        result: true,
+        format: 'json',
+    });
+    assert.equal(exported.statusCode, 200, exported.body);
+    assert.equal(exported.json().result.weeklyCode, 'RPCE-MRA');
+    assert.ok(!exported.body.includes('Private weekly note'));
+    assert.ok(!exported.body.includes('dateOfBirth'));
+    assert.equal(
+        (
+            await app.inject({
+                method: 'POST',
+                url: exportPath,
+                payload: { answers: true, result: true, format: 'text' },
+            })
+        ).statusCode,
+        403,
+    );
+    assert.equal(
+        (
+            await call('POST', '/api/v1/auth/preview', { mode: 'returning' })
+        ).json().needsProfileSetup,
+        true,
+    );
+    await call('PUT', '/api/v1/profile', {
+        profile: {
+            ...emptyProfile,
+            dateOfBirth: '2010-01-01',
+            referenceSex: 'female',
+            height: { unit: 'cm', value: 160 },
+            weight: { unit: 'kg', value: 90 },
+            measuredOn: '2026-11-01',
+        },
+        expectedRevision: 0,
+    });
+    assert.equal(
+        (await call('GET', '/api/v1/account')).json().needsProfileSetup,
+        false,
+    );
+    const replacement = (
+        await call('POST', `/api/v1/checkins/${original.id}/profile`, {
+            expectedRevision: 0,
+        })
+    ).json();
+    assert.notEqual(replacement.id, original.id);
+    assert.deepEqual(replacement.answers, answersFor(f.release));
+    assert.equal(replacement.note, 'Private weekly note');
+    assert.equal(replacement.weekStart, original.weekStart);
+    assert.equal(replacement.releaseId, original.releaseId);
+    assert.equal(
+        (
+            await call('POST', `/api/v1/checkins/${original.id}/profile`, {
+                expectedRevision: 0,
+            })
+        ).json().id,
+        replacement.id,
+    );
+    const next = (
+        await call('POST', `/api/v1/checkins/${replacement.id}/submit`, {
+            answers: replacement.answers,
+            note: replacement.note,
+            expectedRevision: 0,
+            idempotencyKey: 'profile-replacement',
+        })
+    ).json();
+    assert.equal(next.reflection.result.body.variant, 'fuller');
+    assert.equal(next.reflection.result.profileRevision, 1);
+    assert.equal(
+        (
+            await call(
+                'GET',
+                `/api/v1/checkins/${original.id}/previews/${submitted.previewId}`,
+            )
+        ).json().reflection.result.profileRevision,
+        0,
+    );
+    const saved = (
+        await call('POST', `/api/v1/checkins/${replacement.id}/save`, {
+            previewId: next.previewId,
+            idempotencyKey: 'profile-save',
+        })
+    ).json();
+    const retake = (
+        await call('POST', '/api/v1/checkins', { retakeId: saved.id })
+    ).json();
+    assert.equal(
+        (
+            await call('POST', `/api/v1/checkins/${retake.id}/profile`, {
+                expectedRevision: 0,
+            })
+        ).json().id,
+        retake.id,
+    );
+    await app.close();
+    app = await createApp({ root: f.root });
+    assert.equal(
+        (await call('GET', '/api/v1/account')).json().needsProfileSetup,
+        false,
+    );
+    await call('POST', '/api/v1/auth/signout');
+    assert.equal(
+        (
+            await call('POST', '/api/v1/auth/preview', { mode: 'returning' })
+        ).json().needsProfileSetup,
+        false,
+    );
+});
+
 test('returning demo account adopts a guest preview and clears its profile data', async (t) => {
     const f = await fixture();
     t.after(f.cleanup);

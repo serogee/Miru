@@ -6,6 +6,7 @@ import type {
     ProfileResponse,
 } from '../../../shared/contracts';
 import { asError, useResource, useServices } from '../app/Services';
+import { resumeAfterProfile, returnDestination } from '../app/navigation';
 import {
     Dialog,
     Header,
@@ -25,9 +26,7 @@ export function LoginPage() {
     const navigate = useNavigate();
     const [params] = useSearchParams();
     const destination = params.get('returnTo');
-    const safeDestination = destination?.startsWith('/dashboard?')
-        ? destination
-        : '/dashboard';
+    const safeDestination = returnDestination(destination, '/dashboard');
     const [open, setOpen] = useState(false);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<Error | null>(null);
@@ -35,11 +34,16 @@ export function LoginPage() {
         setBusy(true);
         setError(null);
         try {
-            setAccount(await api.signIn(mode));
+            const account = await api.signIn(mode);
+            setAccount(account);
+            const target = returnDestination(
+                destination,
+                account.needsProfileSetup ? '/checkin' : '/dashboard',
+            );
             navigate(
-                mode === 'first'
-                    ? `/welcome?returnTo=${encodeURIComponent(safeDestination)}`
-                    : safeDestination,
+                account.needsProfileSetup
+                    ? `/welcome?returnTo=${encodeURIComponent(target)}`
+                    : await resumeAfterProfile(api, target),
             );
         } catch (reason) {
             setError(asError(reason));
@@ -148,7 +152,7 @@ function ProfileEditor({
     initial: ProfileResponse;
     welcome?: boolean;
 }) {
-    const { api, refreshAccount } = useServices();
+    const { api, refreshAccount, setAccount } = useServices();
     const navigate = useNavigate();
     const [params] = useSearchParams();
     const [profile, setProfile] = useState<Profile>(initial.profile);
@@ -176,9 +180,12 @@ function ProfileEditor({
             setSaved(true);
             await refreshAccount();
             if (welcome) {
-                const target = params.get('returnTo');
+                setAccount(await api.getAccount());
                 navigate(
-                    target?.startsWith('/dashboard?') ? target : '/dashboard',
+                    await resumeAfterProfile(
+                        api,
+                        returnDestination(params.get('returnTo')),
+                    ),
                 );
             }
         } catch (reason) {
@@ -476,9 +483,39 @@ function ProfileEditor({
                         {busy
                             ? 'Saving…'
                             : welcome
-                              ? 'Continue to my clearing'
+                              ? 'Save profile and continue'
                               : 'Save profile'}
                     </button>
+                    {welcome && (
+                        <button
+                            type="button"
+                            className={secondary}
+                            disabled={busy}
+                            onClick={async () => {
+                                setBusy(true);
+                                setError(null);
+                                try {
+                                    setAccount(
+                                        await api.skipProfileSetup(revision),
+                                    );
+                                    navigate(
+                                        await resumeAfterProfile(
+                                            api,
+                                            returnDestination(
+                                                params.get('returnTo'),
+                                            ),
+                                        ),
+                                    );
+                                } catch (reason) {
+                                    setError(asError(reason));
+                                } finally {
+                                    setBusy(false);
+                                }
+                            }}
+                        >
+                            Continue without measurements
+                        </button>
+                    )}
                     <button
                         type="button"
                         className={quiet}

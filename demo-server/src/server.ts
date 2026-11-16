@@ -1,4 +1,4 @@
-import Fastify, { type FastifyRequest } from 'fastify';
+import Fastify, { type FastifyRequest, type FastifyReply } from 'fastify';
 import { z } from 'zod';
 import { randomUUID } from 'node:crypto';
 import { readFile, readdir } from 'node:fs/promises';
@@ -177,6 +177,8 @@ export async function createApp(options: Options) {
             displayName: state.profiles[account.profileId].displayName,
             profileRevision: account.profileRevision,
             preferences: account.preferences,
+            setupStatus: account.setupStatus,
+            needsProfileSetup: account.setupStatus === 'not-started',
         });
     };
     async function measurementGuidance() {
@@ -193,6 +195,8 @@ export async function createApp(options: Options) {
             profileId,
             profileRevision: 0,
             preferences: structuredClone(defaultPreferences),
+            setupStatus: 'not-started',
+            hasSignedIn: false,
         };
         return id;
     }
@@ -322,6 +326,9 @@ export async function createApp(options: Options) {
                 )
                     delete state.owners[guestOwner];
             }
+            const account = state.owners[browser.ownerId];
+            if (!account.hasSignedIn) account.setupStatus = 'not-started';
+            account.hasSignedIn = true;
             browser.signedIn = true;
             browser.lastAccountId = browser.ownerId;
             if (
@@ -377,6 +384,7 @@ export async function createApp(options: Options) {
             state.profiles[id] = profile;
             account.profileId = id;
             account.profileRevision++;
+            account.setupStatus = 'completed';
         });
         const state = store.snapshot(),
             account = owner(state, request);
@@ -388,6 +396,24 @@ export async function createApp(options: Options) {
                 ? completedYears(profile.dateOfBirth, today(now()))
                 : null,
         });
+    });
+    app.post('/api/v1/profile/skip', async (request) => {
+        const input = z
+            .object({ expectedRevision: z.number().int() })
+            .strict()
+            .parse(request.body);
+        await store.update((state) => {
+            const account = owner(state, request);
+            if (account.profileRevision !== input.expectedRevision)
+                throw new ServiceError(
+                    'CONFLICT',
+                    'The profile changed. Reload it before continuing.',
+                    409,
+                );
+            if (account.setupStatus === 'not-started')
+                account.setupStatus = 'skipped';
+        });
+        return accountDto(store.snapshot(), request);
     });
     app.put('/api/v1/preferences', async (request) => {
         const preferences = PreferencesSchema.parse(request.body);
@@ -445,6 +471,8 @@ export async function createApp(options: Options) {
                     c.ownerId === account.id &&
                     c.weekStart === range.weekStart &&
                     c.retakeId === (input.retakeId || null) &&
+                    c.profileId ===
+                        (original?.profileId || account.profileId) &&
                     c.expiresAt > now().getTime() &&
                     Object.keys(c.submissions).length === 0,
             );
@@ -465,6 +493,7 @@ export async function createApp(options: Options) {
                 answers: original?.selections || [],
                 note: original?.note || '',
                 retakeId: input.retakeId || null,
+                replacesId: null,
                 retakeRevision: original?.summary.revision ?? null,
                 expiresAt: now().getTime() + 86400000,
                 submissions: {},
@@ -475,6 +504,54 @@ export async function createApp(options: Options) {
         });
         return sessionDto(result);
     });
+    app.post<{ Params: { id: string } }>(
+        '/api/v1/checkins/:id/profile',
+        async (request) => {
+            const input = z
+                .object({ expectedRevision: z.number().int() })
+                .strict()
+                .parse(request.body);
+            const record = await store.update((state) => {
+                const original = checkin(state, request, request.params.id);
+                const account = owner(state, request);
+                if (
+                    original.retakeId ||
+                    Object.values(original.submissions).some(
+                        (s) => !!state.reflections[s.preview.summary.id],
+                    )
+                )
+                    return original;
+                if (original.revision !== input.expectedRevision)
+                    throw new ServiceError(
+                        'CONFLICT',
+                        'This draft changed. Reload it before applying your profile.',
+                        409,
+                    );
+                if (original.profileId === account.profileId) return original;
+                const previous = Object.values(state.checkins).find(
+                    (c) =>
+                        c.replacesId === original.id &&
+                        c.ownerId === account.id &&
+                        c.profileId === account.profileId &&
+                        c.expiresAt > now().getTime(),
+                );
+                if (previous) return previous;
+                const next: CheckinRecord = {
+                    ...structuredClone(original),
+                    id: randomUUID(),
+                    profileId: account.profileId,
+                    profileRevision: account.profileRevision,
+                    replacesId: original.id,
+                    revision: 0,
+                    submissions: {},
+                    expiresAt: now().getTime() + 86400000,
+                };
+                state.checkins[next.id] = next;
+                return next;
+            });
+            return sessionDto(record);
+        },
+    );
     app.get<{ Params: { id: string } }>(
         '/api/v1/checkins/:id',
         async (request) =>
@@ -798,51 +875,31 @@ export async function createApp(options: Options) {
     app.post<{ Params: { id: string } }>(
         '/api/v1/reflections/:id/export',
         async (request, reply) => {
-            const input = z
-                .object({
-                    answers: z.boolean(),
-                    result: z.boolean(),
-                    format: z.enum(['json', 'text']),
-                })
-                .strict()
-                .parse(request.body);
-            if (!input.answers && !input.result)
-                throw new ServiceError(
-                    'VALIDATION',
-                    'Choose something to export.',
-                );
-            const record = reflection(
+            return sendExport(
+                reflection(store.snapshot(), request, request.params.id),
+                request.body,
+                reply,
+            );
+        },
+    );
+    app.post<{ Params: { id: string; previewId: string } }>(
+        '/api/v1/checkins/:id/previews/:previewId/export',
+        async (request, reply) => {
+            const record = checkin(
                 store.snapshot(),
                 request,
                 request.params.id,
             );
-            const data = {
-                demo: true,
-                sample: record.summary.sample,
-                weekStart: record.summary.weekStart,
-                weekEnd: record.summary.weekEnd,
-                ...(input.answers
-                    ? { answers: record.answers, note: record.note }
-                    : {}),
-                ...(input.result
-                    ? { result: exportedResult(record.summary.result) }
-                    : {}),
-            };
-            const body =
-                input.format === 'json'
-                    ? JSON.stringify(data, null, 4)
-                    : exportText(data);
-            reply.header(
-                'Content-Disposition',
-                `attachment; filename="miru-${record.summary.weekStart}.${input.format === 'json' ? 'json' : 'txt'}"`,
-            );
-            return reply
-                .type(
-                    input.format === 'json'
-                        ? 'application/json; charset=utf-8'
-                        : 'text/plain; charset=utf-8',
-                )
-                .send(body);
+            const preview = Object.values(record.submissions).find(
+                (s) => s.preview.summary.id === request.params.previewId,
+            )?.preview;
+            if (!preview)
+                throw new ServiceError(
+                    'NOT_FOUND',
+                    'That unsaved result is no longer available.',
+                    404,
+                );
+            return sendExport(preview, request.body, reply);
         },
     );
     app.post('/api/v1/account/clear', async (request) => {
@@ -946,10 +1003,59 @@ export async function createApp(options: Options) {
     return app;
 }
 
+function sendExport(
+    record: StoredReflection,
+    body: unknown,
+    reply: FastifyReply,
+) {
+    const input = z
+        .object({
+            answers: z.boolean(),
+            result: z.boolean(),
+            format: z.enum(['json', 'text']),
+        })
+        .strict()
+        .parse(body);
+    if (!input.answers && !input.result)
+        throw new ServiceError('VALIDATION', 'Choose something to export.');
+    const data = {
+        demo: true,
+        sample: record.summary.sample,
+        weekStart: record.summary.weekStart,
+        weekEnd: record.summary.weekEnd,
+        ...(input.answers
+            ? { answers: record.answers, note: record.note }
+            : {}),
+        ...(input.result
+            ? { result: exportedResult(record.summary.result) }
+            : {}),
+    };
+    reply.header(
+        'Content-Disposition',
+        'attachment; filename="miru-' +
+            record.summary.weekStart +
+            (input.format === 'json' ? '.json"' : '.txt"'),
+    );
+    return reply
+        .type(
+            input.format === 'json'
+                ? 'application/json; charset=utf-8'
+                : 'text/plain; charset=utf-8',
+        )
+        .send(
+            input.format === 'json'
+                ? JSON.stringify(data, null, 4)
+                : exportText(data),
+        );
+}
+
 function exportedResult(result: z.infer<typeof ResultSchema>) {
     return {
         status: result.status,
         code: result.code,
+        contextCode: result.contextCode,
+        weeklyCode: result.weeklyCode,
+        contextDimensions: result.contextDimensions,
         name: result.name,
         description: result.description,
         dimensions: result.dimensions,
@@ -994,6 +1100,15 @@ function exportText(value: {
             '',
             `${value.result.name}${value.result.code ? ` (${value.result.code})` : ''}`,
             value.result.description,
+            ...(value.result.contextCode
+                ? [
+                      `Weekly code: ${value.result.weeklyCode || 'Form unresolved'}; context: ${value.result.contextCode}`,
+                  ]
+                : ['Context not recorded']),
+            ...value.result.contextDimensions.map(
+                (d) =>
+                    `${d.label}: ${d.letter || '?'} — ${d.meaning || 'Unresolved'} (${d.answered}/${d.total})`,
+            ),
             ...value.result.dimensions.map(
                 (d) =>
                     `${d.label}: ${d.percentage === null ? 'Unresolved' : `${d.percentage.toFixed(1)} points`} (${d.answered}/${d.total})`,

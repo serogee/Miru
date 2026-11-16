@@ -1,8 +1,10 @@
 import { expect, test as base, type Page } from '@playwright/test';
+import { acknowledgeProfile } from './setup';
 
 const test = base.extend<{ appErrors: string[] }>({
     appErrors: [
         async ({ page, baseURL }, use) => {
+            await acknowledgeProfile(page);
             const errors: string[] = [];
             const origin = new URL(baseURL!).origin;
             const isAsset = (url: string, type: string) =>

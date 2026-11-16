@@ -29,6 +29,8 @@ export interface ApplicationServices {
         profile: Profile,
         expectedRevision: number,
     ): Promise<ProfileResponse>;
+    skipProfileSetup(expectedRevision: number): Promise<Account>;
+    applyProfile(id: string, expectedRevision: number): Promise<CheckinSession>;
     savePreferences(value: Preferences): Promise<Preferences>;
     startCheckin(input: {
         weekDate?: string;
@@ -71,6 +73,11 @@ export interface ApplicationServices {
     clearData(): Promise<Account>;
     exportReflection(
         id: string,
+        input: { answers: boolean; result: boolean; format: 'json' | 'text' },
+    ): Promise<Blob>;
+    exportPreview(
+        id: string,
+        previewId: string,
         input: { answers: boolean; result: boolean; format: 'json' | 'text' },
     ): Promise<Blob>;
     assetUrl(path: string): string;

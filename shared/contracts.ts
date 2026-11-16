@@ -194,6 +194,10 @@ export const AccountSchema = z
         displayName: z.string(),
         profileRevision: z.number().int(),
         preferences: PreferencesSchema,
+        setupStatus: z
+            .enum(['not-started', 'completed', 'skipped'])
+            .default('not-started'),
+        needsProfileSetup: z.boolean().default(true),
     })
     .strict();
 export const ProfileResponseSchema = z

@@ -1,4 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
+import { acknowledgeProfile } from './setup';
+
+test.beforeEach(async ({ page }) => acknowledgeProfile(page));
 
 async function expectQuestionToFit(page: Page) {
     const geometry = await page.evaluate(() => {

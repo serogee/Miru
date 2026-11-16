@@ -122,6 +122,14 @@ export function createHttpServices(
                 profile,
                 expectedRevision,
             }),
+        skipProfileSetup: (expectedRevision) =>
+            request('POST', '/profile/skip', AccountSchema, {
+                expectedRevision,
+            }),
+        applyProfile: (key, expectedRevision) =>
+            request('POST', `/checkins/${id(key)}/profile`, SessionSchema, {
+                expectedRevision,
+            }),
         savePreferences: (preferences) =>
             request('PUT', '/preferences', PreferencesSchema, preferences),
         startCheckin: (input) =>
@@ -223,5 +231,13 @@ export function createHttpServices(
             ).blob(),
         assetUrl: (path) =>
             new URL(path, new URL(base, window.location.origin)).toString(),
+        exportPreview: async (key, previewId, input) =>
+            (
+                await send(
+                    'POST',
+                    `/checkins/${id(key)}/previews/${id(previewId)}/export`,
+                    input,
+                )
+            ).blob(),
     };
 }
