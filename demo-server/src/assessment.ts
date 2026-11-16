@@ -7,7 +7,7 @@ import {
     type AnswerRow,
     type MimuForm,
 } from '../../shared/contracts.ts';
-import type { Release, Reference } from './model.ts';
+import type { Release, Reference, FormRules, ContextRules } from './model.ts';
 import { calendarDay, completedYears, today } from './dates.ts';
 import { ServiceError } from './errors.ts';
 
@@ -201,6 +201,48 @@ export function publicForm(
           }
         : null;
 }
+function scoreDimension(
+    release: Release,
+    selections: Map<string, string>,
+    dimension:
+        | FormRules['dimensions'][number]
+        | ContextRules['dimensions'][number],
+) {
+    let numerator = 0,
+        denominator = 0,
+        answered = 0;
+    for (const id of dimension.questionIds) {
+        const question = release.questions.questions.find((q) => q.id === id)!;
+        const choice = question.choices.find(
+            (c) => c.id === selections.get(id),
+        )!;
+        if (choice.percentage === null || question.weight === 0) continue;
+        numerator += choice.percentage * question.weight;
+        denominator += question.weight;
+        answered++;
+    }
+    const percentage = denominator ? numerator / denominator : null;
+    const minimum =
+        'minimumAnswered' in dimension ? dimension.minimumAnswered : 1;
+    const band =
+        percentage === null || answered < minimum
+            ? undefined
+            : dimension.bands.find(
+                  (b) =>
+                      percentage >= b.min &&
+                      (b.maxInclusive
+                          ? percentage <= b.max
+                          : percentage < b.max),
+              );
+    return {
+        id: dimension.id,
+        label: dimension.label,
+        percentage,
+        letter: band?.letter || null,
+        answered,
+        total: dimension.questionIds.length,
+    };
+}
 export function calculate(
     release: Release,
     answers: Answer[],
@@ -208,42 +250,27 @@ export function calculate(
     profileRevision = 0,
 ): AssessmentResult {
     const selections = validateAnswers(release, answers, true);
-    const dimensions = release.rules.dimensions.map((dimension) => {
-        let numerator = 0;
-        let denominator = 0;
-        let answered = 0;
-        for (const id of dimension.questionIds) {
-            const question = release.questions.questions.find(
-                (q) => q.id === id,
-            )!;
-            const choice = question.choices.find(
-                (c) => c.id === selections.get(id),
-            )!;
-            if (choice.percentage === null || question.weight === 0) continue;
-            numerator += choice.percentage * question.weight;
-            denominator += question.weight;
-            answered++;
-        }
-        const percentage = denominator ? numerator / denominator : null;
-        const band =
-            percentage === null
-                ? undefined
-                : dimension.bands.find(
-                      (b) =>
-                          percentage >= b.min &&
-                          (b.maxInclusive
-                              ? percentage <= b.max
-                              : percentage < b.max),
-                  );
-        return {
-            id: dimension.id,
-            label: dimension.label,
-            percentage,
-            letter: band?.letter || null,
-            answered,
-            total: dimension.questionIds.length,
-        };
-    });
+    const dimensions = release.rules.dimensions.map((dimension) =>
+        scoreDimension(release, selections, dimension),
+    );
+    const contextDimensions = (release.context?.dimensions || []).map(
+        (dimension) => {
+            const scored = scoreDimension(release, selections, dimension);
+            return {
+                ...scored,
+                meaning:
+                    dimension.bands.find((b) => b.letter === scored.letter)
+                        ?.label || null,
+                pair: dimension.bands.map(({ letter, label }) => ({
+                    letter,
+                    label,
+                })),
+            };
+        },
+    );
+    const contextCode = contextDimensions.length
+        ? contextDimensions.map((d) => d.letter || '?').join('')
+        : null;
     const code = dimensions.every((d) => d.letter !== null)
         ? dimensions.map((d) => d.letter).join('')
         : null;
@@ -252,12 +279,23 @@ export function calculate(
     return ResultSchema.parse({
         status: code ? 'complete' : 'partial',
         code,
+        contextDimensions,
+        contextCode,
+        weeklyCode: code && contextCode ? `${code}-${contextCode}` : null,
         name: form?.name || 'Your Mimu this week',
         description:
             form?.description ||
             'Some dimensions have no numeric responses. Your selected answers are retained without assigning a complete form.',
         dimensions,
         categories: release.questions.categories.map((category) => {
+            const scored = [...dimensions, ...contextDimensions].find(
+                (d) => d.id === category.id,
+            );
+            if (scored) {
+                const { id, label, percentage, letter, answered, total } =
+                    scored;
+                return { id, label, percentage, letter, answered, total };
+            }
             const questions = release.questions.questions.filter(
                 (question) => question.categoryId === category.id,
             );
@@ -293,6 +331,7 @@ export function calculate(
             forms: release.forms.version,
             artwork: release.forms.artVersion,
             reference: release.reference.version,
+            ...(release.context ? { context: release.context.version } : {}),
         },
         profileRevision,
         disclosure: release.rules.disclosure,

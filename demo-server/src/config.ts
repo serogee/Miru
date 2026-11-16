@@ -8,6 +8,7 @@ import {
     FormsFileSchema,
     ReferenceSchema,
     ManifestSchema,
+    ContextRulesSchema,
     type Release,
     type Manifest,
 } from './model.ts';
@@ -20,6 +21,7 @@ const documentSchemas = {
     bodyRules: BodyRulesSchema,
     forms: FormsFileSchema,
     reference: ReferenceSchema,
+    context: ContextRulesSchema,
 };
 function unique(values: string[], label: string): void {
     if (new Set(values).size !== values.length)
@@ -36,7 +38,9 @@ export function validateRelease(release: Release): void {
         'question IDs',
     );
     unique(
-        rules.dimensions.map((d) => d.id),
+        [...rules.dimensions, ...(release.context?.dimensions || [])].map(
+            (d) => d.id,
+        ),
         'dimension IDs',
     );
     unique(
@@ -58,13 +62,34 @@ export function validateRelease(release: Release): void {
             );
     }
     let codes = [''];
-    for (const dimension of rules.dimensions) {
+    const formQuestions = new Set(
+        rules.dimensions.flatMap((d) => d.questionIds),
+    );
+    for (const dimension of [
+        ...rules.dimensions,
+        ...(release.context?.dimensions || []),
+    ]) {
         unique(dimension.questionIds, 'dimension question IDs');
         const group = dimension.questionIds.map((id) => byId.get(id));
         if (group.some((q) => !q))
             throw new Error('Scoring refers to an unknown question.');
         if (!group.some((q) => q!.weight > 0))
             throw new Error('A dimension requires a positive question weight.');
+        if (
+            'minimumAnswered' in dimension &&
+            (typeof dimension.minimumAnswered !== 'number' ||
+                dimension.minimumAnswered >
+                    group.filter((q) => q!.weight > 0).length ||
+                !categoryIds.has(dimension.id) ||
+                group.some(
+                    (q) =>
+                        q!.categoryId !== dimension.id ||
+                        formQuestions.has(q!.id),
+                ))
+        )
+            throw new Error(
+                'Context rules require independent category questions and attainable coverage.',
+            );
         const [lower, upper] = dimension.bands;
         if (
             lower.min !== 0 ||
@@ -82,9 +107,10 @@ export function validateRelease(release: Release): void {
             dimension.bands.map((b) => b.letter),
             'dimension letters',
         );
-        codes = codes.flatMap((code) =>
-            dimension.bands.map((band) => code + band.letter),
-        );
+        if (!('minimumAnswered' in dimension))
+            codes = codes.flatMap((code) =>
+                dimension.bands.map((band) => code + band.letter),
+            );
     }
     if (codes.some((code) => !forms.forms.some((form) => form.code === code)))
         throw new Error('The form catalog does not cover every code.');
@@ -133,7 +159,10 @@ export async function readRelease(
     const documents: Record<string, unknown> = {};
     for (const [key, schema] of Object.entries(documentSchemas)) {
         const entry = manifest.documents[key];
-        if (!entry) throw new Error(`Missing document: ${key}`);
+        if (!entry) {
+            if (key === 'context' && manifest.schemaVersion === 1) continue;
+            throw new Error(`Missing document: ${key}`);
+        }
         const bytes = await readFile(join(directory, entry.file));
         if (verifyHashes && sha256(bytes) !== entry.sha256)
             throw new Error(`Published document changed: ${key}`);

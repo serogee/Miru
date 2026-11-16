@@ -116,6 +116,10 @@ export const BodySchema = z
         referenceId: z.string(),
     })
     .strict();
+export const ContextDimensionSchema = DimensionSchema.extend({
+    meaning: z.string().nullable(),
+    pair: z.array(z.object({ letter: z.string(), label: z.string() }).strict()),
+}).strict();
 export const ResultSchema = z
     .object({
         status: z.enum(['complete', 'partial']),
@@ -124,6 +128,9 @@ export const ResultSchema = z
         description: z.string(),
         dimensions: z.array(DimensionSchema),
         categories: z.array(DimensionSchema),
+        contextDimensions: z.array(ContextDimensionSchema).default([]),
+        contextCode: z.string().nullable().default(null),
+        weeklyCode: z.string().nullable().default(null),
         body: BodySchema,
         artwork: ArtworkSchema,
         releaseId: z.string(),
