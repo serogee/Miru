@@ -125,6 +125,9 @@ test('guest draft, refresh, calculation, demo sign-in, save, export and retake r
         page.getByText('Saved · revision 2', { exact: true }),
     ).toBeVisible();
     await page.reload();
+    await page
+        .getByRole('button', { name: 'How this result was chosen' })
+        .click();
     await expect(page.getByText(/from measurement profile/)).toBeVisible();
     expect(pageErrors).toEqual([]);
 });
@@ -157,35 +160,82 @@ test('Not sure remains unresolved and request failures retain selected answers',
     await expect(page.getByRole('radio').nth(5)).toBeChecked();
     await page.unroute('**/api/v1/checkins/*/draft');
     await chooseWeek(page, true);
-    await expect(page.getByText('Unresolved', { exact: true })).toBeVisible();
+    await expect(
+        page.getByText('Form: Unresolved', { exact: true }),
+    ).toBeVisible();
     await expect(
         page.getByText('At least one dimension', { exact: false }),
     ).not.toBeVisible();
-    await page.getByText('How this result was chosen', { exact: true }).click();
+    await page
+        .getByRole('button', { name: 'How this result was chosen' })
+        .click();
     await expect(
-        page.getByText('At least one dimension', { exact: false }),
+        page.getByText('No complete form code', { exact: false }),
     ).toBeVisible();
 });
 test('examples, trends, comparison, form filters and data controls work', async ({
     page,
 }) => {
     test.slow();
+    await page.route('**/api/v1/reflections?*', async (route) => {
+        const response = await route.fetch();
+        const body = await response.json();
+        if (
+            body.items?.length &&
+            new URL(route.request().url()).searchParams.get('source') ===
+                'examples'
+        ) {
+            body.items[0].result.versions.questionnaire =
+                'next-questionnaire-test';
+            body.items[0].result.versions.scoring = 'next-scoring-test';
+        }
+        await route.fulfill({ response, json: body });
+    });
     await page.goto('/dashboard');
     await page.getByRole('button', { name: 'Show example history' }).click();
     await page.getByRole('button', { name: 'Trends', exact: true }).click();
-    await expect(page.getByRole('dialog').locator('tbody tr')).toHaveCount(4);
+    await expect(
+        page.getByRole('combobox', { name: 'Question', exact: true }),
+    ).toBeVisible();
+    await expect(page.getByRole('dialog').locator('ol li')).toHaveCount(4);
+    await expect(page.getByRole('dialog')).not.toContainText('undefined');
+    await expect(
+        page
+            .getByRole('dialog')
+            .getByRole('heading', { level: 3 })
+            .filter({ hasText: 'Question / form / context rules:' }),
+    ).toHaveCount(2);
+    await page
+        .getByRole('combobox', { name: 'Category', exact: true })
+        .selectOption('Food & drinks');
+    await page
+        .getByRole('combobox', { name: 'Question', exact: true })
+        .selectOption({ index: 2 });
+    await expect(page.getByRole('dialog').locator('ol li')).toHaveCount(4);
+    await expect(page.getByRole('dialog')).not.toContainText('%');
     await page.keyboard.press('Escape');
     await page.getByRole('button', { name: 'Compare', exact: true }).click();
     await page.getByLabel('Compare with').selectOption({ index: 1 });
     await expect(page.getByRole('dialog').locator('section')).toHaveCount(2);
+    await expect(page.getByRole('dialog')).not.toContainText('%');
     await page.keyboard.press('Escape');
     await page.goto('/mimu-forms');
     await expect(page.locator('main li')).toHaveCount(16);
-    await page.getByLabel('Find a form').selectOption('R');
+    await page.getByRole('button', { name: 'Rested', exact: true }).click();
     await expect(page.locator('main li')).toHaveCount(8);
     await page.locator('main li a').first().click();
     await expect(
         page.getByText('Medium build shown', { exact: false }),
+    ).toBeVisible();
+    await page
+        .getByRole('button', { name: 'Copy form code', exact: true })
+        .click();
+    await expect(
+        page
+            .getByRole('button', { name: 'Code copied', exact: true })
+            .or(
+                page.getByRole('status').filter({ hasText: 'Select and copy' }),
+            ),
     ).toBeVisible();
     await page.goto('/settings');
     await page.getByLabel('Start my week on').selectOption('0');
@@ -311,6 +361,7 @@ test('week selection keeps the previous draft and deletion requires a choice', a
     await page.request.post('/api/v1/auth/preview', {
         data: { mode: 'first' },
     });
+    await acknowledgeProfile(page);
     const saved = await (
         await page.request.post(`/api/v1/checkins/${sessionId}/save`, {
             data: {
@@ -400,7 +451,9 @@ test('profile units, menu sign-out and artwork retry controls work', async ({
     await failArtwork();
     await page.getByRole('button', { name: 'Show example history' }).click();
     await expect(
-        page.getByRole('button', { name: 'Retry artwork' }),
+        page
+            .locator('main')
+            .getByRole('button', { name: 'Retry artwork', exact: true }),
     ).toBeVisible();
     await page.unroute('**/media/**');
     await page
@@ -409,23 +462,35 @@ test('profile units, menu sign-out and artwork retry controls work', async ({
     await expect
         .poll(() =>
             page
+                .locator('main')
                 .getByRole('img', { name: /Sleepy Mimu/ })
+                .filter({ visible: true })
                 .evaluate((node) => (node as HTMLImageElement).naturalWidth),
         )
         .toBeGreaterThan(0);
     await expect(
-        page.getByRole('button', { name: 'Retry artwork' }),
+        page
+            .locator('main')
+            .getByRole('button', { name: 'Retry artwork', exact: true }),
     ).toHaveCount(0);
     await failArtwork();
     await page
         .getByRole('button', { name: /Sunny Mimu Illustrative example/ })
         .click();
     await expect(
-        page.getByRole('button', { name: 'Retry artwork' }),
+        page
+            .locator('main')
+            .getByRole('button', { name: 'Retry artwork', exact: true }),
     ).toBeVisible();
     await page.unroute('**/media/**');
-    await page.getByRole('button', { name: 'Retry artwork' }).click();
-    const artwork = page.getByRole('img', { name: /Sunny Mimu/ });
+    await page
+        .locator('main')
+        .getByRole('button', { name: 'Retry artwork', exact: true })
+        .click();
+    const artwork = page
+        .locator('main')
+        .getByRole('img', { name: /Sunny Mimu/ })
+        .filter({ visible: true });
     await expect
         .poll(() =>
             artwork.evaluate((node) => (node as HTMLImageElement).naturalWidth),

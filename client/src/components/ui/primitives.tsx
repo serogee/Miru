@@ -1,3 +1,4 @@
+import { Menu, X } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import type { AssessmentResult } from '../../../../shared/contracts';
@@ -74,7 +75,10 @@ export function Header({
                             }
                         }}
                     >
-                        <summary className={quiet}>Menu</summary>
+                        <summary className={quiet + ' list-none'}>
+                            <Menu className="size-4" aria-hidden="true" />
+                            <span className="sr-only sm:not-sr-only">Menu</span>
+                        </summary>
                         <nav
                             aria-label="Account navigation"
                             className="absolute right-0 top-full z-30 grid min-w-48 rounded-md border border-[#688878] bg-forest p-3 shadow-lg"
@@ -190,9 +194,7 @@ export function Dialog({
                     aria-label="Close dialog"
                     onClick={onClose}
                 >
-                    <span aria-hidden="true" className="text-2xl">
-                        ×
-                    </span>
+                    <X aria-hidden="true" className="size-5" />
                 </button>
             </div>
             {children}
@@ -250,6 +252,7 @@ type PortraitProps = {
     artwork: AssessmentResult['artwork'];
     className?: string;
     priority?: boolean;
+    interactive?: boolean;
 };
 export function Portrait(props: PortraitProps) {
     return <PortraitImage key={props.artwork.url} {...props} />;
@@ -258,22 +261,27 @@ function PortraitImage({
     artwork,
     className = '',
     priority = false,
+    interactive = true,
 }: PortraitProps) {
     const { api } = useServices();
     const [failed, setFailed] = useState(false);
     const [attempt, setAttempt] = useState(0);
     return failed ? (
-        <div className="grid place-items-center gap-2 p-4 text-center text-xs">
+        <div
+            className={`grid place-items-center gap-2 p-2 text-center text-xs ${className}`}
+        >
             <span>Artwork could not load.</span>
-            <button
-                className={quiet}
-                onClick={() => {
-                    setFailed(false);
-                    setAttempt((n) => n + 1);
-                }}
-            >
-                Retry artwork
-            </button>
+            {interactive && (
+                <button
+                    className={quiet}
+                    onClick={() => {
+                        setFailed(false);
+                        setAttempt((n) => n + 1);
+                    }}
+                >
+                    Retry artwork
+                </button>
+            )}
         </div>
     ) : (
         <img

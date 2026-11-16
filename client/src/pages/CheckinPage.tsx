@@ -1,3 +1,4 @@
+import { Check, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import type { Answer, CheckinSession } from '../../../shared/contracts';
@@ -15,13 +16,13 @@ import {
 } from '../components/ui/primitives';
 
 const tones: Record<string, string> = {
-    rest: 'bg-[#c2c7ed]',
-    feelings: 'bg-[#ecc6c0]',
-    pressure: 'bg-[#eacb9f]',
-    energy: 'bg-[#e5dfa7]',
-    access: 'bg-[#bdcfdb]',
-    'food-drinks': 'bg-[#c6d6a8]',
-    movement: 'bg-[#b7d4c8]',
+    rest: 'bg-[#719681]',
+    feelings: 'bg-[#83a273]',
+    pressure: 'bg-[#96aa73]',
+    energy: 'bg-[#acb87c]',
+    access: 'bg-[#6eaaa1]',
+    'food-drinks': 'bg-[#84a58d]',
+    movement: 'bg-[#9ab68e]',
 };
 export function CheckinPage() {
     const { api } = useServices();
@@ -224,7 +225,7 @@ export function CheckinPage() {
                             className={quiet}
                             onClick={() => setDialog('exit')}
                         >
-                            Exit <span aria-hidden="true">×</span>
+                            Exit <X className="size-4" aria-hidden="true" />
                         </button>
                     </>
                 }
@@ -280,7 +281,14 @@ export function CheckinPage() {
                                     <span
                                         className={`grid size-6 shrink-0 place-items-center rounded-sm border text-xs ${item.id === category.id ? 'border-mint bg-mint text-ink' : 'border-[#759174] text-[#c4d7c7]'}`}
                                     >
-                                        {done ? '✓' : number + 1}
+                                        {done ? (
+                                            <Check
+                                                className="size-4"
+                                                aria-hidden="true"
+                                            />
+                                        ) : (
+                                            number + 1
+                                        )}
                                     </span>
                                     {item.label}
                                 </button>
@@ -359,7 +367,7 @@ export function CheckinPage() {
                                             <span
                                                 key={item.id}
                                                 data-question-progress={item.id}
-                                                className={`h-1.5 min-w-0 flex-1 rounded-full ${tones[group.id] || 'bg-mint'} ${answers.some((answer) => answer.questionId === item.id) || item.id === question.id ? '' : 'opacity-50'} ${item.id === question.id ? 'outline outline-offset-2 outline-cream' : ''}`}
+                                                className={`h-1.5 min-w-0 flex-1 rounded-full ${tones[group.id] || 'bg-mint'} ${answers.some((answer) => answer.questionId === item.id) || item.id === question.id ? '' : 'opacity-80'} ${item.id === question.id ? 'outline outline-offset-2 outline-cream' : ''}`}
                                             />
                                         ))}
                                 </div>

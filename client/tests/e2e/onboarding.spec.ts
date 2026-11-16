@@ -28,7 +28,7 @@ test('guest setup preserves a requested week and does not repeat on refresh', as
 test('a new returning-demo visitor still starts with profile and a known account resumes', async ({
     page,
 }) => {
-    await page.goto('/login?returnTo=%2Fcheckin%3Fweek%3D2026-10-28');
+    await page.goto('/login?returnTo=%2Fcheckin-test%3Fweek%3D2026-10-28');
     await page.getByRole('button', { name: 'Continue with Google' }).click();
     await page.getByRole('button', { name: 'Preview returning visit' }).click();
     await expect(page).toHaveURL(/\/welcome\?returnTo=/);
@@ -37,6 +37,11 @@ test('a new returning-demo visitor still starts with profile and a known account
         .getByRole('button', { name: 'Save profile and continue' })
         .click();
     await expect(page.getByRole('radio')).toHaveCount(6);
+    const id = new URL(page.url()).searchParams.get('session');
+    expect(
+        (await (await page.request.get(`/api/v1/checkins/${id}`)).json())
+            .weekStart,
+    ).toBe('2026-10-26');
     await page.goto('/dashboard');
     await page.locator('summary').filter({ hasText: 'Menu' }).click();
     await page.getByRole('button', { name: 'Sign out of demo' }).click();

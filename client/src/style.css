@@ -56,7 +56,9 @@
 
 @layer base {
     html:has([data-checkin-frame]),
-    body:has([data-checkin-frame]) {
+    body:has([data-checkin-frame]),
+    html:has([data-dashboard-frame]),
+    body:has([data-dashboard-frame]) {
         @apply overflow-hidden overscroll-none;
     }
     @media (forced-colors: none) {

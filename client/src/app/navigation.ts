@@ -6,6 +6,8 @@ export function returnDestination(
 ): string {
     if (!value?.startsWith('/') || value.startsWith('//')) return fallback;
     const url = new URL(value, window.location.origin);
+    if (url.pathname === '/checkin-test') url.pathname = '/checkin';
+    if (url.pathname === '/mimu') url.pathname = '/mimu-forms';
     if (
         url.origin !== window.location.origin ||
         ![
@@ -39,8 +41,10 @@ export async function resumeAfterProfile(
             expectedRevision: session.revision,
             idempotencyKey: `profile-${session.id}`,
         });
-        return `/dashboard?session=${encodeURIComponent(session.id)}&preview=${encodeURIComponent(preview.previewId)}`;
+        url.searchParams.set('session', session.id);
+        url.searchParams.set('preview', preview.previewId);
+        return url.pathname + url.search + url.hash;
     }
     url.searchParams.set('session', session.id);
-    return url.pathname + url.search;
+    return url.pathname + url.search + url.hash;
 }
