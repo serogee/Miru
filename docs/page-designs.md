@@ -53,9 +53,15 @@ inspection. Missing/incompatible data and sample boundaries leave line gaps.
 The forest and campsite ground cover the full dashboard background. The original
 ground artwork keeps its aspect ratio, covers the viewport and stays anchored to
 the bottom. The character column has no separate clipped background. Portrait
-and contact shadow sit together on the visible ground; phones reserve a compact
-grounded portrait beneath the tools. Short landscape keeps two columns for the
-character and results, with the AI status and tools underneath.
+and contact shadow sit together on the visible ground. Phones show the title,
+name, code and a large Mimu, with results and AI in a bottom pull-up panel. The
+panel supports tap, upward/downward drag, arrow keys and Escape; only its contents
+scroll. The mobile header uses a compact one-line Check in action.
+
+Results and AI always remain in one column. On short screens the four tool
+buttons form a single row below Mimu in the left column, with slight foot overlap
+allowed. Mimu keeps the original portrait sizing. Individual filled/bordered
+button containers preserve contrast over the scene.
 
 ## Design read and reasons
 

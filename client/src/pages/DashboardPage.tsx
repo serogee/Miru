@@ -355,17 +355,29 @@ export function DashboardPage() {
                 actions={
                     <>
                         <button
-                            className={quiet + ' lg:hidden'}
+                            className={
+                                quiet +
+                                ' rounded border border-[#6e8975] bg-forest lg:hidden'
+                            }
                             aria-label="Past weeks"
                             onClick={() => open('history')}
                         >
                             <History className="size-4" aria-hidden="true" />
-                            <span className="hidden min-[360px]:inline">
+                            <span className="hidden min-[400px]:inline">
                                 Past weeks
                             </span>
                         </button>
-                        <Link className={primary} to="/checkin">
-                            New check-in
+                        <Link
+                            className={
+                                primary +
+                                ' whitespace-nowrap max-sm:px-3 max-sm:py-2'
+                            }
+                            to="/checkin"
+                        >
+                            <span className="sm:hidden">Check in</span>
+                            <span className="hidden sm:inline">
+                                New check-in
+                            </span>
                         </Link>
                     </>
                 }

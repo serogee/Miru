@@ -7,6 +7,9 @@ test('weekly trends fit a phone and provide a keyboard-readable week selector', 
 }, testInfo) => {
     await previewLogin(page);
     await page.goto('/dashboard');
+    await page
+        .getByRole('button', { name: 'Expand result panel', exact: true })
+        .click();
     await page.getByRole('button', { name: 'Trends', exact: true }).click();
     const dialog = page.getByRole('dialog');
     await expect(dialog.locator('[data-trend-series]')).toHaveCount(7);

@@ -1,5 +1,41 @@
 # Implementation verification
 
+## Mobile result panel and short screens, 2026-11-16
+
+Implemented on `feat/mobile-result-panel`, following the full-background fix.
+Mobile shows the page title, Mimu name/code and a large grounded portrait. A
+bottom pull-up panel holds Results, AI status and tools; it opens by tap, upward
+drag or Arrow Up and closes by downward drag, Arrow Down or Escape. Focus returns
+to the panel handle. The page and main panel remain fixed; expanded panel
+contents can scroll. The mobile header uses the shorter Check in label and
+reduced padding, while retaining a 44-pixel minimum target height.
+
+Results and AI stay in one column at every size. On short screens, all four
+boxed tool buttons sit in one row beneath Mimu in the left column. The portrait
+keeps its original sizing, with limited foot overlap allowed. Tool buttons stay
+above the artwork and remain clickable. Review, delete, update and information
+controls also have visible containers.
+
+The client TypeScript/Vite build and all 15 unit tests pass. Browser coverage now
+includes 320-by-568, 360-by-640 and 390-by-844 mobile layouts, the five existing
+tablet/desktop/short layouts, and phone chart navigation. Assertions check
+grounding, no page/main scrolling, drag/tap/keyboard behavior, focus restoration,
+result/AI alignment, contained tools, compact header width and export privacy.
+
+The 27-case browser run passed 26 cases; one WebKit worker exited before its
+1280-by-600 case began. Seven follow-up cases passed, including that case and
+the updated short-screen row. After the final ground-line adjustment, all six
+short-screen cases passed with unchanged portrait size, a single clickable row
+and at most eight pixels of foot overlap. All 27 available cases pass across
+combined runs; this is not a single clean full-suite run.
+
+The initial review found a conflicting padding utility on the mobile action;
+the responsive override now takes effect. The automatic layout scanner remains
+unavailable because its engine is not installed. Formatting uses the inspected
+VS Code settings and project Prettier 3.7.4 with repeat-pass stability. Interactive
+VS Code Save, hosted CI, physical touch devices and screen-reader sessions remain
+unverified. No artwork, backend rules, push or merge is involved in this update.
+
 ## Full dashboard campsite correction, 2026-11-16
 
 Implemented on `fix/dashboard-camp-background`, after the guest-results update.

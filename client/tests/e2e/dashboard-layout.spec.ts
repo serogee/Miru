@@ -8,6 +8,8 @@ for (const viewport of [
     { width: 768, height: 1024 },
     { width: 844, height: 390 },
     { width: 320, height: 568 },
+    { width: 360, height: 640 },
+    { width: 390, height: 844 },
 ]) {
     test.describe(`${viewport.width}x${viewport.height} clearing`, () => {
         test.use({ viewport });
@@ -103,6 +105,59 @@ for (const viewport of [
             expect(camp.bottom).toBeCloseTo(camp.frame.bottom, 2);
             expect(camp.groundAlpha).toBeGreaterThanOrEqual(240);
             expect(Math.abs(camp.feet - camp.shadow)).toBeLessThanOrEqual(12);
+            if (viewport.width < 640) {
+                await expect(
+                    page.getByRole('heading', {
+                        name: 'Your little clearing.',
+                        exact: true,
+                    }),
+                ).toBeVisible();
+                await expect(
+                    page.getByRole('heading', {
+                        name: preview.reflection.result.name,
+                        exact: true,
+                    }),
+                ).toBeVisible();
+                const portrait = page.locator('[data-clearing-scene] img');
+                await expect(portrait).toBeInViewport({ ratio: 1 });
+                expect((await portrait.boundingBox())!.height).toBeGreaterThan(
+                    150,
+                );
+                await expect(
+                    page.getByRole('region', {
+                        name: 'Overview statistics',
+                        exact: true,
+                    }),
+                ).not.toBeVisible();
+                expect(
+                    (await page
+                        .getByRole('link', { name: 'Check in', exact: true })
+                        .boundingBox())!.width,
+                ).toBeLessThanOrEqual(90);
+                await page.screenshot({
+                    path: testInfo.outputPath('clearing-collapsed.png'),
+                });
+                const handle = page.getByRole('button', {
+                    name: 'Expand result panel',
+                    exact: true,
+                });
+                const box = (await handle.boundingBox())!;
+                await page.mouse.move(
+                    box.x + box.width / 2,
+                    box.y + box.height / 2,
+                );
+                await page.mouse.down();
+                await page.mouse.move(box.x + box.width / 2, box.y - 70, {
+                    steps: 6,
+                });
+                await page.mouse.up();
+                await expect(
+                    page.getByRole('button', {
+                        name: 'Collapse result panel',
+                        exact: true,
+                    }),
+                ).toHaveAttribute('aria-expanded', 'true');
+            }
             const geometry = await page.locator('main').evaluate((main) => {
                 const bounds = main.getBoundingClientRect();
                 const headingBottom = main
@@ -114,6 +169,12 @@ for (const viewport of [
                 const actionsTop = main
                     .querySelector('[data-reflection-actions]')!
                     .getBoundingClientRect().top;
+                const ai = main
+                    .querySelector('[aria-label="AI features"]')!
+                    .getBoundingClientRect();
+                const tools = main
+                    .querySelector('[aria-label="Reflection tools"]')!
+                    .getBoundingClientRect();
                 const rows = [...main.querySelectorAll('[data-stat-row]')].map(
                     (e) => {
                         const r = e.getBoundingClientRect();
@@ -130,6 +191,12 @@ for (const viewport of [
                     headingBottom,
                     statisticsTop: statistics.top,
                     statisticsBottom: statistics.bottom,
+                    statisticsLeft: statistics.left,
+                    statisticsRight: statistics.right,
+                    aiLeft: ai.left,
+                    aiRight: ai.right,
+                    aiTop: ai.top,
+                    toolsRight: tools.right,
                     actionsTop,
                     top: bounds.top,
                     bottom: bounds.bottom,
@@ -156,6 +223,63 @@ for (const viewport of [
             expect(geometry.statisticsBottom).toBeLessThanOrEqual(
                 geometry.actionsTop,
             );
+            expect(geometry.aiLeft).toBeCloseTo(geometry.statisticsLeft, 1);
+            expect(geometry.aiRight).toBeCloseTo(geometry.statisticsRight, 1);
+            expect(geometry.aiTop).toBeGreaterThanOrEqual(
+                geometry.statisticsBottom,
+            );
+            if (viewport.width >= 640 && viewport.height <= 520)
+                expect(geometry.toolsRight).toBeLessThan(
+                    geometry.statisticsLeft,
+                );
+            if (viewport.width >= 640 && viewport.height <= 520) {
+                const portrait = (await page
+                    .locator('[data-clearing-scene] img')
+                    .boundingBox())!;
+                const tools = page.getByRole('navigation', {
+                    name: 'Reflection tools',
+                });
+                const row = (await tools.boundingBox())!;
+                expect(portrait.height).toBeGreaterThan(120);
+                expect(row.y).toBeGreaterThanOrEqual(
+                    portrait.y + portrait.height - 8,
+                );
+                const tops = await tools
+                    .locator('button')
+                    .evaluateAll((nodes) =>
+                        nodes.map((node) => node.getBoundingClientRect().top),
+                    );
+                expect(
+                    Math.max(...tops) - Math.min(...tops),
+                ).toBeLessThanOrEqual(0.5);
+                await tools
+                    .getByRole('button', { name: 'Trends', exact: true })
+                    .click();
+                await expect(
+                    page.getByRole('dialog').getByRole('link', {
+                        name: 'Log in to continue',
+                        exact: true,
+                    }),
+                ).toBeVisible();
+                await page.keyboard.press('Escape');
+                await expect(
+                    tools.getByRole('button', { name: 'Trends', exact: true }),
+                ).toBeFocused();
+            }
+            expect(
+                await page
+                    .getByRole('navigation', { name: 'Reflection tools' })
+                    .locator('button')
+                    .evaluateAll((nodes) =>
+                        nodes.every(
+                            (node) =>
+                                getComputedStyle(node).borderTopStyle ===
+                                    'solid' &&
+                                getComputedStyle(node).backgroundColor !==
+                                    'rgba(0, 0, 0, 0)',
+                        ),
+                    ),
+            ).toBe(true);
             for (const row of geometry.rows) {
                 expect(row.top).toBeGreaterThanOrEqual(geometry.top);
                 expect(row.bottom).toBeLessThanOrEqual(geometry.bottom);
@@ -169,10 +293,15 @@ for (const viewport of [
                 'Export',
                 'About this result',
                 'Log in to save',
-            ])
+            ]) {
+                if (viewport.width < 640)
+                    await page
+                        .getByRole('button', { name: label, exact: true })
+                        .scrollIntoViewIfNeeded();
                 await expect(
                     page.getByRole('button', { name: label, exact: true }),
                 ).toBeInViewport({ ratio: 1 });
+            }
             await expect(
                 page.getByRole('link', { name: 'Review answers' }),
             ).toBeInViewport({ ratio: 1 });
@@ -234,6 +363,50 @@ for (const viewport of [
                         exact: true,
                     }),
                 ).toBeFocused();
+            }
+            if (viewport.width < 640) {
+                const collapse = page.getByRole('button', {
+                    name: 'Collapse result panel',
+                    exact: true,
+                });
+                const box = (await collapse.boundingBox())!;
+                await page.mouse.move(
+                    box.x + box.width / 2,
+                    box.y + box.height / 2,
+                );
+                await page.mouse.down();
+                await page.mouse.move(
+                    box.x + box.width / 2,
+                    box.y + box.height + 70,
+                    { steps: 6 },
+                );
+                await page.mouse.up();
+                const handle = page.getByRole('button', {
+                    name: 'Expand result panel',
+                    exact: true,
+                });
+                await expect(handle).toBeFocused();
+                await expect(
+                    page.getByRole('region', {
+                        name: 'Overview statistics',
+                        exact: true,
+                    }),
+                ).not.toBeVisible();
+                await page.keyboard.press('ArrowUp');
+                await expect(
+                    page.getByRole('region', {
+                        name: 'Overview statistics',
+                        exact: true,
+                    }),
+                ).toBeVisible();
+                await page.keyboard.press('ArrowDown');
+                await expect(handle).toHaveAttribute('aria-expanded', 'false');
+                await page.keyboard.press('ArrowUp');
+                await page.keyboard.press('Escape');
+                await expect(handle).toBeFocused();
+                await expect(
+                    page.locator('[data-clearing-scene] img'),
+                ).toBeInViewport({ ratio: 1 });
             }
         });
     });
