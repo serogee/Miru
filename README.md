@@ -29,19 +29,19 @@ Root `ds:*` commands operate on `demo-server/`; `c:*` commands operate on
 
 ## Pages
 
-| Route                              | Behavior                                                                       |
-| ---------------------------------- | ------------------------------------------------------------------------------ |
-| `/`                                | Original campsite homepage with parallax and reflections                       |
-| `/login`, `/register`              | Google demo chooser; registration redirects to login                           |
-| `/welcome`                         | Optional name, date of birth and measurement profile                           |
-| `/checkin`                         | Server questionnaire, draft and result calculation                             |
-| `/dashboard`                       | Unsaved results, saved weeks, examples, answers, trends, comparison and export |
-| `/settings`                        | Week start and motion preferences                                              |
-| `/account-settings`                | Profile editing and local demo data removal                                    |
-| `/mimu-forms`, `/mimu-forms/:code` | Sixteen forms and traits; medium artwork shown                                 |
-| `/checkin-test`, `/mimu`           | Compatibility redirects for existing homepage links                            |
-| `/about`, `/privacy`, `/contact`   | Information about this local demo                                              |
-| Other paths                        | Recovery page                                                                  |
+| Route                              | Behavior                                                                         |
+| ---------------------------------- | -------------------------------------------------------------------------------- |
+| `/`                                | Original campsite homepage with parallax and reflections                         |
+| `/login`, `/register`              | Google demo chooser; registration redirects to login                             |
+| `/welcome`                         | Optional profile after the first actual sign-in                                  |
+| `/checkin`                         | Server questionnaire, draft and result calculation                               |
+| `/dashboard`                       | Guest results; signed-in history, weekly trends, comparison and editable samples |
+| `/settings`                        | Week start and motion preferences                                                |
+| `/account-settings`                | Profile editing and local demo data removal                                      |
+| `/mimu-forms`, `/mimu-forms/:code` | Sixteen forms and traits; medium artwork shown                                   |
+| `/checkin-test`, `/mimu`           | Compatibility redirects for existing homepage links                              |
+| `/about`, `/privacy`, `/contact`   | Information about this local demo                                                |
+| Other paths                        | Recovery page                                                                    |
 
 Direct links and refresh work through Vite. A future host must serve the client
 entry point for app routes and proxy API/media paths to the service.
@@ -61,15 +61,18 @@ height and weight choose the build separately from the weekly code. Incomplete
 or unsupported measurement profiles use a labeled default. These are demo
 artwork rules, not clinical interpretations.
 
-New sign-ins start with optional profile setup. Guests can explicitly skip it;
-returning acknowledged accounts continue to their destination. Saved weeks keep
-their original questionnaire and measurement context. Both saved results and
-unsaved previews can export selected answers/results without private profile data.
+Guests answer directly and see their result before logging in. Only the first
+actual sign-in opens optional profile setup; returning accounts skip it. Login
+and profile edits preserve the draft and return to an unsaved result for review
+and explicit Save. History, Trends and Compare require sign-in. Saved weeks keep
+their original questionnaire and measurement context. Saved results and unsaved
+previews can export selected answers/results without private profile data.
 
 Data is stored atomically in ignored `demo-server/.data/state.json`. HTTP-only
 cookies identify local demo sessions. Google OAuth, production authentication,
-a database, and AI descriptions/recommendations are not connected. Examples
-are labeled and stored separately from saved weeks. Use development data only.
+a database, and AI descriptions/recommendations are not connected. Either preview
+login choice seeds 12 private sample weeks once for that account. They appear
+alongside personal weeks and can be edited or deleted. Use development data only.
 
 See [assessment/API behavior](docs/assessment-demo.md),
 [design sources](docs/page-designs.md), [save formatting](docs/formatting.md),

@@ -1,5 +1,65 @@
 # Implementation verification
 
+## Guest results and sample history, 2026-11-16
+
+Implemented on `feat/guest-results-demo-history`, based on `435b2c3`. This
+approved update supersedes the earlier guest profile gate, separate example
+history and per-question trend list described in the dated records below.
+
+- Server: all 21 calculation, configuration, session and HTTP tests pass. These
+  cover guest/private access, account ownership, 12 samples per owner, reserved
+  draft weeks, all three sample builds, edit/delete persistence after restart,
+  revision conflicts, explicit replacement, retained provenance and idempotency.
+  Existing tests cover all 128 weekly codes, BMI rules, privacy and pinned retakes.
+- Client: all 15 unit tests pass, including raw graph values, preview deduplication,
+  missing weeks/values, incompatible versions and sample/personal boundaries.
+  Client TypeScript/Vite and demo TypeScript/esbuild builds pass.
+- Configuration: active release 3 validates 28 questions and 48 appearances.
+  Manifest comparison finds only the forms document changed from release 2;
+  scoring, questions, context, reference, BMI and every artwork hash are identical.
+  Published releases 1 and 2 remain byte-for-byte unchanged.
+- Broad browser run: 139 passed, one failed and one skipped across Chromium,
+  Firefox and WebKit, with no retries. The failure was the unchanged homepage's
+  768-by-1024 WebKit readiness wait, after successful asset responses and without
+  a page error. All new flows and all six fixed dashboard/questionnaire sizes
+  passed. The skip is the existing Windows Firefox live-resize limitation.
+- Final affected checks: 21 passed in all three engines, including late-response
+  isolation, first-login build changes without an automatic save, replacement
+  failure/retry, sample edits/deletes, explicit guest replacement, chart controls
+  and the 320-by-568 graph/readout/table. The isolated WebKit homepage case then
+  passed without changing its assertions or source. Across combined runs, all
+  152 available browser cases passed; this is not a single clean full-suite run.
+- Visual review: one batched desktop, phone and short-landscape review covered
+  the larger ground/portrait scene, fixed overview, grouped Answers, About this
+  example and weekly graph. The graph legend was compacted before confirmation.
+  The one confirmation pass checked the final desktop graph and phone readout.
+  Main/page scrolling and control overlap checks retain explicit assertions.
+- Late history/save/delete responses are ignored after logout or unmount. Logout
+  clears private history, selection, dialogs and busy state. Failed actions stay
+  in their current dialog so retry remains available without stacked dialogs.
+- Formatting: available VS Code settings, project Prettier 3.7.4, language
+  overrides and save actions were inspected. Repeat formatting is stable;
+  no configured import/fix action was found. Interactive editor Save is unverified.
+
+### Delivery review
+
+- The approved woodland/cream direction and Energy 1 / Rhythm 2 / Motion 1 remain
+  intact. Homepage source, parallax styles, logo and existing artwork are unchanged.
+- Tailwind handles page composition and responsive states. Lucide identifies
+  controls and categories; the graph uses native SVG geometry.
+- Sample and edited-sample labels identify illustrative data. Percentages and
+  letters come from server snapshots, and AI remains explicitly unavailable.
+- Seven graph colors meet at least 4.67:1 contrast on cream. The week selector,
+  readouts and data table provide alternatives to pointer inspection. Native
+  dialogs retain focus, Escape and opener-focus restoration.
+- The latest app-authored copy uses pipes or hyphens. Outgoing legacy labels are
+  normalized without rewriting historical releases or user-entered notes/names.
+- Loading, empty, guest, partial, failure, sign-in and signed-in states have
+  working actions. Profile changes return to review without saving automatically.
+
+Hosted CI, interactive VS Code Save, physical devices and screen-reader sessions
+remain unverified. No push, merge or release package is part of this update.
+
 ## Profile and context update, 2026-11-16
 
 This update is implemented on `feat/profile-context-flow`, after the earlier

@@ -17,8 +17,9 @@ local process, not multiple database clients.
 
 ## Configuration
 
-The active draft and immutable release are `miru-weekly-demo-2`. The original
-`miru-weekly-demo-1` release remains available for existing snapshots and retakes.
+The active draft and immutable release are `miru-weekly-demo-3`. Releases 1 and 2
+remain available for existing snapshots and retakes. Release 3 changes form label
+punctuation only; scoring, context, BMI rules and artwork remain unchanged.
 
 | Document             | Owns                                                                     |
 | -------------------- | ------------------------------------------------------------------------ |
@@ -123,24 +124,73 @@ local account. Expired private requests return typed 401 errors; an account
 request rotates the cookie while retaining the returning-account reference.
 This is local demo behavior, not production authentication.
 
-Setup acknowledgement is stored separately from measurement completeness.
-New sign-ins visit `/welcome` before their destination. Guests entering a
-check-in can save optional details or explicitly continue without measurements;
-the choice is not repeated each week. Returning acknowledged accounts resume
-their destination. Compatibility aliases preserve their query and hash.
+Guests enter the questionnaire directly. Only the first actual sign-in visits
+`/welcome`, where profile details are optional. A browser-session pending flag
+tracks this first-login flow separately from optional field completeness and
+stored setup acknowledgement. A later sign-in skips setup even if the previous
+visit ended before setup was completed. Account settings remain available for
+later edits. Compatibility aliases preserve their query and hash.
 
 Signing in after answering preserves the selected week, answers, note and
 questionnaire release. When the current profile differs, the client requests
 a separate unsaved session and recalculates a replacement preview. The original
 preview remains unchanged. Saved previews and retakes are never rebased. Saving
-the replacement remains an explicit action.
+the replacement remains an explicit action after review. A build change is
+labeled on the replacement preview. No login or profile action auto-saves it.
+
+Saved-record listing, reads, answers, exports and deletes require sign-in and
+ownership, including samples. Guests retain access to their own preview,
+Answers, result details and Export, while History, Trends and Compare show login
+prompts. The guest dashboard makes no saved-history requests. Signing out clears
+the rendered private history and selected saved record immediately.
+
+## Editable sample history
+
+`config/demo-samples.json` is private versioned recipe data, separate from
+assessment releases. Twelve synthetic past weeks are calculated with the normal
+engine and three synthetic measurement profiles. Either preview-login choice
+seeds them once per owner, excluding the current week, owned saved weeks and
+pending draft weeks. A persisted seed-version marker prevents duplicate samples
+or restoring deleted samples on later login or server restart.
+
+Samples belong to the account, appear in one history list, and are labeled
+Sample week or Edited sample week. Update pins the original release and
+synthetic profile, checks the revision, retains the old snapshot and sets
+`sampleEdited`. Delete uses the same ownership/revision checks as personal weeks.
+Old global examples remain private legacy storage and are no longer served.
+
+A guest preview that overlaps an existing sample shows an explicit replacement
+choice. Save accepts optional `replaceSample: { id, expectedRevision }`, includes
+it in the idempotency fingerprint, and atomically checks ownership, date and
+revision. The replacement retains the sample ID and old revision, and becomes
+a personal record. Existing personal-week conflicts use the Update flow.
+
+## Result presentation
+
+The overview shows the weekly code beside Mimu's name and seven percentage rows.
+Context meanings are in result details. Answers group numbered questions and
+responses into seven categories, with a separate note and collapsed version
+details. About this example includes portrait, dates, provenance, Form and build,
+Weekly context and How results are determined.
+
+Trends uses one weekly SVG chart with seven stable category colors, a selectable
+week readout, legend toggles and a data table. Values use snapshot percentages;
+the browser never recalculates answers. Loaded history is paginated in groups of
+12 and the selected unsaved preview replaces the same date once in the chart.
+Lines stop at missing weeks, unresolved values, incompatible question/scoring
+or context versions, and sample/personal boundaries. Dates and source labels
+remain explicit. Context letters never appear in the form gallery.
+
+App-authored display and export labels use pipes or hyphens. Legacy separators
+are normalized in outgoing presentation data without changing immutable release
+bytes or stored snapshots. User-entered notes and names are preserved.
 
 Full DOB appears only in profile responses and private profile storage. Results
 retain derived age and profile revision. Account summaries, display sessions,
 history and exports omit DOB. Exports also omit measurements, derived measurement
 age and AI content. Notes remain user-entered text. Request-body logging is off.
 Clear-data deletes the current guest/demo owner's profile, drafts, saved weeks,
-retained revisions and save keys; examples remain separate. Deleting a week
+retained revisions, owned samples and save keys. Deleting a week
 removes its retained revisions. Malformed storage is preserved and reported.
 
 Adopting a guest preview transfers its ownership and removes the unused guest
@@ -165,7 +215,7 @@ Vite proxy.
 | `GET /checkins/:id/previews/:previewId` and `/answers`           | Restore preview or read answers                    |
 | `POST /checkins/:id/previews/:previewId/export`                  | Export selected preview data without saving        |
 | `POST /checkins/:id/save`                                        | Save/replace week                                  |
-| `GET /reflections`, `GET /reflections/:id` and `/answers`        | Paged saved/example history                        |
+| `GET /reflections`, `GET /reflections/:id` and `/answers`        | Signed-in, owned personal/sample history           |
 | `DELETE /reflections/:id`, `POST /reflections/:id/export`        | Revision-checked delete and selected export        |
 | `POST /account/clear`                                            | Remove local data                                  |
 | `GET /forms`, `GET /forms/:code`                                 | Public catalog                                     |

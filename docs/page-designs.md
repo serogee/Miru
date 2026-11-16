@@ -29,13 +29,31 @@ without scrolling their main panels or the document. Short landscape layouts
 place statistics beside the scene and tools; phones use a compact portrait.
 History, profile/settings pages, the gallery and dialogs can scroll as needed.
 
-The later approved flow adds profile-first setup, independent Movement/Food &
-drinks/Access pairs, preview exports and all seven overview statistics. These
-changes supersede the prototype's four-row summary and simplified local data.
-The form guide continues to describe four-letter forms only. Compare restores
-portraits, week ranges, names and descriptions, with a separate context strip.
-Trends loads literal question responses on demand and separates question/rule
-versions; it does not reduce the view to percentages.
+The latest approved flow opens optional profile setup only after the first
+actual sign-in. Guests answer directly and inspect their own result, Answers,
+details and Export; history tools show login prompts. Either preview login seeds
+12 editable sample weeks once in the same account history, with no sample tab.
+These decisions supersede the prototype's simplified local data and the earlier
+profile-first guest flow.
+
+The weekly code sits beside Mimu's name; seven overview rows show percentages.
+Context meanings stay in details, while the form guide describes four-letter
+forms only. Compare keeps portraits, dates, names, descriptions and context.
+Answers groups numbered responses by category and separates the weekly note.
+About this example adds provenance and readable explanation sections, with
+technical versions collapsed.
+
+Trends now uses one weekly line graph for seven categories, rather than the
+earlier per-question response lists. Its colors are Rest `#21634A`, Feelings
+`#356A8A`, Pressure `#9A4E3C`, Energy `#806A18`, Movement `#2F7773`, Food & drinks
+`#76527D` and Access `#4F6470`. Every color has at least 4.67:1 contrast on cream.
+Legend toggles, a week selector and a data table provide alternatives to pointer
+inspection. Missing/incompatible data and sample boundaries leave line gaps.
+
+The scene occupies roughly half the normal main content width, with the original
+ground artwork enlarged to 210% inside its clipped region. Portrait and contact
+shadow share a ground line. Short landscape keeps two columns for scene/results
+and places the AI status and tools underneath. Phones use a compact portrait.
 
 ## Design read and reasons
 
@@ -55,7 +73,7 @@ Energy 1 / Rhythm 2 / Motion 1.
 - Two-tone primary-action focus rings remain visible on both cream and forest surfaces; field boundaries and progress indicators meet 3:1 contrast.
 
 Layout, spacing, colors and responsive states use Tailwind utilities. Numeric
-result-bar widths are the only per-result inline style. Existing homepage
+result-bar widths and chart-series colors are data-driven inline styles. Existing homepage
 registration CSS stays isolated. New routes and schemas are lazy-loaded.
 
 The shared native scrollbar has a faded two-pixel pill that widens to eight pixels
