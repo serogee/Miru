@@ -1,7 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
+import { waitForHero } from './hero-ready';
 
 async function ready(page: Page) {
-    await expect(page.locator('.hero')).not.toHaveClass(/scene-initializing/);
+    await waitForHero(page);
     await page.evaluate(async () => {
         await document.fonts.ready;
         document.documentElement.style.scrollBehavior = 'auto';
