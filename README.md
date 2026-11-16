@@ -53,11 +53,18 @@ selected artwork, profiles, drafts, history, revisions and exports. The browser
 requests display data and individual artwork rather than downloading private
 rules, WHO tables or all 48 appearances.
 
-The initial assessment has 28 questions and 16 codes. Each code has three actual
+The active assessment has 28 questions and 16 form codes. Movement, Food & drinks
+and Access add three independent context letters, giving weekly codes such as
+`RPTE-MRA` without changing appearance. Each form code has three actual
 artwork builds at a fixed stature. Date of birth determines age at measurement;
 height and weight choose the build separately from the weekly code. Incomplete
 or unsupported measurement profiles use a labeled default. These are demo
 artwork rules, not clinical interpretations.
+
+New sign-ins start with optional profile setup. Guests can explicitly skip it;
+returning acknowledged accounts continue to their destination. Saved weeks keep
+their original questionnaire and measurement context. Both saved results and
+unsaved previews can export selected answers/results without private profile data.
 
 Data is stored atomically in ignored `demo-server/.data/state.json`. HTTP-only
 cookies identify local demo sessions. Google OAuth, production authentication,

@@ -1,5 +1,80 @@
 # Implementation verification
 
+## Profile and context update, 2026-11-16
+
+This update is implemented on `feat/profile-context-flow`, after the earlier
+questionnaire layout commits. The approved design references remain the same;
+later profile-first, fixed-frame and independent-context requirements supersede
+the prototype's simplified data behavior.
+
+- Server: 19 calculation, configuration, session, privacy and HTTP tests passed.
+  These include all 128 weekly codes, unchanged form/artwork selection, inverse
+  items, raw cutoffs, configurable coverage, unknown context, legacy releases,
+  setup acknowledgement, profile replacement, preview export and pinned retakes.
+- Client: 12 controller tests and both production builds passed. Active release
+  `miru-weekly-demo-2` validates 28 questions and 48 appearances; old published
+  files and artwork are unchanged.
+- Final affected browser checks: 30 passed in Chromium, Firefox and WebKit.
+  These cover all six fixed dashboard sizes, seven statistics, control/card
+  overlap, dialog focus, preview export selection/privacy, guest profile/save
+  replacement, alias/week preservation, first/returning setup, mixed-version
+  response trends, comparisons, guide filters/copy and profile data controls.
+- Visual review: gallery, detail, welcome, preferences and recovery were captured
+  at 1440px and 320px with no horizontal overflow. Dashboard snapshots cover
+  desktop, tablet, phone and short landscape. The review corrected heading/card
+  overlap and added explicit overlap assertions, beyond document scroll checks.
+- Contrast: inactive woodland progress shades at 80% opacity have calculated
+  contrast of at least 3.31:1 against `#092f33`; active shades are at least 4.35:1.
+- Save settings: user/workspace/formatter settings were inspected. Prettier
+  3.7.4 applies the configured settings and repeat-pass stability is checked.
+  No configured import/fix save action was found. Interactive VS Code Save
+  remains unverified.
+
+The optional design-context command could not run because its engine was not
+installed or cached. Existing project design references were read directly.
+Hosted CI, physical devices and screen-reader sessions are outside local checks.
+The existing Firefox 157 live-resize test is unavailable on this Windows host;
+fixed viewport contexts remain supported.
+
+The broad run passed 95 cases and skipped the known Firefox resize case. Its
+three failures were the same 844×390 statistics/action overlap in each engine;
+it stopped before 33 remaining cases. The corrected layout passes all six sizes
+in all engines in the final affected run above. An expanded Trends check also
+exposed an incorrect test selector; the selector was corrected and the complete
+affected set passed without retries. Question/scoring version grouping was
+reviewed against the actual snapshot keys and verified using distinct versions.
+
+Supplementary WebKit checks passed the remaining questionnaire and homepage
+behaviors, but two wide homepage runs reached the default five-second readiness
+timeout before the existing scene was revealed. Traces contained successful
+asset responses and no page error. The test helpers now await the same fonts and
+hero image decoding as the application before asserting the ready class. The
+homepage implementation and all motion/geometry assertions remain unchanged.
+Both affected widths and the homepage smoke check then passed in all engines:
+nine checks, no retries. Across the broad and focused runs, all 131 available
+browser cases passed; the one known Firefox/Windows live-resize case is skipped.
+This is combined evidence, not a separate final full-suite run.
+
+### Delivery Gate update
+
+- R-03 / C-4 PASS: responsive main frames have explicit row/control/overlap bounds; gallery, account and recovery width captures fit both reviewed sizes.
+- R-04 PASS: Lucide icons identify actual categories, tools and controls; original brand and pixel characters remain unchanged.
+- R-17 / R-38 / C-5 PASS: statistics come from versioned response calculations; samples and unsaved results are labeled.
+- R-20 / R-29 / R-31 PASS: the woodland/cream palette, reflective type and grounded character follow the recorded Miru references and reasons in page-designs.md.
+- R-23 PASS: no new logo, portrait or artwork was generated; existing media and the requested icon library are reused.
+- R-25 PASS: existing text colors retain their tested contrast; the revised progress colors have the measured contrast above.
+- R-26 / R-27 / C-2 PASS: server and browser flows exercise setup, answer persistence, save/update/delete, preview and saved exports, data controls, forms, retry and empty/error states.
+- R-32 / R-39 PASS: native controls retain labels and focus states; dialogs close with Escape and return focus; thumbnails no longer nest retry buttons inside history buttons.
+- R-33 PASS: the application ships ordinary source components and configuration; no runtime source/CSS patcher is introduced.
+- R-34 / R-37 / Liveliness PASS: the approved fixed woodland theme and Energy 1 / Rhythm 2 / Motion 1 remain consistent with the original design read.
+- R-35 / R-40 PASS: both production builds pass; media dimensions and viewport/portrait spaces are reserved, with no unmeasured performance claim.
+- C-1 / C-3 PASS: form/context groups clarify different calculations; the independent AI status panel, guide cards and profile controls each serve their content.
+- Remaining Hard/Purpose/Quality gates PASS: no new promotional claims, testimonials, FAQ, generic decoration, theme toggle, template animation, dead navigation or unsupported service is presented as real.
+
+No changes from this update were pushed or merged.
+
+## Earlier implementation evidence, 2026-11-15
+
 Verified locally on 2026-11-15 with Node 24, the project lockfiles, Prettier
 3.7.4, and the installed Playwright Chromium, Firefox and WebKit engines.
 
@@ -92,4 +167,5 @@ devices and assistive-technology sessions were not exercised. Formatter versions
 available settings and repeat-pass stability were checked directly; this is not
 a claim of exact behavior from unobserved editor profiles or extensions.
 
-Nothing was pushed or merged. No Git tag, deployment or release package was created.
+At the time of this earlier verification, no push, merge, tag, deployment or
+release package had been made by the implementation task.
