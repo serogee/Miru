@@ -42,6 +42,67 @@ for (const viewport of [
                 `/dashboard?session=${session.id}&preview=${preview.previewId}`,
             );
             await expect(page.locator('[data-stat-row]')).toHaveCount(7);
+            const camp = await page.evaluate(async () => {
+                const background = document.querySelector<HTMLImageElement>(
+                    '[data-camp-background]',
+                )!;
+                const portrait = document.querySelector<HTMLImageElement>(
+                    '[data-clearing-scene] img',
+                )!;
+                await Promise.all([background.decode(), portrait.decode()]);
+                const field = background.getBoundingClientRect();
+                const frame = document
+                    .querySelector('[data-dashboard-frame]')!
+                    .getBoundingClientRect();
+                const character = portrait.getBoundingClientRect();
+                const shadow = document
+                    .querySelector('[data-ground-shadow]')!
+                    .getBoundingClientRect();
+                const scale = Math.max(
+                    field.width / background.naturalWidth,
+                    field.height / background.naturalHeight,
+                );
+                const imageLeft =
+                    field.left +
+                    (field.width - background.naturalWidth * scale) / 2;
+                const imageTop =
+                    field.bottom - background.naturalHeight * scale;
+                const canvas = document.createElement('canvas');
+                canvas.width = canvas.height = 1;
+                const context = canvas.getContext('2d')!;
+                context.drawImage(
+                    background,
+                    (character.left + character.width / 2 - imageLeft) / scale,
+                    (character.bottom - 1 - imageTop) / scale,
+                    1,
+                    1,
+                    0,
+                    0,
+                    1,
+                    1,
+                );
+                return {
+                    left: field.left,
+                    right: field.right,
+                    top: field.top,
+                    bottom: field.bottom,
+                    frame: {
+                        left: frame.left,
+                        right: frame.right,
+                        top: frame.top,
+                        bottom: frame.bottom,
+                    },
+                    groundAlpha: context.getImageData(0, 0, 1, 1).data[3],
+                    feet: character.bottom,
+                    shadow: shadow.bottom,
+                };
+            });
+            expect(camp.left).toBeCloseTo(camp.frame.left, 2);
+            expect(camp.top).toBeCloseTo(camp.frame.top, 2);
+            expect(camp.right).toBeCloseTo(camp.frame.right, 2);
+            expect(camp.bottom).toBeCloseTo(camp.frame.bottom, 2);
+            expect(camp.groundAlpha).toBeGreaterThanOrEqual(240);
+            expect(Math.abs(camp.feet - camp.shadow)).toBeLessThanOrEqual(12);
             const geometry = await page.locator('main').evaluate((main) => {
                 const bounds = main.getBoundingClientRect();
                 const headingBottom = main

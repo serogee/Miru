@@ -1,5 +1,32 @@
 # Implementation verification
 
+## Full dashboard campsite correction, 2026-11-16
+
+Implemented on `fix/dashboard-camp-background`, after the guest-results update.
+The campsite now covers the full dashboard behind its content, matching the
+forest layer. It keeps its aspect ratio and bottom anchor rather than being
+clipped inside the character column. Phone layouts also place the compact Mimu
+and contact shadow on the ground beneath the tools. Dark tool/action surfaces
+keep controls readable over the detailed grass.
+
+The client TypeScript/Vite build passes. Layout checks verify full-viewport
+background bounds and sample the actual ground artwork beneath Mimu's feet,
+alongside the existing fixed-frame, control, focus and export assertions.
+All 18 viewport/engine cases pass across Chromium, Firefox and WebKit. The first
+cross-browser run passed 12 cases; its six Firefox failures came from comparing
+fractional rendered dimensions with integer window dimensions. Comparing the
+background with its actual dashboard frame fixes the assertion; all six Firefox
+cases then passed without a product change. This is combined-run evidence.
+One batched visual review covered desktop, tablet, phone and short landscape;
+the tool backing was added from that review, followed by one desktop/phone
+confirmation pass.
+
+Prettier 3.7.4 and the available VS Code settings remain in use. The automatic
+layout scanner could not run because its engine is not installed or cached;
+browser geometry and direct visual inspection provide the layout evidence.
+Interactive VS Code Save, hosted CI, physical devices and screen-reader sessions
+remain unverified. No new artwork, push, merge or release package is involved.
+
 ## Guest results and sample history, 2026-11-16
 
 Implemented on `feat/guest-results-demo-history`, based on `435b2c3`. This

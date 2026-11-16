@@ -26,6 +26,7 @@ import {
 import { ReflectionOverview } from './ReflectionOverview';
 import { WeeklyTrends, weekProvenance } from './WeeklyTrends';
 import trees from '../assets/images/home/distant-trees.webp';
+import clearing from '../assets/images/home/clearing-base-wide.webp';
 
 type Panel =
     | 'answers'
@@ -340,6 +341,14 @@ export function DashboardPage() {
                 height={941}
                 alt=""
                 className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-20 [image-rendering:pixelated]"
+            />
+            <img
+                data-camp-background
+                src={clearing}
+                width={2112}
+                height={745}
+                alt=""
+                className="pointer-events-none absolute inset-0 h-full w-full object-cover object-bottom opacity-80 [image-rendering:pixelated]"
             />
             <Header
                 caption="My reflections"

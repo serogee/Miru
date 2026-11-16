@@ -17,7 +17,6 @@ import {
 } from '../components/ui/primitives';
 import { weeklyCodeLabel } from './DashboardPanels';
 import { weekProvenance } from './WeeklyTrends';
-import clearing from '../assets/images/home/clearing-base-wide.webp';
 
 type Tool = 'answers' | 'trends' | 'compare' | 'export' | 'details' | 'delete';
 type Props = {
@@ -96,12 +95,6 @@ export function ReflectionOverview({
                     </div>
                 </div>
                 <div className="flex shrink-0 items-center gap-1">
-                    <Portrait
-                        artwork={record.result.artwork}
-                        priority
-                        interactive={false}
-                        className="h-11 w-9 object-bottom sm:hidden"
-                    />
                     <p className="max-w-14 text-right text-[10px] sm:max-w-28 sm:text-[11px]">
                         {preview
                             ? 'Unsaved result'
@@ -114,30 +107,23 @@ export function ReflectionOverview({
                     </p>
                 </div>
             </header>
-            <div className="grid min-h-0 flex-1 items-center gap-2 sm:grid-cols-[1fr_1.1fr] sm:gap-4 [@media(min-width:640px)_and_(max-height:520px)]:grid-cols-[.8fr_1.2fr] [@media(min-width:640px)_and_(max-height:520px)]:grid-rows-[minmax(0,1fr)_auto] [@media(min-width:640px)_and_(max-height:520px)]:gap-2">
+            <div className="grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)_48px] items-center gap-2 sm:grid-cols-[1fr_1.1fr] sm:grid-rows-1 sm:gap-4 [@media(min-width:640px)_and_(max-height:520px)]:grid-cols-[.8fr_1.2fr] [@media(min-width:640px)_and_(max-height:520px)]:grid-rows-[minmax(0,1fr)_auto] [@media(min-width:640px)_and_(max-height:520px)]:gap-2">
                 <div
                     data-clearing-scene
-                    className="relative isolate hidden h-full min-h-0 overflow-hidden [--ground-line:8%] sm:block"
+                    className="relative order-2 h-full min-h-0 [--ground-line:0px] sm:order-none sm:[--ground-line:8%]"
                 >
-                    <img
-                        src={clearing}
-                        alt=""
-                        width={2112}
-                        height={745}
-                        className="pointer-events-none absolute -bottom-1 -left-[55%] -z-10 h-auto w-[210%] max-w-none [image-rendering:pixelated]"
-                    />
                     <span
                         data-ground-shadow
                         aria-hidden="true"
-                        className="absolute bottom-[calc(var(--ground-line)+4px)] left-1/2 h-3 w-[34%] max-w-[105px] -translate-x-1/2 rounded-[50%] bg-[#05272c]/50 blur-[4px]"
+                        className="absolute bottom-[calc(var(--ground-line)+4px)] left-1/2 h-1.5 w-8 -translate-x-1/2 rounded-[50%] bg-[#05272c]/50 blur-[4px] sm:h-3 sm:w-[34%] sm:max-w-[105px]"
                     />
                     <Portrait
                         artwork={record.result.artwork}
                         priority
-                        className="absolute bottom-[var(--ground-line)] left-1/2 h-[min(72%,370px)] w-[min(64%,255px)] -translate-x-1/2 object-bottom"
+                        className="absolute bottom-[var(--ground-line)] left-1/2 h-full w-10 -translate-x-1/2 object-bottom sm:h-[min(72%,370px)] sm:w-[min(64%,255px)]"
                     />
                 </div>
-                <div className="flex min-h-0 flex-col justify-center gap-2 [@media(min-width:640px)_and_(max-height:520px)]:contents">
+                <div className="flex min-h-0 flex-col justify-center gap-1 sm:gap-2 [@media(min-width:640px)_and_(max-height:520px)]:contents">
                     <section
                         aria-label="Overview statistics"
                         className="rounded-[7px] border border-[#b6c59b] bg-cream p-3 text-ink sm:p-4 lg:p-5 [@media(max-height:650px)]:p-3 [@media(min-width:640px)_and_(max-height:520px)]:p-2"
@@ -208,7 +194,7 @@ export function ReflectionOverview({
                         </section>
                         <nav
                             aria-label="Reflection tools"
-                            className="grid grid-cols-4 gap-1"
+                            className="grid grid-cols-4 gap-1 rounded bg-forest/90"
                         >
                             {(
                                 [
@@ -255,7 +241,7 @@ export function ReflectionOverview({
             </div>
             <footer
                 data-reflection-actions
-                className="flex shrink-0 items-center justify-end gap-2 border-t border-[#496b60] pt-2"
+                className="flex shrink-0 items-center justify-end gap-2 border-t border-[#496b60] bg-forest/90 pt-2"
             >
                 {preview ? (
                     <>

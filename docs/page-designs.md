@@ -50,10 +50,12 @@ earlier per-question response lists. Its colors are Rest `#21634A`, Feelings
 Legend toggles, a week selector and a data table provide alternatives to pointer
 inspection. Missing/incompatible data and sample boundaries leave line gaps.
 
-The scene occupies roughly half the normal main content width, with the original
-ground artwork enlarged to 210% inside its clipped region. Portrait and contact
-shadow share a ground line. Short landscape keeps two columns for scene/results
-and places the AI status and tools underneath. Phones use a compact portrait.
+The forest and campsite ground cover the full dashboard background. The original
+ground artwork keeps its aspect ratio, covers the viewport and stays anchored to
+the bottom. The character column has no separate clipped background. Portrait
+and contact shadow sit together on the visible ground; phones reserve a compact
+grounded portrait beneath the tools. Short landscape keeps two columns for the
+character and results, with the AI status and tools underneath.
 
 ## Design read and reasons
 
