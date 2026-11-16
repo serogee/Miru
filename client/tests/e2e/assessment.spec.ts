@@ -147,6 +147,7 @@ test('Not sure remains unresolved and request failures retain selected answers',
     await expect(page.getByRole('alert')).toContainText(
         'temporarily unavailable',
     );
+    await page.getByRole('button', { name: 'Keep answering' }).click();
     await expect(page.getByRole('radio').nth(5)).toBeChecked();
     await page.unroute('**/api/v1/checkins/*/draft');
     await chooseWeek(page, true);
@@ -212,7 +213,7 @@ test('examples, trends, comparison, form filters and data controls work', async 
 });
 test.describe('phone questionnaire', () => {
     test.use({ viewport: { width: 320, height: 700 } });
-    test('question content scrolls with the answer controls kept visible', async ({
+    test('questions and notes fit without scrolling the page', async ({
         page,
     }, testInfo) => {
         await page.goto('/checkin');
@@ -224,8 +225,28 @@ test.describe('phone questionnaire', () => {
             page.getByText('Question 25 of 28', { exact: true }),
         ).toBeVisible();
         await page.getByRole('radio').last().check();
+        for (let i = 0; i < 3; i++) {
+            await page
+                .getByRole('button', { name: 'Next', exact: true })
+                .click();
+            await expect(
+                page.getByText(`Question ${26 + i} of 28`, { exact: true }),
+            ).toBeVisible();
+            await page.getByRole('radio').last().check();
+        }
+        await page.getByRole('button', { name: 'Add a weekly note' }).click();
+        await page
+            .getByRole('textbox', { name: 'Weekly note' })
+            .fill('A quiet week.');
+        await page.getByRole('button', { name: 'Keep note' }).click();
         await expect(
-            page.getByRole('button', { name: 'Next', exact: true }),
+            page.getByRole('button', { name: 'Edit weekly note' }),
+        ).toBeVisible();
+        await expect(
+            page.getByRole('button', {
+                name: 'Meet this week’s Mimu',
+                exact: true,
+            }),
         ).toBeInViewport();
         expect(
             await page.evaluate(
@@ -236,8 +257,13 @@ test.describe('phone questionnaire', () => {
             path: testInfo.outputPath('questionnaire-320.png'),
         });
         await page.getByRole('button', { name: 'Exit', exact: false }).click();
+        const sessionId = new URL(page.url()).searchParams.get('session');
         await page.getByRole('button', { name: 'Save draft and exit' }).click();
         await expect(page).toHaveURL(/\/dashboard$/);
+        const draft = await (
+            await page.request.get(`/api/v1/checkins/${sessionId}`)
+        ).json();
+        expect(draft.note).toBe('A quiet week.');
     });
 });
 test('week selection keeps the previous draft and deletion requires a choice', async ({
