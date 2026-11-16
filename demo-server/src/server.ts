@@ -9,15 +9,22 @@ import {
     PreferencesSchema,
     DraftInputSchema,
     SubmitInputSchema,
+    SampleReplacementSchema,
     emptyProfile,
     SessionSchema,
     ResultSchema,
     ReflectionSchema,
     FormSchema,
     ProfileResponseSchema,
-    type Profile,
     type CheckinSession,
 } from '../../shared/contracts.ts';
+import {
+    displayCopy,
+    presentAnswer,
+    presentReflection,
+    presentResult,
+} from '../../shared/presentation.ts';
+import { loadSampleRecipes, seedSampleWeeks } from './samples.ts';
 import {
     calculate,
     publicForm,
@@ -28,13 +35,7 @@ import {
 } from './assessment.ts';
 import { activeReleaseId, loadRelease, sha256 } from './config.ts';
 import type { Release } from './model.ts';
-import {
-    calendarDay,
-    today,
-    weekRange,
-    addDays,
-    completedYears,
-} from './dates.ts';
+import { calendarDay, today, weekRange, completedYears } from './dates.ts';
 import {
     DemoStore,
     type State,
@@ -62,6 +63,9 @@ const defaultPreferences = {
     reducedMotion: false,
     suggestions: false,
 };
+function reflectionDto(value: unknown) {
+    return presentReflection(ReflectionSchema.parse(value));
+}
 export async function createApp(options: Options) {
     const root = resolve(options.root);
     const now = options.now || (() => new Date());
@@ -83,12 +87,8 @@ export async function createApp(options: Options) {
         );
         return loaded;
     };
-    const initialRelease = await release();
-    if (Object.keys(store.snapshot().examples).length === 0) {
-        await store.update((state) =>
-            seedExamples(state, initialRelease, now()),
-        );
-    }
+    await release();
+    const sampleRecipes = await loadSampleRecipes(root);
     const app = Fastify({ logger: false, bodyLimit: 262144 });
     const requestBrowser = new WeakMap<FastifyRequest, string>();
     const actor = (state: State, request: FastifyRequest, signedIn = false) => {
@@ -132,23 +132,37 @@ export async function createApp(options: Options) {
         return record;
     };
     const reflection = (state: State, request: FastifyRequest, id: string) => {
-        const record = state.reflections[id] || state.examples[id];
+        const browser = actor(state, request, true);
+        const record = state.reflections[id];
         if (!record)
             throw new ServiceError(
                 'NOT_FOUND',
                 'That saved check-in was not found.',
                 404,
             );
-        if (
-            !record.summary.sample &&
-            record.ownerId !== actor(state, request).ownerId
-        )
+        if (record.ownerId !== browser.ownerId)
             throw new ServiceError(
                 'FORBIDDEN',
                 'This check-in belongs to another demo session.',
                 403,
             );
         return record;
+    };
+    const answersDto = async (record: StoredReflection) => {
+        const config = await release(record.summary.result.releaseId);
+        const categories = new Map(
+            config.questions.questions.map((q) => [q.id, q.categoryId]),
+        );
+        return {
+            releaseId: record.summary.result.releaseId,
+            note: record.note,
+            answers: record.answers.map((a) =>
+                presentAnswer({
+                    ...a,
+                    categoryId: a.categoryId || categories.get(a.questionId),
+                }),
+            ),
+        };
     };
     const sessionDto = async (
         record: CheckinRecord,
@@ -162,7 +176,11 @@ export async function createApp(options: Options) {
             weekEnd: record.weekEnd,
             revision: record.revision,
             retakeId: record.retakeId,
-            categories: config.questions.categories,
+            categories: config.questions.categories.map((c) => ({
+                ...c,
+                label: displayCopy(c.label),
+                description: displayCopy(c.description),
+            })),
             questions: displayQuestions(config),
             answers: record.answers,
             note: record.note,
@@ -178,7 +196,8 @@ export async function createApp(options: Options) {
             profileRevision: account.profileRevision,
             preferences: account.preferences,
             setupStatus: account.setupStatus,
-            needsProfileSetup: account.setupStatus === 'not-started',
+            needsProfileSetup:
+                browser.signedIn && browser.firstLoginSetupPending,
         });
     };
     async function measurementGuidance() {
@@ -197,6 +216,7 @@ export async function createApp(options: Options) {
             preferences: structuredClone(defaultPreferences),
             setupStatus: 'not-started',
             hasSignedIn: false,
+            seededSamplesVersion: null,
         };
         return id;
     }
@@ -277,6 +297,7 @@ export async function createApp(options: Options) {
                 state.browserSessions[token!] = {
                     ownerId: newOwner(state),
                     signedIn: false,
+                    firstLoginSetupPending: false,
                     lastAccountId: existing
                         ? existing.lastAccountId ||
                           (existing.signedIn ? existing.ownerId : null)
@@ -327,15 +348,19 @@ export async function createApp(options: Options) {
                     delete state.owners[guestOwner];
             }
             const account = state.owners[browser.ownerId];
-            if (!account.hasSignedIn) account.setupStatus = 'not-started';
+            browser.firstLoginSetupPending = !account.hasSignedIn;
+            if (browser.firstLoginSetupPending)
+                account.setupStatus = 'not-started';
             account.hasSignedIn = true;
             browser.signedIn = true;
             browser.lastAccountId = browser.ownerId;
-            if (
-                input.mode === 'returning' &&
-                Object.keys(state.examples).length === 0
-            )
-                seedExamples(state, config, now());
+            seedSampleWeeks(
+                state,
+                browser.ownerId,
+                config,
+                sampleRecipes,
+                now(),
+            );
         });
         return accountDto(store.snapshot(), request);
     });
@@ -347,6 +372,7 @@ export async function createApp(options: Options) {
                 : browser.lastAccountId;
             browser.ownerId = newOwner(state);
             browser.signedIn = false;
+            browser.firstLoginSetupPending = false;
         });
         return accountDto(store.snapshot(), request);
     });
@@ -385,6 +411,7 @@ export async function createApp(options: Options) {
             account.profileId = id;
             account.profileRevision++;
             account.setupStatus = 'completed';
+            actor(state, request).firstLoginSetupPending = false;
         });
         const state = store.snapshot(),
             account = owner(state, request);
@@ -412,6 +439,7 @@ export async function createApp(options: Options) {
                 );
             if (account.setupStatus === 'not-started')
                 account.setupStatus = 'skipped';
+            actor(state, request).firstLoginSetupPending = false;
         });
         return accountDto(store.snapshot(), request);
     });
@@ -630,7 +658,14 @@ export async function createApp(options: Options) {
                         createdAt: timestamp,
                         updatedAt: timestamp,
                         revision: 0,
-                        sample: false,
+                        sample:
+                            !!record.retakeId &&
+                            !!state.reflections[record.retakeId]?.summary
+                                .sample,
+                        sampleEdited:
+                            !!record.retakeId &&
+                            !!state.reflections[record.retakeId]?.summary
+                                .sample,
                         result,
                     },
                     selections: input.answers,
@@ -647,7 +682,7 @@ export async function createApp(options: Options) {
             });
             return {
                 previewId: preview.summary.id,
-                reflection: ReflectionSchema.parse(preview.summary),
+                reflection: reflectionDto(preview.summary),
             };
         },
     );
@@ -670,7 +705,7 @@ export async function createApp(options: Options) {
                 );
             return {
                 previewId: preview.summary.id,
-                reflection: ReflectionSchema.parse(preview.summary),
+                reflection: reflectionDto(preview.summary),
             };
         },
     );
@@ -691,11 +726,7 @@ export async function createApp(options: Options) {
                     'That unsaved result is no longer available.',
                     404,
                 );
-            return {
-                answers: preview.answers,
-                note: preview.note,
-                releaseId: preview.summary.result.releaseId,
-            };
+            return answersDto(preview);
         },
     );
     app.post<{ Params: { id: string } }>(
@@ -705,6 +736,7 @@ export async function createApp(options: Options) {
                 .object({
                     previewId: z.string(),
                     idempotencyKey: z.string().min(8).max(100),
+                    replaceSample: SampleReplacementSchema.optional(),
                 })
                 .strict()
                 .parse(request.body);
@@ -721,7 +753,13 @@ export async function createApp(options: Options) {
                         404,
                     );
                 const key = account.id + ':' + input.idempotencyKey;
-                const fingerprint = sha256(record.id + ':' + input.previewId);
+                const fingerprint = sha256(
+                    record.id +
+                        ':' +
+                        input.previewId +
+                        ':' +
+                        JSON.stringify(input.replaceSample || null),
+                );
                 const cached = state.saveKeys[key];
                 if (cached) {
                     if (cached.fingerprint !== fingerprint)
@@ -739,13 +777,31 @@ export async function createApp(options: Options) {
                         );
                     return existing.summary;
                 }
+                if (record.retakeId && input.replaceSample)
+                    throw new ServiceError(
+                        'VALIDATION',
+                        'A retake cannot replace a different sample.',
+                    );
                 const old = record.retakeId
                     ? reflection(state, request, record.retakeId)
-                    : null;
+                    : input.replaceSample
+                      ? reflection(state, request, input.replaceSample.id)
+                      : null;
+                if (
+                    input.replaceSample &&
+                    (!old?.summary.sample ||
+                        old.summary.weekStart !== record.weekStart)
+                )
+                    throw new ServiceError(
+                        'CONFLICT',
+                        'Only a sample for this same week can be replaced.',
+                        409,
+                    );
                 if (
                     old &&
-                    !old.summary.sample &&
-                    old.summary.revision !== record.retakeRevision
+                    old.summary.revision !==
+                        (input.replaceSample?.expectedRevision ??
+                            record.retakeRevision)
                 )
                     throw new ServiceError(
                         'CONFLICT',
@@ -765,12 +821,15 @@ export async function createApp(options: Options) {
                     );
                 const next = structuredClone(submitted);
                 next.ownerId = account.id;
-                if (old && !old.summary.sample) {
+                if (old) {
                     next.summary.id = old.summary.id;
                     next.summary.createdAt = old.summary.createdAt;
                     next.summary.revision = old.summary.revision + 1;
                     (state.revisions[old.summary.id] ||= []).push(old);
                 } else next.summary.revision = 1;
+                next.summary.sample =
+                    !!old?.summary.sample && !input.replaceSample;
+                next.summary.sampleEdited = next.summary.sample;
                 next.summary.updatedAt = now().toISOString();
                 state.reflections[next.summary.id] = next;
                 state.saveKeys[key] = {
@@ -779,10 +838,11 @@ export async function createApp(options: Options) {
                 };
                 return next.summary;
             });
-            return ReflectionSchema.parse(saved);
+            return reflectionDto(saved);
         },
     );
     app.get('/api/v1/reflections', async (request) => {
+        const account = owner(store.snapshot(), request, true);
         const query = z
             .object({
                 source: z.enum(['saved', 'examples']).default('saved'),
@@ -791,14 +851,9 @@ export async function createApp(options: Options) {
             })
             .strict()
             .parse(request.query);
-        const state = store.snapshot(),
-            account = owner(state, request);
-        const records = Object.values(
-            query.source === 'examples' ? state.examples : state.reflections,
-        )
-            .filter(
-                (r) => query.source === 'examples' || r.ownerId === account.id,
-            )
+        const state = store.snapshot();
+        const records = Object.values(state.reflections)
+            .filter((r) => r.ownerId === account.id)
             .sort(
                 (a, b) =>
                     b.summary.weekStart.localeCompare(a.summary.weekStart) ||
@@ -814,7 +869,7 @@ export async function createApp(options: Options) {
             );
         const page = records.slice(offset, offset + query.limit);
         return {
-            items: page.map((r) => ReflectionSchema.parse(r.summary)),
+            items: page.map((r) => reflectionDto(r.summary)),
             nextCursor:
                 offset + query.limit < records.length
                     ? page.at(-1)!.summary.id
@@ -824,7 +879,7 @@ export async function createApp(options: Options) {
     app.get<{ Params: { id: string } }>(
         '/api/v1/reflections/:id',
         async (request) =>
-            ReflectionSchema.parse(
+            reflectionDto(
                 reflection(store.snapshot(), request, request.params.id)
                     .summary,
             ),
@@ -837,11 +892,7 @@ export async function createApp(options: Options) {
                 request,
                 request.params.id,
             );
-            return {
-                answers: record.answers,
-                note: record.note,
-                releaseId: record.summary.result.releaseId,
-            };
+            return answersDto(record);
         },
     );
     app.delete<{ Params: { id: string } }>(
@@ -854,12 +905,6 @@ export async function createApp(options: Options) {
             await store.update((state) => {
                 owner(state, request, true);
                 const record = reflection(state, request, request.params.id);
-                if (record.summary.sample)
-                    throw new ServiceError(
-                        'FORBIDDEN',
-                        'Examples are read-only.',
-                        403,
-                    );
                 if (record.summary.revision !== input.expectedRevision)
                     throw new ServiceError(
                         'CONFLICT',
@@ -921,6 +966,7 @@ export async function createApp(options: Options) {
             browser.ownerId = newOwner(state);
             browser.lastAccountId = null;
             browser.signedIn = false;
+            browser.firstLoginSetupPending = false;
             delete state.owners[id];
             const used = new Set([
                 ...Object.values(state.owners).map((o) => o.profileId),
@@ -1021,10 +1067,11 @@ function sendExport(
     const data = {
         demo: true,
         sample: record.summary.sample,
+        sampleEdited: record.summary.sampleEdited,
         weekStart: record.summary.weekStart,
         weekEnd: record.summary.weekEnd,
         ...(input.answers
-            ? { answers: record.answers, note: record.note }
+            ? { answers: record.answers.map(presentAnswer), note: record.note }
             : {}),
         ...(input.result
             ? { result: exportedResult(record.summary.result) }
@@ -1050,6 +1097,7 @@ function sendExport(
 }
 
 function exportedResult(result: z.infer<typeof ResultSchema>) {
+    result = presentResult(result);
     return {
         status: result.status,
         code: result.code,
@@ -1073,6 +1121,7 @@ function exportedResult(result: z.infer<typeof ResultSchema>) {
 function exportText(value: {
     demo: boolean;
     sample: boolean;
+    sampleEdited: boolean;
     weekStart: string;
     weekEnd: string;
     answers?: StoredReflection['answers'];
@@ -1082,7 +1131,9 @@ function exportText(value: {
     const lines = [
         'Miru demo check-in',
         `${value.weekStart} to ${value.weekEnd}`,
-        ...(value.sample ? ['Illustrative example'] : []),
+        ...(value.sample
+            ? [value.sampleEdited ? 'Edited sample week' : 'Sample week']
+            : []),
     ];
     if (value.answers)
         lines.push(
@@ -1107,7 +1158,7 @@ function exportText(value: {
                 : ['Context not recorded']),
             ...value.result.contextDimensions.map(
                 (d) =>
-                    `${d.label}: ${d.letter || '?'} — ${d.meaning || 'Unresolved'} (${d.answered}/${d.total})`,
+                    `${d.label}: ${d.letter || '?'} | ${d.meaning || 'Unresolved'} (${d.answered}/${d.total})`,
             ),
             ...value.result.dimensions.map(
                 (d) =>
@@ -1118,60 +1169,4 @@ function exportText(value: {
             value.result.disclosure,
         );
     return lines.join('\n') + '\n';
-}
-function seedExamples(state: State, config: Release, date: Date) {
-    const profileId = randomUUID();
-    state.profiles[profileId] = {
-        ...structuredClone(emptyProfile),
-        dateOfBirth: `${date.getUTCFullYear() - 15}-01-15`,
-        referenceSex: 'female',
-        height: { unit: 'cm', value: 165 },
-        weight: { unit: 'kg', value: 56 },
-        measuredOn: today(date),
-        provenance: 'estimated',
-    };
-    const codes = ['RPCE', 'SPCD', 'RLTE', 'SLTD'];
-    codes.forEach((code, index) => {
-        const selections = config.questions.questions.map((question) => {
-            const dimensionIndex = config.rules.dimensions.findIndex((d) =>
-                d.questionIds.includes(question.id),
-            );
-            const high =
-                dimensionIndex >= 0 &&
-                config.rules.dimensions[dimensionIndex].bands[1].letter ===
-                    code[dimensionIndex];
-            const choices = question.choices
-                .filter((c) => c.percentage !== null)
-                .sort((a, b) => a.percentage! - b.percentage!);
-            return {
-                questionId: question.id,
-                choiceId:
-                    dimensionIndex < 0
-                        ? choices[2].id
-                        : (high ? choices.at(-1)! : choices[0]).id,
-            };
-        });
-        const range = weekRange(addDays(today(date), -(index + 1) * 7), 1);
-        const id = 'example-' + code.toLowerCase();
-        state.examples[id] = {
-            ownerId: 'examples',
-            profileId,
-            summary: {
-                id,
-                ...range,
-                createdAt: date.toISOString(),
-                updatedAt: date.toISOString(),
-                revision: 1,
-                sample: true,
-                result: calculate(
-                    config,
-                    selections,
-                    state.profiles[profileId],
-                ),
-            },
-            selections,
-            answers: answerRows(config, selections),
-            note: 'Illustrative example for the demo. These are not personal responses.',
-        };
-    });
 }

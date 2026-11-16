@@ -16,6 +16,11 @@ export async function draftRelease(): Promise<Release> {
 export async function fixture(draftName = 'miru-weekly-demo-1') {
     await mkdir(testBase, { recursive: true });
     const root = await mkdtemp(join(testBase, 'run-'));
+    await mkdir(join(root, 'config'), { recursive: true });
+    await cp(
+        join(serverRoot, 'config/demo-samples.json'),
+        join(root, 'config/demo-samples.json'),
+    );
     const draft = join(root, 'config/drafts', draftName);
     await cp(join(serverRoot, 'config/drafts', draftName), draft, {
         recursive: true,

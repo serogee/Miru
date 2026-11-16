@@ -7,6 +7,7 @@ import {
     type AnswerRow,
     type MimuForm,
 } from '../../shared/contracts.ts';
+import { displayCopy } from '../../shared/presentation.ts';
 import type { Release, Reference, FormRules, ContextRules } from './model.ts';
 import { calendarDay, completedYears, today } from './dates.ts';
 import { ServiceError } from './errors.ts';
@@ -194,9 +195,13 @@ export function publicForm(
     return form
         ? {
               code: form.code,
-              name: form.name,
-              description: form.description,
-              traits: form.traits,
+              name: displayCopy(form.name),
+              description: displayCopy(form.description),
+              traits: form.traits.map((t) => ({
+                  ...t,
+                  label: displayCopy(t.label),
+                  value: displayCopy(t.value),
+              })),
               artwork: artwork(form.artwork[variant]),
           }
         : null;
@@ -334,7 +339,9 @@ export function calculate(
             ...(release.context ? { context: release.context.version } : {}),
         },
         profileRevision,
-        disclosure: release.rules.disclosure,
+        disclosure: [release.rules.disclosure, release.context?.disclosure]
+            .filter(Boolean)
+            .join(' '),
     });
 }
 export function answerRows(release: Release, answers: Answer[]): AnswerRow[] {
@@ -345,6 +352,7 @@ export function answerRows(release: Release, answers: Answer[]): AnswerRow[] {
         )!;
         return {
             questionId: question.id,
+            categoryId: question.categoryId,
             question: question.prompt,
             category: release.questions.categories.find(
                 (c) => c.id === question.categoryId,
@@ -360,10 +368,10 @@ export function displayQuestions(release: Release) {
         ({ id, categoryId, prompt, choices }) => ({
             id,
             categoryId,
-            prompt,
+            prompt: displayCopy(prompt),
             choices: choices.map(({ id, label, kind }) => ({
                 id,
-                label,
+                label: displayCopy(label),
                 kind,
             })),
         }),

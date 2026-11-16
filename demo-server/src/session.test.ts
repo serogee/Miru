@@ -25,7 +25,7 @@ test('profile setup, unsaved profile replacement and preview exports preserve pr
             headers: { cookie },
             ...(payload ? { payload } : {}),
         });
-    assert.equal(first.json().needsProfileSetup, true);
+    assert.equal(first.json().needsProfileSetup, false);
     assert.equal(
         (
             await call('POST', '/api/v1/profile/skip', { expectedRevision: 0 })
@@ -202,7 +202,10 @@ test('returning demo account adopts a guest preview and clears its profile data'
     });
     assert.equal(saved.statusCode, 200, saved.body);
     const history = (await call('GET', '/api/v1/reflections')).json();
-    assert.equal(history.items.length, 1);
+    assert.equal(
+        history.items.filter((r: { sample: boolean }) => !r.sample).length,
+        1,
+    );
     assert.equal(history.items[0].id, saved.json().id);
     assert.equal(
         (
@@ -261,7 +264,9 @@ test('expired cookies return a typed error and account recovery restores saved h
     cookie = refreshed.headers['set-cookie']!.toString().split(';')[0];
     await call('POST', '/api/v1/auth/preview', { mode: 'returning' });
     assert.equal(
-        (await call('GET', '/api/v1/reflections')).json().items.length,
+        (await call('GET', '/api/v1/reflections'))
+            .json()
+            .items.filter((r: { sample: boolean }) => !r.sample).length,
         1,
     );
 });

@@ -93,6 +93,10 @@ export const DraftInputSchema = z
 export const SubmitInputSchema = DraftInputSchema.extend({
     idempotencyKey: z.string().min(8).max(100),
 });
+export const SampleReplacementSchema = z
+    .object({ id: z.string(), expectedRevision: z.number().int().positive() })
+    .strict();
+export type SampleReplacement = z.infer<typeof SampleReplacementSchema>;
 export const DimensionSchema = z
     .object({
         id: z.string(),
@@ -148,6 +152,7 @@ export const ReflectionSchema = z
         updatedAt: z.string(),
         revision: z.number().int(),
         sample: z.boolean(),
+        sampleEdited: z.boolean().default(false),
         result: ResultSchema,
     })
     .strict();
@@ -156,6 +161,7 @@ export const AnswerRowSchema = z
         questionId: z.string(),
         question: z.string(),
         category: z.string(),
+        categoryId: z.string().optional(),
         choiceId: z.string(),
         choice: z.string(),
         notSure: z.boolean(),
@@ -197,7 +203,7 @@ export const AccountSchema = z
         setupStatus: z
             .enum(['not-started', 'completed', 'skipped'])
             .default('not-started'),
-        needsProfileSetup: z.boolean().default(true),
+        needsProfileSetup: z.boolean().default(false),
     })
     .strict();
 export const ProfileResponseSchema = z

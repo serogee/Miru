@@ -11,6 +11,7 @@ import type {
     Profile,
     ProfileResponse,
     Reflection,
+    SampleReplacement,
 } from '../../../shared/contracts';
 
 export class ApiFailure extends Error {
@@ -56,6 +57,7 @@ export interface ApplicationServices {
         id: string,
         previewId: string,
         idempotencyKey: string,
+        replaceSample?: SampleReplacement,
     ): Promise<Reflection>;
     listHistory(
         input?: {

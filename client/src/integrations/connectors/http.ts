@@ -167,10 +167,11 @@ export function createHttpServices(
                 undefined,
                 signal,
             ),
-        save: (key, previewId, idempotencyKey) =>
+        save: (key, previewId, idempotencyKey, replaceSample) =>
             request('POST', `/checkins/${id(key)}/save`, ReflectionSchema, {
                 previewId,
                 idempotencyKey,
+                ...(replaceSample ? { replaceSample } : {}),
             }),
         listHistory: (input = {}, signal) => {
             const query = new URLSearchParams();

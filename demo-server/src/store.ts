@@ -20,12 +20,14 @@ const OwnerSchema = z
             .enum(['not-started', 'completed', 'skipped'])
             .default('not-started'),
         hasSignedIn: z.boolean().default(false),
+        seededSamplesVersion: z.string().nullable().default(null),
     })
     .strict();
 const BrowserSessionSchema = z
     .object({
         ownerId: z.string(),
         signedIn: z.boolean(),
+        firstLoginSetupPending: z.boolean().default(false),
         lastAccountId: z.string().nullable(),
         expiresAt: z.number(),
     })
