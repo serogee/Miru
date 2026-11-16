@@ -1,16 +1,9 @@
 import { expect, test } from '@playwright/test';
 
-test('guest setup preserves a requested week and does not repeat on refresh', async ({
+test('guests enter their requested week without a profile survey or sign-in', async ({
     page,
 }) => {
     await page.goto('/checkin-test?week=2026-10-28');
-    await expect(page).toHaveURL(/\/welcome\?returnTo=/);
-    await expect(
-        page.getByLabel('Date of birth', { exact: true }),
-    ).toBeVisible();
-    await page
-        .getByRole('button', { name: 'Continue without measurements' })
-        .click();
     await expect(page).toHaveURL(/\/checkin\?session=/);
     await expect(page.getByRole('radio')).toHaveCount(6);
     const id = new URL(page.url()).searchParams.get('session');
@@ -22,7 +15,10 @@ test('guest setup preserves a requested week and does not repeat on refresh', as
     await expect(page.getByRole('radio')).toHaveCount(6);
     expect(
         (await (await page.request.get('/api/v1/account')).json()).setupStatus,
-    ).toBe('skipped');
+    ).toBe('not-started');
+    await expect(page.getByLabel('Date of birth', { exact: true })).toHaveCount(
+        0,
+    );
 });
 
 test('a new returning-demo visitor still starts with profile and a known account resumes', async ({

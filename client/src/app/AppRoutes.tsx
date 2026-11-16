@@ -1,6 +1,7 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useState } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router';
-import { ServicesProvider, useServices } from './Services';
+import { ServicesProvider, useServices, useResource } from './Services';
+import { resumeAfterProfile, returnDestination } from './navigation';
 import { CheckinPage } from '../pages/CheckinPage';
 import { DashboardPage } from '../pages/DashboardPage';
 import { LoginPage, ProfilePage, SettingsPage } from '../pages/AccountPages';
@@ -12,31 +13,37 @@ import {
 } from '../pages/FormPages';
 import { Loading, Notice } from '../components/ui/primitives';
 
-function ProfileGate({
-    children,
-    signedInOnly = false,
-}: {
-    children: ReactNode;
-    signedInOnly?: boolean;
-}) {
-    const { account, accountError, refreshAccount } = useServices();
+function WelcomeRoute() {
+    const { account } = useServices();
     const location = useLocation();
-    if (accountError)
-        return (
-            <Notice
-                error={accountError}
-                onRetry={() => void refreshAccount()}
-            />
-        );
-    if (!account) return <Loading />;
-    if (account.needsProfileSetup && (!signedInOnly || account.signedIn))
-        return (
-            <Navigate
-                to={`/welcome?returnTo=${encodeURIComponent(location.pathname + location.search)}`}
-                replace
-            />
-        );
-    return children;
+    const [admitted] = useState(
+        !!account?.signedIn && account.needsProfileSetup,
+    );
+    const target = returnDestination(
+        new URLSearchParams(location.search).get('returnTo'),
+    );
+    if (!account?.signedIn) return <Navigate to={target} replace />;
+    return admitted ? (
+        <ProfilePage welcome />
+    ) : (
+        <ResumeProfile target={target} />
+    );
+}
+function ResumeProfile({ target }: { target: string }) {
+    const { api } = useServices();
+    const resumed = useResource(
+        () => resumeAfterProfile(api, target),
+        [api, target],
+    );
+    return resumed.error ? (
+        <main id="main" className="mx-auto max-w-xl p-8">
+            <Notice error={resumed.error} onRetry={resumed.reload} />
+        </main>
+    ) : resumed.value ? (
+        <Navigate to={resumed.value} replace />
+    ) : (
+        <Loading message="Returning to your result…" />
+    );
 }
 function Alias({ to }: { to: string }) {
     const location = useLocation();
@@ -48,9 +55,9 @@ function RouteContent() {
     const { account } = useServices();
     useEffect(() => {
         document.title = location.pathname.includes('checkin')
-            ? 'Weekly check-in · Miru'
+            ? 'Weekly check-in | Miru'
             : location.pathname.includes('dashboard')
-              ? 'My clearing · Miru'
+              ? 'My clearing | Miru'
               : 'Miru';
     }, [location.pathname]);
     return (
@@ -72,28 +79,11 @@ function RouteContent() {
             </a>
             <Routes>
                 <Route path="/login" element={<LoginPage />} />
-                <Route
-                    path="/register"
-                    element={<Navigate to="/login" replace />}
-                />
-                <Route path="/welcome" element={<ProfilePage welcome />} />
-                <Route
-                    path="/checkin"
-                    element={
-                        <ProfileGate>
-                            <CheckinPage />
-                        </ProfileGate>
-                    }
-                />
+                <Route path="/register" element={<Alias to="/login" />} />
+                <Route path="/welcome" element={<WelcomeRoute />} />
+                <Route path="/checkin" element={<CheckinPage />} />
                 <Route path="/checkin-test" element={<Alias to="/checkin" />} />
-                <Route
-                    path="/dashboard"
-                    element={
-                        <ProfileGate signedInOnly>
-                            <DashboardPage />
-                        </ProfileGate>
-                    }
-                />
+                <Route path="/dashboard" element={<DashboardPage />} />
                 <Route path="/settings" element={<SettingsPage />} />
                 <Route path="/account-settings" element={<ProfilePage />} />
                 <Route path="/mimu" element={<Alias to="/mimu-forms" />} />

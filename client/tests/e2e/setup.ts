@@ -10,3 +10,48 @@ export async function acknowledgeProfile(page: Page) {
             throw new Error(`Could not prepare profile: ${response.status()}`);
     }
 }
+export async function previewLogin(
+    page: Page,
+    mode: 'first' | 'returning' = 'first',
+) {
+    await page.request.get('/api/v1/account');
+    const signed = await page.request.post('/api/v1/auth/preview', {
+        data: { mode },
+    });
+    if (!signed.ok())
+        throw new Error(`Could not open test account: ${signed.status()}`);
+    await acknowledgeProfile(page);
+}
+
+export async function createPreview(page: Page, weekDate?: string) {
+    const started = await page.request.post('/api/v1/checkins', {
+        data: { weekDate },
+    });
+    if (!started.ok())
+        throw new Error(`Could not start check-in: ${started.status()}`);
+    const session = await started.json();
+    const submitted = await page.request.post(
+        `/api/v1/checkins/${session.id}/submit`,
+        {
+            data: {
+                answers: session.questions.map(
+                    (q: { id: string; choices: { id: string }[] }) => ({
+                        questionId: q.id,
+                        choiceId: q.choices[2].id,
+                    }),
+                ),
+                note: 'A quiet week.',
+                expectedRevision: session.revision,
+                idempotencyKey: `preview-${session.id}`,
+            },
+        },
+    );
+    if (!submitted.ok())
+        throw new Error(`Could not calculate preview: ${submitted.status()}`);
+    const preview = await submitted.json();
+    return {
+        session,
+        preview,
+        url: `/dashboard?session=${session.id}&preview=${preview.previewId}`,
+    };
+}

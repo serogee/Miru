@@ -16,98 +16,159 @@ import {
     weekLabel,
 } from '../components/ui/primitives';
 import { CategoryIcon } from '../components/ui/CategoryIcon';
+import { weekProvenance } from './WeeklyTrends';
 
 export function weeklyCodeLabel(result: AssessmentResult) {
     return (
         result.weeklyCode ||
         (result.contextCode
-            ? `Unresolved / ${result.contextCode}`
-            : 'Context not recorded')
+            ? `Form unresolved | Context ${result.contextCode}`
+            : result.code || 'Form unresolved')
     );
 }
-
 export function ContextStrip({ result }: { result: AssessmentResult }) {
     return result.contextDimensions.length ? (
-        <ul className="mt-3 grid gap-2 text-xs" aria-label="Weekly context">
+        <dl className="mt-3 grid gap-3 text-xs">
             {result.contextDimensions.map((d) => (
-                <li key={d.id} className="flex items-center gap-2">
+                <div key={d.id} className="flex items-start gap-2">
                     <CategoryIcon id={d.id} className="size-4" />
-                    <span>
-                        {d.label}: <strong>{d.letter || '?'}</strong> ·{' '}
-                        {d.meaning || 'Not enough answers'}
-                    </span>
-                </li>
+                    <div>
+                        <dt className="font-semibold">{d.label}</dt>
+                        <dd className="mt-1">
+                            {d.letter || '?'} |{' '}
+                            {d.meaning || 'Not enough numeric answers'}
+                        </dd>
+                    </div>
+                </div>
             ))}
-        </ul>
+        </dl>
     ) : (
         <p className="mt-3 text-xs">Context not recorded</p>
     );
 }
-
 export function ResultDetails({ record }: { record: Reflection }) {
     const { result } = record;
     return (
-        <div className="grid gap-5 text-sm leading-relaxed">
-            <p>{result.description}</p>
-            <dl className="grid gap-3 sm:grid-cols-2">
+        <div className="grid gap-6 text-sm leading-relaxed">
+            <div className="grid grid-cols-[90px_1fr] items-center gap-4 sm:grid-cols-[140px_1fr]">
+                <Portrait
+                    artwork={result.artwork}
+                    className="h-32 w-full sm:h-44"
+                />
                 <div>
-                    <dt className="text-xs">Form code</dt>
-                    <dd className="font-semibold">
-                        {result.code || 'Unresolved'}
-                    </dd>
-                </div>
-                <div>
-                    <dt className="text-xs">Weekly code</dt>
-                    <dd className="font-semibold">{weeklyCodeLabel(result)}</dd>
-                </div>
-            </dl>
-            <p>
-                The first four letters choose the form. Movement, Food &amp;
-                drinks and Access add weekly context. They do not change Mimu’s
-                appearance.
-            </p>
-            <ContextStrip result={result} />
-            {result.contextDimensions.length > 0 && (
-                <section>
-                    <h3 className="font-display text-xl">Context pairs</h3>
-                    <ul className="mt-3 grid gap-3 text-xs">
-                        {result.contextDimensions.map((d) => (
-                            <li key={d.id}>
-                                <strong>{d.label}</strong>:{' '}
-                                {d.pair
-                                    .map((p) => `${p.letter} · ${p.label}`)
-                                    .join(' / ')}
-                                . {d.answered} of {d.total} numeric answers.
-                            </li>
-                        ))}
-                    </ul>
-                    <p className="mt-3 text-xs">
-                        ? means there are not enough numeric answers. Not sure
-                        answers are excluded.
+                    <p className="text-xs">
+                        {weekLabel(record.weekStart, record.weekEnd)}
                     </p>
-                </section>
+                    <h3 className="mt-2 font-display text-3xl">
+                        {result.name}
+                    </h3>
+                    <p className="mt-2 text-xs font-semibold">
+                        Weekly code: {weeklyCodeLabel(result)}
+                    </p>
+                    <p className="mt-2 text-xs">{weekProvenance(record)}</p>
+                </div>
+            </div>
+            {record.sample && (
+                <Notice>
+                    {record.sampleEdited
+                        ? 'You have edited this sample week. It retains its original assessment and illustrative measurement profile.'
+                        : 'This sample week was created for your test account. You can update or delete it to try the dashboard. Its answers and measurements are illustrative.'}
+                </Notice>
             )}
-            <p className="capitalize">
-                {result.body.variant} build{' '}
-                <span className="normal-case">
-                    {result.body.source === 'default'
-                        ? '· default artwork'
-                        : '· from measurement profile'}
-                    . {result.body.reason}
-                </span>
-            </p>
-            <p>{result.disclosure}</p>
-            <p className="text-xs">
-                Assessment: {result.releaseId}. Profile revision:{' '}
-                {result.profileRevision}. Each saved week keeps its original
-                versions.
-            </p>
-            {result.status === 'partial' && (
-                <p>
-                    No complete form code is assigned because at least one form
-                    dimension is unresolved.
+            <section>
+                <h3 className="font-display text-xl">Form and build</h3>
+                <p className="mt-3">{result.description}</p>
+                <dl className="mt-4 grid grid-cols-2 gap-4 border-y border-[#b6c59b] py-4 text-xs">
+                    <div>
+                        <dt>Form code</dt>
+                        <dd className="mt-1 font-semibold">
+                            {result.code || 'Unresolved'}
+                        </dd>
+                    </div>
+                    <div>
+                        <dt>Artwork build</dt>
+                        <dd className="mt-1 capitalize">
+                            {result.body.variant}
+                        </dd>
+                    </div>
+                </dl>
+                <p className="mt-3 text-xs">
+                    {record.sample
+                        ? 'This sample uses illustrative measurements.'
+                        : result.body.source === 'default'
+                          ? 'Default artwork is shown.'
+                          : 'This build comes from your measurement profile.'}{' '}
+                    {result.body.reason}
                 </p>
-            )}
+            </section>
+            <section>
+                <h3 className="font-display text-xl">Weekly context</h3>
+                <p className="mt-2 text-xs">
+                    Movement, Food &amp; drinks and Access describe this week
+                    without changing Mimu’s form or build.
+                </p>
+                <ContextStrip result={result} />
+                {result.contextDimensions.length > 0 && (
+                    <details className="mt-3">
+                        <summary className="min-h-11 cursor-pointer py-3 text-xs hover:underline">
+                            Read the context pairs and answer coverage
+                        </summary>
+                        <ul className="grid gap-3 text-xs">
+                            {result.contextDimensions.map((d) => (
+                                <li key={d.id}>
+                                    <strong>{d.label}</strong>
+                                    <span className="mt-1 block">
+                                        {d.pair
+                                            .map(
+                                                (p) =>
+                                                    `${p.letter} - ${p.label}`,
+                                            )
+                                            .join(' / ')}
+                                    </span>
+                                    <span className="mt-1 block">
+                                        {d.answered} of {d.total} numeric
+                                        answers. A question mark means there are
+                                        not enough numeric answers.
+                                    </span>
+                                </li>
+                            ))}
+                        </ul>
+                    </details>
+                )}
+            </section>
+            <section>
+                <h3 className="font-display text-xl">
+                    How results are determined
+                </h3>
+                <p className="mt-3">{result.disclosure}</p>
+                {result.status === 'partial' && (
+                    <p className="mt-3">
+                        No complete form code is assigned because at least one
+                        form category is unresolved.
+                    </p>
+                )}
+            </section>
+            <details className="border-t border-[#b6c59b] pt-2">
+                <summary className="min-h-11 cursor-pointer py-3 text-xs hover:underline">
+                    Assessment details
+                </summary>
+                <dl className="grid gap-2 break-words text-xs">
+                    <div>
+                        <dt>Assessment release</dt>
+                        <dd>{result.releaseId}</dd>
+                    </div>
+                    <div>
+                        <dt>Profile revision</dt>
+                        <dd>{result.profileRevision}</dd>
+                    </div>
+                    {Object.entries(result.versions).map(([name, version]) => (
+                        <div key={name}>
+                            <dt className="capitalize">{name}</dt>
+                            <dd>{version}</dd>
+                        </div>
+                    ))}
+                </dl>
+            </details>
             <Link className={quiet + ' justify-self-start'} to="/mimu-forms">
                 Read the form guide
             </Link>
@@ -118,182 +179,87 @@ export function ResultDetails({ record }: { record: Reflection }) {
 export function AnswersPanel({
     load,
     recordId,
+    record,
 }: {
     load: (signal: AbortSignal) => Promise<AnswersResponse>;
     recordId: string;
+    record: Reflection;
 }) {
     const data = useResource(load, [recordId]);
-    return data.loading ? (
-        <Loading message="Loading answers…" />
-    ) : data.error ? (
-        <Notice error={data.error} onRetry={data.reload} />
-    ) : (
-        data.value && (
-            <>
-                <p className="mb-4 text-xs">
+    if (data.loading) return <Loading message="Loading answers…" />;
+    if (data.error) return <Notice error={data.error} onRetry={data.reload} />;
+    if (!data.value) return null;
+    const answers = data.value.answers;
+    const groups = [...new Set(answers.map((a) => a.categoryId || a.category))];
+    const uncertain = answers.filter((a) => a.notSure).length;
+    return (
+        <div className="grid gap-6">
+            <div className="border-b border-[#b6c59b] pb-4">
+                <p className="text-sm">
+                    {weekLabel(record.weekStart, record.weekEnd)}
+                </p>
+                <p className="mt-2 text-xs">
+                    {answers.length - uncertain} numeric answers | {uncertain}{' '}
+                    Not sure
+                </p>
+                {record.sample && (
+                    <p className="mt-2 text-xs">{weekProvenance(record)}</p>
+                )}
+            </div>
+            {groups.map((id) => {
+                const rows = answers.filter(
+                    (a) => (a.categoryId || a.category) === id,
+                );
+                return (
+                    <section
+                        key={id}
+                        aria-label={rows[0].category + ' answers'}
+                    >
+                        <h3 className="mb-3 flex items-center gap-2 font-display text-xl">
+                            <CategoryIcon
+                                id={rows[0].categoryId || ''}
+                                className="size-5"
+                            />
+                            {rows[0].category}
+                        </h3>
+                        <ol className="divide-y divide-[#c4cfb2]">
+                            {rows.map((answer) => (
+                                <li
+                                    key={answer.questionId}
+                                    className="grid gap-2 py-3 first:pt-0 sm:grid-cols-[1fr_130px] sm:gap-6"
+                                >
+                                    <p className="flex gap-3 text-sm leading-relaxed">
+                                        <span className="w-5 shrink-0 text-xs tabular-nums text-[#476650]">
+                                            {answers.indexOf(answer) + 1}
+                                        </span>
+                                        <span>{answer.question}</span>
+                                    </p>
+                                    <p
+                                        className={`pl-8 text-sm font-semibold sm:pl-0 ${answer.notSure ? 'text-[#526553]' : ''}`}
+                                    >
+                                        {answer.choice}
+                                    </p>
+                                </li>
+                            ))}
+                        </ol>
+                    </section>
+                );
+            })}
+            <section className="rounded border border-[#b6c59b] bg-[#e9edd9] p-4">
+                <h3 className="font-display text-xl">Weekly note</h3>
+                <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed">
+                    {data.value.note || 'No note added for this week.'}
+                </p>
+            </section>
+            <details className="border-t border-[#b6c59b] pt-2">
+                <summary className="min-h-11 cursor-pointer py-3 text-xs hover:underline">
+                    Assessment details
+                </summary>
+                <p className="break-words text-xs">
                     Questionnaire release: {data.value.releaseId}
                 </p>
-                <ol className="grid gap-4">
-                    {data.value.answers.map((answer, i) => (
-                        <li
-                            key={answer.questionId}
-                            className="border-b border-[#bac6a4] pb-3"
-                        >
-                            <p className="text-xs">
-                                {answer.category} · {i + 1}
-                            </p>
-                            <p className="mt-1 text-sm">{answer.question}</p>
-                            <p className="mt-2 text-sm font-semibold">
-                                {answer.choice}
-                            </p>
-                        </li>
-                    ))}
-                </ol>
-                <h3 className="mt-6 font-display text-xl">Weekly note</h3>
-                <p className="mt-2 whitespace-pre-wrap text-sm">
-                    {data.value.note || 'No note added.'}
-                </p>
-            </>
-        )
-    );
-}
-
-export function TrendsPanel({ items }: { items: Reflection[] }) {
-    const { api } = useServices();
-    const data = useResource(
-        async (signal) =>
-            Promise.all(
-                [...items]
-                    .sort((a, b) => a.weekStart.localeCompare(b.weekStart))
-                    .map(async (record) => ({
-                        record,
-                        answers: await api.getAnswers(record.id, signal),
-                    })),
-            ),
-        [api, items],
-    );
-    const [category, setCategory] = useState('');
-    const [question, setQuestion] = useState('');
-    if (items.length < 2)
-        return (
-            <p className="text-sm leading-relaxed">
-                Two saved weeks are needed to see a trend. You can also select
-                Examples in Past weeks to inspect the sample history.
-            </p>
-        );
-    if (data.loading) return <Loading message="Loading weekly answers…" />;
-    if (data.error) return <Notice error={data.error} onRetry={data.reload} />;
-    const rows = data.value || [];
-    const questions = [
-        ...new Map(
-            rows
-                .flatMap((r) => r.answers.answers)
-                .map((a) => [a.questionId, a]),
-        ).values(),
-    ];
-    const categories = [...new Set(questions.map((a) => a.category))];
-    const activeCategory = categories.includes(category)
-        ? category
-        : categories[0];
-    const choices = questions.filter((a) => a.category === activeCategory);
-    const activeQuestion = choices.some((a) => a.questionId === question)
-        ? question
-        : choices[0]?.questionId;
-    const groups = new Map<string, typeof rows>();
-    for (const row of rows) {
-        const key = `${row.record.result.versions.questionnaire} / ${row.record.result.versions.scoring} / ${row.record.result.versions.context || 'no context rules'}`;
-        groups.set(key, [...(groups.get(key) || []), row]);
-    }
-    return (
-        <>
-            <p className="mb-5 text-sm leading-relaxed">
-                Your actual responses across loaded weeks. Different question or
-                rule versions stay in separate groups.{' '}
-                {items[0]?.sample && 'These are illustrative examples.'}
-            </p>
-            <div className="grid gap-4 sm:grid-cols-2">
-                <label className="grid gap-2 text-sm">
-                    Category
-                    <select
-                        className={inputStyle}
-                        value={activeCategory}
-                        onChange={(e) => setCategory(e.target.value)}
-                    >
-                        {categories.map((c) => (
-                            <option key={c}>{c}</option>
-                        ))}
-                    </select>
-                </label>
-                <label className="grid gap-2 text-sm">
-                    Question
-                    <select
-                        className={inputStyle}
-                        value={activeQuestion}
-                        onChange={(e) => setQuestion(e.target.value)}
-                    >
-                        {choices.map((q) => (
-                            <option value={q.questionId} key={q.questionId}>
-                                {q.question}
-                            </option>
-                        ))}
-                    </select>
-                </label>
-            </div>
-            {[...groups].map(([version, group]) => (
-                <section key={version} className="mt-6">
-                    <h3 className="text-xs font-semibold">
-                        Question / form / context rules: {version}
-                    </h3>
-                    <p className="mt-3 text-sm">
-                        {group
-                            .flatMap((row) => row.answers.answers)
-                            .find(
-                                (answer) =>
-                                    answer.questionId === activeQuestion,
-                            )?.question ||
-                            'Question not recorded in this version.'}
-                    </p>
-                    <ol className="mt-3 grid gap-3">
-                        {group.map(({ record, answers }) => (
-                            <li
-                                key={record.id}
-                                className="grid gap-1 border-l-2 border-[#73866a] py-1 pl-3 text-sm"
-                            >
-                                <span className="text-xs">
-                                    {weekLabel(
-                                        record.weekStart,
-                                        record.weekEnd,
-                                    )}
-                                </span>
-                                <strong>
-                                    {answers.answers.find(
-                                        (a) => a.questionId === activeQuestion,
-                                    )?.choice || 'Question not recorded'}
-                                </strong>
-                            </li>
-                        ))}
-                    </ol>
-                    <h4 className="mt-5 text-xs font-semibold">
-                        Weekly context changes
-                    </h4>
-                    <ul className="mt-2 grid gap-3">
-                        {group.map(({ record }) => (
-                            <li
-                                key={record.id}
-                                className="border-t border-[#bac6a4] pt-2"
-                            >
-                                <p className="text-xs">
-                                    {record.weekStart} ·{' '}
-                                    {record.result.contextCode ||
-                                        'Context not recorded'}
-                                </p>
-                                <ContextStrip result={record.result} />
-                            </li>
-                        ))}
-                    </ul>
-                </section>
-            ))}
-        </>
+            </details>
+        </div>
     );
 }
 
@@ -304,12 +270,14 @@ export function ComparePanel({
     current: Reflection;
     items: Reflection[];
 }) {
-    const options = items.filter((i) => i.id !== current.id);
+    const options = items.filter(
+        (item) => item.weekStart !== current.weekStart,
+    );
     const [otherId, setOtherId] = useState(options[0]?.id || '');
-    const other = options.find((i) => i.id === otherId);
+    const other = options.find((item) => item.id === otherId) || options[0];
     return !other ? (
         <p className="text-sm">
-            Load another week from history to compare it with this result.
+            Another saved week is needed to compare it with this result.
         </p>
     ) : (
         <>
@@ -317,40 +285,42 @@ export function ComparePanel({
                 Compare with
                 <select
                     className={inputStyle}
-                    value={otherId}
+                    value={other.id}
                     onChange={(e) => setOtherId(e.target.value)}
                 >
-                    {options.map((i) => (
-                        <option key={i.id} value={i.id}>
-                            {i.weekStart} · {i.result.name}
+                    {options.map((item) => (
+                        <option key={item.id} value={item.id}>
+                            {item.weekStart} | {item.result.name} |{' '}
+                            {weekProvenance(item)}
                         </option>
                     ))}
                 </select>
             </label>
             <div className="mt-5 grid gap-5 sm:grid-cols-2">
-                {[current, other].map((i) => (
+                {[current, other].map((item) => (
                     <section
-                        key={i.id}
+                        key={item.id}
                         className="min-w-0 rounded border border-[#8fa57e] p-4"
                     >
                         <Portrait
-                            artwork={i.result.artwork}
+                            artwork={item.result.artwork}
                             className="mx-auto h-44 w-full"
                         />
                         <p className="mt-2 text-xs">
-                            {weekLabel(i.weekStart, i.weekEnd)}
+                            {weekLabel(item.weekStart, item.weekEnd)}
                         </p>
-                        <h3 className="mt-2 font-display text-2xl">
-                            {i.result.name}
+                        <p className="mt-1 text-xs">{weekProvenance(item)}</p>
+                        <h3 className="mt-3 font-display text-2xl">
+                            {item.result.name}
                         </h3>
                         <p className="mt-2 text-sm leading-relaxed">
-                            {i.result.description}
+                            {item.result.description}
                         </p>
                         <p className="mt-3 text-xs">
-                            Form: {i.result.code || 'Unresolved'} ·{' '}
-                            {i.result.body.variant} build
+                            {weeklyCodeLabel(item.result)} |{' '}
+                            {item.result.body.variant} build
                         </p>
-                        <ContextStrip result={i.result} />
+                        <ContextStrip result={item.result} />
                     </section>
                 ))}
             </div>

@@ -345,5 +345,5 @@ export function weekLabel(start: string, end: string) {
             year: 'numeric',
             timeZone: 'UTC',
         }).format(new Date(value + 'T00:00:00Z'));
-    return `${format(start)} – ${format(end)}`;
+    return `${format(start)} - ${format(end)}`;
 }

@@ -199,7 +199,7 @@ export function FormDetailPage() {
                         </div>
                         <section className={paper}>
                             <p className="text-xs font-semibold">
-                                {form.value.code} · Medium build shown
+                                {form.value.code} | Medium build shown
                             </p>
                             <h2 className="mt-3 font-display text-3xl">
                                 {form.value.name}

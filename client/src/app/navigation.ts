@@ -35,6 +35,10 @@ export async function resumeAfterProfile(
     const session = await api.applyProfile(original.id, original.revision);
     if (session.id === original.id) return target;
     if (url.pathname === '/dashboard' && url.searchParams.has('preview')) {
+        const previous = await api.getPreview(
+            original.id,
+            url.searchParams.get('preview')!,
+        );
         const preview = await api.submit(session.id, {
             answers: session.answers,
             note: session.note,
@@ -43,6 +47,11 @@ export async function resumeAfterProfile(
         });
         url.searchParams.set('session', session.id);
         url.searchParams.set('preview', preview.previewId);
+        if (
+            previous.reflection.result.body.variant !==
+            preview.reflection.result.body.variant
+        )
+            url.searchParams.set('buildChanged', '1');
         return url.pathname + url.search + url.hash;
     }
     url.searchParams.set('session', session.id);

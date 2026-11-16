@@ -23,7 +23,7 @@ import {
 } from '../components/ui/primitives';
 
 export function LoginPage() {
-    const { api, setAccount } = useServices();
+    const { api, setAccount, account: currentAccount } = useServices();
     const navigate = useNavigate();
     const [params] = useSearchParams();
     const destination = params.get('returnTo');
@@ -35,10 +35,27 @@ export function LoginPage() {
         setBusy(true);
         setError(null);
         try {
+            let requested = destination ? returnDestination(destination) : null;
+            if (requested && !currentAccount?.signedIn) {
+                const targetUrl = new URL(requested, window.location.origin);
+                if (
+                    targetUrl.pathname === '/checkin' &&
+                    targetUrl.searchParams.has('week') &&
+                    !targetUrl.searchParams.has('session') &&
+                    !targetUrl.searchParams.has('retake')
+                ) {
+                    const draft = await api.startCheckin({
+                        weekDate: targetUrl.searchParams.get('week')!,
+                    });
+                    targetUrl.searchParams.set('session', draft.id);
+                    requested =
+                        targetUrl.pathname + targetUrl.search + targetUrl.hash;
+                }
+            }
             const account = await api.signIn(mode);
             setAccount(account);
             const target = returnDestination(
-                destination,
+                requested,
                 account.needsProfileSetup ? '/checkin' : '/dashboard',
             );
             navigate(
@@ -593,7 +610,11 @@ function ProfileEditor({
 }
 export function ProfilePage({ welcome = false }: { welcome?: boolean }) {
     const { api, account, setAccount } = useServices();
-    const resource = useResource((signal) => api.getProfile(signal), [api]);
+    const resource = useResource(
+        (signal) =>
+            account?.signedIn ? api.getProfile(signal) : Promise.resolve(null),
+        [api, account?.signedIn],
+    );
     const [clear, setClear] = useState(false);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<Error | null>(null);
@@ -608,7 +629,21 @@ export function ProfilePage({ welcome = false }: { welcome?: boolean }) {
             }
         >
             <div className="mt-8">
-                {resource.loading ? (
+                {!account?.signedIn ? (
+                    <section className={paper + ' max-w-[720px]'}>
+                        <h2 className="font-display text-2xl">
+                            Your profile starts after sign-in.
+                        </h2>
+                        <p className="mt-3 text-sm leading-relaxed">
+                            You can answer the check-in and see your result as a
+                            guest. Log in when you want to save weeks or add
+                            optional profile details.
+                        </p>
+                        <Link className={primary + ' mt-5'} to="/login">
+                            Log in to your test account
+                        </Link>
+                    </section>
+                ) : resource.loading ? (
                     <Loading />
                 ) : resource.error ? (
                     <Notice error={resource.error} onRetry={resource.reload} />

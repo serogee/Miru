@@ -61,7 +61,6 @@ export interface ApplicationServices {
     ): Promise<Reflection>;
     listHistory(
         input?: {
-            source?: 'saved' | 'examples';
             cursor?: string;
             limit?: number;
         },

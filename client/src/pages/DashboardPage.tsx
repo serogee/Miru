@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router';
-import type { Reflection } from '../../../shared/contracts';
+import { Link, useSearchParams, useNavigate } from 'react-router';
+import { History, LogIn } from 'lucide-react';
+import type { Reflection, SampleReplacement } from '../../../shared/contracts';
 import { asError, useResource, useServices } from '../app/Services';
+import { ApiFailure } from '../integrations/contracts';
 import {
     Dialog,
     Header,
@@ -10,29 +12,20 @@ import {
     Portrait,
     primary,
     quiet,
-    SeatedMimu,
     secondary,
+    SeatedMimu,
     weekLabel,
 } from '../components/ui/primitives';
-import clearing from '../assets/images/home/clearing-base-wide.webp';
-import trees from '../assets/images/home/distant-trees.webp';
-import {
-    ClipboardList,
-    Download,
-    GitCompareArrows,
-    History,
-    Info,
-    TrendingUp,
-} from 'lucide-react';
-import { CategoryIcon } from '../components/ui/CategoryIcon';
 import {
     AnswersPanel,
     ComparePanel,
     ExportPanel,
     ResultDetails,
-    TrendsPanel,
     weeklyCodeLabel,
 } from './DashboardPanels';
+import { ReflectionOverview } from './ReflectionOverview';
+import { WeeklyTrends, weekProvenance } from './WeeklyTrends';
+import trees from '../assets/images/home/distant-trees.webp';
 
 type Panel =
     | 'answers'
@@ -42,27 +35,43 @@ type Panel =
     | 'history'
     | 'delete'
     | 'details'
+    | 'login'
+    | 'collision'
     | null;
+
 export function DashboardPage() {
     const { api, account, accountError, refreshAccount } = useServices();
+    const signedIn = !!account?.signedIn;
     const navigate = useNavigate();
     const [params, setParams] = useSearchParams();
-    const sessionId = params.get('session');
-    const previewId = params.get('preview');
+    const sessionId = params.get('session'),
+        previewId = params.get('preview');
     const isPreview = !!(sessionId && previewId);
-    const [source, setSource] = useState<'saved' | 'examples'>('saved');
-    const [items, setItems] = useState<Reflection[]>([]);
+    const [storedItems, setItems] = useState<Reflection[]>([]);
+    const items = signedIn ? storedItems : [];
     const [cursor, setCursor] = useState<string | null>(null);
     const [panel, setPanel] = useState<Panel>(null);
-    const [busy, setBusy] = useState(false);
-    const [error, setError] = useState<Error | null>(null);
-    const saveKey = useRef(crypto.randomUUID());
+    const [loginReason, setLoginReason] = useState('history');
+    const [busy, setBusy] = useState(false),
+        [error, setError] = useState<Error | null>(null);
+    const [collision, setCollision] = useState<Reflection | null>(null);
+    const saveKey = useRef(crypto.randomUUID()),
+        replaceKey = useRef(crypto.randomUUID());
+    const wasSignedIn = useRef(signedIn);
+    const accessEpoch = useRef(0);
+    useEffect(() => {
+        accessEpoch.current++;
+        return () => {
+            accessEpoch.current++;
+        };
+    }, [signedIn]);
+    const justLoggedOut = wasSignedIn.current && !signedIn;
     const history = useResource(
-        async (signal) => {
-            const page = await api.listHistory({ source, limit: 12 }, signal);
-            return page;
-        },
-        [api, source, account?.signedIn],
+        (signal) =>
+            signedIn
+                ? api.listHistory({ limit: 12 }, signal)
+                : Promise.resolve({ items: [], nextCursor: null }),
+        [api, signedIn],
     );
     useEffect(() => {
         if (history.value) {
@@ -70,7 +79,23 @@ export function DashboardPage() {
             setCursor(history.value.nextCursor);
         }
     }, [history.value]);
-    const selectedId = params.get('id') || items[0]?.id;
+    useEffect(() => {
+        if (wasSignedIn.current && !signedIn) {
+            setItems([]);
+            setCursor(null);
+            setPanel(null);
+            setError(null);
+            setCollision(null);
+            setBusy(false);
+            setParams({}, { replace: true });
+        }
+        wasSignedIn.current = signedIn;
+    }, [signedIn, setParams]);
+    useEffect(() => {
+        saveKey.current = crypto.randomUUID();
+    }, [previewId]);
+    const selectedId =
+        signedIn && !isPreview ? params.get('id') || items[0]?.id : null;
     const selected = useResource(
         async (signal) => {
             if (isPreview)
@@ -79,71 +104,165 @@ export function DashboardPage() {
             if (selectedId) return api.getReflection(selectedId, signal);
             return null;
         },
-        [api, isPreview, sessionId, previewId, selectedId],
+        [api, isPreview, sessionId, previewId, selectedId, signedIn],
     );
-    const record = selected.value;
-    async function save() {
-        if (!sessionId || !previewId) return;
-        if (!account?.signedIn) {
-            navigate(
-                `/login?returnTo=${encodeURIComponent('/dashboard?' + params.toString())}`,
-            );
+    const record =
+        justLoggedOut || (!signedIn && !isPreview) ? null : selected.value;
+    const loginUrl =
+        '/login?returnTo=' +
+        encodeURIComponent(
+            '/dashboard' + (params.size ? '?' + params.toString() : ''),
+        );
+    function open(value: Exclude<Panel, null>) {
+        if (
+            !signedIn &&
+            ['history', 'trends', 'compare', 'delete', 'collision'].includes(
+                value,
+            )
+        ) {
+            setLoginReason(value);
+            setPanel('login');
             return;
         }
+        setPanel(value);
+    }
+    async function earlier() {
+        if (!signedIn || !cursor) return;
+        const epoch = accessEpoch.current;
         setBusy(true);
         setError(null);
         try {
-            const value = await api.save(sessionId, previewId, saveKey.current);
-            setSource('saved');
-            setParams({ id: value.id });
-            history.reload();
+            const page = await api.listHistory({ cursor, limit: 12 });
+            if (epoch !== accessEpoch.current) return;
+            setItems((old) => [
+                ...old,
+                ...page.items.filter(
+                    (item) => !old.some((o) => o.id === item.id),
+                ),
+            ]);
+            setCursor(page.nextCursor);
         } catch (reason) {
-            setError(asError(reason));
+            if (epoch === accessEpoch.current) setError(asError(reason));
         } finally {
-            setBusy(false);
+            if (epoch === accessEpoch.current) setBusy(false);
         }
     }
-    const choose = (id: string) => {
-        setParams({ id });
-        setPanel(null);
+    async function findWeek(weekStart: string, epoch: number) {
+        const existing = items.find((item) => item.weekStart === weekStart);
+        if (existing) return existing;
+        let page = await api.listHistory({ limit: 50 });
+        while (true) {
+            if (epoch !== accessEpoch.current) return null;
+            const match = page.items.find(
+                (item) => item.weekStart === weekStart,
+            );
+            if (match) return match;
+            if (
+                !page.nextCursor ||
+                !page.items.length ||
+                page.items.at(-1)!.weekStart < weekStart
+            )
+                return null;
+            page = await api.listHistory({
+                cursor: page.nextCursor,
+                limit: 50,
+            });
+        }
+    }
+    async function save(replaceSample?: SampleReplacement) {
+        if (!sessionId || !previewId) return;
+        if (!signedIn) {
+            navigate(loginUrl);
+            return;
+        }
+        const epoch = accessEpoch.current;
+        setBusy(true);
         setError(null);
-    };
+        try {
+            const saved = await api.save(
+                sessionId,
+                previewId,
+                replaceSample ? replaceKey.current : saveKey.current,
+                replaceSample,
+            );
+            if (epoch !== accessEpoch.current) return;
+            setPanel(null);
+            setCollision(null);
+            setParams({ id: saved.id });
+            history.reload();
+        } catch (reason) {
+            if (epoch !== accessEpoch.current) return;
+            if (
+                reason instanceof ApiFailure &&
+                reason.detail.code === 'CONFLICT' &&
+                record
+            ) {
+                try {
+                    const other = await findWeek(record.weekStart, epoch);
+                    if (epoch !== accessEpoch.current) return;
+                    if (other) {
+                        setCollision(other);
+                        replaceKey.current = crypto.randomUUID();
+                        setPanel('collision');
+                        return;
+                    }
+                } catch (lookupError) {
+                    if (epoch === accessEpoch.current)
+                        setError(asError(lookupError));
+                    return;
+                }
+            }
+            setError(asError(reason));
+        } finally {
+            if (epoch === accessEpoch.current) setBusy(false);
+        }
+    }
+    const loginPrompt = (reason: string) => (
+        <section className="py-3">
+            <LogIn className="mb-4 size-6" aria-hidden="true" />
+            <h2 className="font-display text-2xl">
+                Log in to{' '}
+                {reason === 'history'
+                    ? 'see your history'
+                    : reason === 'trends'
+                      ? 'follow your weeks over time'
+                      : 'compare your weeks'}
+                .
+            </h2>
+            <p className="mt-3 text-sm leading-relaxed">
+                Your current result is available as a guest. A test account lets
+                you save weeks and try the full dashboard with editable sample
+                history.
+            </p>
+            <Link className={primary + ' mt-5'} to={loginUrl}>
+                Log in to continue
+            </Link>
+        </section>
+    );
     const historyContent = (
         <>
             <h2 className="font-display text-2xl">Past weeks</h2>
-            <div className="mb-4 mt-4 flex gap-1 rounded border border-[#759174] p-1">
-                <button
-                    className={`${quiet} flex-1 ${source === 'saved' ? 'bg-mint text-ink' : ''}`}
-                    onClick={() => {
-                        setSource('saved');
-                        setParams({});
-                    }}
-                >
-                    My weeks
-                </button>
-                <button
-                    className={`${quiet} flex-1 ${source === 'examples' ? 'bg-mint text-ink' : ''}`}
-                    onClick={() => {
-                        setSource('examples');
-                        setParams({});
-                    }}
-                >
-                    Examples
-                </button>
-            </div>
             {history.loading ? (
                 <Loading message="Loading weeks…" />
             ) : history.error ? (
                 <Notice error={history.error} onRetry={history.reload} />
             ) : (
                 <>
+                    <p className="my-4 text-xs leading-relaxed">
+                        Sample weeks belong to this test account. You can update
+                        or delete them.
+                    </p>
                     <ol className="grid gap-2">
                         {items.map((item) => (
                             <li key={item.id}>
                                 <button
-                                    onClick={() => choose(item.id)}
-                                    aria-label={`${weekLabel(item.weekStart, item.weekEnd)} ${item.result.name}${item.sample ? ' Illustrative example' : ''}`}
                                     className={`w-full cursor-pointer rounded border px-3 py-3 text-left hover:border-mint ${!isPreview && item.id === selectedId ? 'border-mint bg-[#254f48] text-cream' : 'border-[#6e8975]'}`}
+                                    aria-label={`${weekLabel(item.weekStart, item.weekEnd)} | ${item.result.name} | ${weekProvenance(item)}`}
+                                    onClick={() => {
+                                        setParams({ id: item.id });
+                                        setPanel(null);
+                                        setError(null);
+                                    }}
                                 >
                                     <span className="flex items-center gap-2">
                                         <Portrait
@@ -151,7 +270,7 @@ export function DashboardPage() {
                                             interactive={false}
                                             className="h-14 w-12 shrink-0"
                                         />
-                                        <span>
+                                        <span className="min-w-0">
                                             <span className="block text-xs">
                                                 {weekLabel(
                                                     item.weekStart,
@@ -166,11 +285,9 @@ export function DashboardPage() {
                                             </span>
                                         </span>
                                     </span>
-                                    {item.sample && (
-                                        <span className="mt-1 block text-xs">
-                                            Illustrative example
-                                        </span>
-                                    )}
+                                    <span className="mt-2 block text-xs">
+                                        {weekProvenance(item)}
+                                    </span>
                                 </button>
                             </li>
                         ))}
@@ -178,45 +295,40 @@ export function DashboardPage() {
                     {!items.length && (
                         <p className="py-5 text-sm leading-relaxed">
                             No saved weeks yet. Your check-ins will gather here
-                            when you are ready.
+                            when you choose to save them.
                         </p>
                     )}
                     {cursor && (
                         <button
                             className={quiet + ' mt-3 w-full'}
                             disabled={busy}
-                            onClick={async () => {
-                                setBusy(true);
-                                try {
-                                    const page = await api.listHistory({
-                                        source,
-                                        cursor,
-                                        limit: 12,
-                                    });
-                                    setItems((value) => [
-                                        ...value,
-                                        ...page.items,
-                                    ]);
-                                    setCursor(page.nextCursor);
-                                } catch (reason) {
-                                    setError(asError(reason));
-                                } finally {
-                                    setBusy(false);
-                                }
-                            }}
+                            onClick={() => void earlier()}
                         >
-                            Load earlier weeks
+                            {busy ? 'Loading…' : 'Load earlier weeks'}
                         </button>
                     )}
                 </>
             )}
-            <p className="mt-8 text-xs leading-relaxed opacity-85">
+            <p className="mt-8 text-xs leading-relaxed text-[#c4d7c7]">
                 A collection of weeks,
                 <br />
                 not a measure of you.
             </p>
         </>
     );
+    const headings: Record<Exclude<Panel, null>, string> = {
+        answers: 'Your answers',
+        trends: 'Weeks over time',
+        compare: 'Compare two weeks',
+        export: 'Export this check-in',
+        history: 'Past weeks',
+        delete: 'Delete this week?',
+        details: record?.sample ? 'About this example' : 'About this result',
+        login: 'Your weeks, saved',
+        collision: collision?.sample
+            ? 'Replace this sample week?'
+            : 'This week is already saved',
+    };
     return (
         <div
             data-dashboard-frame
@@ -235,13 +347,11 @@ export function DashboardPage() {
                     <>
                         <button
                             className={quiet + ' lg:hidden'}
-                            onClick={() => setPanel('history')}
+                            aria-label="Past weeks"
+                            onClick={() => open('history')}
                         >
-                            <History className="size-4" />
+                            <History className="size-4" aria-hidden="true" />
                             <span className="hidden min-[360px]:inline">
-                                Past weeks
-                            </span>
-                            <span className="sr-only min-[360px]:hidden">
                                 Past weeks
                             </span>
                         </button>
@@ -256,340 +366,81 @@ export function DashboardPage() {
                     aria-label="Reflection history"
                     className="hidden w-[240px] shrink-0 overflow-y-auto border-r border-[#496b60] bg-[#0b3435]/90 px-4 py-6 lg:block"
                 >
-                    {historyContent}
+                    {signedIn ? historyContent : loginPrompt('history')}
                 </aside>
                 <main
                     id="main"
                     tabIndex={-1}
-                    className="flex min-h-0 min-w-0 flex-1 flex-col gap-2 overflow-hidden px-3 py-3 sm:px-6 lg:px-8 [@media(max-height:520px)]:py-2"
+                    className="flex min-h-0 min-w-0 flex-1 overflow-hidden px-3 py-3 sm:px-6 lg:px-8 [@media(max-height:520px)]:py-2"
                 >
-                    <div className="mx-auto flex w-full max-w-[1130px] shrink-0 items-center justify-between gap-3">
-                        <div>
-                            <p className="text-[10px] text-[#c4d7c7] sm:text-[11px]">
-                                {record
-                                    ? weekLabel(
-                                          record.weekStart,
-                                          record.weekEnd,
-                                      )
-                                    : 'Your weekly reflections'}
-                            </p>
-                            <h1 className="mt-1 whitespace-nowrap font-display text-[clamp(20px,3vw,40px)] leading-tight tracking-[-.04em] [@media(max-height:520px)]:text-2xl">
-                                Your little clearing.
-                            </h1>
+                    {accountError ? (
+                        <div className="m-auto max-w-md">
+                            <Notice
+                                error={accountError}
+                                onRetry={() => void refreshAccount()}
+                            />
                         </div>
-                        {record && (
-                            <div className="flex shrink-0 items-center gap-1">
-                                <Portrait
-                                    artwork={record.result.artwork}
-                                    priority
-                                    className="h-11 w-9 sm:hidden"
-                                />
-                                <span className="max-w-12 text-right text-[10px] sm:max-w-24 sm:text-[11px]">
-                                    {isPreview
-                                        ? 'Unsaved result'
-                                        : record.sample
-                                          ? 'Illustrative example'
-                                          : `Saved · revision ${record.revision}`}
-                                </span>
-                            </div>
-                        )}
-                    </div>
-                    {accountError && (
-                        <Notice
-                            error={accountError}
-                            onRetry={() => void refreshAccount()}
-                        />
-                    )}
-                    {selected.error ? (
-                        <section className="m-auto max-w-md">
+                    ) : selected.error ? (
+                        <div className="m-auto max-w-md">
                             <Notice
                                 error={selected.error}
                                 onRetry={selected.reload}
                             />
-                            <Link className={secondary} to="/login">
-                                Open demo sign-in
-                            </Link>
+                            <p className="mt-3 text-sm">
+                                If an older sample link has changed, open this
+                                account’s history to choose a week.
+                            </p>
                             <button
-                                className={quiet}
-                                onClick={() => {
-                                    setParams({});
-                                    selected.reload();
-                                }}
+                                className={secondary + ' mt-4'}
+                                onClick={() => setParams({})}
                             >
-                                Back to saved weeks
+                                Open my history
                             </button>
-                        </section>
-                    ) : selected.loading || history.loading ? (
+                        </div>
+                    ) : selected.loading ||
+                      (signedIn && !isPreview && history.loading) ? (
                         <Loading message="Finding your clearing…" />
                     ) : record ? (
-                        <>
-                            <div className="mx-auto grid min-h-0 w-full max-w-[1130px] flex-1 items-center gap-3 sm:grid-cols-[.85fr_1.15fr] [@media(min-width:640px)_and_(max-height:520px)]:grid-cols-[.6fr_1.5fr_.9fr]">
-                                <div
-                                    data-clearing-scene
-                                    className="relative hidden h-full min-h-0 sm:block"
-                                >
-                                    <img
-                                        src={clearing}
-                                        width={1671}
-                                        height={941}
-                                        alt=""
-                                        className="pointer-events-none absolute inset-0 h-full w-full object-contain object-bottom [image-rendering:pixelated]"
-                                    />
-                                    <span
-                                        aria-hidden="true"
-                                        className="absolute bottom-[calc(8%+7px)] left-1/2 h-3 w-[34%] -translate-x-1/2 rounded-[50%] bg-[#061e20]/70 blur-[4px]"
-                                    />
-                                    <Portrait
-                                        artwork={record.result.artwork}
-                                        priority
-                                        className="absolute bottom-[8%] left-1/2 z-10 h-[72%] w-[68%] max-w-[310px] -translate-x-1/2"
-                                    />
-                                </div>
-                                <div className="flex min-h-0 flex-col justify-center gap-2 [@media(min-width:640px)_and_(max-height:520px)]:contents">
-                                    <section
-                                        aria-label="Overview statistics"
-                                        className="rounded-[7px] border border-[#b6c59b] bg-cream p-3 text-ink sm:p-4 lg:p-5 [@media(max-height:520px)]:p-2"
-                                    >
-                                        <div className="relative">
-                                            <h2 className="pr-10 font-display text-[clamp(22px,2.5vw,30px)] leading-tight tracking-[-.04em]">
-                                                {record.result.name}
-                                            </h2>
-                                            <button
-                                                className="absolute -right-2 -top-2 grid size-11 place-items-center rounded hover:bg-[#dce4c8]"
-                                                aria-label="How this result was chosen"
-                                                onClick={() =>
-                                                    setPanel('details')
-                                                }
-                                            >
-                                                <Info className="size-5" />
-                                            </button>
-                                        </div>
-                                        <div className="mb-2 mt-1 flex flex-wrap gap-x-4 gap-y-1 pr-7 text-[11px]">
-                                            <span>
-                                                Form:{' '}
-                                                <strong>
-                                                    {record.result.code ||
-                                                        'Unresolved'}
-                                                </strong>
-                                            </span>
-                                            <span>
-                                                Weekly:{' '}
-                                                <strong>
-                                                    {weeklyCodeLabel(
-                                                        record.result,
-                                                    )}
-                                                </strong>
-                                            </span>
-                                        </div>
-                                        <div className="grid grid-cols-2 gap-3 sm:gap-5">
-                                            {[
-                                                {
-                                                    label: 'Form',
-                                                    values: record.result
-                                                        .dimensions,
-                                                },
-                                                {
-                                                    label: 'Context',
-                                                    values: record.result.categories.filter(
-                                                        (d) =>
-                                                            !record.result.dimensions.some(
-                                                                (f) =>
-                                                                    f.id ===
-                                                                    d.id,
-                                                            ),
-                                                    ),
-                                                },
-                                            ].map((group) => (
-                                                <section
-                                                    key={group.label}
-                                                    aria-label={
-                                                        group.label +
-                                                        ' statistics'
-                                                    }
-                                                >
-                                                    <h3 className="mb-1 border-b border-[#bac6a4] pb-1 text-[10px] font-semibold uppercase tracking-wider">
-                                                        {group.label}
-                                                    </h3>
-                                                    <dl className="grid">
-                                                        {group.values.map(
-                                                            (d) => (
-                                                                <div
-                                                                    data-stat-row
-                                                                    key={d.id}
-                                                                    className="grid min-h-6 grid-cols-[16px_1fr_auto] items-center gap-1 text-[11px] sm:text-xs [@media(max-height:520px)]:min-h-[22px]"
-                                                                >
-                                                                    <CategoryIcon
-                                                                        id={
-                                                                            d.id
-                                                                        }
-                                                                        className="size-4"
-                                                                    />
-                                                                    <dt className="leading-tight">
-                                                                        {
-                                                                            d.label
-                                                                        }
-                                                                        <span
-                                                                            aria-hidden="true"
-                                                                            className="mt-1 block h-0.5 rounded bg-[#cbd5b6]"
-                                                                        >
-                                                                            <span
-                                                                                className="block h-full rounded bg-[#346757]"
-                                                                                style={{
-                                                                                    width: `${d.percentage ?? 0}%`,
-                                                                                }}
-                                                                            />
-                                                                        </span>
-                                                                    </dt>
-                                                                    <dd className="text-right tabular-nums">
-                                                                        {d.percentage ===
-                                                                        null
-                                                                            ? '?'
-                                                                            : `${Math.round(d.percentage)}%`}
-                                                                    </dd>
-                                                                </div>
-                                                            ),
-                                                        )}
-                                                    </dl>
-                                                </section>
-                                            ))}
-                                        </div>
-                                    </section>
-                                    <div className="grid gap-1 [@media(min-width:640px)_and_(max-height:520px)]:self-center">
-                                        <section
-                                            aria-label="AI features"
-                                            className="rounded-[7px] border border-[#b6c59b] bg-cream px-3 py-2 text-ink sm:px-4 sm:py-3"
-                                        >
-                                            <h2 className="font-display text-base">
-                                                AI description &amp;
-                                                recommendation
-                                            </h2>
-                                            <p className="mt-1 text-[11px]">
-                                                Unavailable in this demo.
-                                            </p>
-                                        </section>
-                                        <nav
-                                            aria-label="Reflection tools"
-                                            className="grid grid-cols-4 gap-1 [@media(min-width:640px)_and_(max-height:520px)]:grid-cols-2"
-                                        >
-                                            {(
-                                                [
-                                                    {
-                                                        id: 'answers',
-                                                        label: 'Answers',
-                                                        Icon: ClipboardList,
-                                                    },
-                                                    {
-                                                        id: 'trends',
-                                                        label: 'Trends',
-                                                        Icon: TrendingUp,
-                                                    },
-                                                    {
-                                                        id: 'compare',
-                                                        label: 'Compare',
-                                                        Icon: GitCompareArrows,
-                                                    },
-                                                    {
-                                                        id: 'export',
-                                                        label: 'Export',
-                                                        Icon: Download,
-                                                    },
-                                                ] as const
-                                            ).map(({ id, label, Icon }) => (
-                                                <button
-                                                    key={id}
-                                                    className={
-                                                        quiet +
-                                                        ' gap-1 px-0 text-[11px] sm:text-xs'
-                                                    }
-                                                    onClick={() => setPanel(id)}
-                                                >
-                                                    <Icon className="size-4" />
-                                                    {label}
-                                                </button>
-                                            ))}
-                                        </nav>
-                                    </div>
-                                </div>
-                            </div>
-                            <div
-                                data-reflection-actions
-                                className="mx-auto flex w-full max-w-[1130px] shrink-0 items-center justify-end gap-2 border-t border-[#496b60] pt-2"
-                            >
-                                {isPreview ? (
-                                    <>
-                                        <Link
-                                            className={quiet + ' mr-auto'}
-                                            to={`/checkin?session=${encodeURIComponent(sessionId!)}`}
-                                        >
-                                            Review answers
-                                        </Link>
-                                        <button
-                                            className={primary}
-                                            disabled={busy}
-                                            onClick={() => void save()}
-                                        >
-                                            {busy
-                                                ? 'Saving…'
-                                                : account?.signedIn
-                                                  ? 'Save this check-in'
-                                                  : 'Log in to save this check-in'}
-                                        </button>
-                                    </>
-                                ) : !record.sample ? (
-                                    <>
-                                        <button
-                                            className={quiet + ' mr-auto'}
-                                            onClick={() => setPanel('delete')}
-                                        >
-                                            Delete this week
-                                        </button>
-                                        <Link
-                                            className={secondary}
-                                            to={`/checkin?retake=${encodeURIComponent(record.id)}`}
-                                        >
-                                            Update this week
-                                        </Link>
-                                    </>
-                                ) : (
-                                    <button
-                                        className={quiet}
-                                        onClick={() => setPanel('details')}
-                                    >
-                                        About this example{' '}
-                                        <Info className="size-4" />
-                                    </button>
-                                )}
-                            </div>
-                        </>
+                        <ReflectionOverview
+                            record={record}
+                            preview={isPreview}
+                            signedIn={signedIn}
+                            sessionId={sessionId}
+                            busy={busy}
+                            buildChanged={params.get('buildChanged') === '1'}
+                            save={() => save()}
+                            open={open}
+                        />
                     ) : (
                         <div className="m-auto grid max-w-lg justify-items-center text-center">
-                            <SeatedMimu className="h-[min(24dvh,200px)] w-40" />
-                            <h2 className="font-display text-3xl">
-                                Room for your first week.
-                            </h2>
+                            <SeatedMimu className="h-[min(24dvh,180px)] w-40" />
+                            <h1 className="font-display text-3xl">
+                                {signedIn
+                                    ? 'Room for your next week.'
+                                    : params.has('id')
+                                      ? 'Log in to open your saved week.'
+                                      : 'A little space for this week.'}
+                            </h1>
                             <p className="mt-3 text-sm leading-relaxed">
-                                Take a few minutes for your week, or see how
-                                illustrative examples look in the clearing.
+                                {signedIn
+                                    ? 'Start a check-in to add a week to your clearing.'
+                                    : 'Answer the check-in to meet this week’s Mimu. You can see your result before logging in.'}
                             </p>
                             <div className="mt-4 flex flex-wrap justify-center gap-3">
                                 <Link className={primary} to="/checkin">
                                     Start my check-in
                                 </Link>
-                                <button
-                                    className={secondary}
-                                    onClick={() => {
-                                        setSource('examples');
-                                        setParams({});
-                                    }}
-                                >
-                                    Show example history
-                                </button>
+                                {!signedIn && (
+                                    <Link className={secondary} to={loginUrl}>
+                                        Log in to a test account
+                                    </Link>
+                                )}
                             </div>
                         </div>
                     )}
                 </main>
             </div>
-            {error && panel !== 'delete' && (
+            {error && !panel && (
                 <Dialog
                     title="This action could not finish"
                     onClose={() => setError(null)}
@@ -599,25 +450,78 @@ export function DashboardPage() {
             )}
             {panel && (
                 <Dialog
-                    title={
-                        {
-                            answers: 'Your answers',
-                            trends: 'Weeks over time',
-                            compare: 'Compare two weeks',
-                            export: 'Export this check-in',
-                            history: 'Past weeks',
-                            delete: 'Delete this week?',
-                            details: 'How this result was chosen',
-                        }[panel]
-                    }
-                    onClose={() => setPanel(null)}
+                    title={headings[panel]}
+                    onClose={() => {
+                        setPanel(null);
+                        setError(null);
+                    }}
                 >
-                    {panel === 'history' ? (
-                        <div className="rounded bg-forest p-4 text-cream">
-                            {historyContent}
-                        </div>
+                    {error && panel !== 'delete' && <Notice error={error} />}
+                    {panel === 'login' ? (
+                        loginPrompt(loginReason)
+                    ) : panel === 'history' ? (
+                        signedIn ? (
+                            <div className="rounded bg-forest p-4 text-cream">
+                                {historyContent}
+                            </div>
+                        ) : (
+                            loginPrompt('history')
+                        )
+                    ) : panel === 'collision' && signedIn && collision ? (
+                        <>
+                            <p className="text-sm leading-relaxed">
+                                {weekLabel(
+                                    collision.weekStart,
+                                    collision.weekEnd,
+                                )}{' '}
+                                already has{' '}
+                                {collision.sample
+                                    ? 'a sample week'
+                                    : 'your saved check-in'}
+                                . Your current preview is still available.
+                            </p>
+                            {collision.sample ? (
+                                <>
+                                    <p className="mt-3 text-sm">
+                                        Replace the sample with your reviewed
+                                        answers and current profile? This will
+                                        become your own saved check-in.
+                                    </p>
+                                    <button
+                                        className={primary + ' mt-5'}
+                                        disabled={busy}
+                                        onClick={() =>
+                                            void save({
+                                                id: collision.id,
+                                                expectedRevision:
+                                                    collision.revision,
+                                            })
+                                        }
+                                    >
+                                        {busy
+                                            ? 'Saving…'
+                                            : 'Replace sample with my check-in'}
+                                    </button>
+                                </>
+                            ) : (
+                                <Link
+                                    className={primary + ' mt-5'}
+                                    to={`/checkin?retake=${encodeURIComponent(collision.id)}`}
+                                >
+                                    Open the existing week’s Update flow
+                                </Link>
+                            )}
+                            <button
+                                className={quiet + ' ml-3 mt-5'}
+                                onClick={() => setPanel(null)}
+                            >
+                                Keep reviewing my preview
+                            </button>
+                        </>
                     ) : record && panel === 'answers' ? (
                         <AnswersPanel
+                            record={record}
+                            recordId={isPreview ? previewId! : record.id}
                             load={(signal) =>
                                 isPreview
                                     ? api.getPreviewAnswers(
@@ -627,8 +531,9 @@ export function DashboardPage() {
                                       )
                                     : api.getAnswers(record.id, signal)
                             }
-                            recordId={isPreview ? previewId! : record.id}
                         />
+                    ) : record && panel === 'details' ? (
+                        <ResultDetails record={record} />
                     ) : record && panel === 'export' ? (
                         <ExportPanel
                             record={record}
@@ -641,61 +546,71 @@ export function DashboardPage() {
                                     : undefined
                             }
                         />
-                    ) : record && panel === 'details' ? (
-                        <ResultDetails record={record} />
-                    ) : panel === 'trends' ? (
-                        <TrendsPanel items={items} />
-                    ) : record && panel === 'compare' ? (
+                    ) : record && panel === 'trends' && signedIn ? (
+                        <WeeklyTrends
+                            items={items}
+                            current={record}
+                            hasEarlier={!!cursor}
+                            loadEarlier={earlier}
+                            busy={busy}
+                        />
+                    ) : record && panel === 'compare' && signedIn ? (
                         <ComparePanel current={record} items={items} />
-                    ) : (
-                        panel === 'delete' &&
-                        record && (
-                            <>
-                                <p className="text-sm leading-relaxed">
-                                    Delete the saved check-in for{' '}
-                                    {weekLabel(
-                                        record.weekStart,
-                                        record.weekEnd,
-                                    )}
-                                    ? This cannot be undone.
+                    ) : record && panel === 'delete' && signedIn ? (
+                        <>
+                            <p className="text-sm leading-relaxed">
+                                Delete{' '}
+                                {record.sample
+                                    ? 'this sample week'
+                                    : 'your saved check-in'}{' '}
+                                for{' '}
+                                {weekLabel(record.weekStart, record.weekEnd)}?
+                                This cannot be undone.
+                            </p>
+                            {record.sample && (
+                                <p className="mt-3 text-sm">
+                                    It will stay deleted when you log in again.
                                 </p>
-                                {error && <Notice error={error} />}
-                                <div className="mt-6 flex gap-3">
-                                    <button
-                                        className={primary}
-                                        disabled={busy}
-                                        onClick={async () => {
-                                            setBusy(true);
-                                            setError(null);
-                                            try {
-                                                await api.removeReflection(
-                                                    record.id,
-                                                    record.revision,
-                                                );
-                                                setPanel(null);
-                                                setParams({});
-                                                history.reload();
-                                            } catch (reason) {
+                            )}
+                            {error && <Notice error={error} />}
+                            <div className="mt-6 flex flex-wrap gap-3">
+                                <button
+                                    className={primary}
+                                    disabled={busy}
+                                    onClick={async () => {
+                                        const epoch = accessEpoch.current;
+                                        setBusy(true);
+                                        setError(null);
+                                        try {
+                                            await api.removeReflection(
+                                                record.id,
+                                                record.revision,
+                                            );
+                                            if (epoch !== accessEpoch.current)
+                                                return;
+                                            setPanel(null);
+                                            setParams({});
+                                            history.reload();
+                                        } catch (reason) {
+                                            if (epoch === accessEpoch.current)
                                                 setError(asError(reason));
-                                            } finally {
+                                        } finally {
+                                            if (epoch === accessEpoch.current)
                                                 setBusy(false);
-                                            }
-                                        }}
-                                    >
-                                        {busy
-                                            ? 'Deleting…'
-                                            : 'Delete this week'}
-                                    </button>
-                                    <button
-                                        className={secondary}
-                                        onClick={() => setPanel(null)}
-                                    >
-                                        Keep this week
-                                    </button>
-                                </div>
-                            </>
-                        )
-                    )}
+                                        }
+                                    }}
+                                >
+                                    {busy ? 'Deleting…' : 'Delete this week'}
+                                </button>
+                                <button
+                                    className={secondary}
+                                    onClick={() => setPanel(null)}
+                                >
+                                    Keep this week
+                                </button>
+                            </div>
+                        </>
+                    ) : null}
                 </Dialog>
             )}
         </div>

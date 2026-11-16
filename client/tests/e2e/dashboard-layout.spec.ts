@@ -1,8 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { acknowledgeProfile } from './setup';
 import { readFile } from 'node:fs/promises';
-
-test.beforeEach(async ({ page }) => acknowledgeProfile(page));
 
 for (const viewport of [
     { width: 1440, height: 900 },
@@ -109,8 +106,8 @@ for (const viewport of [
                 'Trends',
                 'Compare',
                 'Export',
-                'How this result was chosen',
-                'Log in to save this check-in',
+                'About this result',
+                'Log in to save',
             ])
                 await expect(
                     page.getByRole('button', { name: label, exact: true }),
@@ -123,17 +120,18 @@ for (const viewport of [
                 path: testInfo.outputPath('clearing.png'),
             });
             await page
-                .getByRole('button', { name: 'How this result was chosen' })
+                .getByRole('button', { name: 'About this result' })
                 .click();
             await expect(
-                page
-                    .getByRole('dialog')
-                    .getByText('Context pairs', { exact: true }),
+                page.getByRole('dialog').getByRole('heading', {
+                    name: 'Weekly context',
+                    exact: true,
+                }),
             ).toBeVisible();
             await page.keyboard.press('Escape');
             await expect(
                 page.getByRole('button', {
-                    name: 'How this result was chosen',
+                    name: 'About this result',
                 }),
             ).toBeFocused();
             await page
@@ -163,9 +161,10 @@ for (const viewport of [
                     .getByRole('button', { name: 'Past weeks', exact: true })
                     .click();
                 await expect(
-                    page
-                        .getByRole('dialog')
-                        .getByRole('button', { name: 'Examples', exact: true }),
+                    page.getByRole('dialog').getByRole('link', {
+                        name: 'Log in to continue',
+                        exact: true,
+                    }),
                 ).toBeVisible();
                 await page.keyboard.press('Escape');
                 await expect(
