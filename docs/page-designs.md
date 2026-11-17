@@ -51,8 +51,13 @@ Trends now uses one weekly line graph for seven categories, rather than the
 earlier per-question response lists. Its colors are Rest `#21634A`, Feelings
 `#356A8A`, Pressure `#9A4E3C`, Energy `#806A18`, Movement `#2F7773`, Food & drinks
 `#76527D` and Access `#4F6470`. Every color has at least 4.67:1 contrast on cream.
-Legend toggles, a week selector and a data table provide alternatives to pointer
-inspection. Missing/incompatible data and sample boundaries leave line gaps.
+Only Rest is selected when Trends opens, reducing initial clutter. Legend toggles
+add comparisons; the week readout and table follow the selected categories. The
+selection persists within the open panel and resets on reopening. A week selector
+and data table provide alternatives to pointer inspection. Missing/incompatible
+data and sample boundaries leave line gaps.
+Inactive legend labels keep full text contrast; selection uses a border and fill
+so the six initially inactive controls remain readable.
 
 The forest and campsite ground cover the full dashboard background. The original
 ground artwork keeps its aspect ratio, covers the viewport and stays anchored to

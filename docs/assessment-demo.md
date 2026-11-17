@@ -181,7 +181,10 @@ responses into seven categories, with a separate note and collapsed version
 details. About this example includes portrait, dates, provenance, Form and build,
 Weekly context and How results are determined.
 
-Trends uses one weekly SVG chart with seven stable category colors, a selectable
+Trends opens with Rest selected in one weekly SVG chart. The seven category
+controls keep stable colors and support independent comparisons; the week readout
+and table follow that selection. Closing and reopening resets to Rest, without a
+stored preference. Trends includes a selectable
 week readout, legend toggles and a data table. Values use snapshot percentages;
 the browser never recalculates answers. Loaded history is paginated in groups of
 12 and the selected unsaved preview replaces the same date once in the chart.

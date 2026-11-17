@@ -86,7 +86,9 @@ export function WeeklyTrends({
     busy: boolean;
 }) {
     const weeks = trendWeeks(items, current);
-    const [hidden, setHidden] = useState<string[]>([]);
+    const [hidden, setHidden] = useState(() =>
+        trendSeries.slice(1).map((series) => series.id),
+    );
     const [weekId, setWeekId] = useState(current.id);
     const labelId = useId(),
         descriptionId = useId();
@@ -128,9 +130,9 @@ export function WeeklyTrends({
         <div className="grid gap-5">
             <div>
                 <p className="text-sm leading-relaxed">
-                    Follow the seven categories across your loaded weeks.
-                    Percentages describe responses. Higher Pressure reflects
-                    more reported pressure.
+                    Start with Rest, then select other categories to compare
+                    across your loaded weeks. Percentages describe responses.
+                    Higher Pressure reflects more reported pressure.
                 </p>
                 {weeks.some((w) => w.sample) && (
                     <p className="mt-2 text-xs leading-relaxed">
@@ -152,7 +154,7 @@ export function WeeklyTrends({
                             quiet +
                             ' justify-start rounded border px-2 ' +
                             (hidden.includes(series.id)
-                                ? 'border-transparent opacity-60'
+                                ? 'border-transparent'
                                 : 'border-[#73866a] bg-[#e7ecd8]')
                         }
                         onClick={() =>
@@ -194,7 +196,7 @@ export function WeeklyTrends({
                         preserveAspectRatio="none"
                         className="block h-[240px] w-full overflow-visible sm:h-[280px]"
                         role="img"
-                        aria-label="Seven categories by week. Exact values are available in the week selector and data table."
+                        aria-label={`${visible.length ? visible.map((series) => series.label).join(', ') + ' by week.' : 'No categories selected.'} Exact values are available in the week selector and data table.`}
                         onPointerMove={hover}
                         onPointerDown={hover}
                     >
@@ -358,7 +360,12 @@ export function WeeklyTrends({
                     View data table
                 </summary>
                 <div className="overflow-x-auto">
-                    <table className="w-full min-w-[560px] text-left text-xs">
+                    <table
+                        className={
+                            'w-full text-left text-xs' +
+                            (visible.length > 1 ? ' min-w-[560px]' : '')
+                        }
+                    >
                         <caption className="sr-only">
                             Weekly category percentages and recorded letters
                         </caption>

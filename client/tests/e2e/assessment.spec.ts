@@ -210,6 +210,16 @@ test('examples, trends, comparison, form filters and data controls work', async 
     await page.screenshot({ path: testInfo.outputPath('about-sample.png') });
     await page.keyboard.press('Escape');
     await page.getByRole('button', { name: 'Trends', exact: true }).click();
+    await expect(page.locator('[data-trend-series]')).toHaveCount(1);
+    for (const name of [
+        'Feelings',
+        'Pressure',
+        'Energy',
+        'Movement',
+        'Food & drinks',
+        'Access',
+    ])
+        await page.getByRole('button', { name, exact: true }).click();
     await expect(page.locator('[data-trend-series]')).toHaveCount(7);
     expect(
         await page
