@@ -22,7 +22,7 @@ const NumericChoice = z
     });
 export const QuestionsFileSchema = z
     .object({
-        schemaVersion: z.literal(1),
+        schemaVersion: z.union([z.literal(1), z.literal(2)]),
         id: z.string(),
         version: z.string(),
         categories: z.array(CategorySchema).min(1),
@@ -37,7 +37,18 @@ export const QuestionsFileSchema = z
             )
             .min(1),
     })
-    .strict();
+    .strict()
+    .superRefine((document, ctx) => {
+        if (document.schemaVersion === 2)
+            document.questions.forEach((question, index) => {
+                if (!question.help?.trim())
+                    ctx.addIssue({
+                        code: 'custom',
+                        path: ['questions', index, 'help'],
+                        message: 'Question explanations are required.',
+                    });
+            });
+    });
 export const FormRulesSchema = z
     .object({
         version: z.string(),

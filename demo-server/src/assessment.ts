@@ -365,10 +365,11 @@ export function answerRows(release: Release, answers: Answer[]): AnswerRow[] {
 }
 export function displayQuestions(release: Release) {
     return release.questions.questions.map(
-        ({ id, categoryId, prompt, choices }) => ({
+        ({ id, categoryId, prompt, help, choices }) => ({
             id,
             categoryId,
             prompt: displayCopy(prompt),
+            help: help ? displayCopy(help) : null,
             choices: choices.map(({ id, label, kind }) => ({
                 id,
                 label: displayCopy(label),

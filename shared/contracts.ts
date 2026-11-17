@@ -12,6 +12,7 @@ export const QuestionSchema = z
         id: z.string(),
         categoryId: z.string(),
         prompt: z.string(),
+        help: z.string().nullable().default(null),
         choices: z.array(ChoiceSchema),
     })
     .strict();
