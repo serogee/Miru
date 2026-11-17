@@ -62,6 +62,7 @@ const defaultPreferences = {
     weekStartsOn: 1,
     reducedMotion: false,
     suggestions: false,
+    autoAdvance: true,
 };
 function reflectionDto(value: unknown) {
     return presentReflection(ReflectionSchema.parse(value));
@@ -444,9 +445,14 @@ export async function createApp(options: Options) {
         return accountDto(store.snapshot(), request);
     });
     app.put('/api/v1/preferences', async (request) => {
-        const preferences = PreferencesSchema.parse(request.body);
+        const input = PreferencesSchema.omit({ autoAdvance: true })
+            .extend({ autoAdvance: z.boolean().optional() })
+            .parse(request.body);
+        let preferences = input as z.infer<typeof PreferencesSchema>;
         await store.update((state) => {
-            owner(state, request).preferences = preferences;
+            const account = owner(state, request);
+            preferences = { ...account.preferences, ...input };
+            account.preferences = preferences;
         });
         return preferences;
     });

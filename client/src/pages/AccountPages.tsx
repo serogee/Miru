@@ -776,6 +776,22 @@ function PreferencesEditor({ initial }: { initial: Preferences }) {
                 </label>
                 <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm">
                     <input
+                        type="checkbox"
+                        role="switch"
+                        className="size-5 accent-[#153d3c]"
+                        checked={draft.autoAdvance}
+                        onChange={(event) => {
+                            setSaved(false);
+                            setDraft({
+                                ...draft,
+                                autoAdvance: event.target.checked,
+                            });
+                        }}
+                    />
+                    Move to the next question after choosing
+                </label>
+                <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm">
+                    <input
                         className="size-5 accent-[#153d3c]"
                         type="checkbox"
                         checked={draft.reducedMotion}

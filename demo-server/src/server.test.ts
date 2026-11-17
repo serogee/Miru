@@ -333,3 +333,43 @@ test('invalid stored data is preserved and never silently replaced', async (t) =
     );
     assert.equal(await readFile(file, 'utf8'), '{broken');
 });
+
+test('auto-move preferences retain legacy updates and follow owner boundaries', async (t) => {
+    const f = await fixture();
+    t.after(f.cleanup);
+    const app = await createApp({ root: f.root });
+    t.after(() => app.close());
+    const first = await app.inject('/api/v1/account');
+    const cookie = first.headers['set-cookie']!.toString().split(';')[0];
+    const call = (
+        method: 'GET' | 'POST' | 'PUT',
+        url: string,
+        payload?: object,
+    ) =>
+        app.inject({
+            method,
+            url,
+            headers: { cookie },
+            ...(payload ? { payload } : {}),
+        });
+    assert.equal(first.json().preferences.autoAdvance, true);
+    const preferences = { ...first.json().preferences, autoAdvance: false };
+    assert.equal(
+        (await call('PUT', '/api/v1/preferences', preferences)).json()
+            .autoAdvance,
+        false,
+    );
+    const { autoAdvance, ...legacy } = preferences;
+    assert.equal(
+        (await call('PUT', '/api/v1/preferences', legacy)).json().autoAdvance,
+        false,
+    );
+    assert.equal(
+        (await call('POST', '/api/v1/auth/preview', { mode: 'first' })).json()
+            .preferences.autoAdvance,
+        false,
+    );
+    const logout = await call('POST', '/api/v1/auth/signout');
+    assert.equal(logout.statusCode, 200, logout.body);
+    assert.equal(logout.json().preferences.autoAdvance, true);
+});

@@ -79,6 +79,7 @@ export const PreferencesSchema = z
         weekStartsOn: z.number().int().min(0).max(6),
         reducedMotion: z.boolean(),
         suggestions: z.boolean(),
+        autoAdvance: z.boolean().default(true),
     })
     .strict();
 export const AnswerSchema = z
