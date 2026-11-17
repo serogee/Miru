@@ -1,5 +1,72 @@
 # Implementation verification
 
+## Context clarity, Trends and form filters, 2026-11-17
+
+Implemented on `feat/questionnaire-choice-flow`, continuing from `dc9be15`.
+Local assessment release 5 changes the context pairs to M/H, F/I and A/B with
+context version 2.0.0-demo.1. Other document and artwork hashes match release 4.
+The API contracts are unchanged. Old results, seeded samples, drafts, retakes
+and exports retain their original release and recorded pair meanings.
+
+- All 25 backend tests pass, including 128 weekly combinations, threshold and
+  unknown boundaries, unchanged scores/artwork, pinned history and exports,
+  and new-account sample seeding without reseeding existing accounts.
+- All 22 client unit tests pass, including context-version graph boundaries.
+  Both production builds and active configuration validation pass.
+- All 36 distinct affected browser cases pass across the final run and follow-up:
+  12 each in Chromium, Firefox and WebKit. The final run passes 30 before a new
+  WebKit phone assertion stops it. Gallery interactions and contrast pass; the
+  assertion incorrectly requires content width to equal viewport width even when
+  WebKit reserves 12px for its vertical scrollbar. The corrected check compares
+  scroll width with client width and separately verifies viewport size. All six
+  remaining WebKit filter/Trends cases pass. This is combined targeted coverage,
+  not one all-green full-suite run or a hosted CI result.
+- All six Chromium/Firefox filter confirmations also pass with the corrected
+  overflow assertion. Repeated cases are not added to the 36-case coverage count.
+- The earlier Trends round passes all 12 cases across three engines; three
+  Chromium confirmations also pass after removing inactive legend dimming.
+- The pre-fix filter regression failed as expected: selected hover text contrast
+  measured 1.1895:1. Its screenshot confirms the label blending into the page.
+  Local Tailwind states replace the shared current-color hover fill.
+
+Browser click-throughs cover all four filter choices, 16/8 result counts,
+selected and unselected hover contrast of at least 4.5:1, focus, Space activation,
+emulated phone taps, stable dimensions and 44px minimum targets. Trends covers
+Rest-only initialization, seven available controls, independent comparisons,
+week selection, matching readout/table columns, no categories and reopening.
+The six assessment scenarios per engine also cover guest drafts, refresh,
+failures, save, exports, retakes, profile units, sign-out and data controls.
+
+The changed panels were inspected at 320x568, 844x390 and 1440x900. Phone,
+landscape and desktop filter screenshots show the fix; Trends keeps readable
+inactive labels, one initial line and a single-category table that fits its
+container. Reports and captures are ignored under
+`.local/implementation/context-*`.
+
+The approved woodland/cream direction, typography and Energy 1 / Rhythm 2 /
+Motion 1 remain the visual basis. Mint and a border identify selection without
+dimming actionable labels. Existing artwork, semantic buttons, pressed states,
+focus outlines, loading/error states and reduced-motion behavior are retained.
+No new illustration, theme, dependency, statistic or external service was added.
+
+The delivery gate for the changed surfaces passes code inspection and recorded
+click-through: controls perform their named actions, focus/pressed states remain
+available, readable colors and stable targets hold across the tested layouts,
+and result data comes from versioned snapshots. The established woodland identity
+and purposeful selection styling remain intact. The verification limits below
+apply to this gate as well.
+
+User settings, formatter configuration, Git attributes and project scripts were
+reinspected. Project and installed VS Code Prettier are both 3.7.4, with four
+spaces, single quotes, HTML two spaces and LF. No applicable workspace settings,
+EditorConfig, or import/fix save actions were found. Repeated formatting checks
+are stable; immutable release bytes are excluded after publication.
+
+Interactive VS Code Save, unobserved editor profiles/extensions, physical
+devices, screen-reader sessions, OS text enlargement, the full browser suite and
+hosted CI were not exercised for this update. No push, merge or GitHub release
+was made.
+
 ## CI browser coverage, 2026-11-17
 
 The first PR run completed all 165 browser tests successfully, but reached the

@@ -82,13 +82,14 @@ export function FormsPage() {
                         (label) => (
                             <button
                                 key={label}
+                                type="button"
                                 aria-pressed={filter === label}
                                 onClick={() => setFilter(label)}
                                 className={
-                                    secondary +
+                                    'inline-flex min-h-11 cursor-pointer items-center justify-center rounded-[4px] border px-4 py-2 text-xs font-medium active:translate-y-px focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cream ' +
                                     (label === filter
-                                        ? ' bg-mint text-ink'
-                                        : '')
+                                        ? 'border-mint bg-mint text-ink hover:bg-[#dcf0c3]'
+                                        : 'border-[#6e8975] bg-forest text-cream hover:border-mint hover:bg-forest-light')
                                 }
                             >
                                 {label}

@@ -43,6 +43,11 @@ profile-first guest flow.
 The weekly code sits beside Mimu's name; seven overview rows show percentages.
 Context meanings stay in details, while the form guide describes four-letter
 forms only. Compare keeps portraits, dates, names, descriptions and context.
+The form guide keeps all four filter controls visible. Selected filters use mint
+with ink text and an explicit light-mint hover fill. Unselected filters keep a
+forest fill, cream text and visible border. Local Tailwind styles avoid the
+shared current-color hover fill that previously hid selected labels. Button
+dimensions stay stable and native pressed/focus semantics remain available.
 Answers groups numbered responses by category and separates the weekly note.
 About this example adds provenance and readable explanation sections, with
 technical versions collapsed.
