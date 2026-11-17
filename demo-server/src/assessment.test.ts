@@ -26,13 +26,9 @@ import {
 } from './test-fixture.ts';
 
 test('all 128 weekly codes keep context independent from 16 forms and artwork', async () => {
-    const config = await readRelease(
-        serverRoot,
-        join(serverRoot, 'config/drafts/miru-weekly-demo-2'),
-        false,
-        false,
-    );
+    const config = await loadRelease(serverRoot, 'miru-weekly-demo-5');
     const codes = new Set<string>();
+    const suffixes = new Set<string>();
     for (const form of config.forms.forms) {
         const original = calculate(
             config,
@@ -64,16 +60,83 @@ test('all 128 weekly codes keep context independent from 16 forms and artwork', 
             assert.deepEqual(result.artwork, original.artwork);
             assert.deepEqual(result.body, original.body);
             assert.equal(result.contextDimensions.length, 3);
+            assert.match(result.contextCode!, /^[MH][FI][AB]$/);
             assert.ok(
                 result.contextDimensions.every(
                     (d) => d.meaning && d.answered === 4,
                 ),
             );
             codes.add(result.weeklyCode!);
+            suffixes.add(result.contextCode!);
         }
     }
     assert.equal(codes.size, 128);
+    assert.equal(suffixes.size, 8);
     assert.equal(config.forms.forms.length, 16);
+});
+
+test('distinct context letters preserve scores, boundaries and prior release bytes', async () => {
+    const old = await loadRelease(serverRoot, 'miru-weekly-demo-4');
+    const current = await loadRelease(serverRoot, 'miru-weekly-demo-5');
+    assert.equal(current.context!.version, '2.0.0-demo.1');
+    assert.deepEqual(current.manifest.assets, old.manifest.assets);
+    for (const [key, entry] of Object.entries(old.manifest.documents)) {
+        if (key !== 'context')
+            assert.equal(current.manifest.documents[key].sha256, entry.sha256);
+    }
+    const answers = answersFor(current);
+    const before = calculate(old, answers, emptyProfile);
+    const after = calculate(current, answers, emptyProfile);
+    assert.equal(before.contextCode, 'MRA');
+    assert.equal(after.contextCode, 'MFA');
+    assert.deepEqual(after.dimensions, before.dimensions);
+    assert.deepEqual(after.body, before.body);
+    assert.deepEqual(after.artwork, before.artwork);
+    assert.deepEqual(
+        after.contextDimensions.map((d) => d.percentage),
+        before.contextDimensions.map((d) => d.percentage),
+    );
+    const formLetters = new Set(
+        old.rules.dimensions.flatMap((d) => d.bands.map((b) => b.letter)),
+    );
+    assert.ok(
+        current.context!.dimensions.every((d) =>
+            d.bands.every((b) => !formLetters.has(b.letter)),
+        ),
+    );
+    for (const [value, expected] of [
+        [49.999, 'HIB'],
+        [50, 'MFA'],
+        [100, 'MFA'],
+    ] as const) {
+        const config = structuredClone(current);
+        for (const dimension of config.context!.dimensions)
+            for (const question of config.questions.questions.filter((q) =>
+                dimension.questionIds.includes(q.id),
+            ))
+                question.choices[2].percentage = value;
+        assert.equal(
+            calculate(config, answers, emptyProfile).contextCode,
+            expected,
+        );
+    }
+    const unsure = answers.map((a) =>
+        current.context!.dimensions.some((d) =>
+            d.questionIds.includes(a.questionId),
+        )
+            ? { ...a, choiceId: 'not-sure' }
+            : a,
+    );
+    const unknown = calculate(current, unsure, emptyProfile);
+    assert.equal(unknown.contextCode, '???');
+    assert.ok(
+        unknown.contextDimensions.every(
+            (d) =>
+                d.letter === null &&
+                d.meaning === null &&
+                d.percentage === null,
+        ),
+    );
 });
 
 test('context bands use raw boundaries, inverse items, configurable coverage and unknown markers', async () => {

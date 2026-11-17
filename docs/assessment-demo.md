@@ -17,9 +17,10 @@ local process, not multiple database clients.
 
 ## Configuration
 
-The active draft and immutable release are `miru-weekly-demo-4`. Releases 1 through 3
-remain available for existing snapshots and retakes. Release 4 adds question help;
-scoring, context, BMI rules and artwork remain unchanged.
+The active draft and immutable release are `miru-weekly-demo-5`. Releases 1 through 4
+remain available for existing snapshots, drafts and retakes. Release 4 adds question
+help. Release 5 changes only context letters and meanings, with context version
+`2.0.0-demo.1`; questions, scores, thresholds, BMI rules and artwork are unchanged.
 
 | Document             | Owns                                                                       |
 | -------------------- | -------------------------------------------------------------------------- |
@@ -71,14 +72,21 @@ result without a full code. Seven category summaries retain numeric coverage.
 These are provisional demo mappings disclosed in results and editable in JSON.
 
 The four-letter `code` still selects one of 16 forms. Three independent context
-dimensions add a `contextCode` and a combined `weeklyCode`, such as `RPTE-MRA`.
+dimensions add a `contextCode` and a combined `weeklyCode`, such as `RPTE-MFA`.
 They never enter catalog lookup, body selection or artwork selection.
 
-| Context dimension | Below 50     | At least 50          |
-| ----------------- | ------------ | -------------------- |
-| Movement          | T: Taxing    | M: Manageable        |
-| Food & drinks     | D: Disrupted | R: Routine supported |
-| Access            | L: Limited   | A: Available         |
+| Context dimension | Below 50               | At least 50        |
+| ----------------- | ---------------------- | ------------------ |
+| Movement          | H: Hard                | M: Manageable      |
+| Food & drinks     | I: Interrupted routine | F: Flowing routine |
+| Access            | B: Barriers            | A: Available       |
+
+These six letters are distinct from the form alphabet. Earlier releases retain
+their M/T, R/D and A/L pairs, including historical `MRA`, `MDA` and `TRL` codes.
+Their equivalent new codes are `MFA`, `MIA` and `HFB`. Pair legends and meanings
+come from each result's snapshot, including comparisons, Trends and exports.
+Existing accounts keep their seeded weeks; new accounts seed from the active
+release. No endpoint or public schema changes are needed.
 
 Each context mean needs at least one contributing numeric answer by default.
 Weights, minimum coverage, bands, letters and meanings are configured in
