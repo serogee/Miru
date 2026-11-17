@@ -1,5 +1,14 @@
 # Implementation verification
 
+## CI browser coverage, 2026-11-17
+
+The first PR run completed all 165 browser tests successfully, but reached the
+15-minute job limit immediately afterward and could not upload its report.
+Client CI now runs Chromium, Firefox and WebKit in separate matrix jobs, each
+with the same configuration, unit, build and browser checks. Fail-fast is
+disabled so every engine can finish, and each uploads a separately named report.
+No test assertion, retry count or coverage is removed.
+
 ## Homepage contrast and service recovery, 2026-11-17
 
 Implemented on `fix/hero-contrast-checkin-service`. The homepage subtitle uses
