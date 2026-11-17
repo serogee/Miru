@@ -1,5 +1,38 @@
 # Implementation verification
 
+## Homepage contrast and service recovery, 2026-11-17
+
+Implemented on `fix/hero-contrast-checkin-service`. The homepage subtitle uses
+cream medium-weight text, a dark text shadow and a localized forest fade. Look
+around has a filled forest surface and a cream border. These Tailwind changes
+retain the existing scene, art, parallax and responsive layout.
+
+The reported check-in error came from a stopped demo API: the live Vite proxy
+returned an empty HTTP 502 response. Untyped 502, 503 and 504 responses now show
+a service-unavailable message. Retry refreshes failed account initialization
+before reopening the intended check-in, without losing saved answers or notes.
+The unavailable-service view links home rather than offering unrelated sign-in
+or week-selection controls. Typed application errors keep their recovery details.
+The configured API was restarted; the live proxy returned HTTP 200 for account
+and check-in requests with all 28 questions, seven categories and release 3.
+
+- Both production builds pass, as do all 20 client and 21 server unit tests.
+- Active configuration validates 28 questions and 48 appearances.
+- The final affected browser run passes all 33 cases across Chromium, Firefox
+  and WebKit, including service recovery, draft preservation, homepage entry,
+  Back navigation and seven responsive viewport sizes.
+- An earlier draft-recovery assertion looked for the note editor on the first
+  question. The corrected check advances and verifies the persisted note and
+  answer through the API; the product did not need a change for that assertion.
+- One batched visual review found the initial subtitle fade clipped at its
+  bounds. The fade was corrected, then confirmed on desktop and phone captures.
+  Exact frozen homepage pixel parity is not claimed for the requested contrast
+  changes; the scene geometry and existing motion checks still pass.
+- Available VS Code settings and Prettier 3.7.4 are applied with repeat-pass
+  stability. Interactive editor Save, physical devices and screen-reader
+  sessions remain unverified. The automatic layout scanner is unavailable
+  because its engine is not installed.
+
 ## Mobile result panel and short screens, 2026-11-16
 
 Implemented on `feat/mobile-result-panel`, following the full-background fix.

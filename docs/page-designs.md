@@ -23,6 +23,10 @@ are in the separate prototype repository's `src/`. They remain unchanged.
 Old `checkin.tsx` informs week/save/update/exit behavior only. There is no design
 picker, alternate dashboard, or prototype local-storage migration in main.
 
+The homepage keeps its scene and composition. Its subtitle now uses cream text
+with a local forest fade, and Look around uses a filled forest button with a
+cream border so both remain readable over the campsite.
+
 The week chooser saves the current draft before switching to a current or past
 week. Retake dates remain fixed. The questionnaire and dashboard fit the viewport
 without scrolling their main panels or the document. Short landscape layouts

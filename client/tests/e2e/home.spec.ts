@@ -403,6 +403,9 @@ for (const [width, height] of [
                 [1440, 390, 320].includes(width)
             ) {
                 await page.screenshot({
+                    path: testInfo.outputPath(`homepage-hero-${width}.png`),
+                });
+                await page.screenshot({
                     path: testInfo.outputPath(`homepage-${width}.png`),
                     fullPage: true,
                 });
