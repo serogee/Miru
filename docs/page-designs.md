@@ -27,6 +27,10 @@ The homepage keeps its scene and composition. Its subtitle now uses cream text
 with a soft forest background that follows each wrapped subtitle line. Look
 around uses a filled forest button and cream border so both remain readable over
 the campsite.
+The homepage header stays fixed at the viewport top with a solid forest
+background so links remain readable over every section. Its existing desktop
+and mobile heights stay unchanged, and homepage anchor offsets leave clearance
+below the header without shifting the hero.
 
 The week chooser saves the current draft before switching to a current or past
 week. Retake dates remain fixed. The questionnaire and dashboard fit the viewport

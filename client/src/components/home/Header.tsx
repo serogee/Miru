@@ -15,7 +15,7 @@ export function Header() {
 
     return (
         <header
-            className="site-header absolute h-[90px] top-0 left-0 right-0 z-[20] compact:h-[77px]"
+            className="site-header fixed h-[90px] top-0 left-0 right-0 z-[20] bg-forest compact:h-[77px]"
             data-figma-layer="Navigation"
         >
             <div className={styles.navWrap}>

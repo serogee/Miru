@@ -1,5 +1,21 @@
 # Implementation verification
 
+## Pinned homepage navigation, 2026-11-17
+
+The homepage header stays fixed at the viewport top with a solid forest
+background. Existing 90px desktop and 77px mobile heights retain the hero's
+initial placement. Homepage-only Tailwind scroll padding leaves 16px of clearance
+below the header for section anchors.
+
+The client build and repeated formatting checks pass. All 12 affected browser
+cases pass in Chromium, Firefox and WebKit, including the final confirmation
+after making the background solid. Existing tests now check pinned geometry,
+settled anchor clearance, keyboard skip navigation, a mobile menu reopened after
+scrolling, menu dismissal and desktop/phone responsive composition. Desktop and
+phone screenshots were inspected. The desktop capture waits for footer scrolling
+to settle before capture. There were no test failures. Interactive VS Code Save
+and physical devices remain unverified.
+
 ## Subtitle background footprint, 2026-11-17
 
 The hero subtitle uses a cloned inline forest background with a small soft edge
