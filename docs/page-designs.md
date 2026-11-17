@@ -120,7 +120,8 @@ The question remains a left-aligned Fraunces heading with DM Sans supporting
 text. The smaller About this question pill sits below the choices and opens a
 compact cream dialog on every device. Its visible pill is smaller than its 44px
 hit target. The dialog provides neutral clarification, restores trigger focus,
-and cancels pending automatic navigation.
+and cancels pending automatic navigation. Its header X is the single close
+control; the duplicate bottom Close action is removed.
 
 Five unboxed pixel slimes share one horizontal row. Their short stepped dome and
 eyes come from the upper half of the brand mark without reflection. Slimes and
@@ -141,7 +142,11 @@ user instruction supersedes the earlier requirement to block incomplete Finish.
 The displayed week is the bordered forest control that opens week selection;
 there is no separate Change week action. The phone version shows the date range
 above the category selector. Retakes show the same control disabled because their
-dates are pinned. Reset and Exit retain their own forest containers.
+dates are pinned. Reset and the mobile dashboard History control are unboxed
+Lucide icons with named 44px targets. Exit keeps its label and forest button,
+with the Lucide exit icon before the word. Completed question segments use a
+dark forest inset inside their category-colored rim; the current-question
+outline remains distinct. Modal action groups and submit buttons align right.
 
 Auto-move defaults on. Its compact switch shares the row below the choices with
 question help, keeping short screens usable; its description explains the behavior.

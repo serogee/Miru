@@ -11,6 +11,7 @@ import { asError, useResource, useServices } from '../app/Services';
 import { resumeAfterProfile, returnDestination } from '../app/navigation';
 import {
     Dialog,
+    DialogActions,
     Header,
     inputStyle,
     Loading,
@@ -686,7 +687,7 @@ export function ProfilePage({ welcome = false }: { welcome?: boolean }) {
                         check-ins. It cannot be undone.
                     </p>
                     {error && <Notice error={error} />}
-                    <div className="mt-5 flex gap-3">
+                    <DialogActions>
                         <button
                             className={primary}
                             disabled={busy}
@@ -711,7 +712,7 @@ export function ProfilePage({ welcome = false }: { welcome?: boolean }) {
                         >
                             Keep my data
                         </button>
-                    </div>
+                    </DialogActions>
                 </Dialog>
             )}
         </AccountLayout>

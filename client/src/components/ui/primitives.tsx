@@ -203,6 +203,16 @@ export function Dialog({
         </dialog>
     );
 }
+export function DialogActions({ children }: { children: ReactNode }) {
+    return (
+        <div
+            data-dialog-actions
+            className="mt-5 flex flex-wrap items-center justify-end gap-3"
+        >
+            {children}
+        </div>
+    );
+}
 export function Notice({
     error,
     children,

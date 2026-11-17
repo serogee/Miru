@@ -1,5 +1,5 @@
 import { Select } from '../components/ui/Select';
-import { Check, CircleHelp, X } from 'lucide-react';
+import { Check, CircleHelp, LogOut, RotateCcw } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { useCheckinDraft } from '../app/useCheckinDraft';
@@ -7,6 +7,7 @@ import { asError, useServices } from '../app/Services';
 import { ApiFailure } from '../integrations/contracts';
 import {
     Dialog,
+    DialogActions,
     Header,
     inputStyle,
     Loading,
@@ -364,18 +365,21 @@ export function CheckinPage() {
                 actions={
                     <>
                         <button
-                            className={secondary + ' bg-[#123d3e]'}
+                            className={quiet + ' size-11 px-0 hover:text-mint'}
+                            aria-label="Reset"
+                            title="Reset"
                             disabled={actionBusy}
                             onClick={() => setDialog('reset')}
                         >
-                            Reset
+                            <RotateCcw className="size-4" aria-hidden="true" />
                         </button>
                         <button
-                            className={secondary + ' bg-[#123d3e]'}
+                            className={secondary + ' gap-2 bg-[#123d3e]'}
                             disabled={actionBusy}
                             onClick={() => setDialog('exit')}
                         >
-                            Exit <X className="size-4" aria-hidden="true" />
+                            <LogOut className="size-4" aria-hidden="true" />{' '}
+                            Exit
                         </button>
                     </>
                 }
@@ -515,15 +519,23 @@ export function CheckinPage() {
                                                     item.categoryId ===
                                                     group.id,
                                             )
-                                            .map((item) => (
-                                                <span
-                                                    key={item.id}
-                                                    data-question-progress={
-                                                        item.id
-                                                    }
-                                                    className={`h-1.5 min-w-0 flex-1 rounded-full ${tones[group.id] || 'bg-mint'} ${answers.some((answer) => answer.questionId === item.id) || item.id === question.id ? '' : 'opacity-80'} ${item.id === question.id ? 'outline outline-offset-2 outline-cream' : ''}`}
-                                                />
-                                            ))}
+                                            .map((item) => {
+                                                const answered = answers.some(
+                                                    (answer) =>
+                                                        answer.questionId ===
+                                                        item.id,
+                                                );
+                                                return (
+                                                    <span
+                                                        key={item.id}
+                                                        data-question-progress={
+                                                            item.id
+                                                        }
+                                                        data-answered={answered}
+                                                        className={`relative h-1.5 min-w-0 flex-1 rounded-full ${tones[group.id] || 'bg-mint'} ${answered || item.id === question.id ? '' : 'opacity-80'} ${item.id === question.id ? 'outline outline-offset-2 outline-cream' : ''} ${answered ? "after:absolute after:inset-px after:rounded-full after:bg-forest/75 after:content-['']" : ''}`}
+                                                    />
+                                                );
+                                            })}
                                     </div>
                                 ))}
                             </div>
@@ -712,12 +724,14 @@ export function CheckinPage() {
                             );
                         }}
                     />
-                    <button
-                        className={primary + ' mt-3'}
-                        onClick={() => setError(null)}
-                    >
-                        Keep answering
-                    </button>
+                    <DialogActions>
+                        <button
+                            className={primary}
+                            onClick={() => setError(null)}
+                        >
+                            Keep answering
+                        </button>
+                    </DialogActions>
                 </Dialog>
             )}
             {dialog === 'help' ? (
@@ -732,12 +746,6 @@ export function CheckinPage() {
                             category.description +
                                 ' Think about the week shown in your check-in and choose the frequency that fits your experience.'}
                     </p>
-                    <button
-                        className={primary + ' mt-5'}
-                        onClick={() => setDialog(null)}
-                    >
-                        Close
-                    </button>
                 </Dialog>
             ) : dialog === 'note' ? (
                 <Dialog
@@ -759,12 +767,14 @@ export function CheckinPage() {
                             className={inputStyle + ' min-h-32 resize-y'}
                         />
                     </label>
-                    <button
-                        className={primary + ' mt-5'}
-                        onClick={() => setDialog(null)}
-                    >
-                        Keep note
-                    </button>
+                    <DialogActions>
+                        <button
+                            className={primary}
+                            onClick={() => setDialog(null)}
+                        >
+                            Keep note
+                        </button>
+                    </DialogActions>
                 </Dialog>
             ) : dialog === 'week' ? (
                 <Dialog
@@ -799,7 +809,7 @@ export function CheckinPage() {
                                 : 'Save this draft to return to it in this browser, or exit now. Saved answers remain; pending unsaved changes may be lost.'}
                         </p>
                         {error && <Notice error={error} />}
-                        <div className="mt-6 flex flex-wrap gap-3">
+                        <DialogActions>
                             <button
                                 className={primary}
                                 disabled={busy}
@@ -845,7 +855,7 @@ export function CheckinPage() {
                             >
                                 Keep answering
                             </button>
-                        </div>
+                        </DialogActions>
                     </Dialog>
                 )
             )}
@@ -888,7 +898,7 @@ function WeekChooser({
                 />
             </label>
             <button
-                className={primary + ' justify-self-start'}
+                className={primary + ' justify-self-end'}
                 disabled={busy}
                 type="submit"
             >

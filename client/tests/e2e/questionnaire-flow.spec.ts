@@ -5,18 +5,59 @@ test('default auto-move saves one answer and help cancels pending navigation', a
 }) => {
     await page.goto('/checkin');
     await expect(page.getByRole('switch', { name: 'Auto-move' })).toBeChecked();
+    const reset = page.getByRole('button', { name: 'Reset', exact: true });
+    await expect(reset).toHaveText('');
+    await expect(reset.locator('svg')).toHaveCount(1);
+    expect(
+        await reset.evaluate((button) => ({
+            border: getComputedStyle(button).borderTopWidth,
+            background: getComputedStyle(button).backgroundColor,
+        })),
+    ).toEqual({ border: '0px', background: 'rgba(0, 0, 0, 0)' });
+    expect(
+        await page
+            .getByRole('button', { name: 'Exit', exact: true })
+            .evaluate((button) =>
+                button.firstElementChild?.tagName.toLowerCase(),
+            ),
+    ).toBe('svg');
     await page.getByRole('radio', { name: 'Sometimes', exact: true }).check();
     await expect(
         page.getByText('Question 2 of 28', { exact: true }),
     ).toBeVisible();
     await page.getByRole('radio', { name: 'Never', exact: true }).check();
+    const shade = await page
+        .locator('[data-question-progress][data-answered="true"]')
+        .first()
+        .evaluate((segment) => {
+            const canvas = document.createElement('canvas');
+            canvas.width = canvas.height = 1;
+            const context = canvas.getContext('2d')!;
+            context.fillStyle = getComputedStyle(segment).backgroundColor;
+            context.fillRect(0, 0, 1, 1);
+            const brightness = () =>
+                [...context.getImageData(0, 0, 1, 1).data]
+                    .slice(0, 3)
+                    .reduce((sum, value) => sum + value, 0);
+            const original = brightness();
+            context.fillStyle = getComputedStyle(
+                segment,
+                '::after',
+            ).backgroundColor;
+            context.fillRect(0, 0, 1, 1);
+            return { original, completed: brightness() };
+        });
+    expect(shade.completed).toBeLessThan(shade.original * 0.65);
     const help = page.getByRole('button', {
         name: 'About this question',
         exact: true,
     });
     await help.click();
     await expect(page.getByRole('dialog')).toContainText('drowsy');
-    await page.getByRole('button', { name: 'Close', exact: true }).click();
+    await expect(page.getByRole('dialog').getByRole('button')).toHaveCount(1);
+    await page
+        .getByRole('button', { name: 'Close dialog', exact: true })
+        .click();
     await expect(help).toBeFocused();
     const id = new URL(page.url()).searchParams.get('session');
     await expect
@@ -161,6 +202,16 @@ test('reset cancels a pending selection without clearing the preference', async 
     await expect(page.getByRole('radio')).toHaveCount(5);
     await page.getByRole('radio').nth(2).check();
     await page.getByRole('button', { name: 'Reset', exact: true }).click();
+    const actionAlignment = await page
+        .getByRole('dialog')
+        .locator('[data-dialog-actions]')
+        .evaluate((row) => ({
+            right: row.getBoundingClientRect().right,
+            lastRight: row
+                .querySelector('button:last-child')!
+                .getBoundingClientRect().right,
+        }));
+    expect(actionAlignment.lastRight).toBeCloseTo(actionAlignment.right, 1);
     await page
         .getByRole('button', { name: 'Clear draft answers', exact: true })
         .click();

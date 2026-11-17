@@ -418,7 +418,7 @@ export function ExportPanel({
                 {done && <Notice>Your export is ready in downloads.</Notice>}
                 <button
                     type="submit"
-                    className={primary + ' justify-self-start'}
+                    className={primary + ' justify-self-end'}
                     disabled={!answers && !result}
                 >
                     {busy ? 'Preparing…' : 'Download export'}

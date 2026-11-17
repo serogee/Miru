@@ -1,5 +1,22 @@
 # Implementation verification
 
+## Questionnaire controls and modal actions, 2026-11-18
+
+About this question retains one header close control, Escape and focus return.
+Reset and mobile History use unboxed named Lucide icons with 44px targets;
+Exit uses a leading LogOut icon. Completed progress segments keep a colored rim
+with a much darker forest inset, while the current-question outline remains
+distinct. Shared modal action rows and modal form submits align right.
+
+All 22 client tests and the client build pass. All 20 affected Chromium cases
+pass across assessment, questionnaire flow and seven questionnaire layouts,
+including every question at each layout. Seven flow confirmations also pass
+after adding icon, single-close, progress-darkness and right-alignment checks.
+Desktop and phone captures were inspected. Completed fill brightness is checked
+below 65% of its original tone; the category rim and text progress remain visible.
+Formatting is stable. Firefox/WebKit coverage for this update, physical devices,
+screen readers and interactive VS Code Save remain unverified at this checkpoint.
+
 ## Test directory layout, 2026-11-17
 
 All test files and test-only helpers live under package `tests` directories.
