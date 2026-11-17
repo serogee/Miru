@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import type { Answer, CheckinSession } from '../../../shared/contracts';
 import { asError, useServices } from '../app/Services';
+import { ApiFailure } from '../integrations/contracts';
 import {
     Dialog,
     Header,
@@ -25,7 +26,7 @@ const tones: Record<string, string> = {
     movement: 'bg-[#9ab68e]',
 };
 export function CheckinPage() {
-    const { api } = useServices();
+    const { api, accountError, refreshAccount } = useServices();
     const navigate = useNavigate();
     const [params, setParams] = useSearchParams();
     const sessionId = params.get('session');
@@ -100,6 +101,19 @@ export function CheckinPage() {
         setSession(next);
         return next;
     }
+    async function retryOpening() {
+        if (busy) return;
+        setBusy(true);
+        try {
+            if (accountError) await refreshAccount();
+            setAttempt((value) => value + 1);
+        } finally {
+            setBusy(false);
+        }
+    }
+    const serviceUnavailable =
+        error instanceof ApiFailure &&
+        ['UNAVAILABLE', 'OFFLINE', 'TIMEOUT'].includes(error.detail.code);
     async function changeWeek(date: string) {
         setBusy(true);
         setError(null);
@@ -156,15 +170,27 @@ export function CheckinPage() {
                         <>
                             <Notice
                                 error={error}
-                                onRetry={() => setAttempt((n) => n + 1)}
+                                onRetry={busy ? undefined : retryOpening}
                             />
-                            <Link className={secondary} to="/login">
-                                Return to demo sign-in
-                            </Link>
-                            <Link className={quiet} to="/dashboard">
-                                Back to saved weeks
-                            </Link>
-                            <WeekChooser onChoose={changeWeek} busy={busy} />
+                            {busy && <Loading message="Reconnecting…" />}
+                            {serviceUnavailable ? (
+                                <Link className={secondary} to="/">
+                                    Back to homepage
+                                </Link>
+                            ) : (
+                                <>
+                                    <Link className={secondary} to="/login">
+                                        Return to demo sign-in
+                                    </Link>
+                                    <Link className={quiet} to="/dashboard">
+                                        Back to saved weeks
+                                    </Link>
+                                    <WeekChooser
+                                        onChoose={changeWeek}
+                                        busy={busy}
+                                    />
+                                </>
+                            )}
                         </>
                     ) : (
                         <Loading message="Opening the questionnaire…" />

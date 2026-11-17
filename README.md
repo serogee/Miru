@@ -23,6 +23,11 @@ npm run c:dev
 ```
 
 The API listens on `127.0.0.1:5187`. Vite proxies `/api/v1` and `/media` to it.
+If the webpage opens but the questionnaire says the demo service is unavailable,
+start `npm run ds:dev` in a second terminal. `c:dev` starts only the client.
+Choose Try again after the service is ready; the intended week and any existing
+draft answers remain available.
+
 Root `ds:*` commands operate on `demo-server/`; `c:*` commands operate on
 `client/`. For a production-mode local preview, run `ds:build`, `ds:start`,
 `c:build`, and `c:preview`. Deployment is not configured.

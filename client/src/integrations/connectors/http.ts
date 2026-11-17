@@ -50,13 +50,15 @@ export function createHttpServices(
                 const parsed = AppErrorSchema.safeParse(
                     await response.json().catch(() => null),
                 );
+                const unavailable = [502, 503, 504].includes(response.status);
                 throw new ApiFailure(
                     parsed.success
                         ? parsed.data.error
                         : {
-                              code: 'UNEXPECTED',
-                              message:
-                                  'The service returned an unreadable error. Please try again.',
+                              code: unavailable ? 'UNAVAILABLE' : 'UNEXPECTED',
+                              message: unavailable
+                                  ? 'The demo service is unavailable. Make sure it is running, then try again.'
+                                  : 'The service returned an unreadable error. Please try again.',
                               retryable: true,
                           },
                 );
