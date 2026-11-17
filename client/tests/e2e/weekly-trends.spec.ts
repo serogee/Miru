@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { previewLogin } from './setup';
+import { previewLogin, selectOption } from './setup';
 
 test.use({ viewport: { width: 320, height: 568 } });
 test('weekly trends fit a phone and provide a keyboard-readable week selector', async ({
@@ -31,7 +31,7 @@ test('weekly trends fit a phone and provide a keyboard-readable week selector', 
     expect(bounds.graphRight).toBeLessThanOrEqual(bounds.panelRight);
     expect(bounds.pageWidth).toBe(bounds.width);
     const week = dialog.getByRole('combobox', { name: 'Week', exact: true });
-    await week.selectOption({ index: 5 });
+    await selectOption(page, week, { index: 5 });
     await week.focus();
     await expect(week).toBeFocused();
     await expect(

@@ -1,3 +1,4 @@
+import { selectOption } from './setup';
 import { expect, test } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 
@@ -328,7 +329,9 @@ for (const viewport of [
                 .getByRole('button', { name: 'Export', exact: true })
                 .click();
             await page.getByLabel('Answers and weekly note').uncheck();
-            await page.getByLabel('File format').selectOption('json');
+            await selectOption(page, page.getByLabel('File format'), {
+                label: 'JSON',
+            });
             const downloadReady = page.waitForEvent('download');
             await page.getByRole('button', { name: 'Download export' }).click();
             const download = await downloadReady;

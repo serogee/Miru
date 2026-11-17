@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 
 export async function acknowledgeProfile(page: Page) {
     const account = await (await page.request.get('/api/v1/account')).json();
@@ -54,4 +54,23 @@ export async function createPreview(page: Page, weekDate?: string) {
         preview,
         url: `/dashboard?session=${session.id}&preview=${preview.previewId}`,
     };
+}
+
+export async function selectOption(
+    page: Page,
+    control: Locator,
+    option: { label?: string; index?: number },
+) {
+    if (await control.evaluate((el) => el.tagName === 'SELECT')) {
+        await control.selectOption(option);
+        return;
+    }
+    await control.click();
+    const options = page.getByRole('listbox').getByRole('option');
+    await (
+        option.index !== undefined
+            ? options.nth(option.index)
+            : options.filter({ hasText: option.label! })
+    ).click();
+    await expect(page.getByRole('listbox')).toHaveCount(0);
 }

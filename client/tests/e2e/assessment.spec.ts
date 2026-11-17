@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
-import { acknowledgeProfile, previewLogin } from './setup';
+import { acknowledgeProfile, previewLogin, selectOption } from './setup';
 
 async function chooseWeek(page: Page, uncertain = false) {
     for (let i = 0; i < 28; i++) {
@@ -292,9 +292,11 @@ test.describe('phone questionnaire', () => {
     }, testInfo) => {
         await page.goto('/checkin');
         await expect(page.getByRole('radio')).toHaveCount(6);
-        await page
-            .getByRole('combobox', { name: 'Question category' })
-            .selectOption('access');
+        await selectOption(
+            page,
+            page.getByRole('combobox', { name: 'Question category' }),
+            { label: 'Access' },
+        );
         await expect(
             page.getByText('Question 25 of 28', { exact: true }),
         ).toBeVisible();

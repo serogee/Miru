@@ -1,3 +1,4 @@
+import { Select } from '../components/ui/Select';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { Link, NavLink, useNavigate, useSearchParams } from 'react-router';
 import { ArrowLeft, Settings, UserRound } from 'lucide-react';
@@ -315,7 +316,7 @@ function ProfileEditor({
                     </label>
                     <label className="grid gap-2 self-start text-sm">
                         WHO reference sex
-                        <select
+                        <Select
                             className={inputStyle}
                             value={profile.referenceSex || ''}
                             onChange={(event) =>
@@ -332,7 +333,7 @@ function ProfileEditor({
                             <option value="">Prefer not to provide</option>
                             <option value="female">Female reference</option>
                             <option value="male">Male reference</option>
-                        </select>
+                        </Select>
                         <span className="text-xs leading-relaxed">
                             Used only for the sex-specific growth reference.
                         </span>
@@ -341,7 +342,7 @@ function ProfileEditor({
                 <div className="grid gap-5 sm:grid-cols-2">
                     <div className="grid gap-2 text-sm">
                         <label htmlFor="height-unit">Height units</label>
-                        <select
+                        <Select
                             id="height-unit"
                             className={inputStyle}
                             value={height?.unit || 'cm'}
@@ -380,7 +381,7 @@ function ProfileEditor({
                         >
                             <option value="cm">Centimetres</option>
                             <option value="ft-in">Feet and inches</option>
-                        </select>
+                        </Select>
                         {height?.unit === 'ft-in' ? (
                             <div className="grid grid-cols-2 gap-2">
                                 <label className="grid gap-1 text-xs">
@@ -449,7 +450,7 @@ function ProfileEditor({
                     </div>
                     <div className="grid content-start gap-2 text-sm">
                         <label htmlFor="weight-unit">Weight units</label>
-                        <select
+                        <Select
                             id="weight-unit"
                             className={inputStyle}
                             value={weightUnit}
@@ -480,7 +481,7 @@ function ProfileEditor({
                         >
                             <option value="kg">Kilograms</option>
                             <option value="lb">Pounds</option>
-                        </select>
+                        </Select>
                         <label className="grid gap-1 text-xs">
                             Weight in{' '}
                             {weightUnit === 'lb' ? 'pounds' : 'kilograms'}
@@ -523,7 +524,7 @@ function ProfileEditor({
                     </label>
                     <label className="grid gap-2 text-sm">
                         Measurement source
-                        <select
+                        <Select
                             className={inputStyle}
                             value={profile.provenance}
                             onChange={(event) =>
@@ -536,7 +537,7 @@ function ProfileEditor({
                             <option value="unknown">Not specified</option>
                             <option value="measured">Measured</option>
                             <option value="estimated">Estimated</option>
-                        </select>
+                        </Select>
                     </label>
                 </div>
                 <p className="text-xs leading-relaxed">
@@ -744,7 +745,7 @@ function PreferencesEditor({ initial }: { initial: Preferences }) {
             <fieldset className="grid gap-6" disabled={busy}>
                 <label className="grid gap-2 text-sm">
                     Start my week on
-                    <select
+                    <Select
                         className={inputStyle}
                         value={draft.weekStartsOn}
                         onChange={(event) => {
@@ -768,7 +769,7 @@ function PreferencesEditor({ initial }: { initial: Preferences }) {
                                 {day}
                             </option>
                         ))}
-                    </select>
+                    </Select>
                     <span className="text-xs">
                         Applies to new check-ins. Existing weeks keep their
                         dates. Time zone: Asia/Manila.

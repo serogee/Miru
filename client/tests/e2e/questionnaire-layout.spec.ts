@@ -1,3 +1,4 @@
+import { selectOption } from './setup';
 import { expect, test, type Page } from '@playwright/test';
 
 async function expectQuestionToFit(page: Page) {
@@ -109,9 +110,11 @@ for (const viewport of [
                     .getByRole('button', { name: /Food & drinks/ })
                     .click();
             } else {
-                await page
-                    .getByRole('combobox', { name: 'Question category' })
-                    .selectOption({ label: 'Food & drinks' });
+                await selectOption(
+                    page,
+                    page.getByRole('combobox', { name: 'Question category' }),
+                    { label: 'Food & drinks' },
+                );
             }
             for (let i = 0; i < 2; i++) {
                 const prompt = await page

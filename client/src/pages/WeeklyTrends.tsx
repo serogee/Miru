@@ -1,3 +1,4 @@
+import { Select } from '../components/ui/Select';
 import { useId, useState, type PointerEvent } from 'react';
 import type { Reflection } from '../../../shared/contracts';
 import { CategoryIcon } from '../components/ui/CategoryIcon';
@@ -300,7 +301,7 @@ export function WeeklyTrends({
             >
                 <label className="grid gap-2 text-sm">
                     Week
-                    <select
+                    <Select
                         className={inputStyle}
                         value={selected.id}
                         onChange={(event) => setWeekId(event.target.value)}
@@ -311,7 +312,7 @@ export function WeeklyTrends({
                                 {weekProvenance(record)}
                             </option>
                         ))}
-                    </select>
+                    </Select>
                 </label>
                 <p className="mb-3 mt-3 text-xs">
                     {weekProvenance(selected)} |{' '}

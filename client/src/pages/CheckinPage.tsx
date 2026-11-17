@@ -1,3 +1,4 @@
+import { Select } from '../components/ui/Select';
 import { Check, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
@@ -341,7 +342,7 @@ export function CheckinPage() {
                                 <span className="sr-only">
                                     Question category
                                 </span>
-                                <select
+                                <Select
                                     aria-label="Question category"
                                     value={category.id}
                                     disabled={busy}
@@ -361,7 +362,7 @@ export function CheckinPage() {
                                             {item.label}
                                         </option>
                                     ))}
-                                </select>
+                                </Select>
                             </label>
                             <span>
                                 Question {index + 1} of{' '}

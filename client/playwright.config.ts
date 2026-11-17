@@ -1,5 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
 
+const apiPort = process.env.MIRU_TEST_API_PORT || '5187';
+
 export default defineConfig({
     testDir: './tests/e2e',
     forbidOnly: true,
@@ -21,8 +23,11 @@ export default defineConfig({
     webServer: [
         {
             command: 'npm --prefix ../demo-server run start',
-            url: 'http://127.0.0.1:5187/health',
-            env: { DEMO_DATA_FILE: '../.local/e2e-state.json' },
+            url: `http://127.0.0.1:${apiPort}/health`,
+            env: {
+                DEMO_DATA_FILE: '../.local/e2e-state.json',
+                DEMO_PORT: apiPort,
+            },
             reuseExistingServer: false,
             timeout: 60_000,
         },
@@ -30,6 +35,7 @@ export default defineConfig({
             command:
                 'npm run preview -- --host 127.0.0.1 --port 4173 --strictPort',
             url: 'http://127.0.0.1:4173',
+            env: { MIRU_API_TARGET: `http://127.0.0.1:${apiPort}` },
             reuseExistingServer: false,
             timeout: 60_000,
         },
