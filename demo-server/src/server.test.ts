@@ -146,7 +146,11 @@ test('HTTP flow computes, saves, exports, retakes, and restores history without 
     );
     assert.equal((await call('POST', '/api/v1/checkins', {})).statusCode, 409);
     const history = await call('GET', '/api/v1/reflections');
-    assert.equal(history.json().items.length, 1);
+    assert.equal(
+        history.json().items.filter((r: { sample: boolean }) => !r.sample)
+            .length,
+        1,
+    );
     assert.ok(!history.body.includes('dateOfBirth'));
     const exported = await call(
         'POST',
@@ -225,7 +229,7 @@ test('HTTP flow computes, saves, exports, retakes, and restores history without 
         2,
     );
     const other = await app.inject(`/api/v1/reflections/${record.id}`);
-    assert.equal(other.statusCode, 403);
+    assert.equal(other.statusCode, 401);
     const originalCookie = { cookie };
     assert.equal(
         (
@@ -273,11 +277,11 @@ test('tampered fields, unavailable services, incomplete submissions, examples an
     const examples = (
         await call('GET', '/api/v1/reflections?source=examples')
     ).json().items;
-    assert.equal(examples.length, 4);
+    assert.equal(examples.length, 12);
     assert.ok(examples.every((r: { sample: boolean }) => r.sample));
     assert.equal(
         (await call('GET', '/api/v1/reflections')).json().items.length,
-        0,
+        12,
     );
     const session = (await call('POST', '/api/v1/checkins', {})).json();
     const invalid = await call(

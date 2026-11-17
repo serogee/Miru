@@ -1,11 +1,13 @@
-import { useState, type FormEvent } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router';
+import { useState, type FormEvent, type ReactNode } from 'react';
+import { Link, NavLink, useNavigate, useSearchParams } from 'react-router';
+import { ArrowLeft, Settings, UserRound } from 'lucide-react';
 import type {
     Preferences,
     Profile,
     ProfileResponse,
 } from '../../../shared/contracts';
 import { asError, useResource, useServices } from '../app/Services';
+import { resumeAfterProfile, returnDestination } from '../app/navigation';
 import {
     Dialog,
     Header,
@@ -21,13 +23,11 @@ import {
 } from '../components/ui/primitives';
 
 export function LoginPage() {
-    const { api, setAccount } = useServices();
+    const { api, setAccount, account: currentAccount } = useServices();
     const navigate = useNavigate();
     const [params] = useSearchParams();
     const destination = params.get('returnTo');
-    const safeDestination = destination?.startsWith('/dashboard?')
-        ? destination
-        : '/dashboard';
+    const safeDestination = returnDestination(destination, '/dashboard');
     const [open, setOpen] = useState(false);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<Error | null>(null);
@@ -35,11 +35,33 @@ export function LoginPage() {
         setBusy(true);
         setError(null);
         try {
-            setAccount(await api.signIn(mode));
+            let requested = destination ? returnDestination(destination) : null;
+            if (requested && !currentAccount?.signedIn) {
+                const targetUrl = new URL(requested, window.location.origin);
+                if (
+                    targetUrl.pathname === '/checkin' &&
+                    targetUrl.searchParams.has('week') &&
+                    !targetUrl.searchParams.has('session') &&
+                    !targetUrl.searchParams.has('retake')
+                ) {
+                    const draft = await api.startCheckin({
+                        weekDate: targetUrl.searchParams.get('week')!,
+                    });
+                    targetUrl.searchParams.set('session', draft.id);
+                    requested =
+                        targetUrl.pathname + targetUrl.search + targetUrl.hash;
+                }
+            }
+            const account = await api.signIn(mode);
+            setAccount(account);
+            const target = returnDestination(
+                requested,
+                account.needsProfileSetup ? '/checkin' : '/dashboard',
+            );
             navigate(
-                mode === 'first'
-                    ? `/welcome?returnTo=${encodeURIComponent(safeDestination)}`
-                    : safeDestination,
+                account.needsProfileSetup
+                    ? `/welcome?returnTo=${encodeURIComponent(target)}`
+                    : await resumeAfterProfile(api, target),
             );
         } catch (reason) {
             setError(asError(reason));
@@ -69,18 +91,15 @@ export function LoginPage() {
                             className={secondary + ' mt-7 w-full bg-[#fffef4]'}
                             onClick={() => setOpen(true)}
                         >
-                            <span
-                                aria-hidden="true"
-                                className="mr-3 text-lg font-bold"
-                            >
-                                G
-                            </span>
                             Continue with Google
                         </button>
                         <p className="mt-4 text-xs leading-relaxed">
                             Demo only. Google sign-in is not connected.
                         </p>
-                        <Link className={quiet + ' mt-4'} to="/checkin">
+                        <Link
+                            className={quiet + ' mt-4'}
+                            to={destination ? safeDestination : '/checkin'}
+                        >
                             Continue as a guest
                         </Link>
                     </section>
@@ -127,18 +146,72 @@ function SettingsNav() {
     return (
         <nav
             aria-label="Settings pages"
-            className="mb-8 flex flex-wrap gap-4 border-b border-[#496b60] pb-4"
+            className="flex flex-wrap gap-2 border-b border-[#496b60] pb-4 md:sticky md:top-8 md:flex-col md:items-start md:self-start md:border-b-0 md:pb-0"
         >
-            <Link className={quiet} to="/settings">
+            <NavLink
+                className={({ isActive }) =>
+                    quiet + (isActive ? ' text-mint underline' : '')
+                }
+                to="/settings"
+            >
+                <Settings className="size-4" aria-hidden="true" />
                 Preferences
-            </Link>
-            <Link className={quiet} to="/account-settings">
+            </NavLink>
+            <NavLink
+                className={({ isActive }) =>
+                    quiet + (isActive ? ' text-mint underline' : '')
+                }
+                to="/account-settings"
+            >
+                <UserRound className="size-4" aria-hidden="true" />
                 Account settings
-            </Link>
+            </NavLink>
             <Link className={quiet} to="/dashboard">
+                <ArrowLeft className="size-4" aria-hidden="true" />
                 Back to my clearing
             </Link>
         </nav>
+    );
+}
+function AccountLayout({
+    children,
+    welcome = false,
+    heading,
+    caption,
+}: {
+    children: ReactNode;
+    welcome?: boolean;
+    heading: string;
+    caption?: string;
+}) {
+    return welcome ? (
+        <>
+            <Header />
+            <main
+                id="main"
+                tabIndex={-1}
+                className={
+                    paper +
+                    ' mx-auto my-8 w-[calc(100%-32px)] max-w-[760px] sm:my-12'
+                }
+            >
+                <h1 className="font-display text-4xl">{heading}</h1>
+                <p className="mt-3 text-sm leading-relaxed">{caption}</p>
+                <p className="mt-5 border-y border-[#b6c59b] py-4 text-xs leading-relaxed">
+                    Your name and measurements are optional. You can update them
+                    in Account settings. Google identity is not connected in
+                    this demo.
+                </p>
+                {children}
+            </main>
+        </>
+    ) : (
+        <Page heading={heading} caption={caption}>
+            <div className="mt-8 grid gap-7 md:grid-cols-[180px_minmax(0,1fr)]">
+                <SettingsNav />
+                <div>{children}</div>
+            </div>
+        </Page>
     );
 }
 function ProfileEditor({
@@ -148,7 +221,7 @@ function ProfileEditor({
     initial: ProfileResponse;
     welcome?: boolean;
 }) {
-    const { api, refreshAccount } = useServices();
+    const { api, refreshAccount, setAccount } = useServices();
     const navigate = useNavigate();
     const [params] = useSearchParams();
     const [profile, setProfile] = useState<Profile>(initial.profile);
@@ -176,9 +249,12 @@ function ProfileEditor({
             setSaved(true);
             await refreshAccount();
             if (welcome) {
-                const target = params.get('returnTo');
+                setAccount(await api.getAccount());
                 navigate(
-                    target?.startsWith('/dashboard?') ? target : '/dashboard',
+                    await resumeAfterProfile(
+                        api,
+                        returnDestination(params.get('returnTo')),
+                    ),
                 );
             }
         } catch (reason) {
@@ -191,7 +267,7 @@ function ProfileEditor({
     return (
         <form
             onSubmit={(event) => void submit(event)}
-            className={paper + ' max-w-[720px]'}
+            className={welcome ? 'mt-7' : paper + ' max-w-[720px]'}
         >
             <h2 className="font-display text-2xl">
                 {welcome ? 'A little about you' : 'Your profile'}
@@ -476,9 +552,39 @@ function ProfileEditor({
                         {busy
                             ? 'Saving…'
                             : welcome
-                              ? 'Continue to my clearing'
+                              ? 'Save profile and continue'
                               : 'Save profile'}
                     </button>
+                    {welcome && (
+                        <button
+                            type="button"
+                            className={secondary}
+                            disabled={busy}
+                            onClick={async () => {
+                                setBusy(true);
+                                setError(null);
+                                try {
+                                    setAccount(
+                                        await api.skipProfileSetup(revision),
+                                    );
+                                    navigate(
+                                        await resumeAfterProfile(
+                                            api,
+                                            returnDestination(
+                                                params.get('returnTo'),
+                                            ),
+                                        ),
+                                    );
+                                } catch (reason) {
+                                    setError(asError(reason));
+                                } finally {
+                                    setBusy(false);
+                                }
+                            }}
+                        >
+                            Continue without measurements
+                        </button>
+                    )}
                     <button
                         type="button"
                         className={quiet}
@@ -504,12 +610,17 @@ function ProfileEditor({
 }
 export function ProfilePage({ welcome = false }: { welcome?: boolean }) {
     const { api, account, setAccount } = useServices();
-    const resource = useResource((signal) => api.getProfile(signal), [api]);
+    const resource = useResource(
+        (signal) =>
+            account?.signedIn ? api.getProfile(signal) : Promise.resolve(null),
+        [api, account?.signedIn],
+    );
     const [clear, setClear] = useState(false);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<Error | null>(null);
     return (
-        <Page
+        <AccountLayout
+            welcome={welcome}
             heading={welcome ? 'Welcome to Miru.' : 'Account settings'}
             caption={
                 welcome
@@ -517,13 +628,22 @@ export function ProfilePage({ welcome = false }: { welcome?: boolean }) {
                     : 'Your local demo profile and saved data.'
             }
         >
-            {!welcome && (
-                <div className="mt-8">
-                    <SettingsNav />
-                </div>
-            )}
             <div className="mt-8">
-                {resource.loading ? (
+                {!account?.signedIn ? (
+                    <section className={paper + ' max-w-[720px]'}>
+                        <h2 className="font-display text-2xl">
+                            Your profile starts after sign-in.
+                        </h2>
+                        <p className="mt-3 text-sm leading-relaxed">
+                            You can answer the check-in and see your result as a
+                            guest. Log in when you want to save weeks or add
+                            optional profile details.
+                        </p>
+                        <Link className={primary + ' mt-5'} to="/login">
+                            Log in to your test account
+                        </Link>
+                    </section>
+                ) : resource.loading ? (
                     <Loading />
                 ) : resource.error ? (
                     <Notice error={resource.error} onRetry={resource.reload} />
@@ -593,7 +713,7 @@ export function ProfilePage({ welcome = false }: { welcome?: boolean }) {
                     </div>
                 </Dialog>
             )}
-        </Page>
+        </AccountLayout>
     );
 }
 function PreferencesEditor({ initial }: { initial: Preferences }) {
@@ -689,9 +809,11 @@ function PreferencesEditor({ initial }: { initial: Preferences }) {
 export function SettingsPage() {
     const { account, accountError, refreshAccount } = useServices();
     return (
-        <Page heading="Your preferences">
+        <AccountLayout
+            heading="Your preferences"
+            caption="A few choices for your weekly space."
+        >
             <div className="mt-8">
-                <SettingsNav />
                 {account ? (
                     <PreferencesEditor initial={account.preferences} />
                 ) : accountError ? (
@@ -703,6 +825,6 @@ export function SettingsPage() {
                     <Loading />
                 )}
             </div>
-        </Page>
+        </AccountLayout>
     );
 }

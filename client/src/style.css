@@ -17,6 +17,7 @@
 @custom-variant desktop-seam (@media (width>760px) and (width<761px));
 @custom-variant expanded (@media (width>760px));
 @custom-variant mid-size (@media (width>760px) and (width<=1100px));
+@custom-variant short-view (@media (height<=600px));
 
 @theme {
     --color-forest: #092f33;
@@ -54,6 +55,47 @@
 }
 
 @layer base {
+    html:has([data-checkin-frame]),
+    body:has([data-checkin-frame]),
+    html:has([data-dashboard-frame]),
+    body:has([data-dashboard-frame]) {
+        @apply overflow-hidden overscroll-none;
+    }
+    @media (forced-colors: none) {
+        @supports selector(::-webkit-scrollbar) {
+            *::-webkit-scrollbar {
+                width: 12px;
+                height: 12px;
+            }
+            *::-webkit-scrollbar-track,
+            *::-webkit-scrollbar-corner {
+                background: transparent;
+            }
+            *::-webkit-scrollbar-thumb {
+                min-height: 24px;
+                border: 5px solid transparent;
+                border-radius: 9999px;
+                background-color: #65817380;
+                background-clip: padding-box;
+            }
+            *::-webkit-scrollbar-thumb:hover {
+                border-width: 2px;
+                background-color: #658173;
+            }
+            *::-webkit-scrollbar-button {
+                display: none;
+            }
+        }
+        @supports not selector(::-webkit-scrollbar) {
+            * {
+                scrollbar-width: thin;
+                scrollbar-color: #65817380 transparent;
+            }
+            *:hover {
+                scrollbar-color: #658173 transparent;
+            }
+        }
+    }
     .home-page {
         --text-xs: 12px;
         --text-sm: 14px;

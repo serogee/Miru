@@ -1,4 +1,5 @@
 import { expect, test as base, type Page } from '@playwright/test';
+import { waitForHero as ready } from './hero-ready';
 
 const test = base.extend<{ appErrors: string[] }>({
     appErrors: [
@@ -33,13 +34,6 @@ const test = base.extend<{ appErrors: string[] }>({
         { auto: true },
     ],
 });
-
-async function ready(page: Page) {
-    await expect(page.locator('.hero')).not.toHaveClass(/scene-initializing/);
-    await page.evaluate(async () => {
-        await document.fonts.ready;
-    });
-}
 
 async function expectDestination(page: Page) {
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
@@ -408,6 +402,9 @@ for (const [width, height] of [
                 testInfo.project.name === 'chromium' &&
                 [1440, 390, 320].includes(width)
             ) {
+                await page.screenshot({
+                    path: testInfo.outputPath(`homepage-hero-${width}.png`),
+                });
                 await page.screenshot({
                     path: testInfo.outputPath(`homepage-${width}.png`),
                     fullPage: true,

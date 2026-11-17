@@ -1,0 +1,1283 @@
+{
+    "schemaVersion": 1,
+    "id": "miru-weekly-demo",
+    "version": "1.1.0-demo.2",
+    "categories": [
+        {
+            "id": "rest",
+            "label": "Rest",
+            "description": "Think about sleep and the pauses you had this week.",
+            "themeKey": "rest"
+        },
+        {
+            "id": "feelings",
+            "label": "Feelings",
+            "description": "Small moments count, too. Choose what comes closest.",
+            "themeKey": "feelings"
+        },
+        {
+            "id": "pressure",
+            "label": "Pressure",
+            "description": "Think about what your week asked of you.",
+            "themeKey": "pressure"
+        },
+        {
+            "id": "energy",
+            "label": "Energy",
+            "description": "Notice the energy you had, without grading it.",
+            "themeKey": "energy"
+        },
+        {
+            "id": "movement",
+            "label": "Movement",
+            "description": "Movement can be small and can look different for everyone.",
+            "themeKey": "movement"
+        },
+        {
+            "id": "food-drinks",
+            "label": "Food & drinks",
+            "description": "Think about your everyday routines around food and drinks.",
+            "themeKey": "food-drinks"
+        },
+        {
+            "id": "access",
+            "label": "Access",
+            "description": "Think about the support and resources available to you.",
+            "themeKey": "access"
+        }
+    ],
+    "questions": [
+        {
+            "id": "rest-01",
+            "categoryId": "rest",
+            "prompt": "How often did you wake up feeling rested?",
+            "weight": 1,
+            "choices": [
+                {
+                    "id": "never",
+                    "label": "Never",
+                    "kind": "frequency",
+                    "percentage": 0
+                },
+                {
+                    "id": "rarely",
+                    "label": "Rarely",
+                    "kind": "frequency",
+                    "percentage": 25
+                },
+                {
+                    "id": "sometimes",
+                    "label": "Sometimes",
+                    "kind": "frequency",
+                    "percentage": 50
+                },
+                {
+                    "id": "often",
+                    "label": "Often",
+                    "kind": "frequency",
+                    "percentage": 75
+                },
+                {
+                    "id": "always",
+                    "label": "Always",
+                    "kind": "frequency",
+                    "percentage": 100
+                },
+                {
+                    "id": "not-sure",
+                    "label": "Not sure",
+                    "kind": "not-sure",
+                    "percentage": null
+                }
+            ]
+        },
+        {
+            "id": "rest-02",
+            "categoryId": "rest",
+            "prompt": "How often did you feel sleepy during daytime activities?",
+            "weight": 1,
+            "choices": [
+                {
+                    "id": "never",
+                    "label": "Never",
+                    "kind": "frequency",
+                    "percentage": 100
+                },
+                {
+                    "id": "rarely",
+                    "label": "Rarely",
+                    "kind": "frequency",
+                    "percentage": 75
+                },
+                {
+                    "id": "sometimes",
+                    "label": "Sometimes",
+                    "kind": "frequency",
+                    "percentage": 50
+                },
+                {
+                    "id": "often",
+                    "label": "Often",
+                    "kind": "frequency",
+                    "percentage": 25
+                },
+                {
+                    "id": "always",
+                    "label": "Always",
+                    "kind": "frequency",
+                    "percentage": 0
+                },
+                {
+                    "id": "not-sure",
+                    "label": "Not sure",
+                    "kind": "not-sure",
+                    "percentage": null
+                }
+            ]
+        },
+        {
+            "id": "rest-03",
+            "categoryId": "rest",
+            "prompt": "How often was it difficult to stay awake when you needed to?",
+            "weight": 1,
+            "choices": [
+                {
+                    "id": "never",
+                    "label": "Never",
+                    "kind": "frequency",
+                    "percentage": 100
+                },
+                {
+                    "id": "rarely",
+                    "label": "Rarely",
+                    "kind": "frequency",
+                    "percentage": 75
+                },
+                {
+                    "id": "sometimes",
+                    "label": "Sometimes",
+                    "kind": "frequency",
+                    "percentage": 50
+                },
+                {
+                    "id": "often",
+                    "label": "Often",
+                    "kind": "frequency",
+                    "percentage": 25
+                },
+                {
+                    "id": "always",
+                    "label": "Always",
+                    "kind": "frequency",
+                    "percentage": 0
+                },
+                {
+                    "id": "not-sure",
+                    "label": "Not sure",
+                    "kind": "not-sure",
+                    "percentage": null
+                }
+            ]
+        },
+        {
+            "id": "rest-04",
+            "categoryId": "rest",
+            "prompt": "How often did sleepiness make it hard to concentrate?",
+            "weight": 1,
+            "choices": [
+                {
+                    "id": "never",
+                    "label": "Never",
+                    "kind": "frequency",
+                    "percentage": 100
+                },
+                {
+                    "id": "rarely",
+                    "label": "Rarely",
+                    "kind": "frequency",
+                    "percentage": 75
+                },
+                {
+                    "id": "sometimes",
+                    "label": "Sometimes",
+                    "kind": "frequency",
+                    "percentage": 50
+                },
+                {
+                    "id": "often",
+                    "label": "Often",
+                    "kind": "frequency",
+                    "percentage": 25
+                },
+                {
+                    "id": "always",
+                    "label": "Always",
+                    "kind": "frequency",
+                    "percentage": 0
+                },
+                {
+                    "id": "not-sure",
+                    "label": "Not sure",
+                    "kind": "not-sure",
+                    "percentage": null
+                }
+            ]
+        },
+        {
+            "id": "feelings-01",
+            "categoryId": "feelings",
+            "prompt": "How often did you find moments that felt good?",
+            "weight": 1,
+            "choices": [
+                {
+                    "id": "never",
+                    "label": "Never",
+                    "kind": "frequency",
+                    "percentage": 0
+                },
+                {
+                    "id": "rarely",
+                    "label": "Rarely",
+                    "kind": "frequency",
+                    "percentage": 25
+                },
+                {
+                    "id": "sometimes",
+                    "label": "Sometimes",
+                    "kind": "frequency",
+                    "percentage": 50
+                },
+                {
+                    "id": "often",
+                    "label": "Often",
+                    "kind": "frequency",
+                    "percentage": 75
+                },
+                {
+                    "id": "always",
+                    "label": "Always",
+                    "kind": "frequency",
+                    "percentage": 100
+                },
+                {
+                    "id": "not-sure",
+                    "label": "Not sure",
+                    "kind": "not-sure",
+                    "percentage": null
+                }
+            ]
+        },
+        {
+            "id": "feelings-02",
+            "categoryId": "feelings",
+            "prompt": "How often did you feel low or discouraged?",
+            "weight": 1,
+            "choices": [
+                {
+                    "id": "never",
+                    "label": "Never",
+                    "kind": "frequency",
+                    "percentage": 100
+                },
+                {
+                    "id": "rarely",
+                    "label": "Rarely",
+                    "kind": "frequency",
+                    "percentage": 75
+                },
+                {
+                    "id": "sometimes",
+                    "label": "Sometimes",
+                    "kind": "frequency",
+                    "percentage": 50
+                },
+                {
+                    "id": "often",
+                    "label": "Often",
+                    "kind": "frequency",
+                    "percentage": 25
+                },
+                {
+                    "id": "always",
+                    "label": "Always",
+                    "kind": "frequency",
+                    "percentage": 0
+                },
+                {
+                    "id": "not-sure",
+                    "label": "Not sure",
+                    "kind": "not-sure",
+                    "percentage": null
+                }
+            ]
+        },
+        {
+            "id": "feelings-03",
+            "categoryId": "feelings",
+            "prompt": "How often did you enjoy something you were doing?",
+            "weight": 1,
+            "choices": [
+                {
+                    "id": "never",
+                    "label": "Never",
+                    "kind": "frequency",
+                    "percentage": 0
+                },
+                {
+                    "id": "rarely",
+                    "label": "Rarely",
+                    "kind": "frequency",
+                    "percentage": 25
+                },
+                {
+                    "id": "sometimes",
+                    "label": "Sometimes",
+                    "kind": "frequency",
+                    "percentage": 50
+                },
+                {
+                    "id": "often",
+                    "label": "Often",
+                    "kind": "frequency",
+                    "percentage": 75
+                },
+                {
+                    "id": "always",
+                    "label": "Always",
+                    "kind": "frequency",
+                    "percentage": 100
+                },
+                {
+                    "id": "not-sure",
+                    "label": "Not sure",
+                    "kind": "not-sure",
+                    "percentage": null
+                }
+            ]
+        },
+        {
+            "id": "feelings-04",
+            "categoryId": "feelings",
+            "prompt": "How often did your feelings feel difficult to put into words?",
+            "weight": 1,
+            "choices": [
+                {
+                    "id": "never",
+                    "label": "Never",
+                    "kind": "frequency",
+                    "percentage": 100
+                },
+                {
+                    "id": "rarely",
+                    "label": "Rarely",
+                    "kind": "frequency",
+                    "percentage": 75
+                },
+                {
+                    "id": "sometimes",
+                    "label": "Sometimes",
+                    "kind": "frequency",
+                    "percentage": 50
+                },
+                {
+                    "id": "often",
+                    "label": "Often",
+                    "kind": "frequency",
+                    "percentage": 25
+                },
+                {
+                    "id": "always",
+                    "label": "Always",
+                    "kind": "frequency",
+                    "percentage": 0
+                },
+                {
+                    "id": "not-sure",
+                    "label": "Not sure",
+                    "kind": "not-sure",
+                    "percentage": null
+                }
+            ]
+        },
+        {
+            "id": "pressure-01",
+            "categoryId": "pressure",
+            "prompt": "How often did things feel like a lot to carry?",
+            "weight": 1,
+            "choices": [
+                {
+                    "id": "never",
+                    "label": "Never",
+                    "kind": "frequency",
+                    "percentage": 0
+                },
+                {
+                    "id": "rarely",
+                    "label": "Rarely",
+                    "kind": "frequency",
+                    "percentage": 25
+                },
+                {
+                    "id": "sometimes",
+                    "label": "Sometimes",
+                    "kind": "frequency",
+                    "percentage": 50
+                },
+                {
+                    "id": "often",
+                    "label": "Often",
+                    "kind": "frequency",
+                    "percentage": 75
+                },
+                {
+                    "id": "always",
+                    "label": "Always",
+                    "kind": "frequency",
+                    "percentage": 100
+                },
+                {
+                    "id": "not-sure",
+                    "label": "Not sure",
+                    "kind": "not-sure",
+                    "percentage": null
+                }
+            ]
+        },
+        {
+            "id": "pressure-02",
+            "categoryId": "pressure",
+            "prompt": "How often did you feel rushed?",
+            "weight": 1,
+            "choices": [
+                {
+                    "id": "never",
+                    "label": "Never",
+                    "kind": "frequency",
+                    "percentage": 0
+                },
+                {
+                    "id": "rarely",
+                    "label": "Rarely",
+                    "kind": "frequency",
+                    "percentage": 25
+                },
+                {
+                    "id": "sometimes",
+                    "label": "Sometimes",
+                    "kind": "frequency",
+                    "percentage": 50
+                },
+                {
+                    "id": "often",
+                    "label": "Often",
+                    "kind": "frequency",
+                    "percentage": 75
+                },
+                {
+                    "id": "always",
+                    "label": "Always",
+                    "kind": "frequency",
+                    "percentage": 100
+                },
+                {
+                    "id": "not-sure",
+                    "label": "Not sure",
+                    "kind": "not-sure",
+                    "percentage": null
+                }
+            ]
+        },
+        {
+            "id": "pressure-03",
+            "categoryId": "pressure",
+            "prompt": "How often could you take a pause when you needed one?",
+            "weight": 1,
+            "choices": [
+                {
+                    "id": "never",
+                    "label": "Never",
+                    "kind": "frequency",
+                    "percentage": 100
+                },
+                {
+                    "id": "rarely",
+                    "label": "Rarely",
+                    "kind": "frequency",
+                    "percentage": 75
+                },
+                {
+                    "id": "sometimes",
+                    "label": "Sometimes",
+                    "kind": "frequency",
+                    "percentage": 50
+                },
+                {
+                    "id": "often",
+                    "label": "Often",
+                    "kind": "frequency",
+                    "percentage": 25
+                },
+                {
+                    "id": "always",
+                    "label": "Always",
+                    "kind": "frequency",
+                    "percentage": 0
+                },
+                {
+                    "id": "not-sure",
+                    "label": "Not sure",
+                    "kind": "not-sure",
+                    "percentage": null
+                }
+            ]
+        },
+        {
+            "id": "pressure-04",
+            "categoryId": "pressure",
+            "prompt": "How often was it difficult to switch off from your worries?",
+            "weight": 1,
+            "choices": [
+                {
+                    "id": "never",
+                    "label": "Never",
+                    "kind": "frequency",
+                    "percentage": 0
+                },
+                {
+                    "id": "rarely",
+                    "label": "Rarely",
+                    "kind": "frequency",
+                    "percentage": 25
+                },
+                {
+                    "id": "sometimes",
+                    "label": "Sometimes",
+                    "kind": "frequency",
+                    "percentage": 50
+                },
+                {
+                    "id": "often",
+                    "label": "Often",
+                    "kind": "frequency",
+                    "percentage": 75
+                },
+                {
+                    "id": "always",
+                    "label": "Always",
+                    "kind": "frequency",
+                    "percentage": 100
+                },
+                {
+                    "id": "not-sure",
+                    "label": "Not sure",
+                    "kind": "not-sure",
+                    "percentage": null
+                }
+            ]
+        },
+        {
+            "id": "energy-01",
+            "categoryId": "energy",
+            "prompt": "How often did you have energy for everyday things?",
+            "weight": 1,
+            "choices": [
+                {
+                    "id": "never",
+                    "label": "Never",
+                    "kind": "frequency",
+                    "percentage": 0
+                },
+                {
+                    "id": "rarely",
+                    "label": "Rarely",
+                    "kind": "frequency",
+                    "percentage": 25
+                },
+                {
+                    "id": "sometimes",
+                    "label": "Sometimes",
+                    "kind": "frequency",
+                    "percentage": 50
+                },
+                {
+                    "id": "often",
+                    "label": "Often",
+                    "kind": "frequency",
+                    "percentage": 75
+                },
+                {
+                    "id": "always",
+                    "label": "Always",
+                    "kind": "frequency",
+                    "percentage": 100
+                },
+                {
+                    "id": "not-sure",
+                    "label": "Not sure",
+                    "kind": "not-sure",
+                    "percentage": null
+                }
+            ]
+        },
+        {
+            "id": "energy-02",
+            "categoryId": "energy",
+            "prompt": "How often did you feel worn out?",
+            "weight": 1,
+            "choices": [
+                {
+                    "id": "never",
+                    "label": "Never",
+                    "kind": "frequency",
+                    "percentage": 100
+                },
+                {
+                    "id": "rarely",
+                    "label": "Rarely",
+                    "kind": "frequency",
+                    "percentage": 75
+                },
+                {
+                    "id": "sometimes",
+                    "label": "Sometimes",
+                    "kind": "frequency",
+                    "percentage": 50
+                },
+                {
+                    "id": "often",
+                    "label": "Often",
+                    "kind": "frequency",
+                    "percentage": 25
+                },
+                {
+                    "id": "always",
+                    "label": "Always",
+                    "kind": "frequency",
+                    "percentage": 0
+                },
+                {
+                    "id": "not-sure",
+                    "label": "Not sure",
+                    "kind": "not-sure",
+                    "percentage": null
+                }
+            ]
+        },
+        {
+            "id": "energy-03",
+            "categoryId": "energy",
+            "prompt": "How often did you have energy for something you enjoy?",
+            "weight": 1,
+            "choices": [
+                {
+                    "id": "never",
+                    "label": "Never",
+                    "kind": "frequency",
+                    "percentage": 0
+                },
+                {
+                    "id": "rarely",
+                    "label": "Rarely",
+                    "kind": "frequency",
+                    "percentage": 25
+                },
+                {
+                    "id": "sometimes",
+                    "label": "Sometimes",
+                    "kind": "frequency",
+                    "percentage": 50
+                },
+                {
+                    "id": "often",
+                    "label": "Often",
+                    "kind": "frequency",
+                    "percentage": 75
+                },
+                {
+                    "id": "always",
+                    "label": "Always",
+                    "kind": "frequency",
+                    "percentage": 100
+                },
+                {
+                    "id": "not-sure",
+                    "label": "Not sure",
+                    "kind": "not-sure",
+                    "percentage": null
+                }
+            ]
+        },
+        {
+            "id": "energy-04",
+            "categoryId": "energy",
+            "prompt": "How often did a small task feel like a big effort?",
+            "weight": 1,
+            "choices": [
+                {
+                    "id": "never",
+                    "label": "Never",
+                    "kind": "frequency",
+                    "percentage": 100
+                },
+                {
+                    "id": "rarely",
+                    "label": "Rarely",
+                    "kind": "frequency",
+                    "percentage": 75
+                },
+                {
+                    "id": "sometimes",
+                    "label": "Sometimes",
+                    "kind": "frequency",
+                    "percentage": 50
+                },
+                {
+                    "id": "often",
+                    "label": "Often",
+                    "kind": "frequency",
+                    "percentage": 25
+                },
+                {
+                    "id": "always",
+                    "label": "Always",
+                    "kind": "frequency",
+                    "percentage": 0
+                },
+                {
+                    "id": "not-sure",
+                    "label": "Not sure",
+                    "kind": "not-sure",
+                    "percentage": null
+                }
+            ]
+        },
+        {
+            "id": "movement-01",
+            "categoryId": "movement",
+            "prompt": "How often could you move in a way that felt comfortable?",
+            "weight": 1,
+            "choices": [
+                {
+                    "id": "never",
+                    "label": "Never",
+                    "kind": "frequency",
+                    "percentage": 0
+                },
+                {
+                    "id": "rarely",
+                    "label": "Rarely",
+                    "kind": "frequency",
+                    "percentage": 25
+                },
+                {
+                    "id": "sometimes",
+                    "label": "Sometimes",
+                    "kind": "frequency",
+                    "percentage": 50
+                },
+                {
+                    "id": "often",
+                    "label": "Often",
+                    "kind": "frequency",
+                    "percentage": 75
+                },
+                {
+                    "id": "always",
+                    "label": "Always",
+                    "kind": "frequency",
+                    "percentage": 100
+                },
+                {
+                    "id": "not-sure",
+                    "label": "Not sure",
+                    "kind": "not-sure",
+                    "percentage": null
+                }
+            ]
+        },
+        {
+            "id": "movement-02",
+            "categoryId": "movement",
+            "prompt": "How often did you take a break from staying in one position?",
+            "weight": 1,
+            "choices": [
+                {
+                    "id": "never",
+                    "label": "Never",
+                    "kind": "frequency",
+                    "percentage": 0
+                },
+                {
+                    "id": "rarely",
+                    "label": "Rarely",
+                    "kind": "frequency",
+                    "percentage": 25
+                },
+                {
+                    "id": "sometimes",
+                    "label": "Sometimes",
+                    "kind": "frequency",
+                    "percentage": 50
+                },
+                {
+                    "id": "often",
+                    "label": "Often",
+                    "kind": "frequency",
+                    "percentage": 75
+                },
+                {
+                    "id": "always",
+                    "label": "Always",
+                    "kind": "frequency",
+                    "percentage": 100
+                },
+                {
+                    "id": "not-sure",
+                    "label": "Not sure",
+                    "kind": "not-sure",
+                    "percentage": null
+                }
+            ]
+        },
+        {
+            "id": "movement-03",
+            "categoryId": "movement",
+            "prompt": "How often did movement feel tiring?",
+            "weight": 1,
+            "choices": [
+                {
+                    "id": "never",
+                    "label": "Never",
+                    "kind": "frequency",
+                    "percentage": 100
+                },
+                {
+                    "id": "rarely",
+                    "label": "Rarely",
+                    "kind": "frequency",
+                    "percentage": 75
+                },
+                {
+                    "id": "sometimes",
+                    "label": "Sometimes",
+                    "kind": "frequency",
+                    "percentage": 50
+                },
+                {
+                    "id": "often",
+                    "label": "Often",
+                    "kind": "frequency",
+                    "percentage": 25
+                },
+                {
+                    "id": "always",
+                    "label": "Always",
+                    "kind": "frequency",
+                    "percentage": 0
+                },
+                {
+                    "id": "not-sure",
+                    "label": "Not sure",
+                    "kind": "not-sure",
+                    "percentage": null
+                }
+            ]
+        },
+        {
+            "id": "movement-04",
+            "categoryId": "movement",
+            "prompt": "How often could you choose the pace that suited you?",
+            "weight": 1,
+            "choices": [
+                {
+                    "id": "never",
+                    "label": "Never",
+                    "kind": "frequency",
+                    "percentage": 0
+                },
+                {
+                    "id": "rarely",
+                    "label": "Rarely",
+                    "kind": "frequency",
+                    "percentage": 25
+                },
+                {
+                    "id": "sometimes",
+                    "label": "Sometimes",
+                    "kind": "frequency",
+                    "percentage": 50
+                },
+                {
+                    "id": "often",
+                    "label": "Often",
+                    "kind": "frequency",
+                    "percentage": 75
+                },
+                {
+                    "id": "always",
+                    "label": "Always",
+                    "kind": "frequency",
+                    "percentage": 100
+                },
+                {
+                    "id": "not-sure",
+                    "label": "Not sure",
+                    "kind": "not-sure",
+                    "percentage": null
+                }
+            ]
+        },
+        {
+            "id": "food-drinks-01",
+            "categoryId": "food-drinks",
+            "prompt": "How often did you have a chance to eat when you were hungry?",
+            "weight": 1,
+            "choices": [
+                {
+                    "id": "never",
+                    "label": "Never",
+                    "kind": "frequency",
+                    "percentage": 0
+                },
+                {
+                    "id": "rarely",
+                    "label": "Rarely",
+                    "kind": "frequency",
+                    "percentage": 25
+                },
+                {
+                    "id": "sometimes",
+                    "label": "Sometimes",
+                    "kind": "frequency",
+                    "percentage": 50
+                },
+                {
+                    "id": "often",
+                    "label": "Often",
+                    "kind": "frequency",
+                    "percentage": 75
+                },
+                {
+                    "id": "always",
+                    "label": "Always",
+                    "kind": "frequency",
+                    "percentage": 100
+                },
+                {
+                    "id": "not-sure",
+                    "label": "Not sure",
+                    "kind": "not-sure",
+                    "percentage": null
+                }
+            ]
+        },
+        {
+            "id": "food-drinks-02",
+            "categoryId": "food-drinks",
+            "prompt": "How often did you drink water during the day?",
+            "weight": 1,
+            "choices": [
+                {
+                    "id": "never",
+                    "label": "Never",
+                    "kind": "frequency",
+                    "percentage": 0
+                },
+                {
+                    "id": "rarely",
+                    "label": "Rarely",
+                    "kind": "frequency",
+                    "percentage": 25
+                },
+                {
+                    "id": "sometimes",
+                    "label": "Sometimes",
+                    "kind": "frequency",
+                    "percentage": 50
+                },
+                {
+                    "id": "often",
+                    "label": "Often",
+                    "kind": "frequency",
+                    "percentage": 75
+                },
+                {
+                    "id": "always",
+                    "label": "Always",
+                    "kind": "frequency",
+                    "percentage": 100
+                },
+                {
+                    "id": "not-sure",
+                    "label": "Not sure",
+                    "kind": "not-sure",
+                    "percentage": null
+                }
+            ]
+        },
+        {
+            "id": "food-drinks-03",
+            "categoryId": "food-drinks",
+            "prompt": "How often did your routine make it difficult to eat regularly?",
+            "weight": 1,
+            "choices": [
+                {
+                    "id": "never",
+                    "label": "Never",
+                    "kind": "frequency",
+                    "percentage": 100
+                },
+                {
+                    "id": "rarely",
+                    "label": "Rarely",
+                    "kind": "frequency",
+                    "percentage": 75
+                },
+                {
+                    "id": "sometimes",
+                    "label": "Sometimes",
+                    "kind": "frequency",
+                    "percentage": 50
+                },
+                {
+                    "id": "often",
+                    "label": "Often",
+                    "kind": "frequency",
+                    "percentage": 25
+                },
+                {
+                    "id": "always",
+                    "label": "Always",
+                    "kind": "frequency",
+                    "percentage": 0
+                },
+                {
+                    "id": "not-sure",
+                    "label": "Not sure",
+                    "kind": "not-sure",
+                    "percentage": null
+                }
+            ]
+        },
+        {
+            "id": "food-drinks-04",
+            "categoryId": "food-drinks",
+            "prompt": "How often could you take a moment to enjoy a meal or drink?",
+            "weight": 1,
+            "choices": [
+                {
+                    "id": "never",
+                    "label": "Never",
+                    "kind": "frequency",
+                    "percentage": 0
+                },
+                {
+                    "id": "rarely",
+                    "label": "Rarely",
+                    "kind": "frequency",
+                    "percentage": 25
+                },
+                {
+                    "id": "sometimes",
+                    "label": "Sometimes",
+                    "kind": "frequency",
+                    "percentage": 50
+                },
+                {
+                    "id": "often",
+                    "label": "Often",
+                    "kind": "frequency",
+                    "percentage": 75
+                },
+                {
+                    "id": "always",
+                    "label": "Always",
+                    "kind": "frequency",
+                    "percentage": 100
+                },
+                {
+                    "id": "not-sure",
+                    "label": "Not sure",
+                    "kind": "not-sure",
+                    "percentage": null
+                }
+            ]
+        },
+        {
+            "id": "access-01",
+            "categoryId": "access",
+            "prompt": "How often could you reach someone when you wanted support?",
+            "weight": 1,
+            "choices": [
+                {
+                    "id": "never",
+                    "label": "Never",
+                    "kind": "frequency",
+                    "percentage": 0
+                },
+                {
+                    "id": "rarely",
+                    "label": "Rarely",
+                    "kind": "frequency",
+                    "percentage": 25
+                },
+                {
+                    "id": "sometimes",
+                    "label": "Sometimes",
+                    "kind": "frequency",
+                    "percentage": 50
+                },
+                {
+                    "id": "often",
+                    "label": "Often",
+                    "kind": "frequency",
+                    "percentage": 75
+                },
+                {
+                    "id": "always",
+                    "label": "Always",
+                    "kind": "frequency",
+                    "percentage": 100
+                },
+                {
+                    "id": "not-sure",
+                    "label": "Not sure",
+                    "kind": "not-sure",
+                    "percentage": null
+                }
+            ]
+        },
+        {
+            "id": "access-02",
+            "categoryId": "access",
+            "prompt": "How often did you have a quiet place to pause?",
+            "weight": 1,
+            "choices": [
+                {
+                    "id": "never",
+                    "label": "Never",
+                    "kind": "frequency",
+                    "percentage": 0
+                },
+                {
+                    "id": "rarely",
+                    "label": "Rarely",
+                    "kind": "frequency",
+                    "percentage": 25
+                },
+                {
+                    "id": "sometimes",
+                    "label": "Sometimes",
+                    "kind": "frequency",
+                    "percentage": 50
+                },
+                {
+                    "id": "often",
+                    "label": "Often",
+                    "kind": "frequency",
+                    "percentage": 75
+                },
+                {
+                    "id": "always",
+                    "label": "Always",
+                    "kind": "frequency",
+                    "percentage": 100
+                },
+                {
+                    "id": "not-sure",
+                    "label": "Not sure",
+                    "kind": "not-sure",
+                    "percentage": null
+                }
+            ]
+        },
+        {
+            "id": "access-03",
+            "categoryId": "access",
+            "prompt": "How often could you get the everyday things you needed?",
+            "weight": 1,
+            "choices": [
+                {
+                    "id": "never",
+                    "label": "Never",
+                    "kind": "frequency",
+                    "percentage": 0
+                },
+                {
+                    "id": "rarely",
+                    "label": "Rarely",
+                    "kind": "frequency",
+                    "percentage": 25
+                },
+                {
+                    "id": "sometimes",
+                    "label": "Sometimes",
+                    "kind": "frequency",
+                    "percentage": 50
+                },
+                {
+                    "id": "often",
+                    "label": "Often",
+                    "kind": "frequency",
+                    "percentage": 75
+                },
+                {
+                    "id": "always",
+                    "label": "Always",
+                    "kind": "frequency",
+                    "percentage": 100
+                },
+                {
+                    "id": "not-sure",
+                    "label": "Not sure",
+                    "kind": "not-sure",
+                    "percentage": null
+                }
+            ]
+        },
+        {
+            "id": "access-04",
+            "categoryId": "access",
+            "prompt": "How often did you feel connected to someone?",
+            "weight": 1,
+            "choices": [
+                {
+                    "id": "never",
+                    "label": "Never",
+                    "kind": "frequency",
+                    "percentage": 0
+                },
+                {
+                    "id": "rarely",
+                    "label": "Rarely",
+                    "kind": "frequency",
+                    "percentage": 25
+                },
+                {
+                    "id": "sometimes",
+                    "label": "Sometimes",
+                    "kind": "frequency",
+                    "percentage": 50
+                },
+                {
+                    "id": "often",
+                    "label": "Often",
+                    "kind": "frequency",
+                    "percentage": 75
+                },
+                {
+                    "id": "always",
+                    "label": "Always",
+                    "kind": "frequency",
+                    "percentage": 100
+                },
+                {
+                    "id": "not-sure",
+                    "label": "Not sure",
+                    "kind": "not-sure",
+                    "percentage": null
+                }
+            ]
+        }
+    ]
+}

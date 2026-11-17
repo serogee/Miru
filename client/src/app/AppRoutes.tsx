@@ -1,6 +1,7 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router';
-import { ServicesProvider, useServices } from './Services';
+import { ServicesProvider, useServices, useResource } from './Services';
+import { resumeAfterProfile, returnDestination } from './navigation';
 import { CheckinPage } from '../pages/CheckinPage';
 import { DashboardPage } from '../pages/DashboardPage';
 import { LoginPage, ProfilePage, SettingsPage } from '../pages/AccountPages';
@@ -10,15 +11,53 @@ import {
     InformationPage,
     NotFoundPage,
 } from '../pages/FormPages';
+import { Loading, Notice } from '../components/ui/primitives';
+
+function WelcomeRoute() {
+    const { account } = useServices();
+    const location = useLocation();
+    const [admitted] = useState(
+        !!account?.signedIn && account.needsProfileSetup,
+    );
+    const target = returnDestination(
+        new URLSearchParams(location.search).get('returnTo'),
+    );
+    if (!account?.signedIn) return <Navigate to={target} replace />;
+    return admitted ? (
+        <ProfilePage welcome />
+    ) : (
+        <ResumeProfile target={target} />
+    );
+}
+function ResumeProfile({ target }: { target: string }) {
+    const { api } = useServices();
+    const resumed = useResource(
+        () => resumeAfterProfile(api, target),
+        [api, target],
+    );
+    return resumed.error ? (
+        <main id="main" className="mx-auto max-w-xl p-8">
+            <Notice error={resumed.error} onRetry={resumed.reload} />
+        </main>
+    ) : resumed.value ? (
+        <Navigate to={resumed.value} replace />
+    ) : (
+        <Loading message="Returning to your result…" />
+    );
+}
+function Alias({ to }: { to: string }) {
+    const location = useLocation();
+    return <Navigate to={to + location.search + location.hash} replace />;
+}
 
 function RouteContent() {
     const location = useLocation();
     const { account } = useServices();
     useEffect(() => {
         document.title = location.pathname.includes('checkin')
-            ? 'Weekly check-in · Miru'
+            ? 'Weekly check-in | Miru'
             : location.pathname.includes('dashboard')
-              ? 'My clearing · Miru'
+              ? 'My clearing | Miru'
               : 'Miru';
     }, [location.pathname]);
     return (
@@ -40,23 +79,14 @@ function RouteContent() {
             </a>
             <Routes>
                 <Route path="/login" element={<LoginPage />} />
-                <Route
-                    path="/register"
-                    element={<Navigate to="/login" replace />}
-                />
-                <Route path="/welcome" element={<ProfilePage welcome />} />
+                <Route path="/register" element={<Alias to="/login" />} />
+                <Route path="/welcome" element={<WelcomeRoute />} />
                 <Route path="/checkin" element={<CheckinPage />} />
-                <Route
-                    path="/checkin-test"
-                    element={<Navigate to="/checkin" replace />}
-                />
+                <Route path="/checkin-test" element={<Alias to="/checkin" />} />
                 <Route path="/dashboard" element={<DashboardPage />} />
                 <Route path="/settings" element={<SettingsPage />} />
                 <Route path="/account-settings" element={<ProfilePage />} />
-                <Route
-                    path="/mimu"
-                    element={<Navigate to="/mimu-forms" replace />}
-                />
+                <Route path="/mimu" element={<Alias to="/mimu-forms" />} />
                 <Route path="/mimu-forms" element={<FormsPage />} />
                 <Route path="/mimu-forms/:code" element={<FormDetailPage />} />
                 {(['about', 'privacy', 'contact'] as const).map((kind) => (

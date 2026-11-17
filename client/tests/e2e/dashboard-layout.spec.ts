@@ -1,0 +1,413 @@
+import { expect, test } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
+
+for (const viewport of [
+    { width: 1440, height: 900 },
+    { width: 1280, height: 600 },
+    { width: 960, height: 430 },
+    { width: 768, height: 1024 },
+    { width: 844, height: 390 },
+    { width: 320, height: 568 },
+    { width: 360, height: 640 },
+    { width: 390, height: 844 },
+]) {
+    test.describe(`${viewport.width}x${viewport.height} clearing`, () => {
+        test.use({ viewport });
+        test('seven statistics and reflection controls fit the fixed main panel', async ({
+            page,
+        }, testInfo) => {
+            const session = await (
+                await page.request.post('/api/v1/checkins', { data: {} })
+            ).json();
+            const preview = await (
+                await page.request.post(
+                    `/api/v1/checkins/${session.id}/submit`,
+                    {
+                        data: {
+                            answers: session.questions.map(
+                                (q: {
+                                    id: string;
+                                    choices: { id: string }[];
+                                }) => ({
+                                    questionId: q.id,
+                                    choiceId: q.choices[2].id,
+                                }),
+                            ),
+                            note: 'A week to remember.',
+                            expectedRevision: session.revision,
+                            idempotencyKey: 'dashboard-layout-preview',
+                        },
+                    },
+                )
+            ).json();
+            await page.goto(
+                `/dashboard?session=${session.id}&preview=${preview.previewId}`,
+            );
+            await expect(page.locator('[data-stat-row]')).toHaveCount(7);
+            const camp = await page.evaluate(async () => {
+                const background = document.querySelector<HTMLImageElement>(
+                    '[data-camp-background]',
+                )!;
+                const portrait = document.querySelector<HTMLImageElement>(
+                    '[data-clearing-scene] img',
+                )!;
+                await Promise.all([background.decode(), portrait.decode()]);
+                const field = background.getBoundingClientRect();
+                const frame = document
+                    .querySelector('[data-dashboard-frame]')!
+                    .getBoundingClientRect();
+                const character = portrait.getBoundingClientRect();
+                const shadow = document
+                    .querySelector('[data-ground-shadow]')!
+                    .getBoundingClientRect();
+                const scale = Math.max(
+                    field.width / background.naturalWidth,
+                    field.height / background.naturalHeight,
+                );
+                const imageLeft =
+                    field.left +
+                    (field.width - background.naturalWidth * scale) / 2;
+                const imageTop =
+                    field.bottom - background.naturalHeight * scale;
+                const canvas = document.createElement('canvas');
+                canvas.width = canvas.height = 1;
+                const context = canvas.getContext('2d')!;
+                context.drawImage(
+                    background,
+                    (character.left + character.width / 2 - imageLeft) / scale,
+                    (character.bottom - 1 - imageTop) / scale,
+                    1,
+                    1,
+                    0,
+                    0,
+                    1,
+                    1,
+                );
+                return {
+                    left: field.left,
+                    right: field.right,
+                    top: field.top,
+                    bottom: field.bottom,
+                    frame: {
+                        left: frame.left,
+                        right: frame.right,
+                        top: frame.top,
+                        bottom: frame.bottom,
+                    },
+                    groundAlpha: context.getImageData(0, 0, 1, 1).data[3],
+                    feet: character.bottom,
+                    shadow: shadow.bottom,
+                };
+            });
+            expect(camp.left).toBeCloseTo(camp.frame.left, 2);
+            expect(camp.top).toBeCloseTo(camp.frame.top, 2);
+            expect(camp.right).toBeCloseTo(camp.frame.right, 2);
+            expect(camp.bottom).toBeCloseTo(camp.frame.bottom, 2);
+            expect(camp.groundAlpha).toBeGreaterThanOrEqual(240);
+            expect(Math.abs(camp.feet - camp.shadow)).toBeLessThanOrEqual(12);
+            if (viewport.width < 640) {
+                await expect(
+                    page.getByRole('heading', {
+                        name: 'Your little clearing.',
+                        exact: true,
+                    }),
+                ).toBeVisible();
+                await expect(
+                    page.getByRole('heading', {
+                        name: preview.reflection.result.name,
+                        exact: true,
+                    }),
+                ).toBeVisible();
+                const portrait = page.locator('[data-clearing-scene] img');
+                await expect(portrait).toBeInViewport({ ratio: 1 });
+                expect((await portrait.boundingBox())!.height).toBeGreaterThan(
+                    150,
+                );
+                await expect(
+                    page.getByRole('region', {
+                        name: 'Overview statistics',
+                        exact: true,
+                    }),
+                ).not.toBeVisible();
+                expect(
+                    (await page
+                        .getByRole('link', { name: 'Check in', exact: true })
+                        .boundingBox())!.width,
+                ).toBeLessThanOrEqual(90);
+                await page.screenshot({
+                    path: testInfo.outputPath('clearing-collapsed.png'),
+                });
+                const handle = page.getByRole('button', {
+                    name: 'Expand result panel',
+                    exact: true,
+                });
+                const box = (await handle.boundingBox())!;
+                await page.mouse.move(
+                    box.x + box.width / 2,
+                    box.y + box.height / 2,
+                );
+                await page.mouse.down();
+                await page.mouse.move(box.x + box.width / 2, box.y - 70, {
+                    steps: 6,
+                });
+                await page.mouse.up();
+                await expect(
+                    page.getByRole('button', {
+                        name: 'Collapse result panel',
+                        exact: true,
+                    }),
+                ).toHaveAttribute('aria-expanded', 'true');
+            }
+            const geometry = await page.locator('main').evaluate((main) => {
+                const bounds = main.getBoundingClientRect();
+                const headingBottom = main
+                    .querySelector('h1')!
+                    .getBoundingClientRect().bottom;
+                const statistics = main
+                    .querySelector('[aria-label="Overview statistics"]')!
+                    .getBoundingClientRect();
+                const actionsTop = main
+                    .querySelector('[data-reflection-actions]')!
+                    .getBoundingClientRect().top;
+                const ai = main
+                    .querySelector('[aria-label="AI features"]')!
+                    .getBoundingClientRect();
+                const tools = main
+                    .querySelector('[aria-label="Reflection tools"]')!
+                    .getBoundingClientRect();
+                const rows = [...main.querySelectorAll('[data-stat-row]')].map(
+                    (e) => {
+                        const r = e.getBoundingClientRect();
+                        return {
+                            top: r.top,
+                            bottom: r.bottom,
+                            left: r.left,
+                            right: r.right,
+                        };
+                    },
+                );
+                return {
+                    rows,
+                    headingBottom,
+                    statisticsTop: statistics.top,
+                    statisticsBottom: statistics.bottom,
+                    statisticsLeft: statistics.left,
+                    statisticsRight: statistics.right,
+                    aiLeft: ai.left,
+                    aiRight: ai.right,
+                    aiTop: ai.top,
+                    toolsRight: tools.right,
+                    actionsTop,
+                    top: bounds.top,
+                    bottom: bounds.bottom,
+                    mainHeight: main.clientHeight,
+                    mainContent: main.scrollHeight,
+                    overflow: getComputedStyle(main).overflowY,
+                    pageHeight: document.documentElement.scrollHeight,
+                    pageWidth: document.documentElement.scrollWidth,
+                    width: innerWidth,
+                    height: innerHeight,
+                };
+            });
+            expect(geometry.pageHeight).toBeLessThanOrEqual(
+                geometry.height + 1,
+            );
+            expect(geometry.pageWidth).toBeLessThanOrEqual(geometry.width);
+            expect(geometry.mainContent).toBeLessThanOrEqual(
+                geometry.mainHeight + 1,
+            );
+            expect(['auto', 'scroll']).not.toContain(geometry.overflow);
+            expect(geometry.statisticsTop).toBeGreaterThanOrEqual(
+                geometry.headingBottom,
+            );
+            expect(geometry.statisticsBottom).toBeLessThanOrEqual(
+                geometry.actionsTop,
+            );
+            expect(geometry.aiLeft).toBeCloseTo(geometry.statisticsLeft, 1);
+            expect(geometry.aiRight).toBeCloseTo(geometry.statisticsRight, 1);
+            expect(geometry.aiTop).toBeGreaterThanOrEqual(
+                geometry.statisticsBottom,
+            );
+            if (viewport.width >= 640 && viewport.height <= 520)
+                expect(geometry.toolsRight).toBeLessThan(
+                    geometry.statisticsLeft,
+                );
+            if (viewport.width >= 640 && viewport.height <= 520) {
+                const portrait = (await page
+                    .locator('[data-clearing-scene] img')
+                    .boundingBox())!;
+                const tools = page.getByRole('navigation', {
+                    name: 'Reflection tools',
+                });
+                const row = (await tools.boundingBox())!;
+                expect(portrait.height).toBeGreaterThan(120);
+                expect(row.y).toBeGreaterThanOrEqual(
+                    portrait.y + portrait.height - 8,
+                );
+                const tops = await tools
+                    .locator('button')
+                    .evaluateAll((nodes) =>
+                        nodes.map((node) => node.getBoundingClientRect().top),
+                    );
+                expect(
+                    Math.max(...tops) - Math.min(...tops),
+                ).toBeLessThanOrEqual(0.5);
+                await tools
+                    .getByRole('button', { name: 'Trends', exact: true })
+                    .click();
+                await expect(
+                    page.getByRole('dialog').getByRole('link', {
+                        name: 'Log in to continue',
+                        exact: true,
+                    }),
+                ).toBeVisible();
+                await page.keyboard.press('Escape');
+                await expect(
+                    tools.getByRole('button', { name: 'Trends', exact: true }),
+                ).toBeFocused();
+            }
+            expect(
+                await page
+                    .getByRole('navigation', { name: 'Reflection tools' })
+                    .locator('button')
+                    .evaluateAll((nodes) =>
+                        nodes.every(
+                            (node) =>
+                                getComputedStyle(node).borderTopStyle ===
+                                    'solid' &&
+                                getComputedStyle(node).backgroundColor !==
+                                    'rgba(0, 0, 0, 0)',
+                        ),
+                    ),
+            ).toBe(true);
+            for (const row of geometry.rows) {
+                expect(row.top).toBeGreaterThanOrEqual(geometry.top);
+                expect(row.bottom).toBeLessThanOrEqual(geometry.bottom);
+                expect(row.left).toBeGreaterThanOrEqual(0);
+                expect(row.right).toBeLessThanOrEqual(geometry.width);
+            }
+            for (const label of [
+                'Answers',
+                'Trends',
+                'Compare',
+                'Export',
+                'About this result',
+                'Log in to save',
+            ]) {
+                if (viewport.width < 640)
+                    await page
+                        .getByRole('button', { name: label, exact: true })
+                        .scrollIntoViewIfNeeded();
+                await expect(
+                    page.getByRole('button', { name: label, exact: true }),
+                ).toBeInViewport({ ratio: 1 });
+            }
+            await expect(
+                page.getByRole('link', { name: 'Review answers' }),
+            ).toBeInViewport({ ratio: 1 });
+            await page.evaluate(() => document.fonts.ready);
+            await page.screenshot({
+                path: testInfo.outputPath('clearing.png'),
+            });
+            await page
+                .getByRole('button', { name: 'About this result' })
+                .click();
+            await expect(
+                page.getByRole('dialog').getByRole('heading', {
+                    name: 'Weekly context',
+                    exact: true,
+                }),
+            ).toBeVisible();
+            await page.keyboard.press('Escape');
+            await expect(
+                page.getByRole('button', {
+                    name: 'About this result',
+                }),
+            ).toBeFocused();
+            await page
+                .getByRole('button', { name: 'Export', exact: true })
+                .click();
+            await page.getByLabel('Answers and weekly note').uncheck();
+            await page.getByLabel('File format').selectOption('json');
+            const downloadReady = page.waitForEvent('download');
+            await page.getByRole('button', { name: 'Download export' }).click();
+            const download = await downloadReady;
+            const exported = JSON.parse(
+                await readFile((await download.path())!, 'utf8'),
+            );
+            expect(exported).not.toHaveProperty('answers');
+            expect(exported.result.contextCode).toBe(
+                preview.reflection.result.contextCode,
+            );
+            expect(JSON.stringify(exported)).not.toMatch(
+                /dateOfBirth|referenceSex|ageAtMeasurement|AI description/,
+            );
+            await page.keyboard.press('Escape');
+            await expect(
+                page.getByText('Unsaved result', { exact: true }),
+            ).toBeVisible();
+            if (viewport.width < 1024) {
+                await page
+                    .getByRole('button', { name: 'Past weeks', exact: true })
+                    .click();
+                await expect(
+                    page.getByRole('dialog').getByRole('link', {
+                        name: 'Log in to continue',
+                        exact: true,
+                    }),
+                ).toBeVisible();
+                await page.keyboard.press('Escape');
+                await expect(
+                    page.getByRole('button', {
+                        name: 'Past weeks',
+                        exact: true,
+                    }),
+                ).toBeFocused();
+            }
+            if (viewport.width < 640) {
+                const collapse = page.getByRole('button', {
+                    name: 'Collapse result panel',
+                    exact: true,
+                });
+                const box = (await collapse.boundingBox())!;
+                await page.mouse.move(
+                    box.x + box.width / 2,
+                    box.y + box.height / 2,
+                );
+                await page.mouse.down();
+                await page.mouse.move(
+                    box.x + box.width / 2,
+                    box.y + box.height + 70,
+                    { steps: 6 },
+                );
+                await page.mouse.up();
+                const handle = page.getByRole('button', {
+                    name: 'Expand result panel',
+                    exact: true,
+                });
+                await expect(handle).toBeFocused();
+                await expect(
+                    page.getByRole('region', {
+                        name: 'Overview statistics',
+                        exact: true,
+                    }),
+                ).not.toBeVisible();
+                await page.keyboard.press('ArrowUp');
+                await expect(
+                    page.getByRole('region', {
+                        name: 'Overview statistics',
+                        exact: true,
+                    }),
+                ).toBeVisible();
+                await page.keyboard.press('ArrowDown');
+                await expect(handle).toHaveAttribute('aria-expanded', 'false');
+                await page.keyboard.press('ArrowUp');
+                await page.keyboard.press('Escape');
+                await expect(handle).toBeFocused();
+                await expect(
+                    page.locator('[data-clearing-scene] img'),
+                ).toBeInViewport({ ratio: 1 });
+            }
+        });
+    });
+}

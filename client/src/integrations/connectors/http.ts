@@ -50,13 +50,15 @@ export function createHttpServices(
                 const parsed = AppErrorSchema.safeParse(
                     await response.json().catch(() => null),
                 );
+                const unavailable = [502, 503, 504].includes(response.status);
                 throw new ApiFailure(
                     parsed.success
                         ? parsed.data.error
                         : {
-                              code: 'UNEXPECTED',
-                              message:
-                                  'The service returned an unreadable error. Please try again.',
+                              code: unavailable ? 'UNAVAILABLE' : 'UNEXPECTED',
+                              message: unavailable
+                                  ? 'The demo service is unavailable. Make sure it is running, then try again.'
+                                  : 'The service returned an unreadable error. Please try again.',
                               retryable: true,
                           },
                 );
@@ -122,6 +124,14 @@ export function createHttpServices(
                 profile,
                 expectedRevision,
             }),
+        skipProfileSetup: (expectedRevision) =>
+            request('POST', '/profile/skip', AccountSchema, {
+                expectedRevision,
+            }),
+        applyProfile: (key, expectedRevision) =>
+            request('POST', `/checkins/${id(key)}/profile`, SessionSchema, {
+                expectedRevision,
+            }),
         savePreferences: (preferences) =>
             request('PUT', '/preferences', PreferencesSchema, preferences),
         startCheckin: (input) =>
@@ -159,10 +169,11 @@ export function createHttpServices(
                 undefined,
                 signal,
             ),
-        save: (key, previewId, idempotencyKey) =>
+        save: (key, previewId, idempotencyKey, replaceSample) =>
             request('POST', `/checkins/${id(key)}/save`, ReflectionSchema, {
                 previewId,
                 idempotencyKey,
+                ...(replaceSample ? { replaceSample } : {}),
             }),
         listHistory: (input = {}, signal) => {
             const query = new URLSearchParams();
@@ -223,5 +234,13 @@ export function createHttpServices(
             ).blob(),
         assetUrl: (path) =>
             new URL(path, new URL(base, window.location.origin)).toString(),
+        exportPreview: async (key, previewId, input) =>
+            (
+                await send(
+                    'POST',
+                    `/checkins/${id(key)}/previews/${id(previewId)}/export`,
+                    input,
+                )
+            ).blob(),
     };
 }

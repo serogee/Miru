@@ -1,7 +1,9 @@
+import { Check, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import type { Answer, CheckinSession } from '../../../shared/contracts';
 import { asError, useServices } from '../app/Services';
+import { ApiFailure } from '../integrations/contracts';
 import {
     Dialog,
     Header,
@@ -15,16 +17,16 @@ import {
 } from '../components/ui/primitives';
 
 const tones: Record<string, string> = {
-    rest: 'bg-[#c2c7ed]',
-    feelings: 'bg-[#ecc6c0]',
-    pressure: 'bg-[#eacb9f]',
-    energy: 'bg-[#e5dfa7]',
-    access: 'bg-[#bdcfdb]',
-    food: 'bg-[#c6d6a8]',
-    movement: 'bg-[#b7d4c8]',
+    rest: 'bg-[#719681]',
+    feelings: 'bg-[#83a273]',
+    pressure: 'bg-[#96aa73]',
+    energy: 'bg-[#acb87c]',
+    access: 'bg-[#6eaaa1]',
+    'food-drinks': 'bg-[#84a58d]',
+    movement: 'bg-[#9ab68e]',
 };
 export function CheckinPage() {
-    const { api } = useServices();
+    const { api, accountError, refreshAccount } = useServices();
     const navigate = useNavigate();
     const [params, setParams] = useSearchParams();
     const sessionId = params.get('session');
@@ -34,9 +36,9 @@ export function CheckinPage() {
     const [index, setIndex] = useState(0);
     const [error, setError] = useState<Error | null>(null);
     const [busy, setBusy] = useState(false);
-    const [dialog, setDialog] = useState<'reset' | 'exit' | 'week' | null>(
-        null,
-    );
+    const [dialog, setDialog] = useState<
+        'reset' | 'exit' | 'week' | 'note' | null
+    >(null);
     const [attempt, setAttempt] = useState(0);
     const submitKey = useRef(crypto.randomUUID());
     const heading = useRef<HTMLHeadingElement>(null);
@@ -81,7 +83,6 @@ export function CheckinPage() {
     }, [api, sessionId, attempt]);
     useEffect(() => {
         heading.current?.focus({ preventScroll: true });
-        document.querySelector('[data-question-scroll]')?.scrollTo(0, 0);
     }, [index]);
     useEffect(() => {
         const warn = (event: BeforeUnloadEvent) => {
@@ -100,6 +101,19 @@ export function CheckinPage() {
         setSession(next);
         return next;
     }
+    async function retryOpening() {
+        if (busy) return;
+        setBusy(true);
+        try {
+            if (accountError) await refreshAccount();
+            setAttempt((value) => value + 1);
+        } finally {
+            setBusy(false);
+        }
+    }
+    const serviceUnavailable =
+        error instanceof ApiFailure &&
+        ['UNAVAILABLE', 'OFFLINE', 'TIMEOUT'].includes(error.detail.code);
     async function changeWeek(date: string) {
         setBusy(true);
         setError(null);
@@ -156,15 +170,27 @@ export function CheckinPage() {
                         <>
                             <Notice
                                 error={error}
-                                onRetry={() => setAttempt((n) => n + 1)}
+                                onRetry={busy ? undefined : retryOpening}
                             />
-                            <Link className={secondary} to="/login">
-                                Return to demo sign-in
-                            </Link>
-                            <Link className={quiet} to="/dashboard">
-                                Back to saved weeks
-                            </Link>
-                            <WeekChooser onChoose={changeWeek} busy={busy} />
+                            {busy && <Loading message="Reconnecting…" />}
+                            {serviceUnavailable ? (
+                                <Link className={secondary} to="/">
+                                    Back to homepage
+                                </Link>
+                            ) : (
+                                <>
+                                    <Link className={secondary} to="/login">
+                                        Return to demo sign-in
+                                    </Link>
+                                    <Link className={quiet} to="/dashboard">
+                                        Back to saved weeks
+                                    </Link>
+                                    <WeekChooser
+                                        onChoose={changeWeek}
+                                        busy={busy}
+                                    />
+                                </>
+                            )}
                         </>
                     ) : (
                         <Loading message="Opening the questionnaire…" />
@@ -180,8 +206,37 @@ export function CheckinPage() {
         (answer) => answer.questionId === question.id,
     )?.choiceId;
     const complete = answers.length === session.questions.length;
+    const renderChoice = (choice: (typeof question.choices)[number]) => (
+        <label
+            key={choice.id}
+            className={`min-w-0 cursor-pointer rounded-[5px] border text-center transition-colors has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-cream ${choice.kind === 'not-sure' ? 'flex min-h-11 items-center justify-center gap-3 px-5 py-2 text-sm' : 'grid min-h-20 grid-rows-[16px_1fr] items-center justify-items-center gap-2 py-2 text-[10px] leading-tight min-[380px]:text-xs sm:min-h-24 sm:text-sm lg:px-3 short-view:min-h-16'} ${selected === choice.id ? 'border-mint bg-mint text-ink' : 'border-[#6d8a76] bg-[#123d3e] hover:border-cream hover:bg-[#234f4b]'}`}
+        >
+            <input
+                type="radio"
+                className="size-4 shrink-0 accent-[#153d3c]"
+                name={question.id}
+                value={choice.id}
+                checked={selected === choice.id}
+                onChange={() => {
+                    setAnswers((value) => [
+                        ...value.filter(
+                            (answer) => answer.questionId !== question.id,
+                        ),
+                        { questionId: question.id, choiceId: choice.id },
+                    ]);
+                    submitKey.current = crypto.randomUUID();
+                }}
+            />
+            <span className="hyphens-auto [overflow-wrap:anywhere]">
+                {choice.label}
+            </span>
+        </label>
+    );
     return (
-        <div className="flex h-dvh min-h-[540px] flex-col overflow-hidden">
+        <div
+            data-checkin-frame
+            className="fixed inset-0 flex min-h-0 flex-col overflow-hidden"
+        >
             <Header
                 caption="A little space for your week"
                 actions={
@@ -196,14 +251,14 @@ export function CheckinPage() {
                             className={quiet}
                             onClick={() => setDialog('exit')}
                         >
-                            Exit <span aria-hidden="true">×</span>
+                            Exit <X className="size-4" aria-hidden="true" />
                         </button>
                     </>
                 }
                 simple
             />
             <div className="flex min-h-0 flex-1">
-                <aside className="hidden w-[232px] shrink-0 flex-col border-r border-[#496b60] px-7 py-9 md:flex">
+                <aside className="hidden min-h-0 w-[232px] shrink-0 flex-col overflow-y-auto overscroll-contain border-r border-[#496b60] px-7 py-9 md:flex">
                     <p className="text-xs text-[#c4d7c7]">Weekly check-in</p>
                     <p className="mt-2 text-xs leading-relaxed">
                         {weekLabel(session.weekStart, session.weekEnd)}
@@ -243,11 +298,23 @@ export function CheckinPage() {
                                         )
                                     }
                                     disabled={busy}
+                                    aria-current={
+                                        item.id === category.id
+                                            ? 'step'
+                                            : undefined
+                                    }
                                 >
                                     <span
-                                        className={`grid size-6 shrink-0 place-items-center rounded-sm text-xs text-ink ${tones[item.id] || 'bg-mint'}`}
+                                        className={`grid size-6 shrink-0 place-items-center rounded-sm border text-xs ${item.id === category.id ? 'border-mint bg-mint text-ink' : 'border-[#759174] text-[#c4d7c7]'}`}
                                     >
-                                        {done ? '✓' : number + 1}
+                                        {done ? (
+                                            <Check
+                                                className="size-4"
+                                                aria-hidden="true"
+                                            />
+                                        ) : (
+                                            number + 1
+                                        )}
                                     </span>
                                     {item.label}
                                 </button>
@@ -265,7 +332,7 @@ export function CheckinPage() {
                     tabIndex={-1}
                     className="flex min-w-0 flex-1 flex-col"
                 >
-                    <div className="shrink-0 px-5 pt-6 sm:px-12 sm:pt-9">
+                    <div className="shrink-0 px-4 pt-5 sm:px-8 sm:pt-8 md:px-10 short-view:pt-3">
                         <div className="mb-3 flex justify-between text-xs text-[#c4d7c7]">
                             <span className="hidden md:inline">
                                 {category.label}
@@ -307,91 +374,85 @@ export function CheckinPage() {
                             aria-valuenow={answers.length}
                             aria-valuemin={0}
                             aria-valuemax={session.questions.length}
-                            className="flex gap-1"
+                            aria-valuetext={`${answers.length} of ${session.questions.length} answered. Current group: ${category.label}.`}
+                            className="flex gap-2 sm:gap-3"
                         >
-                            {session.questions.map((item, number) => (
-                                <span
-                                    key={item.id}
-                                    className={`h-1.5 min-w-0 flex-1 rounded-sm ${answers.some((answer) => answer.questionId === item.id) ? tones[item.categoryId] || 'bg-mint' : 'bg-[#658173]'} ${number === index ? 'outline outline-offset-2 outline-cream' : ''}`}
-                                />
+                            {session.categories.map((group) => (
+                                <div
+                                    key={group.id}
+                                    data-progress-group={group.id}
+                                    title={group.label}
+                                    className="flex min-w-0 flex-1 gap-1"
+                                >
+                                    {session.questions
+                                        .filter(
+                                            (item) =>
+                                                item.categoryId === group.id,
+                                        )
+                                        .map((item) => (
+                                            <span
+                                                key={item.id}
+                                                data-question-progress={item.id}
+                                                className={`h-1.5 min-w-0 flex-1 rounded-full ${tones[group.id] || 'bg-mint'} ${answers.some((answer) => answer.questionId === item.id) || item.id === question.id ? '' : 'opacity-80'} ${item.id === question.id ? 'outline outline-offset-2 outline-cream' : ''}`}
+                                            />
+                                        ))}
+                                </div>
                             ))}
                         </div>
                     </div>
                     <div
-                        data-question-scroll
-                        className="min-h-0 flex-1 overflow-y-auto px-5 py-8 sm:px-12 sm:py-10"
+                        data-question-panel
+                        className="flex min-h-0 flex-1 items-center px-2 py-5 min-[380px]:px-4 sm:px-8 md:px-10 short-view:py-3"
                     >
-                        <div className="mx-auto w-full max-w-[690px]">
-                            <p className="mb-3 text-xs text-[#c4d7c7]">
+                        <div className="mx-auto w-full max-w-[880px]">
+                            <p className="mb-3 text-xs text-[#c4d7c7] short-view:hidden">
                                 Think about this past week.
                             </p>
                             <h1
                                 ref={heading}
                                 tabIndex={-1}
-                                className="font-display text-[clamp(26px,3vw,40px)] font-normal leading-[1.2] tracking-[-0.035em] outline-none"
+                                className="font-display text-[clamp(26px,3vw,40px)] font-normal leading-[1.2] tracking-[-0.035em] outline-none short-view:text-[clamp(20px,3vw,30px)]"
                             >
                                 {question.prompt}
                             </h1>
                             <fieldset
-                                className="mt-7 grid gap-2.5"
+                                className="mt-7 min-w-0 short-view:mt-4"
                                 disabled={busy}
                             >
                                 <legend className="sr-only">
                                     Choose one answer
                                 </legend>
-                                {question.choices.map((choice) => (
-                                    <label
-                                        key={choice.id}
-                                        className={`flex min-h-[51px] cursor-pointer items-center gap-3 rounded-[5px] border px-4 py-3 text-sm transition-colors has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-cream ${selected === choice.id ? 'border-mint bg-mint text-ink' : 'border-[#6d8a76] bg-[#123d3e] hover:border-cream hover:bg-[#234f4b]'}`}
-                                    >
-                                        <input
-                                            type="radio"
-                                            className="size-4 shrink-0 accent-[#153d3c]"
-                                            name={question.id}
-                                            value={choice.id}
-                                            checked={selected === choice.id}
-                                            onChange={() => {
-                                                setAnswers((value) => [
-                                                    ...value.filter(
-                                                        (answer) =>
-                                                            answer.questionId !==
-                                                            question.id,
-                                                    ),
-                                                    {
-                                                        questionId: question.id,
-                                                        choiceId: choice.id,
-                                                    },
-                                                ]);
-                                                submitKey.current =
-                                                    crypto.randomUUID();
-                                            }}
-                                        />
-                                        {choice.label}
-                                    </label>
-                                ))}
+                                <div className="grid auto-cols-fr grid-flow-col gap-1 sm:gap-3">
+                                    {question.choices
+                                        .filter(
+                                            (choice) =>
+                                                choice.kind === 'frequency',
+                                        )
+                                        .map(renderChoice)}
+                                </div>
+                                <div className="mt-4 flex items-center justify-center gap-3 short-view:mt-2">
+                                    {question.choices
+                                        .filter(
+                                            (choice) =>
+                                                choice.kind === 'not-sure',
+                                        )
+                                        .map(renderChoice)}
+                                    {index === session.questions.length - 1 && (
+                                        <button
+                                            type="button"
+                                            className={quiet + ' text-xs'}
+                                            onClick={() => setDialog('note')}
+                                        >
+                                            {note
+                                                ? 'Edit weekly note'
+                                                : 'Add a weekly note'}
+                                        </button>
+                                    )}
+                                </div>
                             </fieldset>
-                            {index === session.questions.length - 1 && (
-                                <label className="mt-5 grid gap-2 text-sm">
-                                    Anything else about your week?{' '}
-                                    <span className="text-xs text-[#c4d7c7]">
-                                        Optional, up to 5,000 characters.
-                                    </span>
-                                    <textarea
-                                        maxLength={5000}
-                                        value={note}
-                                        onChange={(event) => {
-                                            setNote(event.target.value);
-                                            submitKey.current =
-                                                crypto.randomUUID();
-                                        }}
-                                        className="min-h-24 rounded border border-[#8fa57e] bg-cream p-3 text-ink"
-                                    />
-                                </label>
-                            )}
-                            {error && <Notice error={error} />}
                         </div>
                     </div>
-                    <footer className="flex shrink-0 items-center justify-between gap-4 border-t border-[#496b60] px-5 py-4 sm:px-12">
+                    <footer className="flex shrink-0 items-center justify-between gap-3 border-t border-[#496b60] px-4 py-4 sm:px-8 md:px-10 short-view:py-2">
                         <button
                             className={secondary}
                             disabled={busy || index === 0}
@@ -411,7 +472,7 @@ export function CheckinPage() {
                             </button>
                         )}
                         <button
-                            className={primary + ' min-w-28'}
+                            className={primary + ' min-w-24 px-3 sm:min-w-28'}
                             disabled={
                                 busy ||
                                 !selected ||
@@ -429,7 +490,48 @@ export function CheckinPage() {
                     </footer>
                 </main>
             </div>
-            {dialog === 'week' ? (
+            {error && !dialog && (
+                <Dialog
+                    title="Your check-in is still here"
+                    onClose={() => setError(null)}
+                >
+                    <Notice error={error} />
+                    <button
+                        className={primary + ' mt-3'}
+                        onClick={() => setError(null)}
+                    >
+                        Keep answering
+                    </button>
+                </Dialog>
+            )}
+            {dialog === 'note' ? (
+                <Dialog
+                    title="Anything else about your week?"
+                    onClose={() => setDialog(null)}
+                >
+                    <label className="grid gap-3 text-sm">
+                        Weekly note
+                        <span className="text-xs">
+                            Optional, up to 5,000 characters.
+                        </span>
+                        <textarea
+                            maxLength={5000}
+                            value={note}
+                            onChange={(event) => {
+                                setNote(event.target.value);
+                                submitKey.current = crypto.randomUUID();
+                            }}
+                            className={inputStyle + ' min-h-32 resize-y'}
+                        />
+                    </label>
+                    <button
+                        className={primary + ' mt-5'}
+                        onClick={() => setDialog(null)}
+                    >
+                        Keep note
+                    </button>
+                </Dialog>
+            ) : dialog === 'week' ? (
                 <Dialog
                     title="Choose a check-in week"
                     onClose={() => setDialog(null)}

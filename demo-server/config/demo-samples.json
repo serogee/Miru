@@ -1,0 +1,193 @@
+{
+    "version": "1.0.0",
+    "profiles": {
+        "slender": {
+            "ageYears": 15,
+            "referenceSex": "female",
+            "heightCm": 165,
+            "weightKg": 36
+        },
+        "medium": {
+            "ageYears": 15,
+            "referenceSex": "female",
+            "heightCm": 165,
+            "weightKg": 56
+        },
+        "fuller": {
+            "ageYears": 15,
+            "referenceSex": "female",
+            "heightCm": 165,
+            "weightKg": 84
+        }
+    },
+    "weeks": [
+        {
+            "id": "week-01",
+            "profile": "medium",
+            "targets": {
+                "rest": 100,
+                "feelings": 75,
+                "pressure": 25,
+                "energy": 100,
+                "movement": 75,
+                "food-drinks": 100,
+                "access": 75
+            },
+            "note": "Sample data for trying the weekly check-in."
+        },
+        {
+            "id": "week-02",
+            "profile": "slender",
+            "targets": {
+                "rest": 75,
+                "feelings": 75,
+                "pressure": 25,
+                "energy": 25,
+                "movement": 25,
+                "food-drinks": 25,
+                "access": 25
+            },
+            "note": "Sample data for trying the weekly check-in."
+        },
+        {
+            "id": "week-03",
+            "profile": "fuller",
+            "targets": {
+                "rest": 75,
+                "feelings": 25,
+                "pressure": 75,
+                "energy": 75,
+                "movement": 75,
+                "food-drinks": 25,
+                "access": 75
+            },
+            "note": "Sample data for trying the weekly check-in."
+        },
+        {
+            "id": "week-04",
+            "profile": "medium",
+            "targets": {
+                "rest": 25,
+                "feelings": 25,
+                "pressure": 75,
+                "energy": 25,
+                "movement": 25,
+                "food-drinks": 75,
+                "access": 75
+            },
+            "note": "Sample data for trying the weekly check-in."
+        },
+        {
+            "id": "week-05",
+            "profile": "slender",
+            "targets": {
+                "rest": 50,
+                "feelings": 75,
+                "pressure": 50,
+                "energy": 75,
+                "movement": 50,
+                "food-drinks": 75,
+                "access": 25
+            },
+            "note": "Sample data for trying the weekly check-in."
+        },
+        {
+            "id": "week-06",
+            "profile": "fuller",
+            "targets": {
+                "rest": 25,
+                "feelings": 75,
+                "pressure": 25,
+                "energy": 75,
+                "movement": 75,
+                "food-drinks": null,
+                "access": 100
+            },
+            "note": "Sample data for trying the weekly check-in."
+        },
+        {
+            "id": "week-07",
+            "profile": "medium",
+            "targets": {
+                "rest": 75,
+                "feelings": 25,
+                "pressure": 25,
+                "energy": 25,
+                "movement": 25,
+                "food-drinks": 50,
+                "access": 50
+            },
+            "note": "Sample data for trying the weekly check-in."
+        },
+        {
+            "id": "week-08",
+            "profile": "slender",
+            "targets": {
+                "rest": 25,
+                "feelings": 75,
+                "pressure": 75,
+                "energy": 75,
+                "movement": 100,
+                "food-drinks": 25,
+                "access": 0
+            },
+            "note": "Sample data for trying the weekly check-in."
+        },
+        {
+            "id": "week-09",
+            "profile": "fuller",
+            "targets": {
+                "rest": 25,
+                "feelings": 25,
+                "pressure": 25,
+                "energy": 75,
+                "movement": 25,
+                "food-drinks": 100,
+                "access": 75
+            },
+            "note": "Sample data for trying the weekly check-in."
+        },
+        {
+            "id": "week-10",
+            "profile": "medium",
+            "targets": {
+                "rest": 75,
+                "feelings": 75,
+                "pressure": 75,
+                "energy": 25,
+                "movement": 75,
+                "food-drinks": 75,
+                "access": 25
+            },
+            "note": "Sample data for trying the weekly check-in."
+        },
+        {
+            "id": "week-11",
+            "profile": "slender",
+            "targets": {
+                "rest": 25,
+                "feelings": 75,
+                "pressure": 25,
+                "energy": 25,
+                "movement": 50,
+                "food-drinks": 50,
+                "access": 50
+            },
+            "note": "Sample data for trying the weekly check-in."
+        },
+        {
+            "id": "week-12",
+            "profile": "fuller",
+            "targets": {
+                "rest": 100,
+                "feelings": 25,
+                "pressure": 75,
+                "energy": 100,
+                "movement": 25,
+                "food-drinks": 25,
+                "access": 100
+            },
+            "note": "Sample data for trying the weekly check-in."
+        }
+    ]
+}

@@ -12,8 +12,114 @@ import {
     validateAnswers,
 } from './assessment.ts';
 import { calendarDay, today, weekRange } from './dates.ts';
-import { validateRelease, loadRelease, publishRelease } from './config.ts';
-import { draftRelease, fixture, answersFor } from './test-fixture.ts';
+import {
+    validateRelease,
+    loadRelease,
+    publishRelease,
+    readRelease,
+} from './config.ts';
+import {
+    draftRelease,
+    fixture,
+    answersFor,
+    serverRoot,
+} from './test-fixture.ts';
+
+test('all 128 weekly codes keep context independent from 16 forms and artwork', async () => {
+    const config = await readRelease(
+        serverRoot,
+        join(serverRoot, 'config/drafts/miru-weekly-demo-2'),
+        false,
+        false,
+    );
+    const codes = new Set<string>();
+    for (const form of config.forms.forms) {
+        const original = calculate(
+            config,
+            answersFor(config, form.code),
+            emptyProfile,
+        );
+        for (let pattern = 0; pattern < 8; pattern++) {
+            const answers = answersFor(config, form.code).map((answer) => {
+                const index = config.context!.dimensions.findIndex((d) =>
+                    d.questionIds.includes(answer.questionId),
+                );
+                if (index < 0) return answer;
+                const question = config.questions.questions.find(
+                    (q) => q.id === answer.questionId,
+                )!;
+                const ordered = question.choices
+                    .filter((c) => c.percentage !== null)
+                    .sort((a, b) => a.percentage! - b.percentage!);
+                return {
+                    ...answer,
+                    choiceId: (pattern & (1 << index)
+                        ? ordered.at(-1)!
+                        : ordered[0]
+                    ).id,
+                };
+            });
+            const result = calculate(config, answers, emptyProfile);
+            assert.equal(result.code, form.code);
+            assert.deepEqual(result.artwork, original.artwork);
+            assert.deepEqual(result.body, original.body);
+            assert.equal(result.contextDimensions.length, 3);
+            assert.ok(
+                result.contextDimensions.every(
+                    (d) => d.meaning && d.answered === 4,
+                ),
+            );
+            codes.add(result.weeklyCode!);
+        }
+    }
+    assert.equal(codes.size, 128);
+    assert.equal(config.forms.forms.length, 16);
+});
+
+test('context bands use raw boundaries, inverse items, configurable coverage and unknown markers', async () => {
+    const config = await readRelease(
+        serverRoot,
+        join(serverRoot, 'config/drafts/miru-weekly-demo-2'),
+        false,
+        false,
+    );
+    for (const id of ['movement-03', 'food-drinks-03']) {
+        const q = config.questions.questions.find((q) => q.id === id)!;
+        assert.deepEqual(
+            q.choices.map((c) => c.percentage),
+            [100, 75, 50, 25, 0, null],
+        );
+    }
+    const answers = answersFor(config).map((a) =>
+        config.context!.dimensions.some((d) =>
+            d.questionIds.includes(a.questionId),
+        )
+            ? { ...a, choiceId: 'not-sure' }
+            : a,
+    );
+    assert.equal(calculate(config, answers, emptyProfile).contextCode, '???');
+    answers.find((a) => a.questionId === 'movement-01')!.choiceId = 'sometimes';
+    assert.equal(
+        calculate(config, answers, emptyProfile).weeklyCode,
+        'RPCE-M??',
+    );
+    config.questions.questions.find(
+        (q) => q.id === 'movement-01',
+    )!.choices[2].percentage = 49.999;
+    assert.equal(calculate(config, answers, emptyProfile).contextCode, 'T??');
+    config.context!.dimensions[0].minimumAnswered = 2;
+    assert.equal(calculate(config, answers, emptyProfile).contextCode, '???');
+    const legacyConfig = await draftRelease();
+    const legacy = calculate(
+        legacyConfig,
+        answersFor(legacyConfig),
+        emptyProfile,
+    );
+    assert.equal(legacy.contextCode, null);
+    assert.deepEqual(legacy.contextDimensions, []);
+    config.context!.dimensions[0].questionIds[0] = 'rest-01';
+    assert.throws(() => validateRelease(config), /independent/);
+});
 
 test('all 16 independent binary combinations select their catalog forms', async () => {
     const config = await draftRelease();

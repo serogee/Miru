@@ -66,9 +66,9 @@ npm --prefix ../demo-server run build
 npm run test:e2e
 ```
 
-Vitest runs Node-based controller tests without a DOM simulation dependency. They cover speeds, grass/pond registration, frame coalescing, cached measurement, visibility, motion preferences, startup, reflection clipping and teardown. Use `npm run test:watch` during changes.
+Vitest runs Node-based tests without a DOM simulation dependency. Controller tests cover speeds, grass/pond registration, frame coalescing, cached measurement, visibility, motion preferences, startup, reflection clipping and teardown. Weekly graph tests cover raw snapshot values, preview deduplication and gaps for missing values, dates, incompatible versions and sample boundaries. Use `npm run test:watch` during changes.
 
-Playwright builds the client and starts a preview on port 4173 and the compiled demo API on 5187, then checks Chromium, Firefox and WebKit with one worker and no retries. Keep both ports free. It covers draft restoration, guest/demo save, export, retake, uncertain answers, failure recovery, profile/preferences, examples and form navigation, alongside the existing homepage checks. Root `c:test:e2e` builds the server automatically. Reinstall browsers after upgrading Playwright. Screenshots and traces are saved for failures.
+Playwright builds the client and starts a preview on port 4173 and the compiled demo API on 5187, then checks Chromium, Firefox and WebKit with one worker and no retries. Keep both ports free. It covers direct guest check-ins, first-login profile routing, explicit saves, draft restoration, saved/preview export selection, immutable retakes, sample editing/deletion/replacement, weekly chart controls, uncertain answers, failure recovery, profile/preferences and form navigation, alongside the existing homepage checks. Questionnaire and dashboard matrices cover 320×568, 844×390, 960×430, 768×1024, 1280×600 and 1440×900, including control visibility and overlap checks. Root `c:test:e2e` builds the server automatically. Reinstall browsers after upgrading Playwright. Screenshots and traces are saved for failures.
 
 Reports are ignored under `playwright-report/` and `test-results/`. View them with `npx playwright show-report`. On Linux, install browser system dependencies with `npx playwright install --with-deps chromium firefox webkit` if needed.
 

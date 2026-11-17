@@ -83,6 +83,28 @@ export const BodyRulesSchema = z
         referenceId: z.string(),
     })
     .strict();
+export const ContextRulesSchema = z
+    .object({
+        version: z.string(),
+        disclosure: z.string().min(1),
+        dimensions: z
+            .array(
+                FormRulesSchema.shape.dimensions.element.extend({
+                    minimumAnswered: z.number().int().positive(),
+                    bands: z
+                        .array(
+                            FormRulesSchema.shape.dimensions.element.shape.bands.element.extend(
+                                {
+                                    label: z.string().min(1),
+                                },
+                            ),
+                        )
+                        .length(2),
+                }),
+            )
+            .length(3),
+    })
+    .strict();
 const AssetSchema = ArtworkSchema.omit({ url: true })
     .extend({ file: z.string().regex(/^[a-zA-Z0-9/_.-]+$/) })
     .strict();
@@ -148,7 +170,7 @@ export const ReferenceSchema = z
     .strict();
 export const ManifestSchema = z
     .object({
-        schemaVersion: z.literal(1),
+        schemaVersion: z.union([z.literal(1), z.literal(2)]),
         releaseId: z.string().regex(/^[a-z0-9][a-z0-9.-]*$/),
         documents: z.record(
             z.string(),
@@ -164,6 +186,7 @@ export const ManifestSchema = z
     .strict();
 export type QuestionsFile = z.infer<typeof QuestionsFileSchema>;
 export type FormRules = z.infer<typeof FormRulesSchema>;
+export type ContextRules = z.infer<typeof ContextRulesSchema>;
 export type BodyRules = z.infer<typeof BodyRulesSchema>;
 export type FormsFile = z.infer<typeof FormsFileSchema>;
 export type Reference = z.infer<typeof ReferenceSchema>;
@@ -175,4 +198,5 @@ export type Release = {
     bodyRules: BodyRules;
     forms: FormsFile;
     reference: Reference;
+    context?: ContextRules;
 };

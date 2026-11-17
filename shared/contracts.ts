@@ -93,6 +93,10 @@ export const DraftInputSchema = z
 export const SubmitInputSchema = DraftInputSchema.extend({
     idempotencyKey: z.string().min(8).max(100),
 });
+export const SampleReplacementSchema = z
+    .object({ id: z.string(), expectedRevision: z.number().int().positive() })
+    .strict();
+export type SampleReplacement = z.infer<typeof SampleReplacementSchema>;
 export const DimensionSchema = z
     .object({
         id: z.string(),
@@ -116,6 +120,10 @@ export const BodySchema = z
         referenceId: z.string(),
     })
     .strict();
+export const ContextDimensionSchema = DimensionSchema.extend({
+    meaning: z.string().nullable(),
+    pair: z.array(z.object({ letter: z.string(), label: z.string() }).strict()),
+}).strict();
 export const ResultSchema = z
     .object({
         status: z.enum(['complete', 'partial']),
@@ -124,6 +132,9 @@ export const ResultSchema = z
         description: z.string(),
         dimensions: z.array(DimensionSchema),
         categories: z.array(DimensionSchema),
+        contextDimensions: z.array(ContextDimensionSchema).default([]),
+        contextCode: z.string().nullable().default(null),
+        weeklyCode: z.string().nullable().default(null),
         body: BodySchema,
         artwork: ArtworkSchema,
         releaseId: z.string(),
@@ -141,6 +152,7 @@ export const ReflectionSchema = z
         updatedAt: z.string(),
         revision: z.number().int(),
         sample: z.boolean(),
+        sampleEdited: z.boolean().default(false),
         result: ResultSchema,
     })
     .strict();
@@ -149,6 +161,7 @@ export const AnswerRowSchema = z
         questionId: z.string(),
         question: z.string(),
         category: z.string(),
+        categoryId: z.string().optional(),
         choiceId: z.string(),
         choice: z.string(),
         notSure: z.boolean(),
@@ -187,6 +200,10 @@ export const AccountSchema = z
         displayName: z.string(),
         profileRevision: z.number().int(),
         preferences: PreferencesSchema,
+        setupStatus: z
+            .enum(['not-started', 'completed', 'skipped'])
+            .default('not-started'),
+        needsProfileSetup: z.boolean().default(false),
     })
     .strict();
 export const ProfileResponseSchema = z

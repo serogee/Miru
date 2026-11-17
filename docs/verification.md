@@ -1,5 +1,245 @@
 # Implementation verification
 
+## CI browser coverage, 2026-11-17
+
+The first PR run completed all 165 browser tests successfully, but reached the
+15-minute job limit immediately afterward and could not upload its report.
+Client CI now runs Chromium, Firefox and WebKit in separate matrix jobs, each
+with the same configuration, unit, build and browser checks. Fail-fast is
+disabled so every engine can finish, and each uploads a separately named report.
+No test assertion, retry count or coverage is removed.
+
+## Homepage contrast and service recovery, 2026-11-17
+
+Implemented on `fix/hero-contrast-checkin-service`. The homepage subtitle uses
+cream medium-weight text, a dark text shadow and a localized forest fade. Look
+around has a filled forest surface and a cream border. These Tailwind changes
+retain the existing scene, art, parallax and responsive layout.
+
+The reported check-in error came from a stopped demo API: the live Vite proxy
+returned an empty HTTP 502 response. Untyped 502, 503 and 504 responses now show
+a service-unavailable message. Retry refreshes failed account initialization
+before reopening the intended check-in, without losing saved answers or notes.
+The unavailable-service view links home rather than offering unrelated sign-in
+or week-selection controls. Typed application errors keep their recovery details.
+The configured API was restarted; the live proxy returned HTTP 200 for account
+and check-in requests with all 28 questions, seven categories and release 3.
+
+- Both production builds pass, as do all 20 client and 21 server unit tests.
+- Active configuration validates 28 questions and 48 appearances.
+- The final affected browser run passes all 33 cases across Chromium, Firefox
+  and WebKit, including service recovery, draft preservation, homepage entry,
+  Back navigation and seven responsive viewport sizes.
+- An earlier draft-recovery assertion looked for the note editor on the first
+  question. The corrected check advances and verifies the persisted note and
+  answer through the API; the product did not need a change for that assertion.
+- One batched visual review found the initial subtitle fade clipped at its
+  bounds. The fade was corrected, then confirmed on desktop and phone captures.
+  Exact frozen homepage pixel parity is not claimed for the requested contrast
+  changes; the scene geometry and existing motion checks still pass.
+- Available VS Code settings and Prettier 3.7.4 are applied with repeat-pass
+  stability. Interactive editor Save, physical devices and screen-reader
+  sessions remain unverified. The automatic layout scanner is unavailable
+  because its engine is not installed.
+
+## Mobile result panel and short screens, 2026-11-16
+
+Implemented on `feat/mobile-result-panel`, following the full-background fix.
+Mobile shows the page title, Mimu name/code and a large grounded portrait. A
+bottom pull-up panel holds Results, AI status and tools; it opens by tap, upward
+drag or Arrow Up and closes by downward drag, Arrow Down or Escape. Focus returns
+to the panel handle. The page and main panel remain fixed; expanded panel
+contents can scroll. The mobile header uses the shorter Check in label and
+reduced padding, while retaining a 44-pixel minimum target height.
+
+Results and AI stay in one column at every size. On short screens, all four
+boxed tool buttons sit in one row beneath Mimu in the left column. The portrait
+keeps its original sizing, with limited foot overlap allowed. Tool buttons stay
+above the artwork and remain clickable. Review, delete, update and information
+controls also have visible containers.
+
+The client TypeScript/Vite build and all 15 unit tests pass. Browser coverage now
+includes 320-by-568, 360-by-640 and 390-by-844 mobile layouts, the five existing
+tablet/desktop/short layouts, and phone chart navigation. Assertions check
+grounding, no page/main scrolling, drag/tap/keyboard behavior, focus restoration,
+result/AI alignment, contained tools, compact header width and export privacy.
+
+The 27-case browser run passed 26 cases; one WebKit worker exited before its
+1280-by-600 case began. Seven follow-up cases passed, including that case and
+the updated short-screen row. After the final ground-line adjustment, all six
+short-screen cases passed with unchanged portrait size, a single clickable row
+and at most eight pixels of foot overlap. All 27 available cases pass across
+combined runs; this is not a single clean full-suite run.
+
+The initial review found a conflicting padding utility on the mobile action;
+the responsive override now takes effect. The automatic layout scanner remains
+unavailable because its engine is not installed. Formatting uses the inspected
+VS Code settings and project Prettier 3.7.4 with repeat-pass stability. Interactive
+VS Code Save, hosted CI, physical touch devices and screen-reader sessions remain
+unverified. No artwork, backend rules, push or merge is involved in this update.
+
+## Full dashboard campsite correction, 2026-11-16
+
+Implemented on `fix/dashboard-camp-background`, after the guest-results update.
+The campsite now covers the full dashboard behind its content, matching the
+forest layer. It keeps its aspect ratio and bottom anchor rather than being
+clipped inside the character column. Phone layouts also place the compact Mimu
+and contact shadow on the ground beneath the tools. Dark tool/action surfaces
+keep controls readable over the detailed grass.
+
+The client TypeScript/Vite build passes. Layout checks verify full-viewport
+background bounds and sample the actual ground artwork beneath Mimu's feet,
+alongside the existing fixed-frame, control, focus and export assertions.
+All 18 viewport/engine cases pass across Chromium, Firefox and WebKit. The first
+cross-browser run passed 12 cases; its six Firefox failures came from comparing
+fractional rendered dimensions with integer window dimensions. Comparing the
+background with its actual dashboard frame fixes the assertion; all six Firefox
+cases then passed without a product change. This is combined-run evidence.
+One batched visual review covered desktop, tablet, phone and short landscape;
+the tool backing was added from that review, followed by one desktop/phone
+confirmation pass.
+
+Prettier 3.7.4 and the available VS Code settings remain in use. The automatic
+layout scanner could not run because its engine is not installed or cached;
+browser geometry and direct visual inspection provide the layout evidence.
+Interactive VS Code Save, hosted CI, physical devices and screen-reader sessions
+remain unverified. No new artwork, push, merge or release package is involved.
+
+## Guest results and sample history, 2026-11-16
+
+Implemented on `feat/guest-results-demo-history`, based on `435b2c3`. This
+approved update supersedes the earlier guest profile gate, separate example
+history and per-question trend list described in the dated records below.
+
+- Server: all 21 calculation, configuration, session and HTTP tests pass. These
+  cover guest/private access, account ownership, 12 samples per owner, reserved
+  draft weeks, all three sample builds, edit/delete persistence after restart,
+  revision conflicts, explicit replacement, retained provenance and idempotency.
+  Existing tests cover all 128 weekly codes, BMI rules, privacy and pinned retakes.
+- Client: all 15 unit tests pass, including raw graph values, preview deduplication,
+  missing weeks/values, incompatible versions and sample/personal boundaries.
+  Client TypeScript/Vite and demo TypeScript/esbuild builds pass.
+- Configuration: active release 3 validates 28 questions and 48 appearances.
+  Manifest comparison finds only the forms document changed from release 2;
+  scoring, questions, context, reference, BMI and every artwork hash are identical.
+  Published releases 1 and 2 remain byte-for-byte unchanged.
+- Broad browser run: 139 passed, one failed and one skipped across Chromium,
+  Firefox and WebKit, with no retries. The failure was the unchanged homepage's
+  768-by-1024 WebKit readiness wait, after successful asset responses and without
+  a page error. All new flows and all six fixed dashboard/questionnaire sizes
+  passed. The skip is the existing Windows Firefox live-resize limitation.
+- Final affected checks: 21 passed in all three engines, including late-response
+  isolation, first-login build changes without an automatic save, replacement
+  failure/retry, sample edits/deletes, explicit guest replacement, chart controls
+  and the 320-by-568 graph/readout/table. The isolated WebKit homepage case then
+  passed without changing its assertions or source. Across combined runs, all
+  152 available browser cases passed; this is not a single clean full-suite run.
+- Visual review: one batched desktop, phone and short-landscape review covered
+  the larger ground/portrait scene, fixed overview, grouped Answers, About this
+  example and weekly graph. The graph legend was compacted before confirmation.
+  The one confirmation pass checked the final desktop graph and phone readout.
+  Main/page scrolling and control overlap checks retain explicit assertions.
+- Late history/save/delete responses are ignored after logout or unmount. Logout
+  clears private history, selection, dialogs and busy state. Failed actions stay
+  in their current dialog so retry remains available without stacked dialogs.
+- Formatting: available VS Code settings, project Prettier 3.7.4, language
+  overrides and save actions were inspected. Repeat formatting is stable;
+  no configured import/fix action was found. Interactive editor Save is unverified.
+
+### Delivery review
+
+- The approved woodland/cream direction and Energy 1 / Rhythm 2 / Motion 1 remain
+  intact. Homepage source, parallax styles, logo and existing artwork are unchanged.
+- Tailwind handles page composition and responsive states. Lucide identifies
+  controls and categories; the graph uses native SVG geometry.
+- Sample and edited-sample labels identify illustrative data. Percentages and
+  letters come from server snapshots, and AI remains explicitly unavailable.
+- Seven graph colors meet at least 4.67:1 contrast on cream. The week selector,
+  readouts and data table provide alternatives to pointer inspection. Native
+  dialogs retain focus, Escape and opener-focus restoration.
+- The latest app-authored copy uses pipes or hyphens. Outgoing legacy labels are
+  normalized without rewriting historical releases or user-entered notes/names.
+- Loading, empty, guest, partial, failure, sign-in and signed-in states have
+  working actions. Profile changes return to review without saving automatically.
+
+Hosted CI, interactive VS Code Save, physical devices and screen-reader sessions
+remain unverified. No push, merge or release package is part of this update.
+
+## Profile and context update, 2026-11-16
+
+This update is implemented on `feat/profile-context-flow`, after the earlier
+questionnaire layout commits. The approved design references remain the same;
+later profile-first, fixed-frame and independent-context requirements supersede
+the prototype's simplified data behavior.
+
+- Server: 19 calculation, configuration, session, privacy and HTTP tests passed.
+  These include all 128 weekly codes, unchanged form/artwork selection, inverse
+  items, raw cutoffs, configurable coverage, unknown context, legacy releases,
+  setup acknowledgement, profile replacement, preview export and pinned retakes.
+- Client: 12 controller tests and both production builds passed. Active release
+  `miru-weekly-demo-2` validates 28 questions and 48 appearances; old published
+  files and artwork are unchanged.
+- Final affected browser checks: 30 passed in Chromium, Firefox and WebKit.
+  These cover all six fixed dashboard sizes, seven statistics, control/card
+  overlap, dialog focus, preview export selection/privacy, guest profile/save
+  replacement, alias/week preservation, first/returning setup, mixed-version
+  response trends, comparisons, guide filters/copy and profile data controls.
+- Visual review: gallery, detail, welcome, preferences and recovery were captured
+  at 1440px and 320px with no horizontal overflow. Dashboard snapshots cover
+  desktop, tablet, phone and short landscape. The review corrected heading/card
+  overlap and added explicit overlap assertions, beyond document scroll checks.
+- Contrast: inactive woodland progress shades at 80% opacity have calculated
+  contrast of at least 3.31:1 against `#092f33`; active shades are at least 4.35:1.
+- Save settings: user/workspace/formatter settings were inspected. Prettier
+  3.7.4 applies the configured settings and repeat-pass stability is checked.
+  No configured import/fix save action was found. Interactive VS Code Save
+  remains unverified.
+
+The optional design-context command could not run because its engine was not
+installed or cached. Existing project design references were read directly.
+Hosted CI, physical devices and screen-reader sessions are outside local checks.
+The existing Firefox 157 live-resize test is unavailable on this Windows host;
+fixed viewport contexts remain supported.
+
+The broad run passed 95 cases and skipped the known Firefox resize case. Its
+three failures were the same 844×390 statistics/action overlap in each engine;
+it stopped before 33 remaining cases. The corrected layout passes all six sizes
+in all engines in the final affected run above. An expanded Trends check also
+exposed an incorrect test selector; the selector was corrected and the complete
+affected set passed without retries. Question/scoring version grouping was
+reviewed against the actual snapshot keys and verified using distinct versions.
+
+Supplementary WebKit checks passed the remaining questionnaire and homepage
+behaviors, but two wide homepage runs reached the default five-second readiness
+timeout before the existing scene was revealed. Traces contained successful
+asset responses and no page error. The test helpers now await the same fonts and
+hero image decoding as the application before asserting the ready class. The
+homepage implementation and all motion/geometry assertions remain unchanged.
+Both affected widths and the homepage smoke check then passed in all engines:
+nine checks, no retries. Across the broad and focused runs, all 131 available
+browser cases passed; the one known Firefox/Windows live-resize case is skipped.
+This is combined evidence, not a separate final full-suite run.
+
+### Delivery Gate update
+
+- R-03 / C-4 PASS: responsive main frames have explicit row/control/overlap bounds; gallery, account and recovery width captures fit both reviewed sizes.
+- R-04 PASS: Lucide icons identify actual categories, tools and controls; original brand and pixel characters remain unchanged.
+- R-17 / R-38 / C-5 PASS: statistics come from versioned response calculations; samples and unsaved results are labeled.
+- R-20 / R-29 / R-31 PASS: the woodland/cream palette, reflective type and grounded character follow the recorded Miru references and reasons in page-designs.md.
+- R-23 PASS: no new logo, portrait or artwork was generated; existing media and the requested icon library are reused.
+- R-25 PASS: existing text colors retain their tested contrast; the revised progress colors have the measured contrast above.
+- R-26 / R-27 / C-2 PASS: server and browser flows exercise setup, answer persistence, save/update/delete, preview and saved exports, data controls, forms, retry and empty/error states.
+- R-32 / R-39 PASS: native controls retain labels and focus states; dialogs close with Escape and return focus; thumbnails no longer nest retry buttons inside history buttons.
+- R-33 PASS: the application ships ordinary source components and configuration; no runtime source/CSS patcher is introduced.
+- R-34 / R-37 / Liveliness PASS: the approved fixed woodland theme and Energy 1 / Rhythm 2 / Motion 1 remain consistent with the original design read.
+- R-35 / R-40 PASS: both production builds pass; media dimensions and viewport/portrait spaces are reserved, with no unmeasured performance claim.
+- C-1 / C-3 PASS: form/context groups clarify different calculations; the independent AI status panel, guide cards and profile controls each serve their content.
+- Remaining Hard/Purpose/Quality gates PASS: no new promotional claims, testimonials, FAQ, generic decoration, theme toggle, template animation, dead navigation or unsupported service is presented as real.
+
+No changes from this update were pushed or merged.
+
+## Earlier implementation evidence, 2026-11-15
+
 Verified locally on 2026-11-15 with Node 24, the project lockfiles, Prettier
 3.7.4, and the installed Playwright Chromium, Firefox and WebKit engines.
 
@@ -92,4 +332,5 @@ devices and assistive-technology sessions were not exercised. Formatter versions
 available settings and repeat-pass stability were checked directly; this is not
 a claim of exact behavior from unobserved editor profiles or extensions.
 
-Nothing was pushed or merged. No Git tag, deployment or release package was created.
+At the time of this earlier verification, no push, merge, tag, deployment or
+release package had been made by the implementation task.

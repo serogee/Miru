@@ -1,0 +1,96 @@
+{
+    "version": "1.0.0-demo.1",
+    "disclosure": "Demo questionnaire points. The questions, weights, and artwork rules are provisional.",
+    "dimensions": [
+        {
+            "id": "rest",
+            "label": "Rest",
+            "method": "weighted-mean",
+            "questionIds": ["rest-01", "rest-02", "rest-03", "rest-04"],
+            "bands": [
+                {
+                    "min": 0,
+                    "max": 50,
+                    "maxInclusive": false,
+                    "letter": "S"
+                },
+                {
+                    "min": 50,
+                    "max": 100,
+                    "maxInclusive": true,
+                    "letter": "R"
+                }
+            ]
+        },
+        {
+            "id": "feelings",
+            "label": "Feelings",
+            "method": "weighted-mean",
+            "questionIds": [
+                "feelings-01",
+                "feelings-02",
+                "feelings-03",
+                "feelings-04"
+            ],
+            "bands": [
+                {
+                    "min": 0,
+                    "max": 50,
+                    "maxInclusive": false,
+                    "letter": "L"
+                },
+                {
+                    "min": 50,
+                    "max": 100,
+                    "maxInclusive": true,
+                    "letter": "P"
+                }
+            ]
+        },
+        {
+            "id": "pressure",
+            "label": "Pressure",
+            "method": "weighted-mean",
+            "questionIds": [
+                "pressure-01",
+                "pressure-02",
+                "pressure-03",
+                "pressure-04"
+            ],
+            "bands": [
+                {
+                    "min": 0,
+                    "max": 50,
+                    "maxInclusive": false,
+                    "letter": "C"
+                },
+                {
+                    "min": 50,
+                    "max": 100,
+                    "maxInclusive": true,
+                    "letter": "T"
+                }
+            ]
+        },
+        {
+            "id": "energy",
+            "label": "Energy",
+            "method": "weighted-mean",
+            "questionIds": ["energy-01", "energy-02", "energy-03", "energy-04"],
+            "bands": [
+                {
+                    "min": 0,
+                    "max": 50,
+                    "maxInclusive": false,
+                    "letter": "D"
+                },
+                {
+                    "min": 50,
+                    "max": 100,
+                    "maxInclusive": true,
+                    "letter": "E"
+                }
+            ]
+        }
+    ]
+}
