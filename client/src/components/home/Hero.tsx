@@ -345,7 +345,7 @@ const styles = {
         'compact:leading-[1.7]',
     ].join(' '),
     heroDescriptionText:
-        'box-decoration-clone rounded-[3px] bg-forest/80 px-[2px] py-[2px] shadow-[0_0_8px_4px_rgba(9,47,51,0.8)]',
+        'box-decoration-clone rounded-[3px] bg-forest/70 px-[2px] py-[2px] shadow-[0_0_8px_4px_rgba(9,47,51,0.6)]',
     heroActions: [
         'hero-actions flex items-center justify-center mt-[28px] gap-[28px] narrow:gap-[8px]',
         'roomy-phone:gap-[17px] tablet:gap-[22px]',
