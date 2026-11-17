@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { createApp } from './server.ts';
+import { createApp } from '../src/server.ts';
 import { fixture, answersFor } from './test-fixture.ts';
 import { emptyProfile } from '../../shared/contracts.ts';
 

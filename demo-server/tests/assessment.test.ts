@@ -10,14 +10,14 @@ import {
     determineBody,
     displayQuestions,
     validateAnswers,
-} from './assessment.ts';
-import { calendarDay, today, weekRange } from './dates.ts';
+} from '../src/assessment.ts';
+import { calendarDay, today, weekRange } from '../src/dates.ts';
 import {
     validateRelease,
     loadRelease,
     publishRelease,
     readRelease,
-} from './config.ts';
+} from '../src/config.ts';
 import {
     draftRelease,
     fixture,

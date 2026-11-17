@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createHttpServices } from './http';
+import { createHttpServices } from '../../../../src/integrations/connectors/http';
 
 describe('demo service error responses', () => {
     const fetchResponse = vi.fn<typeof fetch>();

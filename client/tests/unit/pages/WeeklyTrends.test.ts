@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import type { Reflection } from '../../../shared/contracts';
-import { trendSegments, trendValue, trendWeeks } from './WeeklyTrends';
+import type { Reflection } from '../../../../shared/contracts';
+import {
+    trendSegments,
+    trendValue,
+    trendWeeks,
+} from '../../../src/pages/WeeklyTrends';
 
 function week(date: string, sample = false): Reflection {
     return {

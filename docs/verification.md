@@ -1,5 +1,19 @@
 # Implementation verification
 
+## Test directory layout, 2026-11-17
+
+All test files and test-only helpers live under package `tests` directories.
+The three client unit files moved to `client/tests/unit`, and the four backend
+test files plus their fixture moved to `demo-server/tests`. Imports, Vitest
+discovery, the backend test command and TypeScript includes follow the new paths.
+The builds continue to type-check these tests. README records the convention.
+
+All 22 client and 25 backend tests pass from their new locations. Both production
+builds and repeated formatting checks pass. No assertions were removed. Browser
+discovery is unchanged before and after: 210 end-to-end cases in 14 files and
+33 visual cases in one file. Browser suites were listed rather than executed for
+this file-layout change; hosted CI and interactive VS Code Save remain unverified.
+
 ## Pinned homepage navigation, 2026-11-17
 
 The homepage header stays fixed at the viewport top with a solid forest

@@ -85,6 +85,12 @@ and [verification evidence](docs/verification.md).
 
 ## Validate
 
+Keep all test files and test-only helpers inside a package's `tests` directory.
+Client unit tests live in `client/tests/unit`, browser tests in `client/tests/e2e`,
+and visual comparisons in `client/tests/visual`. Backend tests and their shared
+fixture live in `demo-server/tests`. Keep new tests in these directories.
+Both TypeScript builds include the unit/backend tests in their type checks.
+
 ```sh
 npm run format:changed
 npm run format:check
