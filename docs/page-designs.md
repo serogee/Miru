@@ -24,8 +24,9 @@ Old `checkin.tsx` informs week/save/update/exit behavior only. There is no desig
 picker, alternate dashboard, or prototype local-storage migration in main.
 
 The homepage keeps its scene and composition. Its subtitle now uses cream text
-with a local forest fade, and Look around uses a filled forest button with a
-cream border so both remain readable over the campsite.
+with a soft forest background that follows each wrapped subtitle line. Look
+around uses a filled forest button and cream border so both remain readable over
+the campsite.
 
 The week chooser saves the current draft before switching to a current or past
 week. Retake dates remain fixed. The questionnaire and dashboard fit the viewport

@@ -1,5 +1,16 @@
 # Implementation verification
 
+## Subtitle background footprint, 2026-11-17
+
+The hero subtitle uses a cloned inline forest background with a small soft edge
+instead of a single ellipse up to 720px wide. Each wrapped line gets its own
+background; Tailwind retains the existing text styling and scene layout.
+The client build and repeated formatting checks pass. All nine existing
+responsive cases pass at 1440x900, 390x844 and 320x700 in Chromium, Firefox and
+WebKit. Desktop and phone screenshots were inspected: the fade follows the text
+and the controls remain visible. No new tests or assets were added. Interactive
+VS Code Save and physical devices remain unverified.
+
 ## Context clarity, Trends and form filters, 2026-11-17
 
 Implemented on `feat/questionnaire-choice-flow`, continuing from `dc9be15`.

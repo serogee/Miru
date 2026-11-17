@@ -95,10 +95,12 @@ export function Hero() {
                     doing <em>lately?</em>
                 </h1>
                 <p className={styles.heroDescription}>
-                    Take a breath. Reflect on your week.
-                    <br />
-                    It only takes 5 minutes to find a Mimu that feels just like
-                    you.
+                    <span className={styles.heroDescriptionText}>
+                        Take a breath. Reflect on your week.
+                        <br />
+                        It only takes 5 minutes to find a Mimu that feels just
+                        like you.
+                    </span>
                 </p>
                 <div className={styles.heroActions}>
                     <a className={styles.quietLink} href="#how-it-works">
@@ -336,14 +338,14 @@ const styles = {
     heroDescription: [
         'hero-description relative isolate text-[15px] leading-[1.8] text-cream font-medium',
         '[text-shadow:0_2px_8px_rgba(0,0,0,0.8)]',
-        'before:pointer-events-none before:absolute before:inset-y-[-8px] before:left-1/2 before:-z-10 before:w-[min(calc(100%+48px),720px)] before:-translate-x-1/2 before:content-[""]',
-        'before:[background-image:radial-gradient(ellipse_closest-side_at_center,rgba(9,47,51,0.94)_0%,rgba(9,47,51,0.88)_65%,rgba(9,47,51,0)_100%)]',
         'below-desktop:text-[length:var(--text-sm)]',
         'short-laptop:text-[14px]',
         'short-laptop:leading-[1.7]',
         'tall-laptop:text-[length:var(--text-sm)]',
         'compact:leading-[1.7]',
     ].join(' '),
+    heroDescriptionText:
+        'box-decoration-clone rounded-[3px] bg-forest/80 px-[2px] py-[2px] shadow-[0_0_8px_4px_rgba(9,47,51,0.8)]',
     heroActions: [
         'hero-actions flex items-center justify-center mt-[28px] gap-[28px] narrow:gap-[8px]',
         'roomy-phone:gap-[17px] tablet:gap-[22px]',
