@@ -147,7 +147,8 @@ export function Select({
             }}
         >
             <button
-                {...{ id, disabled }}
+                id={id}
+                disabled={disabled || options.length === 0}
                 ref={trigger}
                 type="button"
                 role="combobox"

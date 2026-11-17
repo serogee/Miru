@@ -334,3 +334,103 @@ a claim of exact behavior from unobserved editor profiles or extensions.
 
 At the time of this earlier verification, no push, merge, tag, deployment or
 release package had been made by the implementation task.
+
+## Questionnaire choices and navigation, 2026-11-17
+
+Implemented on `feat/questionnaire-choice-flow`, from `3cddbea`. The final user
+amendments take precedence over the earlier placement and completion rules:
+short half-logo slimes with centered labels, smaller About this question below
+the choices, a clickable week container, Previous/Not sure/Next in that order,
+and explicit Finish converting remaining blanks to Not sure. Next leaves skips
+blank. The UI uses Tailwind and Lucide; the custom sprite is an inline SVG.
+
+Active release 4 supplies all 28 explanations. Older releases remain immutable
+and drafts/retakes stay pinned. Backend tests compare all 16 form calculations,
+context statistics, body results and artwork against release 3. Preference tests
+cover legacy updates, defaults and owner boundaries. The questionnaire-version
+boundary remains visible in trends.
+
+### Checks and evidence
+
+- Active configuration validates. All 23 backend tests and 21 client unit tests pass.
+- Both TypeScript/production builds pass.
+- Chromium full run: 62 passed and one homepage asset request failed with
+  `ERR_NO_BUFFER_SPACE`. Its isolated retry passed in the nine-case follow-up,
+  which also covers the new queue and late-preference regressions.
+- Firefox full run: 62 passed and the existing Windows-only live-resize case
+  skipped. All eight affected interaction/privacy follow-ups pass.
+- WebKit full corrected run: 64 passed and one rapid-choice test exceeded its
+  intended clock window. The test now explicitly pauses its fake clock; all
+  three engines pass the same assertions. The earlier 14-case WebKit follow-up
+  also passes, including the previously failing guest and Not sure flows.
+- Across full runs and affected follow-ups, all 194 unique runnable browser
+  cases have passing evidence; one existing Firefox case remains skipped.
+  This is combined coverage, not a single all-green full-suite run.
+- Every question is checked at 320x568, 390x844, 768x1024, 844x390, 960x430,
+  1280x600 and 1440x900 in all three engines. Assertions cover label centering,
+  short sprites, horizontal choices, help placement, footer order and overflow.
+- Desktop, short-landscape and phone captures were inspected. Failure/retry,
+  fast corrections, explicit skips, Finish, reset, notes, week changes, saved
+  preferences, keyboard focus and dialog/dropdown dismissal are covered.
+
+WebKit exposed a real pointer timing race: autosave could disable Next between
+pointer-down and click. Manual navigation now cancels pending auto-move on press
+and queues behind an active write using the latest confirmed revision. A held
+request regression verifies one navigation and the retained answer. A separate
+held preference-response test verifies that exit/logout cannot restore stale
+signed-in UI. These fixes preserve the assertions and browser coverage.
+
+Local browser runs use separate API/preview ports and API-port-specific data.
+The public phone preview on ports 5173/5187 was left running. Parallel local
+engine runs were stopped after resource/startup timeouts; final checks ran
+sequentially. Detailed logs and captures are retained under ignored
+`.local/implementation/questionnaire-*` paths.
+
+### Save formatting
+
+The inspected user settings and installed VS Code extension select Prettier
+3.7.4; the project pins the same version. Four spaces, single quotes, HTML two
+spaces, default wrapping/trailing commas and LF are retained. No additional
+workspace/EditorConfig override or configured import/fix save action was found.
+The changed-file formatter and check were repeated against base `3cddbea`,
+including already committed feature files, with stable output. Published
+configuration bytes remain excluded after their hashes are established.
+
+### Anti Slop delivery gate for the changed UI
+
+- R-02 PASS: new question explanations and controls contain no em-dash copy or middle-dot separators.
+- R-03 PASS: every prompt fits the seven tested viewports; labels and controls stay inside the fixed frame.
+- R-17 PASS: result statistics continue to come from the versioned calculation engine.
+- R-18 PASS: no testimonials or customer identities were added.
+- R-23 PASS: the user explicitly requested the derived pixel slime and its shorter revision.
+- R-24 PASS: existing route/link coverage passes; week and help are functional buttons.
+- R-25 PASS: cream text on forest measures 12.80:1 and supporting text 9.48:1; the five outline contrasts are 4.35, 5.03, 5.66, 6.75 and 10.43:1.
+- R-26 PASS: browser flows exercise answer, navigation, Finish, reset, exit, help, week, note, preference and dropdown controls.
+- R-27 PASS: pending saves, initial loading, failures, retained selections and Retry are tested.
+- R-28 PASS: explanations address the actual 28 questionnaire prompts; no generic FAQ was introduced.
+- R-32 PASS: native radios, Space, Tab, Escape, heading focus and dialog focus restoration are covered.
+- R-33 PASS: behavior is implemented in source TSX/TypeScript/JSON; no runtime source patcher is shipped.
+- R-34 PASS: no theme toggle was introduced; the existing woodland theme remains consistent.
+- R-35 PASS: both builds and the recorded browser click-throughs run successfully, subject to the explicit combined-run evidence above.
+- R-36 PASS: no security, compliance, customer or measured-performance claims were added.
+- R-37 PASS: the approved woodland direction and Energy 1 / Rhythm 2 / Motion 1 remain the design basis.
+- R-38 PASS: demo examples retain their labels, ownership and provenance checks.
+- R-39 PASS: controls retain native semantics, names, focus, disabled/loading states and 44px targets; zoom is not disabled.
+- R-40 PASS: sprite dimensions are explicit, lists/dialogs are bounded, and no unmeasured performance score is claimed.
+- R-01/R-07/R-10/R-12/R-13 PASS: no decorative gradients, grids, glass, repeated shadows or glows were added.
+- R-04/R-06 PASS: Lucide follows the user's icon choice; DM Sans and Fraunces preserve the established brand roles.
+- R-08/R-09 PASS: no decorative arrows/badges were added; the small help pill identifies an available explanation.
+- R-14/R-19/R-22 PASS: equal answer targets are functional, sprites derive from the requested logo, and no template animation was added.
+- Liveliness PASS: the question remains the focal point, spacing separates task areas, mint identifies the primary action and pixel Mimu shapes repeat the product identity.
+- C-1 PASS: placement, colors, shapes and later user amendments have written reasons in the design record.
+- C-2 PASS: all changed controls perform their named actions in browser tests.
+- C-3 PASS: the composition serves one question, its responses and navigation.
+- C-4 PASS: tested viewport, keyboard, pending, error and privacy states remain usable.
+- C-5 PASS: test counts, combined-run limits and demo provenance are disclosed.
+- R-05/R-11/R-15/R-16/R-20/R-21/R-29/R-30/R-31 PASS: the task layout, varied control shapes, specific labels, existing type/palette and intentional equal answer geometry follow the documented direction.
+
+Interactive VS Code Save, unobserved editor profiles/extensions, physical phones,
+screen-reader sessions, OS text enlargement and hosted GitHub Actions were not
+exercised. Direct formatter/version/configuration checks do not establish exact
+behavior for unavailable editor settings or extensions. No push, merge or release
+package was requested for this implementation.

@@ -10,7 +10,7 @@ are in the separate prototype repository's `src/`. They remain unchanged.
 | Main page         | Selected prototype reference                                             | Implementation                                                                                                                                    |
 | ----------------- | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Homepage          | Existing main `HomePage`                                                 | Preserve composition, parallax, art and links                                                                                                     |
-| Questionnaire     | `redesigns.tsx`, `CheckinStudy`, `/designs/checkin/focus`                | Quiet Focus: horizontal choices, Not sure below, fixed question and navigation; category sidebar scrolls                                          |
+| Questionnaire     | `redesigns.tsx`, `CheckinStudy`, `/designs/checkin/focus`                | Quiet Focus adapted: horizontal choices, Previous/Not sure/Next footer, fixed question; category sidebar scrolls                                  |
 | Dashboard         | `redesigns.tsx`, `DashboardStudy`, `/designs/dashboard/forest`           | Fixed Forest Clearing: scrolling history portraits, grounded Mimu, seven icon/bar statistics split into form/context, separate AI panel and tools |
 | Login/register    | `account.tsx`, `AccountEntry`                                            | Cream Google demo card with Mimu overlapping upper-right; registration redirects                                                                  |
 | Welcome           | `account.tsx`, `FirstVisit`                                              | Extend the profile style with DOB and measurements                                                                                                |
@@ -98,3 +98,45 @@ removed background artifacts found during visual review. Prompts are recorded
 in `demo-server/media/prompts/`, and generated source files were retained. All
 48 appearances were reviewed together at display size, with separate files and
 hashes.
+
+## Questionnaire choice and navigation decisions
+
+The question remains a left-aligned Fraunces heading with DM Sans supporting
+text. The smaller About this question pill sits below the choices and opens a
+compact cream dialog on every device. Its visible pill is smaller than its 44px
+hit target. The dialog provides neutral clarification, restores trigger focus,
+and cancels pending automatic navigation.
+
+Five unboxed pixel slimes share one horizontal row. Their short stepped dome and
+eyes come from the upper half of the brand mark without reflection. Slimes and
+labels share a center line; the selection checkmark does not offset the text.
+Each has the same size and neutral expression so answers do not imply a better
+body or mood. Frequency outlines progress from #719681 through #83a273,
+#96aa73 and #acb87c to #c6e6a8, independently of scoring direction. Selection adds
+a fill, stronger label and Lucide check; keyboard focus remains distinct.
+Native radio inputs cover each complete graphic and label.
+
+Previous, Not sure and Next share the bottom-right action group in that order.
+Not sure is an explicit pressed-state button with less emphasis than Next.
+Next can leave an answer blank and never assigns Not sure. Finish fills all
+remaining blanks with the questionnaire's Not sure choice and submits explicitly;
+a visible final-question message explains this before submission. This later
+user instruction supersedes the earlier requirement to block incomplete Finish.
+
+The displayed week is the bordered forest control that opens week selection;
+there is no separate Change week action. The phone version shows the date range
+above the category selector. Retakes show the same control disabled because their
+dates are pinned. Reset and Exit retain their own forest containers.
+
+Auto-move defaults on. Its compact switch shares the row below the choices with
+question help, keeping short screens usable; its description explains the behavior.
+A 400ms delay permits corrections, and only a successful save advances. Enabling
+auto-move affects future selections. The final answer stays for explicit Finish;
+refresh and revisiting answers never trigger navigation. The optional weekly note
+remains above the footer. Safe-area padding protects the phone footer. There are
+no new character animations or sounds.
+
+Mobile and coarse-pointer dropdowns share a custom anchored listbox; desktop
+mouse layouts retain native selects. Dates stay native. Keyboard highlighting is
+separate from selection. Escape cancels; Tab and outside focus dismiss. Lists
+flip and scroll within the viewport, and stay in their owning dialog layer.

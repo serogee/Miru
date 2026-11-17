@@ -1,6 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
 
 const apiPort = process.env.MIRU_TEST_API_PORT || '5187';
+const clientPort = process.env.MIRU_TEST_CLIENT_PORT || '4173';
 
 export default defineConfig({
     testDir: './tests/e2e',
@@ -11,7 +12,7 @@ export default defineConfig({
     reporter: [['list'], ['html', { open: 'never' }]],
     use: {
         actionTimeout: 30_000,
-        baseURL: 'http://127.0.0.1:4173',
+        baseURL: `http://127.0.0.1:${clientPort}`,
         trace: 'retain-on-failure',
         screenshot: 'only-on-failure',
     },
@@ -25,16 +26,15 @@ export default defineConfig({
             command: 'npm --prefix ../demo-server run start',
             url: `http://127.0.0.1:${apiPort}/health`,
             env: {
-                DEMO_DATA_FILE: '../.local/e2e-state.json',
+                DEMO_DATA_FILE: `../.local/e2e-state-${apiPort}.json`,
                 DEMO_PORT: apiPort,
             },
             reuseExistingServer: false,
             timeout: 60_000,
         },
         {
-            command:
-                'npm run preview -- --host 127.0.0.1 --port 4173 --strictPort',
-            url: 'http://127.0.0.1:4173',
+            command: `npm run preview -- --host 127.0.0.1 --port ${clientPort} --strictPort`,
+            url: `http://127.0.0.1:${clientPort}`,
             env: { MIRU_API_TARGET: `http://127.0.0.1:${apiPort}` },
             reuseExistingServer: false,
             timeout: 60_000,

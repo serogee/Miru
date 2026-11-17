@@ -17,19 +17,19 @@ local process, not multiple database clients.
 
 ## Configuration
 
-The active draft and immutable release are `miru-weekly-demo-3`. Releases 1 and 2
-remain available for existing snapshots and retakes. Release 3 changes form label
-punctuation only; scoring, context, BMI rules and artwork remain unchanged.
+The active draft and immutable release are `miru-weekly-demo-4`. Releases 1 through 3
+remain available for existing snapshots and retakes. Release 4 adds question help;
+scoring, context, BMI rules and artwork remain unchanged.
 
-| Document             | Owns                                                                     |
-| -------------------- | ------------------------------------------------------------------------ |
-| `questions.json`     | Stable IDs, display order, choices, percentages and question weights     |
-| `rules.json`         | Dimension membership, weighted mean, letter bands and disclosure         |
-| `context-rules.json` | Independent context membership, coverage, pair letters and meanings      |
-| `body-rules.json`    | Ages, month conversion, z-score cutoffs, variant mapping and fallback    |
-| `forms.json`         | Codes, names, descriptions, traits and three artwork references per code |
-| `reference.json`     | Versioned WHO monthly LMS numbers and attribution                        |
-| `manifest.json`      | Release ID and document references                                       |
+| Document             | Owns                                                                       |
+| -------------------- | -------------------------------------------------------------------------- |
+| `questions.json`     | Stable IDs, display order, help, choices, percentages and question weights |
+| `rules.json`         | Dimension membership, weighted mean, letter bands and disclosure           |
+| `context-rules.json` | Independent context membership, coverage, pair letters and meanings        |
+| `body-rules.json`    | Ages, month conversion, z-score cutoffs, variant mapping and fallback      |
+| `forms.json`         | Codes, names, descriptions, traits and three artwork references per code   |
+| `reference.json`     | Versioned WHO monthly LMS numbers and attribution                          |
+| `manifest.json`      | Release ID and document references                                         |
 
 Questions and rules are separate so wording and policy can change independently;
 the manifest publishes them as one validated combination. To change policy,
@@ -225,3 +225,30 @@ Vite proxy.
 `DEMO_SCENARIO=unavailable` simulates failure. Tests also inject delays, rate limits
 and timeouts through `createApp`, without client fixture switches.
 `VITE_API_BASE_URL` overrides the relative connector base when needed.
+
+## Question explanations and navigation preferences
+
+Release miru-weekly-demo-4 uses questionnaire 1.2.0-demo.1 and document schema 2.
+All 28 public questions include neutral help text in the existing session response.
+Schema 1 remains supported with null help and category guidance in the dialog.
+Existing drafts and retakes stay pinned. Calculation documents and artwork hashes
+are unchanged. Trends retain their questionnaire-version boundary.
+
+Preferences include autoAdvance, defaulting true for new and legacy owners.
+Older updates that omit it preserve the stored choice. First login retains guest
+preferences; returning owners use their own preferences; logout starts a fresh guest.
+Draft writes are serialized against the latest revision. Manual navigation waits
+behind an active write and cancels pending automatic navigation when pressed,
+including the pointer-down portion of a click. A 400ms selection delay
+saves the chosen answer and optionally advances once. Finish remains explicit,
+revision checked and idempotent. Next leaves missing answers blank; Finish fills
+all remaining blanks as Not sure before its revision-checked save and submit.
+Explicit Not sure selects that response immediately and follows the auto-move
+preference. Exit now retains saved answers and can discard
+pending changes; Save draft and exit flushes the latest answers and note.
+Late preference responses cannot restore account UI after the questionnaire
+unmounts, including when the user subsequently signs out.
+
+MIRU_TEST_API_PORT and MIRU_TEST_CLIENT_PORT isolate browser tests from the public
+demo API and preview. Test persistence is isolated by API port.
+MIRU_API_TARGET configures Vite's API/media proxy without changing its default.

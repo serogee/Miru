@@ -1,3 +1,4 @@
+import { manualQuestions } from './setup';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { acknowledgeProfile, previewLogin, selectOption } from './setup';
@@ -7,13 +8,14 @@ async function chooseWeek(page: Page, uncertain = false) {
         await expect(
             page.getByText(`Question ${i + 1} of 28`, { exact: true }),
         ).toBeVisible();
-        await page
-            .getByRole('radio')
-            .nth(uncertain ? 5 : 2)
-            .check();
+        if (uncertain)
+            await page
+                .getByRole('button', { name: 'Not sure', exact: true })
+                .click();
+        else await page.getByRole('radio').nth(2).check();
         await page
             .getByRole('button', {
-                name: i === 27 ? 'Meet this week’s Mimu' : 'Next',
+                name: i === 27 ? 'Finish' : 'Next',
                 exact: true,
             })
             .click();
@@ -30,7 +32,7 @@ test('guest draft, refresh, calculation, demo sign-in, save, export and retake r
     const pageErrors: string[] = [];
     page.on('pageerror', (error) => pageErrors.push(error.message));
     await page.goto('/checkin');
-    await expect(page.getByRole('radio')).toHaveCount(6);
+    await expect(page.getByRole('radio')).toHaveCount(5);
     await page.getByRole('radio').nth(2).check();
     await page.getByRole('button', { name: 'Next', exact: true }).click();
     await expect(
@@ -40,13 +42,13 @@ test('guest draft, refresh, calculation, demo sign-in, save, export and retake r
     await expect(
         page.getByText('Question 2 of 28', { exact: true }),
     ).toBeVisible();
-    await page.getByRole('button', { name: 'Back', exact: true }).click();
+    await page.getByRole('button', { name: 'Previous', exact: true }).click();
     await expect(page.getByRole('radio').nth(2)).toBeChecked();
     await page.getByRole('button', { name: 'Reset', exact: true }).click();
     await page.getByRole('button', { name: 'Clear draft answers' }).click();
     await expect(
         page.getByRole('button', { name: 'Next', exact: true }),
-    ).toBeDisabled();
+    ).toBeEnabled();
     await chooseWeek(page);
     const guestUrl = page.url();
     const result = await (
@@ -112,14 +114,14 @@ test('guest draft, refresh, calculation, demo sign-in, save, export and retake r
     );
     await page.keyboard.press('Escape');
     await page.getByRole('link', { name: 'Update this week' }).click();
-    await expect(page.getByRole('radio')).toHaveCount(6);
+    await expect(page.getByRole('radio')).toHaveCount(5);
     await page.getByRole('radio').nth(0).check();
     await page.getByRole('button', { name: 'Next', exact: true }).click();
     await page.getByRole('button', { name: 'Access', exact: false }).click();
     for (let i = 0; i < 4; i++)
         await page
             .getByRole('button', {
-                name: i === 3 ? 'Meet this week’s Mimu' : 'Next',
+                name: i === 3 ? 'Finish' : 'Next',
                 exact: true,
             })
             .click();
@@ -144,7 +146,7 @@ test('Not sure remains unresolved and request failures retain selected answers',
 }) => {
     test.slow();
     await page.goto('/checkin');
-    await expect(page.getByRole('radio')).toHaveCount(6);
+    await expect(page.getByRole('radio')).toHaveCount(5);
     await page.route('**/api/v1/checkins/*/draft', (route) =>
         route.fulfill({
             status: 503,
@@ -159,13 +161,15 @@ test('Not sure remains unresolved and request failures retain selected answers',
             }),
         }),
     );
-    await page.getByRole('radio').nth(5).check();
+    await page.getByRole('button', { name: 'Not sure', exact: true }).click();
     await page.getByRole('button', { name: 'Next', exact: true }).click();
     await expect(page.getByRole('alert')).toContainText(
         'temporarily unavailable',
     );
     await page.getByRole('button', { name: 'Keep answering' }).click();
-    await expect(page.getByRole('radio').nth(5)).toBeChecked();
+    await expect(
+        page.getByRole('button', { name: 'Not sure', exact: true }),
+    ).toHaveAttribute('aria-pressed', 'true');
     await page.unroute('**/api/v1/checkins/*/draft');
     await chooseWeek(page, true);
     await expect(
@@ -291,7 +295,7 @@ test.describe('phone questionnaire', () => {
         page,
     }, testInfo) => {
         await page.goto('/checkin');
-        await expect(page.getByRole('radio')).toHaveCount(6);
+        await expect(page.getByRole('radio')).toHaveCount(5);
         await selectOption(
             page,
             page.getByRole('combobox', { name: 'Question category' }),
@@ -300,7 +304,9 @@ test.describe('phone questionnaire', () => {
         await expect(
             page.getByText('Question 25 of 28', { exact: true }),
         ).toBeVisible();
-        await page.getByRole('radio').last().check();
+        await page
+            .getByRole('button', { name: 'Not sure', exact: true })
+            .click();
         for (let i = 0; i < 3; i++) {
             await page
                 .getByRole('button', { name: 'Next', exact: true })
@@ -308,7 +314,9 @@ test.describe('phone questionnaire', () => {
             await expect(
                 page.getByText(`Question ${26 + i} of 28`, { exact: true }),
             ).toBeVisible();
-            await page.getByRole('radio').last().check();
+            await page
+                .getByRole('button', { name: 'Not sure', exact: true })
+                .click();
         }
         await page.getByRole('button', { name: 'Add a weekly note' }).click();
         await page
@@ -320,7 +328,7 @@ test.describe('phone questionnaire', () => {
         ).toBeVisible();
         await expect(
             page.getByRole('button', {
-                name: 'Meet this week’s Mimu',
+                name: 'Finish',
                 exact: true,
             }),
         ).toBeInViewport();
@@ -346,13 +354,11 @@ test('week selection keeps the previous draft and deletion requires a choice', a
     page,
 }) => {
     await page.goto('/checkin');
-    await expect(page.getByRole('radio')).toHaveCount(6);
+    await expect(page.getByRole('radio')).toHaveCount(5);
     const originalUrl = page.url();
     await page.getByRole('radio').nth(2).check();
     await page.getByRole('button', { name: 'Next', exact: true }).click();
-    await page
-        .getByRole('button', { name: 'Change week', exact: true })
-        .click();
+    await page.getByRole('button', { name: /^Change check-in week/ }).click();
     await page.getByLabel('A day in this week').fill('2026-10-28');
     await page.getByRole('button', { name: 'Open this week' }).click();
     await expect(
@@ -523,4 +529,8 @@ test('profile units, menu sign-out and artwork retry controls work', async ({
             artwork.evaluate((node) => (node as HTMLImageElement).naturalWidth),
         )
         .toBeGreaterThan(0);
+});
+
+test.beforeEach(async ({ page }) => {
+    await manualQuestions(page);
 });

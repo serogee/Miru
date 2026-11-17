@@ -74,3 +74,14 @@ export async function selectOption(
     ).click();
     await expect(page.getByRole('listbox')).toHaveCount(0);
 }
+
+export async function manualQuestions(page: Page) {
+    const account = await (await page.request.get('/api/v1/account')).json();
+    const saved = await page.request.put('/api/v1/preferences', {
+        data: { ...account.preferences, autoAdvance: false },
+    });
+    if (!saved.ok())
+        throw new Error(
+            'Could not disable auto-move for a manual-navigation test.',
+        );
+}

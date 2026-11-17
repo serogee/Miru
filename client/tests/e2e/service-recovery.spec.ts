@@ -1,3 +1,4 @@
+import { manualQuestions } from './setup';
 import { expect, test } from '@playwright/test';
 
 test('an unavailable proxy recovers into a guest check-in and result without a stale account error', async ({
@@ -19,7 +20,7 @@ test('an unavailable proxy recovers into a guest check-in and result without a s
     await expect(page.getByLabel('A day in this week')).toHaveCount(0);
     await page.unroute('**/api/v1/**');
     await page.getByRole('button', { name: 'Try again', exact: true }).click();
-    await expect(page.getByRole('radio')).toHaveCount(6);
+    await expect(page.getByRole('radio')).toHaveCount(5);
     const id = new URL(page.url()).searchParams.get('session');
     const session = await (
         await page.request.get(`/api/v1/checkins/${id}`)
@@ -92,7 +93,7 @@ test('retrying an existing draft keeps its answers and note', async ({
     await expect(
         page.getByText('Question 2 of 28', { exact: true }),
     ).toBeVisible();
-    await page.getByRole('button', { name: 'Back', exact: true }).click();
+    await page.getByRole('button', { name: 'Previous', exact: true }).click();
     await expect(page.getByRole('radio').nth(2)).toBeChecked();
     await page.getByRole('button', { name: 'Next', exact: true }).click();
     await expect(
@@ -103,4 +104,8 @@ test('retrying an existing draft keeps its answers and note', async ({
     ).json();
     expect(restored.note).toBe('Keep this weekly note.');
     expect(restored.answers).toEqual([answer]);
+});
+
+test.beforeEach(async ({ page }) => {
+    await manualQuestions(page);
 });

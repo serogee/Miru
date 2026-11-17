@@ -1,8 +1,8 @@
 import { Select } from '../components/ui/Select';
-import { Check, X } from 'lucide-react';
+import { Check, CircleHelp, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
-import type { Answer, CheckinSession } from '../../../shared/contracts';
+import { useCheckinDraft } from '../app/useCheckinDraft';
 import { asError, useServices } from '../app/Services';
 import { ApiFailure } from '../integrations/contracts';
 import {
@@ -27,26 +27,74 @@ const tones: Record<string, string> = {
     movement: 'bg-[#9ab68e]',
 };
 export function CheckinPage() {
-    const { api, accountError, refreshAccount } = useServices();
+    const { api, account, setAccount, accountError, refreshAccount } =
+        useServices();
     const navigate = useNavigate();
     const [params, setParams] = useSearchParams();
     const sessionId = params.get('session');
-    const [session, setSession] = useState<CheckinSession | null>(null);
-    const [answers, setAnswers] = useState<Answer[]>([]);
-    const [note, setNote] = useState('');
+    const draft = useCheckinDraft(api, sessionId || 'opening');
+    const {
+        session,
+        answers,
+        note,
+        error,
+        setError,
+        setAnswers,
+        setNote,
+        persist,
+    } = draft;
     const [index, setIndex] = useState(0);
-    const [error, setError] = useState<Error | null>(null);
-    const [busy, setBusy] = useState(false);
-    const [dialog, setDialog] = useState<
-        'reset' | 'exit' | 'week' | 'note' | null
+    const [actionBusy, setBusy] = useState(false);
+    const busy = actionBusy || draft.busy;
+    const actionLock = useRef(false);
+    const mounted = useRef(true);
+    useEffect(() => {
+        mounted.current = true;
+        return () => {
+            mounted.current = false;
+        };
+    }, []);
+    const [submitting, setSubmitting] = useState(false);
+    const [autoAdvance, setAutoAdvance] = useState(
+        account?.preferences.autoAdvance ?? true,
+    );
+    const auto = useRef(autoAdvance);
+    const [preferenceError, setPreferenceError] = useState<Error | null>(null);
+    const [preferenceBusy, setPreferenceBusy] = useState(false);
+    const [dialog, updateDialog] = useState<
+        'reset' | 'exit' | 'week' | 'note' | 'help' | null
     >(null);
+    function setDialog(value: typeof dialog) {
+        if (value) draft.cancelNavigation();
+        updateDialog(value);
+    }
+    async function saveAutoAdvance(value: boolean) {
+        auto.current = value;
+        setAutoAdvance(value);
+        draft.cancelNavigation();
+        setPreferenceError(null);
+        setPreferenceBusy(true);
+        try {
+            if (account) {
+                const preferences = await api.savePreferences({
+                    ...account.preferences,
+                    autoAdvance: value,
+                });
+                if (mounted.current) setAccount({ ...account, preferences });
+            }
+        } catch (reason) {
+            if (mounted.current) setPreferenceError(asError(reason));
+        } finally {
+            if (mounted.current) setPreferenceBusy(false);
+        }
+    }
     const [attempt, setAttempt] = useState(0);
     const submitKey = useRef(crypto.randomUUID());
     const heading = useRef<HTMLHeadingElement>(null);
     useEffect(() => {
         let active = true;
         setError(null);
-        setSession(null);
+        draft.load(null);
         (sessionId
             ? api.getCheckin(sessionId)
             : api.startCheckin({
@@ -64,7 +112,7 @@ export function CheckinPage() {
                     setParams({ session: value.id }, { replace: true });
                     return;
                 }
-                setSession(value);
+                draft.load(value);
                 setAnswers(value.answers);
                 setNote(value.note);
                 const firstEmpty = value.questions.findIndex(
@@ -92,16 +140,6 @@ export function CheckinPage() {
         window.addEventListener('beforeunload', warn);
         return () => window.removeEventListener('beforeunload', warn);
     }, [session]);
-    async function persist(nextAnswers = answers, nextNote = note) {
-        if (!session) return;
-        const next = await api.saveDraft(session.id, {
-            answers: nextAnswers,
-            note: nextNote,
-            expectedRevision: session.revision,
-        });
-        setSession(next);
-        return next;
-    }
     async function retryOpening() {
         if (busy) return;
         setBusy(true);
@@ -116,11 +154,12 @@ export function CheckinPage() {
         error instanceof ApiFailure &&
         ['UNAVAILABLE', 'OFFLINE', 'TIMEOUT'].includes(error.detail.code);
     async function changeWeek(date: string) {
+        draft.cancelNavigation(true);
         setBusy(true);
         setError(null);
         try {
             if (session) await persist();
-            setSession(null);
+            draft.load(null);
             setDialog(null);
             setParams({ week: date });
             setAttempt((value) => value + 1);
@@ -130,30 +169,59 @@ export function CheckinPage() {
             setBusy(false);
         }
     }
-    async function next() {
-        if (!session) return;
+    async function move(target: number, finish = false) {
+        if (!session || actionBusy || actionLock.current) return;
+        actionLock.current = true;
+        draft.cancelNavigation(true);
+        const epoch = draft.generation.current;
         setBusy(true);
         setError(null);
         try {
-            if (index === session.questions.length - 1) {
-                const value = await api.submit(session.id, {
-                    answers,
+            const finalAnswers = finish
+                ? session.questions.map(
+                      (question) =>
+                          answers.find(
+                              (answer) => answer.questionId === question.id,
+                          ) || {
+                              questionId: question.id,
+                              choiceId: question.choices.find(
+                                  (choice) => choice.kind === 'not-sure',
+                              )!.id,
+                          },
+                  )
+                : answers;
+            if (finish) {
+                setSubmitting(true);
+                setAnswers(finalAnswers);
+            }
+            const saved = await persist(finalAnswers);
+            if (!saved || epoch !== draft.generation.current) return;
+            if (finish) {
+                const value = await api.submit(saved.id, {
+                    answers: finalAnswers,
                     note,
-                    expectedRevision: session.revision,
+                    expectedRevision: saved.revision,
                     idempotencyKey: submitKey.current,
                 });
-                navigate(
-                    `/dashboard?session=${encodeURIComponent(session.id)}&preview=${encodeURIComponent(value.previewId)}`,
-                );
-            } else {
-                await persist();
-                setIndex((value) => value + 1);
-            }
+                if (epoch === draft.generation.current)
+                    navigate(
+                        `/dashboard?session=${encodeURIComponent(saved.id)}&preview=${encodeURIComponent(value.previewId)}`,
+                    );
+            } else setIndex(target);
         } catch (reason) {
-            setError(asError(reason));
+            if (epoch === draft.generation.current) setError(asError(reason));
         } finally {
+            actionLock.current = false;
+            setSubmitting(false);
             setBusy(false);
         }
+    }
+    async function next() {
+        if (session)
+            await move(
+                Math.min(index + 1, session.questions.length - 1),
+                index === session.questions.length - 1,
+            );
     }
     if (!session)
         return (
@@ -207,31 +275,84 @@ export function CheckinPage() {
         (answer) => answer.questionId === question.id,
     )?.choiceId;
     const complete = answers.length === session.questions.length;
-    const renderChoice = (choice: (typeof question.choices)[number]) => (
-        <label
-            key={choice.id}
-            className={`min-w-0 cursor-pointer rounded-[5px] border text-center transition-colors has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-cream ${choice.kind === 'not-sure' ? 'flex min-h-11 items-center justify-center gap-3 px-5 py-2 text-sm' : 'grid min-h-20 grid-rows-[16px_1fr] items-center justify-items-center gap-2 py-2 text-[10px] leading-tight min-[380px]:text-xs sm:min-h-24 sm:text-sm lg:px-3 short-view:min-h-16'} ${selected === choice.id ? 'border-mint bg-mint text-ink' : 'border-[#6d8a76] bg-[#123d3e] hover:border-cream hover:bg-[#234f4b]'}`}
+    const chooseAnswer = (choiceId: string) => {
+        submitKey.current = crypto.randomUUID();
+        draft.choose(
+            question.id,
+            choiceId,
+            () => {
+                if (index < session.questions.length - 1) setIndex(index + 1);
+            },
+            () => auto.current,
+        );
+    };
+    const renderChoice = (
+        choice: (typeof question.choices)[number],
+        position: number,
+    ) => {
+        const checked = selected === choice.id;
+        const color = ['#719681', '#83a273', '#96aa73', '#acb87c', '#c6e6a8'][
+            position
+        ];
+        return (
+            <label
+                key={choice.id}
+                className="group relative grid min-h-20 min-w-0 cursor-pointer justify-items-center gap-2 rounded py-2 text-center text-[11px] text-cream has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-cream min-[360px]:text-xs sm:text-sm short-view:min-h-16 short-view:gap-1 short-view:py-1"
+            >
+                <input
+                    type="radio"
+                    className="absolute inset-0 z-10 size-full cursor-pointer opacity-0"
+                    disabled={busy}
+                    name={question.id}
+                    value={choice.id}
+                    checked={checked}
+                    onChange={() => chooseAnswer(choice.id)}
+                />
+                <svg
+                    aria-hidden="true"
+                    viewBox="0 0 36 20"
+                    className="h-7 w-12 overflow-visible sm:h-9 sm:w-16 lg:h-10 lg:w-[72px] short-view:h-7 short-view:w-12"
+                    shapeRendering="crispEdges"
+                >
+                    <path
+                        d="M4 18V10h2V7h3V4h4V2h3V1h4v1h3v2h4v3h3v3h2v8h-4v1H8v-1Z"
+                        fill={checked ? color : '#092f33'}
+                        stroke={color}
+                        strokeWidth="1.5"
+                        className={checked ? '' : 'group-hover:fill-[#234f4b]'}
+                    />
+                    <path
+                        d="M12 9h2v3h-2zm10 0h2v3h-2Z"
+                        fill={checked ? '#092f33' : '#f6f3dc'}
+                    />
+                </svg>
+                <span
+                    className={`relative min-w-0 leading-tight ${checked ? 'font-semibold' : ''}`}
+                >
+                    <Check
+                        aria-hidden="true"
+                        className={`absolute -left-3.5 top-0.5 size-3 ${checked ? '' : 'invisible'}`}
+                    />
+                    {choice.label}
+                </span>
+            </label>
+        );
+    };
+    const notSureChoice = question.choices.find(
+        (choice) => choice.kind === 'not-sure',
+    )!;
+    const renderWeek = (className: string) => (
+        <button
+            type="button"
+            aria-label={`Change check-in week | ${weekLabel(session.weekStart, session.weekEnd)}`}
+            className={
+                secondary + ' bg-[#123d3e] text-xs leading-relaxed ' + className
+            }
+            disabled={busy || !!session.retakeId}
+            onClick={() => setDialog('week')}
         >
-            <input
-                type="radio"
-                className="size-4 shrink-0 accent-[#153d3c]"
-                name={question.id}
-                value={choice.id}
-                checked={selected === choice.id}
-                onChange={() => {
-                    setAnswers((value) => [
-                        ...value.filter(
-                            (answer) => answer.questionId !== question.id,
-                        ),
-                        { questionId: question.id, choiceId: choice.id },
-                    ]);
-                    submitKey.current = crypto.randomUUID();
-                }}
-            />
-            <span className="hyphens-auto [overflow-wrap:anywhere]">
-                {choice.label}
-            </span>
-        </label>
+            {weekLabel(session.weekStart, session.weekEnd)}
+        </button>
     );
     return (
         <div
@@ -243,13 +364,15 @@ export function CheckinPage() {
                 actions={
                     <>
                         <button
-                            className={quiet}
+                            className={secondary + ' bg-[#123d3e]'}
+                            disabled={actionBusy}
                             onClick={() => setDialog('reset')}
                         >
                             Reset
                         </button>
                         <button
-                            className={quiet}
+                            className={secondary + ' bg-[#123d3e]'}
+                            disabled={actionBusy}
                             onClick={() => setDialog('exit')}
                         >
                             Exit <X className="size-4" aria-hidden="true" />
@@ -261,17 +384,7 @@ export function CheckinPage() {
             <div className="flex min-h-0 flex-1">
                 <aside className="hidden min-h-0 w-[232px] shrink-0 flex-col overflow-y-auto overscroll-contain border-r border-[#496b60] px-7 py-9 md:flex">
                     <p className="text-xs text-[#c4d7c7]">Weekly check-in</p>
-                    <p className="mt-2 text-xs leading-relaxed">
-                        {weekLabel(session.weekStart, session.weekEnd)}
-                    </p>
-                    {!session.retakeId && (
-                        <button
-                            className={quiet + ' -ml-2 justify-start'}
-                            onClick={() => setDialog('week')}
-                        >
-                            Change week
-                        </button>
-                    )}
+                    {renderWeek('mt-2 w-full text-left')}
                     <nav
                         aria-label="Check-in categories"
                         className="mt-10 grid gap-3"
@@ -290,7 +403,7 @@ export function CheckinPage() {
                                     key={item.id}
                                     className={`flex min-h-11 cursor-pointer items-center gap-3 rounded px-2 text-left text-sm hover:bg-[#234f4b] disabled:opacity-50 ${item.id === category.id ? 'font-semibold text-cream' : 'text-[#c4d7c7]'}`}
                                     onClick={() =>
-                                        setIndex(
+                                        void move(
                                             session.questions.findIndex(
                                                 (value) =>
                                                     value.categoryId ===
@@ -298,7 +411,10 @@ export function CheckinPage() {
                                             ),
                                         )
                                     }
-                                    disabled={busy}
+                                    onPointerDown={() =>
+                                        draft.cancelNavigation(true)
+                                    }
+                                    disabled={actionBusy}
                                     aria-current={
                                         item.id === category.id
                                             ? 'step'
@@ -333,115 +449,174 @@ export function CheckinPage() {
                     tabIndex={-1}
                     className="flex min-w-0 flex-1 flex-col"
                 >
-                    <div className="shrink-0 px-4 pt-5 sm:px-8 sm:pt-8 md:px-10 short-view:pt-3">
-                        <div className="mb-3 flex justify-between text-xs text-[#c4d7c7]">
-                            <span className="hidden md:inline">
-                                {category.label}
-                            </span>
-                            <label className="md:hidden">
-                                <span className="sr-only">
-                                    Question category
+                    <fieldset
+                        className="contents"
+                        aria-labelledby="checkin-question"
+                    >
+                        <div className="shrink-0 px-4 pt-5 sm:px-8 sm:pt-8 md:px-10 short-view:pt-3">
+                            {renderWeek('mb-2 w-full md:hidden')}
+                            <div className="mb-3 flex items-center justify-between gap-2 text-xs text-[#c4d7c7]">
+                                <span className="hidden md:inline">
+                                    {category.label}
                                 </span>
-                                <Select
-                                    aria-label="Question category"
-                                    value={category.id}
-                                    disabled={busy}
-                                    className="max-w-[150px] cursor-pointer rounded border border-[#759174] bg-forest py-1 text-cream"
-                                    onChange={(event) =>
-                                        setIndex(
-                                            session.questions.findIndex(
+                                <label className="md:hidden">
+                                    <span className="sr-only">
+                                        Question category
+                                    </span>
+                                    <Select
+                                        aria-label="Question category"
+                                        value={category.id}
+                                        disabled={busy}
+                                        className="max-w-[125px] cursor-pointer rounded border border-[#759174] bg-forest py-1 text-cream"
+                                        onChange={(event) =>
+                                            void move(
+                                                session.questions.findIndex(
+                                                    (item) =>
+                                                        item.categoryId ===
+                                                        event.target.value,
+                                                ),
+                                            )
+                                        }
+                                    >
+                                        {session.categories.map((item) => (
+                                            <option
+                                                key={item.id}
+                                                value={item.id}
+                                            >
+                                                {item.label}
+                                            </option>
+                                        ))}
+                                    </Select>
+                                </label>
+                                <span>
+                                    Question {index + 1} of{' '}
+                                    {session.questions.length}
+                                </span>
+                            </div>
+                            <div
+                                role="progressbar"
+                                aria-label="Questions answered"
+                                aria-valuenow={answers.length}
+                                aria-valuemin={0}
+                                aria-valuemax={session.questions.length}
+                                aria-valuetext={`${answers.length} of ${session.questions.length} answered. Current group: ${category.label}.`}
+                                className="flex gap-2 sm:gap-3"
+                            >
+                                {session.categories.map((group) => (
+                                    <div
+                                        key={group.id}
+                                        data-progress-group={group.id}
+                                        title={group.label}
+                                        className="flex min-w-0 flex-1 gap-1"
+                                    >
+                                        {session.questions
+                                            .filter(
                                                 (item) =>
                                                     item.categoryId ===
-                                                    event.target.value,
-                                            ),
-                                        )
-                                    }
-                                >
-                                    {session.categories.map((item) => (
-                                        <option key={item.id} value={item.id}>
-                                            {item.label}
-                                        </option>
-                                    ))}
-                                </Select>
-                            </label>
-                            <span>
-                                Question {index + 1} of{' '}
-                                {session.questions.length}
-                            </span>
+                                                    group.id,
+                                            )
+                                            .map((item) => (
+                                                <span
+                                                    key={item.id}
+                                                    data-question-progress={
+                                                        item.id
+                                                    }
+                                                    className={`h-1.5 min-w-0 flex-1 rounded-full ${tones[group.id] || 'bg-mint'} ${answers.some((answer) => answer.questionId === item.id) || item.id === question.id ? '' : 'opacity-80'} ${item.id === question.id ? 'outline outline-offset-2 outline-cream' : ''}`}
+                                                />
+                                            ))}
+                                    </div>
+                                ))}
+                            </div>
                         </div>
                         <div
-                            role="progressbar"
-                            aria-label="Questions answered"
-                            aria-valuenow={answers.length}
-                            aria-valuemin={0}
-                            aria-valuemax={session.questions.length}
-                            aria-valuetext={`${answers.length} of ${session.questions.length} answered. Current group: ${category.label}.`}
-                            className="flex gap-2 sm:gap-3"
+                            data-question-panel
+                            className="flex min-h-0 flex-1 items-center px-2 py-5 min-[380px]:px-4 sm:px-8 md:px-10 short-view:py-3"
                         >
-                            {session.categories.map((group) => (
-                                <div
-                                    key={group.id}
-                                    data-progress-group={group.id}
-                                    title={group.label}
-                                    className="flex min-w-0 flex-1 gap-1"
+                            <div className="mx-auto w-full max-w-[880px]">
+                                <p className="mb-3 text-xs text-[#c4d7c7] short-view:hidden">
+                                    Think about this past week.
+                                </p>
+                                <h1
+                                    id="checkin-question"
+                                    ref={heading}
+                                    tabIndex={-1}
+                                    className="font-display text-[clamp(26px,3vw,40px)] font-normal leading-[1.2] tracking-[-0.035em] outline-none short-view:text-[clamp(20px,3vw,30px)]"
                                 >
-                                    {session.questions
-                                        .filter(
-                                            (item) =>
-                                                item.categoryId === group.id,
-                                        )
-                                        .map((item) => (
-                                            <span
-                                                key={item.id}
-                                                data-question-progress={item.id}
-                                                className={`h-1.5 min-w-0 flex-1 rounded-full ${tones[group.id] || 'bg-mint'} ${answers.some((answer) => answer.questionId === item.id) || item.id === question.id ? '' : 'opacity-80'} ${item.id === question.id ? 'outline outline-offset-2 outline-cream' : ''}`}
+                                    {question.prompt}
+                                </h1>
+                                {preferenceError && (
+                                    <Notice
+                                        error={preferenceError}
+                                        onRetry={() =>
+                                            void saveAutoAdvance(autoAdvance)
+                                        }
+                                    />
+                                )}
+                                <div
+                                    id="question-choices"
+                                    className="mt-2 min-w-0"
+                                >
+                                    <div className="grid auto-cols-fr grid-flow-col gap-1 sm:gap-3">
+                                        {question.choices
+                                            .filter(
+                                                (choice) =>
+                                                    choice.kind === 'frequency',
+                                            )
+                                            .map(renderChoice)}
+                                    </div>
+                                </div>
+                                <div className="mt-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-0">
+                                    <button
+                                        type="button"
+                                        className="group inline-flex min-h-11 cursor-pointer items-center rounded focus-visible:outline-2 focus-visible:outline-cream"
+                                        onPointerDown={() =>
+                                            draft.cancelNavigation()
+                                        }
+                                        onClick={() => setDialog('help')}
+                                    >
+                                        <span className="inline-flex items-center gap-1.5 rounded-full border border-[#759174] bg-[#123d3e] px-2 py-1 text-[11px] text-cream group-hover:bg-[#234f4b]">
+                                            <CircleHelp
+                                                className="size-3"
+                                                aria-hidden="true"
                                             />
-                                        ))}
-                                </div>
-                            ))}
-                        </div>
-                    </div>
-                    <div
-                        data-question-panel
-                        className="flex min-h-0 flex-1 items-center px-2 py-5 min-[380px]:px-4 sm:px-8 md:px-10 short-view:py-3"
-                    >
-                        <div className="mx-auto w-full max-w-[880px]">
-                            <p className="mb-3 text-xs text-[#c4d7c7] short-view:hidden">
-                                Think about this past week.
-                            </p>
-                            <h1
-                                ref={heading}
-                                tabIndex={-1}
-                                className="font-display text-[clamp(26px,3vw,40px)] font-normal leading-[1.2] tracking-[-0.035em] outline-none short-view:text-[clamp(20px,3vw,30px)]"
-                            >
-                                {question.prompt}
-                            </h1>
-                            <fieldset
-                                className="mt-7 min-w-0 short-view:mt-4"
-                                disabled={busy}
-                            >
-                                <legend className="sr-only">
-                                    Choose one answer
-                                </legend>
-                                <div className="grid auto-cols-fr grid-flow-col gap-1 sm:gap-3">
-                                    {question.choices
-                                        .filter(
-                                            (choice) =>
-                                                choice.kind === 'frequency',
-                                        )
-                                        .map(renderChoice)}
-                                </div>
-                                <div className="mt-4 flex items-center justify-center gap-3 short-view:mt-2">
-                                    {question.choices
-                                        .filter(
-                                            (choice) =>
-                                                choice.kind === 'not-sure',
-                                        )
-                                        .map(renderChoice)}
+                                            About this question
+                                        </span>
+                                    </button>
+                                    <label className="relative flex min-h-11 cursor-pointer items-center gap-2 text-xs text-[#c4d7c7]">
+                                        <input
+                                            type="checkbox"
+                                            role="switch"
+                                            aria-label="Auto-move"
+                                            aria-describedby="auto-move-description"
+                                            className="peer absolute inset-0 z-10 size-full cursor-pointer opacity-0"
+                                            checked={autoAdvance}
+                                            disabled={preferenceBusy}
+                                            onChange={(event) =>
+                                                void saveAutoAdvance(
+                                                    event.target.checked,
+                                                )
+                                            }
+                                        />
+                                        <span
+                                            aria-hidden="true"
+                                            className="flex h-5 w-9 shrink-0 items-center rounded-full border border-[#759174] bg-[#123d3e] p-0.5 peer-checked:justify-end peer-checked:bg-mint peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-cream"
+                                        >
+                                            <span className="size-3 rounded-full bg-[#759174]" />
+                                        </span>
+                                        Auto-move
+                                        <span
+                                            id="auto-move-description"
+                                            className="sr-only"
+                                        >
+                                            Move to the next question after
+                                            choosing. Skipped questions stay
+                                            blank until you choose Finish.
+                                        </span>
+                                    </label>
                                     {index === session.questions.length - 1 && (
                                         <button
-                                            type="button"
-                                            className={quiet + ' text-xs'}
+                                            className={quiet}
+                                            disabled={busy}
                                             onClick={() => setDialog('note')}
                                         >
                                             {note
@@ -450,45 +625,77 @@ export function CheckinPage() {
                                         </button>
                                     )}
                                 </div>
-                            </fieldset>
+                            </div>
                         </div>
-                    </div>
-                    <footer className="flex shrink-0 items-center justify-between gap-3 border-t border-[#496b60] px-4 py-4 sm:px-8 md:px-10 short-view:py-2">
-                        <button
-                            className={secondary}
-                            disabled={busy || index === 0}
-                            onClick={() => setIndex((value) => value - 1)}
-                        >
-                            Back
-                        </button>
-                        <span className="hidden text-xs text-[#c4d7c7] md:block">
-                            Your answers stay in this demo.
-                        </span>
-                        {!session.retakeId && (
-                            <button
-                                className={quiet + ' min-w-0 md:hidden'}
-                                onClick={() => setDialog('week')}
-                            >
-                                Change week
-                            </button>
-                        )}
-                        <button
-                            className={primary + ' min-w-24 px-3 sm:min-w-28'}
-                            disabled={
-                                busy ||
-                                !selected ||
-                                (index === session.questions.length - 1 &&
-                                    !complete)
-                            }
-                            onClick={() => void next()}
-                        >
-                            {busy
-                                ? 'Saving…'
-                                : index === session.questions.length - 1
-                                  ? 'Meet this week’s Mimu'
-                                  : 'Next'}
-                        </button>
-                    </footer>
+                        <footer className="shrink-0 border-t border-[#496b60] px-4 pt-3 pb-[max(12px,env(safe-area-inset-bottom))] sm:px-8 md:px-10 short-view:pt-1 short-view:pb-1">
+                            {index === session.questions.length - 1 &&
+                                !complete && (
+                                    <p className="mb-2 text-[11px] leading-relaxed text-[#c4d7c7]">
+                                        Skipped questions will be recorded as
+                                        Not sure when you finish.
+                                    </p>
+                                )}
+                            <span role="status" className="sr-only">
+                                {busy ? 'Saving your response' : ''}
+                            </span>
+                            <div className="flex items-center justify-end gap-2">
+                                <button
+                                    className={secondary + ' px-3'}
+                                    onPointerDown={() =>
+                                        draft.cancelNavigation(true)
+                                    }
+                                    disabled={actionBusy || index === 0}
+                                    onClick={() => void move(index - 1)}
+                                >
+                                    Previous
+                                </button>
+                                <button
+                                    type="button"
+                                    aria-pressed={selected === notSureChoice.id}
+                                    className={
+                                        secondary +
+                                        ' inline-flex min-w-22 items-center gap-1 px-3 text-[#c4d7c7] ' +
+                                        (selected === notSureChoice.id
+                                            ? 'border-mint bg-[#234f4b] text-cream'
+                                            : 'border-[#496b60]')
+                                    }
+                                    disabled={busy}
+                                    onClick={() =>
+                                        chooseAnswer(notSureChoice.id)
+                                    }
+                                    onPointerDown={() =>
+                                        draft.cancelNavigation(true)
+                                    }
+                                >
+                                    {selected === notSureChoice.id && (
+                                        <Check
+                                            className="size-3"
+                                            aria-hidden="true"
+                                        />
+                                    )}
+                                    Not sure
+                                </button>
+                                <button
+                                    className={
+                                        primary + ' min-w-24 px-3 sm:min-w-28'
+                                    }
+                                    onPointerDown={() =>
+                                        draft.cancelNavigation(true)
+                                    }
+                                    disabled={actionBusy}
+                                    onClick={() => void next()}
+                                >
+                                    {busy
+                                        ? submitting
+                                            ? 'Finishing…'
+                                            : 'Saving…'
+                                        : index === session.questions.length - 1
+                                          ? 'Finish'
+                                          : 'Next'}
+                                </button>
+                            </div>
+                        </footer>
+                    </fieldset>
                 </main>
             </div>
             {error && !dialog && (
@@ -496,7 +703,15 @@ export function CheckinPage() {
                     title="Your check-in is still here"
                     onClose={() => setError(null)}
                 >
-                    <Notice error={error} />
+                    <Notice
+                        error={error}
+                        onRetry={() => {
+                            setError(null);
+                            void persist().catch((reason) =>
+                                setError(asError(reason)),
+                            );
+                        }}
+                    />
                     <button
                         className={primary + ' mt-3'}
                         onClick={() => setError(null)}
@@ -505,7 +720,26 @@ export function CheckinPage() {
                     </button>
                 </Dialog>
             )}
-            {dialog === 'note' ? (
+            {dialog === 'help' ? (
+                <Dialog
+                    title="About this question"
+                    compact
+                    onClose={() => setDialog(null)}
+                >
+                    <p className="font-display text-xl">{question.prompt}</p>
+                    <p className="mt-4 text-sm leading-relaxed">
+                        {question.help ||
+                            category.description +
+                                ' Think about the week shown in your check-in and choose the frequency that fits your experience.'}
+                    </p>
+                    <button
+                        className={primary + ' mt-5'}
+                        onClick={() => setDialog(null)}
+                    >
+                        Close
+                    </button>
+                </Dialog>
+            ) : dialog === 'note' ? (
                 <Dialog
                     title="Anything else about your week?"
                     onClose={() => setDialog(null)}
@@ -562,7 +796,7 @@ export function CheckinPage() {
                         <p className="text-sm leading-relaxed">
                             {dialog === 'reset'
                                 ? 'This clears the answers in this draft. Your saved check-ins stay as they are.'
-                                : 'Save this draft to return to it in this browser, or leave without saving your latest changes.'}
+                                : 'Save this draft to return to it in this browser, or exit now. Saved answers remain; pending unsaved changes may be lost.'}
                         </p>
                         {error && <Notice error={error} />}
                         <div className="mt-6 flex flex-wrap gap-3">
@@ -570,6 +804,7 @@ export function CheckinPage() {
                                 className={primary}
                                 disabled={busy}
                                 onClick={async () => {
+                                    draft.cancelNavigation(true);
                                     setBusy(true);
                                     setError(null);
                                     try {
@@ -601,7 +836,7 @@ export function CheckinPage() {
                                     className={secondary}
                                     onClick={() => navigate('/dashboard')}
                                 >
-                                    Leave without saving
+                                    Exit now
                                 </button>
                             )}
                             <button

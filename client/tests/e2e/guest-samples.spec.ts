@@ -1,3 +1,4 @@
+import { manualQuestions } from './setup';
 import { expect, test } from '@playwright/test';
 import { createPreview, previewLogin } from './setup';
 
@@ -53,14 +54,14 @@ test('sample edits, deletion and returning login retain provenance and clear pri
     await page
         .getByRole('link', { name: 'Update this week', exact: true })
         .click();
-    await expect(page.getByRole('radio')).toHaveCount(6);
+    await expect(page.getByRole('radio')).toHaveCount(5);
     await page.getByRole('radio').nth(0).check();
     await page.getByRole('button', { name: 'Next', exact: true }).click();
     await page.getByRole('button', { name: 'Access', exact: false }).click();
     for (let i = 0; i < 4; i++)
         await page
             .getByRole('button', {
-                name: i === 3 ? 'Meet this week’s Mimu' : 'Next',
+                name: i === 3 ? 'Finish' : 'Next',
                 exact: true,
             })
             .click();
@@ -155,4 +156,8 @@ test('a guest preview replaces an owned sample only after explicit confirmation'
         (await (await page.request.get('/api/v1/reflections?limit=50')).json())
             .items,
     ).toHaveLength(12);
+});
+
+test.beforeEach(async ({ page }) => {
+    await manualQuestions(page);
 });
