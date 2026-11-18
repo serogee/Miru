@@ -25,7 +25,6 @@ test('default auto-next saves one answer and help cancels pending navigation', a
     await expect(
         page.getByText('Question 2 of 28', { exact: true }),
     ).toBeVisible();
-    await page.getByRole('radio', { name: 'Never', exact: true }).check();
     const shade = await page
         .locator('[data-question-progress][data-answered="true"]')
         .first()
@@ -52,6 +51,9 @@ test('default auto-next saves one answer and help cancels pending navigation', a
         name: 'About this question',
         exact: true,
     });
+    await page.clock.install();
+    await page.clock.pauseAt(new Date(Date.now() + 1000));
+    await page.getByRole('radio', { name: 'Never', exact: true }).check();
     await help.click();
     await expect(page.getByRole('dialog')).toContainText('drowsy');
     await expect(page.getByRole('dialog').getByRole('button')).toHaveCount(1);
@@ -59,6 +61,8 @@ test('default auto-next saves one answer and help cancels pending navigation', a
         .getByRole('button', { name: 'Close dialog', exact: true })
         .click();
     await expect(help).toBeFocused();
+    await page.clock.fastForward(400);
+    await page.clock.resume();
     const id = new URL(page.url()).searchParams.get('session');
     await expect
         .poll(
