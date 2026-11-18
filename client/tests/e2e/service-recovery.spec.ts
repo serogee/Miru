@@ -55,7 +55,7 @@ test('an unavailable proxy recovers into a guest check-in and result without a s
     await page.goto(`/dashboard?session=${id}&preview=${preview.previewId}`);
     await expect(page.locator('[data-stat-row]')).toHaveCount(7);
     await expect(
-        page.getByText('Unsaved result', { exact: true }),
+        page.locator('[data-reflection-date]').filter({ hasText: '(Unsaved)' }),
     ).toBeVisible();
     await expect(page.getByRole('alert')).toHaveCount(0);
 });

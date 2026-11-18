@@ -170,7 +170,7 @@ export function ResultDetails({ record }: { record: Reflection }) {
                     ))}
                 </dl>
             </details>
-            <Link className={quiet + ' justify-self-start'} to="/mimu-forms">
+            <Link className={quiet + ' justify-self-end'} to="/mimu-forms">
                 Read the form guide
             </Link>
         </div>

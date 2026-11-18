@@ -22,7 +22,7 @@ async function chooseWeek(page: Page, uncertain = false) {
     }
     await expect(page).toHaveURL(/\/dashboard\?session=.*preview=/);
     await expect(
-        page.getByText('Unsaved result', { exact: true }),
+        page.locator('[data-reflection-date]').filter({ hasText: '(Unsaved)' }),
     ).toBeVisible();
 }
 test('guest draft, refresh, calculation, demo sign-in, save, export and retake retain their context', async ({
@@ -96,9 +96,14 @@ test('guest draft, refresh, calculation, demo sign-in, save, export and retake r
         .getByRole('button', { name: 'Save this check-in', exact: true })
         .click();
     await expect(
-        page.getByText('Saved | revision 1', { exact: true }),
+        page.locator('[data-reflection-date]').filter({ hasText: '(Saved)' }),
     ).toBeVisible();
     const savedUrl = page.url();
+    const savedId = new URL(savedUrl).searchParams.get('id');
+    const savedWeek = await (
+        await page.request.get(`/api/v1/reflections/${savedId}`)
+    ).json();
+    expect(savedWeek.revision).toBe(1);
     await page.getByRole('button', { name: 'Export', exact: true }).click();
     await page.getByLabel('File format').selectOption('json');
     const downloadPromise = page.waitForEvent('download');
@@ -130,8 +135,12 @@ test('guest draft, refresh, calculation, demo sign-in, save, export and retake r
         .click();
     await expect(page).toHaveURL(savedUrl);
     await expect(
-        page.getByText('Saved | revision 2', { exact: true }),
+        page.locator('[data-reflection-date]').filter({ hasText: '(Saved)' }),
     ).toBeVisible();
+    const updatedWeek = await (
+        await page.request.get(`/api/v1/reflections/${savedId}`)
+    ).json();
+    expect(updatedWeek.revision).toBe(2);
     await page.reload();
     await page.getByRole('button', { name: 'About this result' }).click();
     await expect(
@@ -418,7 +427,7 @@ test('week selection keeps the previous draft and deletion requires a choice', a
         .getByRole('button', { name: 'Keep this week', exact: true })
         .click();
     await expect(
-        page.getByText('Saved | revision 1', { exact: true }),
+        page.locator('[data-reflection-date]').filter({ hasText: '(Saved)' }),
     ).toBeVisible();
     await page
         .getByRole('button', { name: 'Delete this week', exact: true })

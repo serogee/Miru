@@ -1,5 +1,27 @@
 # Implementation verification
 
+## Dashboard tools and result header, 2026-11-18
+
+The result header uses Mimu's name as its heading. The date range carries the
+unsaved, sample or saved status, and the info icon shares the code's row at the
+right edge. Desktop tools sit between the footer actions. The phone tools stay
+in the results panel. The footer and tool buttons have no background or border.
+Demo sign-in, the form guide link and the Trends pagination action also align
+right inside their dialogs. On short desktop layouts, tighter spacing keeps
+the statistics, AI card and footer actions clear of each other.
+
+Both production builds and all 22 client unit tests passed. The earlier
+Chromium run passed 25 cases across eight dashboard sizes, guest and sample
+flows, save revisions, the profile rebuild notice, Trends and exports. The
+follow-up passed 12 focused Chromium checks on retry and four WebKit checks.
+After the spacing adjustment, all six desktop and landscape layout checks
+passed across Chromium and WebKit, including clearance above the footer.
+The isolated Firefox desktop check also passed after earlier startup and
+headless rendering failures. Desktop, landscape and phone screenshots were
+inspected. The question-help test pauses the clock while opening the dialog and
+confirms the answer saves without advancing. Prettier 3.7.4 was stable on repeat
+runs. Interactive VS Code Save remains unverified.
+
 ## Questionnaire controls and modal actions, 2026-11-18
 
 About this question retains one header close control, Escape and focus return.

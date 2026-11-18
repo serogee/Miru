@@ -413,7 +413,7 @@ export function WeeklyTrends({
             </details>
             {hasEarlier && (
                 <button
-                    className={quiet + ' justify-self-start'}
+                    className={quiet + ' justify-self-end'}
                     disabled={busy}
                     onClick={() => void loadEarlier()}
                 >

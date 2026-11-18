@@ -123,7 +123,7 @@ export function LoginPage() {
                         server.
                     </p>
                     {error && <Notice error={error} />}
-                    <div className="mt-6 flex flex-wrap gap-3">
+                    <DialogActions>
                         <button
                             className={secondary}
                             disabled={busy}
@@ -138,7 +138,7 @@ export function LoginPage() {
                         >
                             {busy ? 'Opening…' : 'Preview returning visit'}
                         </button>
-                    </div>
+                    </DialogActions>
                 </Dialog>
             )}
         </>

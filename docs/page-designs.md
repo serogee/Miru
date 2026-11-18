@@ -72,15 +72,17 @@ so the six initially inactive controls remain readable.
 The forest and campsite ground cover the full dashboard background. The original
 ground artwork keeps its aspect ratio, covers the viewport and stays anchored to
 the bottom. The character column has no separate clipped background. Portrait
-and contact shadow sit together on the visible ground. Phones show the title,
-name, code and a large Mimu, with results and AI in a bottom pull-up panel. The
-panel supports tap, upward/downward drag, arrow keys and Escape; only its contents
-scroll. The mobile header uses a compact one-line Check in action.
+and contact shadow sit together on the visible ground. The result header shows
+Mimu's name, the weekly code aligned with the top-right info icon, and the date
+range followed by its status. Phones show a large Mimu with results and AI in a
+bottom pull-up panel. Tap, drag, arrow keys and Escape control the panel. Only its
+contents scroll. The mobile header uses a compact one-line Check in action.
 
-Results and AI always remain in one column. On short screens the four tool
-buttons form a single row below Mimu in the left column, with slight foot overlap
-allowed. Mimu keeps the original portrait sizing. Individual filled/bordered
-button containers preserve contrast over the scene.
+Results and AI remain in one column. On desktop the footer places Answers,
+Trends, Compare and Export between the left and right actions. The tools and
+footer use open spacing instead of visible boxes. Cream icons and labels have
+a dark edge for readability over the scene. Phones show the tools in the
+pull-up panel.
 
 ## Design read and reasons
 
@@ -124,37 +126,34 @@ and cancels pending automatic navigation. Its header X is the single close
 control; the duplicate bottom Close action is removed.
 
 Five unboxed pixel slimes share one horizontal row. Their short stepped dome and
-eyes come from the upper half of the brand mark without reflection. Slimes and
-labels share a center line; the selection checkmark does not offset the text.
+eyes come from the upper half of the brand mark. Slimes and labels share a
+center line.
 Each has the same size and neutral expression so answers do not imply a better
 body or mood. Frequency outlines progress from #719681 through #83a273,
 #96aa73 and #acb87c to #c6e6a8, independently of scoring direction. Selection adds
-a fill, stronger label and Lucide check; keyboard focus remains distinct.
-Native radio inputs cover each complete graphic and label.
+a fill and stronger label. Native radio inputs cover each complete graphic and
+label and have a distinct keyboard focus outline.
 
-Previous, Not sure and Next share the bottom-right action group in that order.
-Not sure is an explicit pressed-state button with less emphasis than Next.
-Next can leave an answer blank and never assigns Not sure. Finish fills all
-remaining blanks with the questionnaire's Not sure choice and submits explicitly;
-a visible final-question message explains this before submission. This later
-user instruction supersedes the earlier requirement to block incomplete Finish.
+Not sure is a selectable pill beside About this question. Previous and Next
+share the bottom-right action group. Next leaves skipped answers blank. Finish
+records any remaining skips as Not sure. The final question shows the skip
+reminder opposite the optional weekly note pill.
 
-The displayed week is the bordered forest control that opens week selection;
-there is no separate Change week action. The phone version shows the date range
-above the category selector. Retakes show the same control disabled because their
-dates are pinned. Reset and the mobile dashboard History control are unboxed
+The bordered forest control opens week selection. The date stays on one line in
+the sidebar and sits above the category selector on phones. If the selected week
+already has an entry, a dialog offers to update it directly or choose another
+week. A new update draft keeps the original dates and existing note and starts
+with blank choices. Reset and the mobile dashboard History control are unboxed
 Lucide icons with named 44px targets. Exit keeps its label and forest button,
 with the Lucide exit icon before the word. Completed question segments use a
-dark forest inset inside their category-colored rim; the current-question
+light cream inset inside their category-colored rim. The current-question
 outline remains distinct. Modal action groups and submit buttons align right.
 
-Auto-move defaults on. Its compact switch shares the row below the choices with
-question help, keeping short screens usable; its description explains the behavior.
-A 400ms delay permits corrections, and only a successful save advances. Enabling
-auto-move affects future selections. The final answer stays for explicit Finish;
-refresh and revisiting answers never trigger navigation. The optional weekly note
-remains above the footer. Safe-area padding protects the phone footer. There are
-no new character animations or sounds.
+Auto-next defaults on. Its compact switch shares the row below the choices with
+question help and Not sure. A 400ms delay permits corrections, and only a
+successful save advances. Enabling Auto-next affects future selections. The
+final answer stays for explicit Finish. Safe-area padding protects the phone
+footer.
 
 Mobile and coarse-pointer dropdowns share a custom anchored listbox; desktop
 mouse layouts retain native selects. Dates stay native. Keyboard highlighting is

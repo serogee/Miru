@@ -51,6 +51,9 @@ test('sample edits, deletion and returning login retain provenance and clear pri
     expect(history.items).toHaveLength(12);
     const sample = history.items[0];
     await page.goto(`/dashboard?id=${sample.id}`);
+    await expect(page.locator('[data-reflection-date]')).toContainText(
+        '(Sample Week)',
+    );
     await page
         .getByRole('link', { name: 'Update this week', exact: true })
         .click();
@@ -70,7 +73,9 @@ test('sample edits, deletion and returning login retain provenance and clear pri
         .click();
     await expect(page).toHaveURL(new RegExp(`/dashboard\\?id=${sample.id}$`));
     await expect(
-        page.locator('main').getByText('Edited sample week', { exact: true }),
+        page
+            .locator('[data-reflection-date]')
+            .filter({ hasText: '(Edited Sample Week)' }),
     ).toBeVisible();
     const edited = await (
         await page.request.get(`/api/v1/reflections/${sample.id}`)
@@ -145,12 +150,13 @@ test('a guest preview replaces an owned sample only after explicit confirmation'
         .click();
     await expect(page).toHaveURL(new RegExp(`/dashboard\\?id=${sample.id}$`));
     await expect(
-        page.getByText('Saved | revision 2', { exact: true }),
+        page.locator('[data-reflection-date]').filter({ hasText: '(Saved)' }),
     ).toBeVisible();
     const saved = await (
         await page.request.get(`/api/v1/reflections/${sample.id}`)
     ).json();
     expect(saved.sample).toBe(false);
+    expect(saved.revision).toBe(2);
     expect(saved.sampleEdited).toBe(false);
     expect(
         (await (await page.request.get('/api/v1/reflections?limit=50')).json())

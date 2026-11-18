@@ -13,12 +13,10 @@ import { CategoryIcon } from '../components/ui/CategoryIcon';
 import {
     Portrait,
     primary,
-    quiet,
     secondary,
     weekLabel,
 } from '../components/ui/primitives';
 import { weeklyCodeLabel } from './DashboardPanels';
-import { weekProvenance } from './WeeklyTrends';
 
 type Tool = 'answers' | 'trends' | 'compare' | 'export' | 'details' | 'delete';
 type Props = {
@@ -34,39 +32,46 @@ type Props = {
 
 function Identity({ record, open }: { record: Reflection; open: () => void }) {
     return (
-        <div className="relative pr-9" data-result-identity>
-            <h2 className="font-display text-[clamp(22px,2.5vw,30px)] leading-tight tracking-[-.04em]">
+        <div
+            className="pb-3 pr-11 [@media(min-width:640px)_and_(max-height:520px)]:flex [@media(min-width:640px)_and_(max-height:520px)]:items-center [@media(min-width:640px)_and_(max-height:520px)]:gap-3 [@media(min-width:640px)_and_(max-height:520px)]:py-1"
+            data-result-identity
+        >
+            <h1 className="font-display text-[clamp(22px,2.5vw,30px)] leading-tight tracking-[-.04em] [@media(min-width:640px)_and_(max-height:520px)]:text-xl">
                 {record.result.name}
-            </h2>
-            <p
-                className="mt-1 text-[11px] font-semibold"
-                aria-label="Weekly code"
+            </h1>
+            <div
+                className="relative mt-1 [@media(min-width:640px)_and_(max-height:520px)]:mt-0 [@media(min-width:640px)_and_(max-height:520px)]:flex-1"
+                data-code-row
             >
-                {weeklyCodeLabel(record.result)}
-                {!record.result.contextCode && (
-                    <span className="font-normal"> | Context not recorded</span>
-                )}
-            </p>
-            <button
-                className="absolute -right-2 -top-2 grid size-11 cursor-pointer place-items-center rounded border border-current/40 hover:bg-current/10"
-                aria-label={
-                    record.sample ? 'About this example' : 'About this result'
-                }
-                onClick={open}
-            >
-                <Info className="size-5" aria-hidden="true" />
-            </button>
+                <p
+                    className="text-[11px] font-semibold leading-5"
+                    aria-label="Weekly code"
+                >
+                    {weeklyCodeLabel(record.result)}
+                    {!record.result.contextCode && (
+                        <span className="font-normal">
+                            {' '}
+                            | Context not recorded
+                        </span>
+                    )}
+                </p>
+                <button
+                    className="absolute -right-11 top-1/2 grid size-11 -translate-y-1/2 cursor-pointer place-items-center hover:text-mint"
+                    aria-label={
+                        record.sample
+                            ? 'About this example'
+                            : 'About this result'
+                    }
+                    onClick={open}
+                >
+                    <Info className="size-5" aria-hidden="true" />
+                </button>
+            </div>
         </div>
     );
 }
 
-function Statistics({
-    record,
-    open,
-}: {
-    record: Reflection;
-    open: () => void;
-}) {
+function Statistics({ record }: { record: Reflection }) {
     const groups = [
         { label: 'Form', values: record.result.dimensions },
         {
@@ -81,9 +86,7 @@ function Statistics({
             aria-label="Overview statistics"
             className="rounded-[7px] border border-[#b6c59b] bg-cream p-3 text-ink sm:p-4 lg:p-5 [@media(max-height:650px)]:p-3 [@media(min-width:640px)_and_(max-height:520px)]:p-2"
         >
-            <div className="mb-3 [@media(min-width:640px)_and_(max-height:520px)]:hidden">
-                <Identity record={record} open={open} />
-            </div>
+            <h2 className="sr-only">Overview statistics</h2>
             <div className="grid grid-cols-2 gap-3 sm:gap-5">
                 {groups.map((group) => (
                     <section
@@ -136,7 +139,7 @@ function AiStatus() {
     return (
         <section
             aria-label="AI features"
-            className="rounded-[7px] border border-[#b6c59b] bg-cream px-3 py-2 text-ink"
+            className="rounded-[7px] border border-[#b6c59b] bg-cream px-3 py-2 text-ink [@media(min-width:640px)_and_(max-height:520px)]:py-1"
         >
             <h2 className="font-display text-base [@media(min-width:640px)_and_(max-height:520px)]:text-sm">
                 AI description &amp; recommendation
@@ -145,12 +148,15 @@ function AiStatus() {
         </section>
     );
 }
-function ReflectionTools({ open }: { open: Props['open'] }) {
+function ReflectionTools({
+    open,
+    className,
+}: {
+    open: Props['open'];
+    className: string;
+}) {
     return (
-        <nav
-            aria-label="Reflection tools"
-            className="grid grid-cols-2 gap-2 sm:grid-cols-4 [@media(min-width:640px)_and_(max-height:520px)]:absolute [@media(min-width:640px)_and_(max-height:520px)]:bottom-0 [@media(min-width:640px)_and_(max-height:520px)]:left-0 [@media(min-width:640px)_and_(max-height:520px)]:z-10 [@media(min-width:640px)_and_(max-height:520px)]:w-[calc(40%_-_4px)] [@media(min-width:640px)_and_(max-height:520px)]:grid-cols-4 [@media(min-width:640px)_and_(max-height:520px)]:gap-1"
-        >
+        <nav aria-label="Reflection tools" className={className}>
             {(
                 [
                     {
@@ -177,10 +183,7 @@ function ReflectionTools({ open }: { open: Props['open'] }) {
             ).map(({ id, label, Icon }) => (
                 <button
                     key={id}
-                    className={
-                        quiet +
-                        ' gap-1 rounded border border-[#6e8975] bg-forest px-1 text-xs hover:bg-[#254f48] [@media(min-width:640px)_and_(max-height:520px)]:flex-col [@media(min-width:640px)_and_(max-height:520px)]:gap-0.5 [@media(min-width:640px)_and_(max-height:520px)]:px-1 [@media(min-width:640px)_and_(max-height:520px)]:py-1 [@media(min-width:640px)_and_(max-height:520px)]:text-[11px]'
-                    }
+                    className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-1 px-1 py-2 text-xs text-cream underline-offset-4 [filter:drop-shadow(0_1px_2px_#092f33)] [text-shadow:0_1px_2px_#092f33,0_0_3px_#092f33] hover:text-mint hover:underline active:translate-y-px sm:text-[11px]"
                     onClick={() => open(id)}
                 >
                     <Icon className="size-4" aria-hidden="true" />
@@ -282,11 +285,17 @@ function ResultInformation({
                 id={contentId}
                 className={`${expanded ? 'grid' : 'hidden'} min-h-0 gap-2 overflow-y-auto p-3 sm:grid sm:overflow-visible sm:p-0`}
             >
-                <div data-results-stack className="grid gap-2">
-                    <Statistics record={record} open={() => open('details')} />
+                <div
+                    data-results-stack
+                    className="grid gap-2 [@media(min-width:640px)_and_(max-height:520px)]:gap-1"
+                >
+                    <Statistics record={record} />
                     <AiStatus />
                 </div>
-                <ReflectionTools open={open} />
+                <ReflectionTools
+                    open={open}
+                    className="grid grid-cols-2 gap-2 sm:hidden"
+                />
             </div>
         </section>
     );
@@ -305,45 +314,28 @@ export function ReflectionOverview({
     const [expanded, setExpanded] = useState(false);
     return (
         <div className="mx-auto flex min-h-0 w-full max-w-[1130px] flex-1 flex-col gap-2">
-            <header className="flex shrink-0 items-center justify-between gap-3">
-                <div className="min-w-0">
-                    <p className="text-[10px] text-[#c4d7c7] sm:text-[11px]">
-                        {weekLabel(record.weekStart, record.weekEnd)}
-                    </p>
-                    <h1 className="mt-1 whitespace-nowrap font-display text-[clamp(20px,3vw,40px)] leading-tight tracking-[-.04em] [@media(min-width:640px)_and_(max-height:520px)]:sr-only">
-                        Your little clearing.
-                    </h1>
-                    <div className="mt-1 hidden [@media(min-width:640px)_and_(max-height:520px)]:block [&_h2]:inline [&_h2]:text-xl [&_p]:ml-3 [&_p]:inline">
-                        <Identity
-                            record={record}
-                            open={() => open('details')}
-                        />
-                    </div>
-                </div>
-                <p className="max-w-14 shrink-0 text-right text-[10px] sm:max-w-28 sm:text-[11px]">
+            <header className="shrink-0" data-reflection-heading>
+                <p
+                    data-reflection-date
+                    className="mb-1 text-[10px] text-[#c4d7c7] sm:text-[11px]"
+                >
+                    {weekLabel(record.weekStart, record.weekEnd)} (
                     {preview
-                        ? 'Unsaved result'
+                        ? 'Unsaved'
                         : record.sample
-                          ? weekProvenance(record)
-                          : `Saved | revision ${record.revision}`}
-                    {buildChanged && (
-                        <span className="mt-1 block">Build updated</span>
-                    )}
+                          ? record.sampleEdited
+                              ? 'Edited Sample Week'
+                              : 'Sample Week'
+                          : 'Saved'}
+                    ){buildChanged && <span> | Build updated</span>}
                 </p>
+                <Identity record={record} open={() => open('details')} />
             </header>
             <div className="relative grid min-h-0 flex-1 items-center gap-2 sm:grid-cols-[1fr_1.1fr] sm:gap-4 [@media(min-width:640px)_and_(max-height:520px)]:grid-cols-[.8fr_1.2fr] [@media(min-width:640px)_and_(max-height:520px)]:gap-2">
                 <div
                     data-clearing-scene
                     className="relative h-full min-h-0 [--ground-line:64px] sm:[--ground-line:8%] [@media(min-width:640px)_and_(max-height:520px)]:[--ground-line:48px]"
                 >
-                    <div
-                        className={`${expanded ? 'hidden' : 'block'} absolute inset-x-0 top-1 sm:hidden`}
-                    >
-                        <Identity
-                            record={record}
-                            open={() => open('details')}
-                        />
-                    </div>
                     <span
                         data-ground-shadow
                         aria-hidden="true"
@@ -364,43 +356,46 @@ export function ReflectionOverview({
             </div>
             <footer
                 data-reflection-actions
-                className="flex shrink-0 items-center justify-end gap-2 border-t border-[#496b60] bg-forest/90 pt-2"
+                className="flex shrink-0 items-center justify-between gap-2 pt-2 sm:grid sm:grid-cols-[auto_minmax(0,1fr)_auto]"
             >
                 {preview ? (
-                    <>
-                        <Link
-                            className={secondary + ' mr-auto bg-forest'}
-                            to={`/checkin?session=${encodeURIComponent(sessionId!)}`}
-                        >
-                            Review answers
-                        </Link>
-                        <button
-                            className={primary}
-                            disabled={busy}
-                            onClick={() => void save()}
-                        >
-                            {busy
-                                ? 'Saving…'
-                                : signedIn
-                                  ? 'Save this check-in'
-                                  : 'Log in to save'}
-                        </button>
-                    </>
+                    <Link
+                        className={secondary + ' bg-forest'}
+                        to={`/checkin?session=${encodeURIComponent(sessionId!)}`}
+                    >
+                        Review answers
+                    </Link>
                 ) : (
-                    <>
-                        <button
-                            className={secondary + ' mr-auto bg-forest'}
-                            onClick={() => open('delete')}
-                        >
-                            Delete this week
-                        </button>
-                        <Link
-                            className={secondary + ' bg-forest'}
-                            to={`/checkin?retake=${encodeURIComponent(record.id)}`}
-                        >
-                            Update this week
-                        </Link>
-                    </>
+                    <button
+                        className={secondary + ' bg-forest'}
+                        onClick={() => open('delete')}
+                    >
+                        Delete this week
+                    </button>
+                )}
+                <ReflectionTools
+                    open={open}
+                    className="hidden grid-cols-4 gap-1 sm:grid sm:justify-self-center"
+                />
+                {preview ? (
+                    <button
+                        className={primary}
+                        disabled={busy}
+                        onClick={() => void save()}
+                    >
+                        {busy
+                            ? 'Saving…'
+                            : signedIn
+                              ? 'Save this check-in'
+                              : 'Log in to save'}
+                    </button>
+                ) : (
+                    <Link
+                        className={secondary + ' bg-forest'}
+                        to={`/checkin?retake=${encodeURIComponent(record.id)}`}
+                    >
+                        Update this week
+                    </Link>
                 )}
             </footer>
         </div>
