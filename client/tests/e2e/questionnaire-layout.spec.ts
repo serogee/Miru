@@ -123,6 +123,20 @@ for (const viewport of [
             test.slow();
             await page.goto('/checkin');
             await expect(page.getByRole('radio')).toHaveCount(5);
+            for (const [index, range] of [
+                '0 days',
+                '1-2 days',
+                '3-4 days',
+                '5-6 days',
+                '7 days',
+            ].entries()) {
+                await expect(
+                    page.getByText(range, { exact: true }),
+                ).toBeVisible();
+                await expect(
+                    page.getByRole('radio').nth(index),
+                ).toHaveAccessibleDescription(range);
+            }
             await expectQuestionToFit(page);
             const groups = await page
                 .locator('[data-progress-group]')
@@ -224,6 +238,11 @@ for (const viewport of [
             ).toBeVisible();
             for (let number = 1; number <= 28; number++) {
                 await expectQuestionToFit(page);
+                await expect(
+                    page.getByRole('radio', { name: 'Rarely', exact: true }),
+                ).toHaveAccessibleDescription(
+                    [1, 5, 9, 13, 28].includes(number) ? '1-2 days' : '',
+                );
                 if (number === 28) break;
                 await page.getByRole('radio').nth(2).check();
                 await page

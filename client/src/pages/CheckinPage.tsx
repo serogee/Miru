@@ -31,6 +31,20 @@ const pillButton =
     'group inline-flex min-h-11 cursor-pointer items-center rounded focus-visible:outline-2 focus-visible:outline-cream disabled:cursor-not-allowed disabled:opacity-45';
 const pillSurface =
     'inline-flex items-center gap-1.5 rounded-full border border-[#759174] bg-[#123d3e] px-2 py-1 text-[11px] text-cream group-hover:bg-[#234f4b]';
+const dayRangeQuestions = new Set([
+    'rest-01',
+    'feelings-01',
+    'pressure-01',
+    'energy-01',
+    'access-04',
+]);
+const dayRanges: Record<string, string> = {
+    never: '0 days',
+    rarely: '1-2 days',
+    sometimes: '3-4 days',
+    often: '5-6 days',
+    always: '7 days',
+};
 export function CheckinPage() {
     const { api, account, setAccount, accountError, refreshAccount } =
         useServices();
@@ -355,6 +369,10 @@ export function CheckinPage() {
         position: number,
     ) => {
         const checked = selected === choice.id;
+        const dayRange =
+            dayRangeQuestions.has(question.id) && dayRanges[choice.id];
+        const labelId = `${question.id}-${choice.id}-label`;
+        const dayRangeId = `${question.id}-${choice.id}-days`;
         const color = ['#719681', '#83a273', '#96aa73', '#acb87c', '#c6e6a8'][
             position
         ];
@@ -370,6 +388,8 @@ export function CheckinPage() {
                     name={question.id}
                     value={choice.id}
                     checked={checked}
+                    aria-labelledby={labelId}
+                    aria-describedby={dayRange ? dayRangeId : undefined}
                     onChange={() => chooseAnswer(choice.id)}
                 />
                 <svg
@@ -393,7 +413,15 @@ export function CheckinPage() {
                 <span
                     className={`min-w-0 leading-tight ${checked ? 'font-semibold' : ''}`}
                 >
-                    {choice.label}
+                    <span id={labelId}>{choice.label}</span>
+                    {dayRange && (
+                        <span
+                            id={dayRangeId}
+                            className="mt-0.5 block text-[10px] font-normal text-[#c4d7c7] sm:text-xs short-view:text-[10px]"
+                        >
+                            {dayRange}
+                        </span>
+                    )}
                 </span>
             </label>
         );

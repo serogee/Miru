@@ -133,6 +133,11 @@ body or mood. Frequency outlines progress from #719681 through #83a273,
 a fill and stronger label. Native radio inputs cover each complete graphic and
 label and have a distinct keyboard focus outline.
 
+The five prompts carried over from the original Miru check-in show their
+original day ranges beneath the frequency labels. These prompts ask about
+waking rested, finding good moments, feeling pressure, having everyday energy
+and feeling connected.
+
 Not sure is a selectable pill beside About this question. Previous and Next
 share the bottom-right action group. Next leaves skipped answers blank. Finish
 records any remaining skips as Not sure. The final question shows the skip
