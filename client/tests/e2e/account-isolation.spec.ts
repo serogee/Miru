@@ -99,9 +99,9 @@ test('first-login measurements update the unsaved build while preserving the gue
     await expect(page).toHaveURL(
         /\/dashboard\?session=.*preview=.*buildChanged=1/,
     );
-    await expect(
-        page.getByText('Build updated', { exact: true }),
-    ).toBeVisible();
+    await expect(page.locator('[data-reflection-date]')).toContainText(
+        'Build updated',
+    );
     const params = new URL(page.url()).searchParams;
     const path = `/api/v1/checkins/${params.get('session')}/previews/${params.get('preview')}`;
     const updated = (await (await page.request.get(path)).json()).reflection;
@@ -189,6 +189,13 @@ test('a replacement failure stays in its confirmation dialog and can be retried'
         .click();
     await expect(page).toHaveURL(new RegExp(`/dashboard\\?id=${sample.id}$`));
     await expect(
-        page.getByText('Saved | revision 2', { exact: true }),
+        page.locator('[data-reflection-date]').filter({ hasText: '(Saved)' }),
     ).toBeVisible();
+    expect(
+        (
+            await (
+                await page.request.get(`/api/v1/reflections/${sample.id}`)
+            ).json()
+        ).revision,
+    ).toBe(2);
 });

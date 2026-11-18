@@ -1,0 +1,290 @@
+import {
+    Children,
+    isValidElement,
+    useEffect,
+    useId,
+    useLayoutEffect,
+    useRef,
+    useState,
+    type ReactNode,
+    type SelectHTMLAttributes,
+} from 'react';
+import { Check, ChevronDown } from 'lucide-react';
+
+type Props = Omit<
+    SelectHTMLAttributes<HTMLSelectElement>,
+    'onChange' | 'children'
+> & {
+    children: ReactNode;
+    onChange?: (event: { target: { value: string } }) => void;
+};
+function text(node: ReactNode): string {
+    return Children.toArray(node)
+        .map((value) =>
+            isValidElement<{ children?: ReactNode }>(value)
+                ? text(value.props.children)
+                : String(value),
+        )
+        .join('');
+}
+export function Select({
+    children,
+    onChange,
+    value,
+    className,
+    id,
+    disabled,
+    ...props
+}: Props) {
+    const query = '(max-width: 767px), (pointer: coarse)';
+    const [custom, setCustom] = useState(
+        () => window.matchMedia(query).matches,
+    );
+    const [open, setOpen] = useState(false);
+    const options = Children.toArray(children)
+        .filter(
+            isValidElement<{
+                value: string | number;
+                disabled?: boolean;
+                children?: ReactNode;
+            }>,
+        )
+        .map((child) => ({
+            value: String(child.props.value),
+            label: text(child.props.children),
+            disabled: child.props.disabled,
+        }));
+    const selected = options.findIndex(
+        (option) => option.value === String(value),
+    );
+    const [active, setActive] = useState(selected);
+    const [position, setPosition] = useState({
+        top: 0,
+        left: 0,
+        width: 0,
+        maxHeight: 200,
+    });
+    const root = useRef<HTMLDivElement>(null);
+    const trigger = useRef<HTMLButtonElement>(null);
+    const list = useRef<HTMLDivElement>(null);
+    const listId = useId();
+    const search = useRef({ text: '', time: 0 });
+    useEffect(() => {
+        const media = window.matchMedia(query);
+        const change = () => {
+            setCustom(media.matches);
+            setOpen(false);
+        };
+        media.addEventListener('change', change);
+        return () => media.removeEventListener('change', change);
+    }, []);
+    useLayoutEffect(() => {
+        if (!open) return;
+        const place = () => {
+            const bounds = trigger.current!.getBoundingClientRect();
+            const below = window.innerHeight - bounds.bottom - 8;
+            const above = bounds.top - 8;
+            const height = Math.min(
+                264,
+                Math.max(44, below >= 132 || below >= above ? below : above),
+            );
+            setPosition({
+                top:
+                    below >= 132 || below >= above
+                        ? bounds.bottom + 4
+                        : bounds.top - height - 4,
+                left: Math.max(
+                    8,
+                    Math.min(bounds.left, window.innerWidth - bounds.width - 8),
+                ),
+                width: Math.min(bounds.width, window.innerWidth - 16),
+                maxHeight: height,
+            });
+        };
+        place();
+        const outside = (event: PointerEvent) => {
+            if (!root.current?.contains(event.target as Node)) setOpen(false);
+        };
+        document.addEventListener('pointerdown', outside);
+        window.addEventListener('resize', place);
+        return () => {
+            document.removeEventListener('pointerdown', outside);
+            window.removeEventListener('resize', place);
+        };
+    }, [open]);
+    useEffect(() => {
+        if (open)
+            list.current
+                ?.querySelector<HTMLElement>(`[data-index="${active}"]`)
+                ?.scrollIntoView({ block: 'nearest' });
+    }, [active, open]);
+    if (!custom)
+        return (
+            <select
+                {...props}
+                id={id}
+                disabled={disabled}
+                value={value}
+                className={className}
+                onChange={onChange}
+            >
+                {children}
+            </select>
+        );
+    function choose(index: number) {
+        if (!options[index] || options[index].disabled) return;
+        onChange?.({ target: { value: options[index].value } });
+        setOpen(false);
+        trigger.current?.focus({ preventScroll: true });
+    }
+    return (
+        <div
+            ref={root}
+            className="relative min-w-0"
+            onBlur={(event) => {
+                if (!event.currentTarget.contains(event.relatedTarget))
+                    setOpen(false);
+            }}
+        >
+            <button
+                id={id}
+                disabled={disabled || options.length === 0}
+                ref={trigger}
+                type="button"
+                role="combobox"
+                aria-label={props['aria-label']}
+                aria-labelledby={props['aria-labelledby']}
+                aria-describedby={props['aria-describedby']}
+                aria-expanded={open}
+                aria-controls={listId}
+                aria-haspopup="listbox"
+                aria-activedescendant={open ? `${listId}-${active}` : undefined}
+                className={`${className || ''} flex min-h-11 w-full items-center justify-between gap-2 text-left`}
+                onClick={() => {
+                    setActive(selected);
+                    setOpen(!open);
+                }}
+                onKeyDown={(event) => {
+                    if (event.key === 'Tab') {
+                        setOpen(false);
+                        return;
+                    }
+                    if (event.key === 'Escape') {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        setOpen(false);
+                        return;
+                    }
+                    const available = options
+                        .map((option, index) => (option.disabled ? -1 : index))
+                        .filter((index) => index >= 0);
+                    if (
+                        ['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(
+                            event.key,
+                        )
+                    ) {
+                        event.preventDefault();
+                        setOpen(true);
+                        const current = available.indexOf(
+                            open ? active : selected,
+                        );
+                        setActive(
+                            event.key === 'Home'
+                                ? available[0]
+                                : event.key === 'End'
+                                  ? available.at(-1)!
+                                  : available[
+                                        Math.max(
+                                            0,
+                                            Math.min(
+                                                available.length - 1,
+                                                current +
+                                                    (event.key === 'ArrowDown'
+                                                        ? 1
+                                                        : -1),
+                                            ),
+                                        )
+                                    ],
+                        );
+                        return;
+                    }
+                    if (event.key === 'Enter' || event.key === ' ') {
+                        event.preventDefault();
+                        if (open) choose(active);
+                        else {
+                            setActive(selected);
+                            setOpen(true);
+                        }
+                        return;
+                    }
+                    if (
+                        event.key.length === 1 &&
+                        !event.ctrlKey &&
+                        !event.metaKey
+                    ) {
+                        const now = Date.now();
+                        search.current = {
+                            text:
+                                (now - search.current.time < 700
+                                    ? search.current.text
+                                    : '') + event.key.toLowerCase(),
+                            time: now,
+                        };
+                        const match = options.findIndex(
+                            (option) =>
+                                !option.disabled &&
+                                option.label
+                                    .toLowerCase()
+                                    .startsWith(search.current.text),
+                        );
+                        if (match >= 0) {
+                            setOpen(true);
+                            setActive(match);
+                        }
+                    }
+                }}
+            >
+                <span className="min-w-0">
+                    {options[selected]?.label || 'Choose an option'}
+                </span>
+                <ChevronDown className="size-4 shrink-0" aria-hidden="true" />
+            </button>
+            {open && (
+                <div
+                    ref={list}
+                    id={listId}
+                    role="listbox"
+                    aria-label={props['aria-label'] || 'Options'}
+                    style={position}
+                    className="fixed z-50 overflow-y-auto overscroll-contain rounded border border-[#73866a] bg-cream p-1 text-ink shadow-lg"
+                >
+                    {options.map((option, index) => (
+                        <div
+                            key={option.value}
+                            id={`${listId}-${index}`}
+                            data-index={index}
+                            role="option"
+                            aria-selected={index === selected}
+                            aria-disabled={option.disabled || undefined}
+                            className={`flex min-h-11 cursor-pointer items-center justify-between gap-2 rounded px-3 py-2 text-sm ${index === active ? 'bg-[#dce8c8]' : ''} ${option.disabled ? 'opacity-50' : ''}`}
+                            onPointerMove={() => setActive(index)}
+                            onPointerDown={(event) => event.preventDefault()}
+                            onClick={(event) => {
+                                event.preventDefault();
+                                choose(index);
+                            }}
+                        >
+                            <span>{option.label}</span>
+                            {index === selected && (
+                                <Check
+                                    className="size-4 shrink-0"
+                                    aria-hidden="true"
+                                />
+                            )}
+                        </div>
+                    ))}
+                </div>
+            )}
+        </div>
+    );
+}

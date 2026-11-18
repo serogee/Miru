@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createApp } from './server.ts';
+import { createApp } from '../src/server.ts';
 import { fixture, answersFor } from './test-fixture.ts';
 import { cp, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { publishRelease } from './config.ts';
+import { publishRelease } from '../src/config.ts';
 import { emptyProfile } from '../../shared/contracts.ts';
 
 test('profile setup, unsaved profile replacement and preview exports preserve private and historical data', async (t) => {

@@ -162,7 +162,7 @@ test('login, gallery and footer controls reach their implemented destinations', 
 test('section anchors, home links, and keyboard skip navigation work', async ({
     page,
     browserName,
-}) => {
+}, testInfo) => {
     test.slow();
     await page.goto('/');
     await ready(page);
@@ -180,7 +180,50 @@ test('section anchors, home links, and keyboard skip navigation work', async ({
     ]) {
         await page.locator('.desktop-nav').getByRole('link', { name }).click();
         await expect(page).toHaveURL(new RegExp(`${hash}$`));
+        await expect
+            .poll(() => page.evaluate(() => scrollY))
+            .toBeGreaterThan(100);
+        await expect
+            .poll(() =>
+                page
+                    .locator('.site-header')
+                    .evaluate((header) =>
+                        Math.abs(header.getBoundingClientRect().top),
+                    ),
+            )
+            .toBeLessThan(1);
+        if (hash !== '#about')
+            await expect
+                .poll(() =>
+                    page
+                        .locator(hash)
+                        .evaluate(
+                            (section) =>
+                                section.getBoundingClientRect().top -
+                                document
+                                    .querySelector('.site-header')!
+                                    .getBoundingClientRect().bottom,
+                        ),
+                )
+                .toBeCloseTo(16, 0);
+        else
+            await expect
+                .poll(() =>
+                    page
+                        .locator('#about')
+                        .evaluate((footer) =>
+                            Math.abs(
+                                footer.getBoundingClientRect().bottom -
+                                    innerHeight,
+                            ),
+                        ),
+                )
+                .toBeLessThan(1);
     }
+    await page.screenshot({
+        path: testInfo.outputPath('pinned-desktop-header.png'),
+        animations: 'disabled',
+    });
     await page.getByRole('link', { name: 'Back to the clearing' }).click();
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
 });
@@ -189,7 +232,7 @@ test.describe('mobile context', () => {
     test.use({ viewport: { width: 390, height: 844 } });
     test('mobile navigation opens accessibly and closes after selection', async ({
         page,
-    }) => {
+    }, testInfo) => {
         await page.goto('/');
         await ready(page);
         await page.getByRole('button', { name: 'Open navigation' }).click();
@@ -205,6 +248,43 @@ test.describe('mobile context', () => {
         await expect(
             page.getByRole('button', { name: 'Open navigation' }),
         ).toHaveAttribute('aria-expanded', 'false');
+        await expect
+            .poll(() => page.evaluate(() => scrollY))
+            .toBeGreaterThan(100);
+        await expect
+            .poll(() =>
+                page
+                    .locator('.site-header')
+                    .evaluate((header) =>
+                        Math.abs(header.getBoundingClientRect().top),
+                    ),
+            )
+            .toBeLessThan(1);
+        await expect
+            .poll(() =>
+                page
+                    .locator('#meet-mimu')
+                    .evaluate(
+                        (section) =>
+                            section.getBoundingClientRect().top -
+                            document
+                                .querySelector('.site-header')!
+                                .getBoundingClientRect().bottom,
+                    ),
+            )
+            .toBeCloseTo(16, 0);
+        await page.getByRole('button', { name: 'Open navigation' }).click();
+        await expect(page.locator('#mobile-menu')).toBeVisible();
+        await page.screenshot({
+            path: testInfo.outputPath('pinned-mobile-header.png'),
+            animations: 'disabled',
+        });
+        await page
+            .getByRole('navigation', { name: 'Mobile navigation' })
+            .getByRole('link', { name: 'How it works' })
+            .click();
+        await expect(page).toHaveURL(/#how-it-works$/);
+        await expect(page.locator('#mobile-menu')).toBeHidden();
     });
 });
 

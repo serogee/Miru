@@ -10,7 +10,7 @@ are in the separate prototype repository's `src/`. They remain unchanged.
 | Main page         | Selected prototype reference                                             | Implementation                                                                                                                                    |
 | ----------------- | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Homepage          | Existing main `HomePage`                                                 | Preserve composition, parallax, art and links                                                                                                     |
-| Questionnaire     | `redesigns.tsx`, `CheckinStudy`, `/designs/checkin/focus`                | Quiet Focus: horizontal choices, Not sure below, fixed question and navigation; category sidebar scrolls                                          |
+| Questionnaire     | `redesigns.tsx`, `CheckinStudy`, `/designs/checkin/focus`                | Quiet Focus adapted: horizontal choices, Previous/Not sure/Next footer, fixed question; category sidebar scrolls                                  |
 | Dashboard         | `redesigns.tsx`, `DashboardStudy`, `/designs/dashboard/forest`           | Fixed Forest Clearing: scrolling history portraits, grounded Mimu, seven icon/bar statistics split into form/context, separate AI panel and tools |
 | Login/register    | `account.tsx`, `AccountEntry`                                            | Cream Google demo card with Mimu overlapping upper-right; registration redirects                                                                  |
 | Welcome           | `account.tsx`, `FirstVisit`                                              | Extend the profile style with DOB and measurements                                                                                                |
@@ -24,8 +24,13 @@ Old `checkin.tsx` informs week/save/update/exit behavior only. There is no desig
 picker, alternate dashboard, or prototype local-storage migration in main.
 
 The homepage keeps its scene and composition. Its subtitle now uses cream text
-with a local forest fade, and Look around uses a filled forest button with a
-cream border so both remain readable over the campsite.
+with a soft forest background that follows each wrapped subtitle line. Look
+around uses a filled forest button and cream border so both remain readable over
+the campsite.
+The homepage header stays fixed at the viewport top with a solid forest
+background so links remain readable over every section. Its existing desktop
+and mobile heights stay unchanged, and homepage anchor offsets leave clearance
+below the header without shifting the hero.
 
 The week chooser saves the current draft before switching to a current or past
 week. Retake dates remain fixed. The questionnaire and dashboard fit the viewport
@@ -43,6 +48,11 @@ profile-first guest flow.
 The weekly code sits beside Mimu's name; seven overview rows show percentages.
 Context meanings stay in details, while the form guide describes four-letter
 forms only. Compare keeps portraits, dates, names, descriptions and context.
+The form guide keeps all four filter controls visible. Selected filters use mint
+with ink text and an explicit light-mint hover fill. Unselected filters keep a
+forest fill, cream text and visible border. Local Tailwind styles avoid the
+shared current-color hover fill that previously hid selected labels. Button
+dimensions stay stable and native pressed/focus semantics remain available.
 Answers groups numbered responses by category and separates the weekly note.
 About this example adds provenance and readable explanation sections, with
 technical versions collapsed.
@@ -51,21 +61,27 @@ Trends now uses one weekly line graph for seven categories, rather than the
 earlier per-question response lists. Its colors are Rest `#21634A`, Feelings
 `#356A8A`, Pressure `#9A4E3C`, Energy `#806A18`, Movement `#2F7773`, Food & drinks
 `#76527D` and Access `#4F6470`. Every color has at least 4.67:1 contrast on cream.
-Legend toggles, a week selector and a data table provide alternatives to pointer
-inspection. Missing/incompatible data and sample boundaries leave line gaps.
+Only Rest is selected when Trends opens, reducing initial clutter. Legend toggles
+add comparisons; the week readout and table follow the selected categories. The
+selection persists within the open panel and resets on reopening. A week selector
+and data table provide alternatives to pointer inspection. Missing/incompatible
+data and sample boundaries leave line gaps.
+Inactive legend labels keep full text contrast; selection uses a border and fill
+so the six initially inactive controls remain readable.
 
 The forest and campsite ground cover the full dashboard background. The original
 ground artwork keeps its aspect ratio, covers the viewport and stays anchored to
 the bottom. The character column has no separate clipped background. Portrait
-and contact shadow sit together on the visible ground. Phones show the title,
-name, code and a large Mimu, with results and AI in a bottom pull-up panel. The
-panel supports tap, upward/downward drag, arrow keys and Escape; only its contents
-scroll. The mobile header uses a compact one-line Check in action.
+and contact shadow sit together on the visible ground. The result header shows
+Mimu's name, the weekly code aligned with the top-right info icon, and the date
+range followed by its status. Phones show a large Mimu with results and AI in a
+bottom pull-up panel. Tap, drag, arrow keys and Escape control the panel. Only its
+contents scroll. The mobile header uses a compact one-line Check in action.
 
-Results and AI always remain in one column. On short screens the four tool
-buttons form a single row below Mimu in the left column, with slight foot overlap
-allowed. Mimu keeps the original portrait sizing. Individual filled/bordered
-button containers preserve contrast over the scene.
+Results and AI remain in one column. On desktop the footer places Answers,
+Trends, Compare and Export between the left and right actions. Each tool has a
+bordered forest button with a cream icon and label. Phones show the same tools
+in the pull-up panel.
 
 ## Design read and reasons
 
@@ -98,3 +114,52 @@ removed background artifacts found during visual review. Prompts are recorded
 in `demo-server/media/prompts/`, and generated source files were retained. All
 48 appearances were reviewed together at display size, with separate files and
 hashes.
+
+## Questionnaire choice and navigation decisions
+
+The question remains a left-aligned Fraunces heading with DM Sans supporting
+text. The smaller About this question pill sits below the choices and opens a
+compact cream dialog on every device. Its visible pill is smaller than its 44px
+hit target. The dialog provides neutral clarification, restores trigger focus,
+and cancels pending automatic navigation. Its header X is the single close
+control; the duplicate bottom Close action is removed.
+
+Five unboxed pixel slimes share one horizontal row. Their short stepped dome and
+eyes come from the upper half of the brand mark. Slimes and labels share a
+center line.
+Each has the same size and neutral expression so answers do not imply a better
+body or mood. Frequency outlines progress from #719681 through #83a273,
+#96aa73 and #acb87c to #c6e6a8, independently of scoring direction. Selection adds
+a fill and stronger label. Native radio inputs cover each complete graphic and
+label and have a distinct keyboard focus outline.
+
+The five prompts carried over from the original Miru check-in show their
+original day ranges beneath the frequency labels. These prompts ask about
+waking rested, finding good moments, feeling pressure, having everyday energy
+and feeling connected.
+
+Not sure is a selectable pill beside About this question. Previous and Next
+share the bottom-right action group. Next leaves skipped answers blank. Finish
+records any remaining skips as Not sure. The final question shows the skip
+reminder opposite the optional weekly note pill, above the navigation footer.
+
+The bordered forest control opens week selection. The date stays on one line in
+the sidebar and sits above the category selector on phones. If the selected week
+already has an entry, a dialog offers to update it directly or choose another
+week. A new update draft keeps the original dates and existing note and starts
+with blank choices. Reset and the mobile dashboard History control are unboxed
+Lucide icons with named 44px targets. Exit keeps its label and forest button,
+with the Lucide exit icon before the word. Completed question segments use a
+light cream inset inside their category-colored rim. The current-question
+outline remains distinct. Modal action groups and submit buttons align right.
+
+Auto-next defaults on. Its compact switch shares the row below the choices with
+question help and Not sure. A 400ms delay permits corrections, and only a
+successful save advances. Enabling Auto-next affects future selections. The
+final answer stays for explicit Finish. Safe-area padding protects the phone
+footer.
+
+Mobile and coarse-pointer dropdowns share a custom anchored listbox; desktop
+mouse layouts retain native selects. Dates stay native. Keyboard highlighting is
+separate from selection. Escape cancels; Tab and outside focus dismiss. Lists
+flip and scroll within the viewport, and stay in their owning dialog layer.

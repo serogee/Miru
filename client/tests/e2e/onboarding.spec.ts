@@ -5,14 +5,14 @@ test('guests enter their requested week without a profile survey or sign-in', as
 }) => {
     await page.goto('/checkin-test?week=2026-10-28');
     await expect(page).toHaveURL(/\/checkin\?session=/);
-    await expect(page.getByRole('radio')).toHaveCount(6);
+    await expect(page.getByRole('radio')).toHaveCount(5);
     const id = new URL(page.url()).searchParams.get('session');
     const session = await (
         await page.request.get(`/api/v1/checkins/${id}`)
     ).json();
     expect(session.weekStart).toBe('2026-10-26');
     await page.reload();
-    await expect(page.getByRole('radio')).toHaveCount(6);
+    await expect(page.getByRole('radio')).toHaveCount(5);
     expect(
         (await (await page.request.get('/api/v1/account')).json()).setupStatus,
     ).toBe('not-started');
@@ -32,7 +32,7 @@ test('a new returning-demo visitor still starts with profile and a known account
     await page
         .getByRole('button', { name: 'Save profile and continue' })
         .click();
-    await expect(page.getByRole('radio')).toHaveCount(6);
+    await expect(page.getByRole('radio')).toHaveCount(5);
     const id = new URL(page.url()).searchParams.get('session');
     expect(
         (await (await page.request.get(`/api/v1/checkins/${id}`)).json())

@@ -62,6 +62,7 @@ const defaultPreferences = {
     weekStartsOn: 1,
     reducedMotion: false,
     suggestions: false,
+    autoAdvance: true,
 };
 function reflectionDto(value: unknown) {
     return presentReflection(ReflectionSchema.parse(value));
@@ -182,7 +183,8 @@ export async function createApp(options: Options) {
                 description: displayCopy(c.description),
             })),
             questions: displayQuestions(config),
-            answers: record.answers,
+            answers:
+                record.retakeId && record.revision === 0 ? [] : record.answers,
             note: record.note,
         });
     };
@@ -233,6 +235,9 @@ export async function createApp(options: Options) {
                     ].includes(error.code),
                     ...(error.fieldErrors
                         ? { fieldErrors: error.fieldErrors }
+                        : {}),
+                    ...(error.existingEntry
+                        ? { existingEntry: error.existingEntry }
                         : {}),
                 },
             });
@@ -444,9 +449,14 @@ export async function createApp(options: Options) {
         return accountDto(store.snapshot(), request);
     });
     app.put('/api/v1/preferences', async (request) => {
-        const preferences = PreferencesSchema.parse(request.body);
+        const input = PreferencesSchema.omit({ autoAdvance: true })
+            .extend({ autoAdvance: z.boolean().optional() })
+            .parse(request.body);
+        let preferences = input as z.infer<typeof PreferencesSchema>;
         await store.update((state) => {
-            owner(state, request).preferences = preferences;
+            const account = owner(state, request);
+            preferences = { ...account.preferences, ...input };
+            account.preferences = preferences;
         });
         return preferences;
     });
@@ -481,24 +491,29 @@ export async function createApp(options: Options) {
                       input.weekDate || today(now()),
                       account.preferences.weekStartsOn,
                   );
-            if (
-                !original &&
-                Object.values(state.reflections).some(
+            if (!original) {
+                const duplicate = Object.values(state.reflections).find(
                     (r) =>
                         r.ownerId === account.id &&
                         r.summary.weekStart === range.weekStart,
-                )
-            )
-                throw new ServiceError(
-                    'CONFLICT',
-                    'This week already has an entry. Open it in History and choose Update.',
-                    409,
                 );
+                if (duplicate) {
+                    const { id, weekStart, weekEnd } = duplicate.summary;
+                    throw new ServiceError(
+                        'CONFLICT',
+                        'This week already has an entry. You can update it or choose another week.',
+                        409,
+                        undefined,
+                        { id, weekStart, weekEnd },
+                    );
+                }
+            }
             const existing = Object.values(state.checkins).find(
                 (c) =>
                     c.ownerId === account.id &&
                     c.weekStart === range.weekStart &&
                     c.retakeId === (input.retakeId || null) &&
+                    c.retakeRevision === (original?.summary.revision ?? null) &&
                     c.profileId ===
                         (original?.profileId || account.profileId) &&
                     c.expiresAt > now().getTime() &&
@@ -518,7 +533,7 @@ export async function createApp(options: Options) {
                     active.manifest.releaseId,
                 ...range,
                 revision: 0,
-                answers: original?.selections || [],
+                answers: [],
                 note: original?.note || '',
                 retakeId: input.retakeId || null,
                 replacesId: null,

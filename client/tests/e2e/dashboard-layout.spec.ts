@@ -1,3 +1,4 @@
+import { selectOption } from './setup';
 import { expect, test } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 
@@ -105,13 +106,42 @@ for (const viewport of [
             expect(camp.bottom).toBeCloseTo(camp.frame.bottom, 2);
             expect(camp.groundAlpha).toBeGreaterThanOrEqual(240);
             expect(Math.abs(camp.feet - camp.shadow)).toBeLessThanOrEqual(12);
+            await expect(
+                page.getByText('Your little clearing.', { exact: true }),
+            ).toHaveCount(0);
+            await expect(page.locator('[data-reflection-date]')).toContainText(
+                '(Unsaved)',
+            );
+            const identity = page.locator('[data-reflection-heading]');
+            await expect(
+                identity.getByRole('button', {
+                    name: 'About this result',
+                    exact: true,
+                }),
+            ).toBeInViewport({ ratio: 1 });
+            const infoAlignment = await identity.evaluate((header) => {
+                const code = header
+                    .querySelector('[aria-label="Weekly code"]')!
+                    .getBoundingClientRect();
+                const icon = header
+                    .querySelector('button svg')!
+                    .getBoundingClientRect();
+                const button = header
+                    .querySelector('button')!
+                    .getBoundingClientRect();
+                return {
+                    codeY: code.top + code.height / 2,
+                    iconY: icon.top + icon.height / 2,
+                    right: header.getBoundingClientRect().right,
+                    buttonRight: button.right,
+                };
+            });
+            expect(infoAlignment.iconY).toBeCloseTo(infoAlignment.codeY, 1);
+            expect(infoAlignment.buttonRight).toBeCloseTo(
+                infoAlignment.right,
+                1,
+            );
             if (viewport.width < 640) {
-                await expect(
-                    page.getByRole('heading', {
-                        name: 'Your little clearing.',
-                        exact: true,
-                    }),
-                ).toBeVisible();
                 await expect(
                     page.getByRole('heading', {
                         name: preview.reflection.result.name,
@@ -172,9 +202,6 @@ for (const viewport of [
                 const ai = main
                     .querySelector('[aria-label="AI features"]')!
                     .getBoundingClientRect();
-                const tools = main
-                    .querySelector('[aria-label="Reflection tools"]')!
-                    .getBoundingClientRect();
                 const rows = [...main.querySelectorAll('[data-stat-row]')].map(
                     (e) => {
                         const r = e.getBoundingClientRect();
@@ -196,7 +223,7 @@ for (const viewport of [
                     aiLeft: ai.left,
                     aiRight: ai.right,
                     aiTop: ai.top,
-                    toolsRight: tools.right,
+                    aiBottom: ai.bottom,
                     actionsTop,
                     top: bounds.top,
                     bottom: bounds.bottom,
@@ -228,19 +255,23 @@ for (const viewport of [
             expect(geometry.aiTop).toBeGreaterThanOrEqual(
                 geometry.statisticsBottom,
             );
-            if (viewport.width >= 640 && viewport.height <= 520)
-                expect(geometry.toolsRight).toBeLessThan(
-                    geometry.statisticsLeft,
+            if (viewport.width >= 640) {
+                expect(geometry.aiBottom).toBeLessThanOrEqual(
+                    geometry.actionsTop,
                 );
-            if (viewport.width >= 640 && viewport.height <= 520) {
                 const portrait = (await page
                     .locator('[data-clearing-scene] img')
                     .boundingBox())!;
                 const tools = page.getByRole('navigation', {
                     name: 'Reflection tools',
                 });
-                const row = (await tools.boundingBox())!;
-                expect(portrait.height).toBeGreaterThan(120);
+                await expect(tools).toBeVisible();
+                const row = await tools.evaluate((node) => {
+                    const { x, y, width } = node.getBoundingClientRect();
+                    return { x, y, width };
+                });
+                if (viewport.height <= 520)
+                    expect(portrait.height).toBeGreaterThan(120);
                 expect(row.y).toBeGreaterThanOrEqual(
                     portrait.y + portrait.height - 8,
                 );
@@ -252,6 +283,19 @@ for (const viewport of [
                 expect(
                     Math.max(...tops) - Math.min(...tops),
                 ).toBeLessThanOrEqual(0.5);
+                const leftAction = (await page
+                    .getByRole('link', { name: 'Review answers', exact: true })
+                    .boundingBox())!;
+                const rightAction = (await page
+                    .getByRole('button', {
+                        name: 'Log in to save',
+                        exact: true,
+                    })
+                    .boundingBox())!;
+                expect(row.x).toBeGreaterThanOrEqual(
+                    leftAction.x + leftAction.width,
+                );
+                expect(row.x + row.width).toBeLessThanOrEqual(rightAction.x);
                 await tools
                     .getByRole('button', { name: 'Trends', exact: true })
                     .click();
@@ -266,19 +310,20 @@ for (const viewport of [
                     tools.getByRole('button', { name: 'Trends', exact: true }),
                 ).toBeFocused();
             }
+            const toolButtons = page
+                .getByRole('navigation', { name: 'Reflection tools' })
+                .getByRole('button');
+            await expect(toolButtons).toHaveCount(4);
             expect(
-                await page
-                    .getByRole('navigation', { name: 'Reflection tools' })
-                    .locator('button')
-                    .evaluateAll((nodes) =>
-                        nodes.every(
-                            (node) =>
-                                getComputedStyle(node).borderTopStyle ===
-                                    'solid' &&
-                                getComputedStyle(node).backgroundColor !==
-                                    'rgba(0, 0, 0, 0)',
-                        ),
-                    ),
+                await toolButtons.evaluateAll((nodes) =>
+                    nodes.every((node) => {
+                        const styles = getComputedStyle(node);
+                        return (
+                            parseFloat(styles.borderTopWidth) > 0 &&
+                            styles.backgroundColor !== 'rgba(0, 0, 0, 0)'
+                        );
+                    }),
+                ),
             ).toBe(true);
             for (const row of geometry.rows) {
                 expect(row.top).toBeGreaterThanOrEqual(geometry.top);
@@ -328,7 +373,9 @@ for (const viewport of [
                 .getByRole('button', { name: 'Export', exact: true })
                 .click();
             await page.getByLabel('Answers and weekly note').uncheck();
-            await page.getByLabel('File format').selectOption('json');
+            await selectOption(page, page.getByLabel('File format'), {
+                label: 'JSON',
+            });
             const downloadReady = page.waitForEvent('download');
             await page.getByRole('button', { name: 'Download export' }).click();
             const download = await downloadReady;
@@ -344,7 +391,9 @@ for (const viewport of [
             );
             await page.keyboard.press('Escape');
             await expect(
-                page.getByText('Unsaved result', { exact: true }),
+                page
+                    .locator('[data-reflection-date]')
+                    .filter({ hasText: '(Unsaved)' }),
             ).toBeVisible();
             if (viewport.width < 1024) {
                 await page

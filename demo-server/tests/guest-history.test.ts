@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { FastifyInstance } from 'fastify';
-import { createApp } from './server.ts';
-import { fixture, answersFor } from './test-fixture.ts';
+import { createApp } from '../src/server.ts';
+import { fixture, answersFor, serverRoot } from './test-fixture.ts';
+import { loadRelease } from '../src/config.ts';
 import type { Reflection } from '../../shared/contracts.ts';
 
 async function client(app: FastifyInstance) {
@@ -25,6 +26,104 @@ async function client(app: FastifyInstance) {
     };
 }
 const now = () => new Date('2026-11-16T08:00:00Z');
+
+test('context release changes preserve old drafts, samples, retakes and exports', async (t) => {
+    const f = await fixture('miru-weekly-demo-4');
+    t.after(f.cleanup);
+    const next = await loadRelease(serverRoot, 'miru-weekly-demo-5');
+    let active = f.release;
+    const app = await createApp({
+        root: f.root,
+        now,
+        configuration: {
+            load: async (id) =>
+                id === f.release.manifest.releaseId
+                    ? f.release
+                    : id === next.manifest.releaseId
+                      ? next
+                      : active,
+        },
+    });
+    t.after(() => app.close());
+    const a = await client(app);
+    await a.call('POST', '/api/v1/auth/preview', { mode: 'returning' });
+    const samples: Reflection[] = (
+        await a.call('GET', '/api/v1/reflections')
+    ).json().items;
+    const draft = (await a.call('POST', '/api/v1/checkins', {})).json();
+    active = next;
+    const preview = (
+        await a.call('POST', `/api/v1/checkins/${draft.id}/submit`, {
+            answers: answersFor(f.release),
+            note: '',
+            expectedRevision: 0,
+            idempotencyKey: 'context-old-preview',
+        })
+    ).json();
+    assert.equal(preview.reflection.result.contextCode, 'MRA');
+    const saved = (
+        await a.call('POST', `/api/v1/checkins/${draft.id}/save`, {
+            previewId: preview.previewId,
+            idempotencyKey: 'context-old-save',
+        })
+    ).json();
+    const retake = (
+        await a.call('POST', '/api/v1/checkins', { retakeId: saved.id })
+    ).json();
+    assert.equal(retake.releaseId, 'miru-weekly-demo-4');
+    const exported = (
+        await a.call('POST', `/api/v1/reflections/${saved.id}/export`, {
+            answers: false,
+            result: true,
+            format: 'json',
+        })
+    ).json();
+    assert.equal(exported.result.weeklyCode, 'RPCE-MRA');
+    assert.deepEqual(
+        exported.result.contextDimensions,
+        preview.reflection.result.contextDimensions,
+    );
+    await a.call('POST', '/api/v1/auth/signout');
+    await a.call('POST', '/api/v1/auth/preview', { mode: 'returning' });
+    const retained: Reflection[] = (
+        await a.call('GET', '/api/v1/reflections')
+    ).json().items;
+    assert.deepEqual(
+        retained.filter((r) => r.sample),
+        samples,
+    );
+    const b = await client(app);
+    await b.call('POST', '/api/v1/auth/preview', { mode: 'first' });
+    const freshSamples: Reflection[] = (
+        await b.call('GET', '/api/v1/reflections')
+    ).json().items;
+    assert.equal(freshSamples.length, 12);
+    assert.ok(
+        freshSamples.every(
+            (r) =>
+                r.result.releaseId === next.manifest.releaseId &&
+                /^[MH?][FI?][AB?]$/.test(r.result.contextCode!),
+        ),
+    );
+    const fresh = (await b.call('POST', '/api/v1/checkins', {})).json();
+    assert.equal(fresh.releaseId, next.manifest.releaseId);
+    const freshPreview = (
+        await b.call('POST', `/api/v1/checkins/${fresh.id}/submit`, {
+            answers: answersFor(next),
+            note: '',
+            expectedRevision: 0,
+            idempotencyKey: 'context-new-preview',
+        })
+    ).json();
+    const freshExport = (
+        await b.call(
+            'POST',
+            `/api/v1/checkins/${fresh.id}/previews/${freshPreview.previewId}/export`,
+            { answers: false, result: true, format: 'json' },
+        )
+    ).json();
+    assert.equal(freshExport.result.weeklyCode, 'RPCE-MFA');
+});
 
 test('guest results stay private and sign-in seeds owned sample weeks once without occupying the draft week', async (t) => {
     const f = await fixture('miru-weekly-demo-2');

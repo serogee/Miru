@@ -1,5 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { clippedWaterArea, createParallaxController } from './parallax';
+import {
+    clippedWaterArea,
+    createParallaxController,
+} from '../../../src/hooks/parallax';
 
 const cleanups: (() => void)[] = [];
 afterEach(() => {

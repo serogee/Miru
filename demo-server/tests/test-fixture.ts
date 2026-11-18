@@ -1,7 +1,7 @@
 import { mkdir, mkdtemp, readFile, writeFile, rm, cp } from 'node:fs/promises';
 import { resolve, join, sep } from 'node:path';
-import { publishRelease, allAssets, readRelease } from './config.ts';
-import type { Release } from './model.ts';
+import { publishRelease, allAssets, readRelease } from '../src/config.ts';
+import type { Release } from '../src/model.ts';
 
 export const serverRoot = resolve(import.meta.dirname, '..');
 const testBase = resolve(serverRoot, '../.local/backend-tests');

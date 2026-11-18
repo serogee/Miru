@@ -6,6 +6,7 @@ import { asError, useResource, useServices } from '../app/Services';
 import { ApiFailure } from '../integrations/contracts';
 import {
     Dialog,
+    DialogActions,
     Header,
     Loading,
     Notice,
@@ -235,9 +236,13 @@ export function DashboardPage() {
                 you save weeks and try the full dashboard with editable sample
                 history.
             </p>
-            <Link className={primary + ' mt-5'} to={loginUrl}>
-                Log in to continue
-            </Link>
+            <div
+                className={panel === 'login' ? 'mt-5 flex justify-end' : 'mt-5'}
+            >
+                <Link className={primary} to={loginUrl}>
+                    Log in to continue
+                </Link>
+            </div>
         </section>
     );
     const historyContent = (
@@ -357,15 +362,13 @@ export function DashboardPage() {
                         <button
                             className={
                                 quiet +
-                                ' rounded border border-[#6e8975] bg-forest lg:hidden'
+                                ' size-11 px-0 hover:text-mint lg:hidden'
                             }
                             aria-label="Past weeks"
+                            title="Past weeks"
                             onClick={() => open('history')}
                         >
                             <History className="size-4" aria-hidden="true" />
-                            <span className="hidden min-[400px]:inline">
-                                Past weeks
-                            </span>
                         </button>
                         <Link
                             className={
@@ -501,15 +504,17 @@ export function DashboardPage() {
                                     : 'your saved check-in'}
                                 . Your current preview is still available.
                             </p>
-                            {collision.sample ? (
-                                <>
-                                    <p className="mt-3 text-sm">
-                                        Replace the sample with your reviewed
-                                        answers and current profile? This will
-                                        become your own saved check-in.
-                                    </p>
+                            {collision.sample && (
+                                <p className="mt-3 text-sm">
+                                    Replace the sample with your reviewed
+                                    answers and current profile? This will
+                                    become your own saved check-in.
+                                </p>
+                            )}
+                            <DialogActions>
+                                {collision.sample ? (
                                     <button
-                                        className={primary + ' mt-5'}
+                                        className={primary}
                                         disabled={busy}
                                         onClick={() =>
                                             void save({
@@ -523,21 +528,21 @@ export function DashboardPage() {
                                             ? 'Saving…'
                                             : 'Replace sample with my check-in'}
                                     </button>
-                                </>
-                            ) : (
-                                <Link
-                                    className={primary + ' mt-5'}
-                                    to={`/checkin?retake=${encodeURIComponent(collision.id)}`}
+                                ) : (
+                                    <Link
+                                        className={primary}
+                                        to={`/checkin?retake=${encodeURIComponent(collision.id)}`}
+                                    >
+                                        Open the existing week’s Update flow
+                                    </Link>
+                                )}
+                                <button
+                                    className={quiet}
+                                    onClick={() => setPanel(null)}
                                 >
-                                    Open the existing week’s Update flow
-                                </Link>
-                            )}
-                            <button
-                                className={quiet + ' ml-3 mt-5'}
-                                onClick={() => setPanel(null)}
-                            >
-                                Keep reviewing my preview
-                            </button>
+                                    Keep reviewing my preview
+                                </button>
+                            </DialogActions>
                         </>
                     ) : record && panel === 'answers' ? (
                         <AnswersPanel
@@ -594,7 +599,7 @@ export function DashboardPage() {
                                 </p>
                             )}
                             {error && <Notice error={error} />}
-                            <div className="mt-6 flex flex-wrap gap-3">
+                            <DialogActions>
                                 <button
                                     className={primary}
                                     disabled={busy}
@@ -629,7 +634,7 @@ export function DashboardPage() {
                                 >
                                     Keep this week
                                 </button>
-                            </div>
+                            </DialogActions>
                         </>
                     ) : null}
                 </Dialog>

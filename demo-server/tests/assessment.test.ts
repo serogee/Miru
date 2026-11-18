@@ -10,14 +10,14 @@ import {
     determineBody,
     displayQuestions,
     validateAnswers,
-} from './assessment.ts';
-import { calendarDay, today, weekRange } from './dates.ts';
+} from '../src/assessment.ts';
+import { calendarDay, today, weekRange } from '../src/dates.ts';
 import {
     validateRelease,
     loadRelease,
     publishRelease,
     readRelease,
-} from './config.ts';
+} from '../src/config.ts';
 import {
     draftRelease,
     fixture,
@@ -26,13 +26,9 @@ import {
 } from './test-fixture.ts';
 
 test('all 128 weekly codes keep context independent from 16 forms and artwork', async () => {
-    const config = await readRelease(
-        serverRoot,
-        join(serverRoot, 'config/drafts/miru-weekly-demo-2'),
-        false,
-        false,
-    );
+    const config = await loadRelease(serverRoot, 'miru-weekly-demo-5');
     const codes = new Set<string>();
+    const suffixes = new Set<string>();
     for (const form of config.forms.forms) {
         const original = calculate(
             config,
@@ -64,16 +60,83 @@ test('all 128 weekly codes keep context independent from 16 forms and artwork', 
             assert.deepEqual(result.artwork, original.artwork);
             assert.deepEqual(result.body, original.body);
             assert.equal(result.contextDimensions.length, 3);
+            assert.match(result.contextCode!, /^[MH][FI][AB]$/);
             assert.ok(
                 result.contextDimensions.every(
                     (d) => d.meaning && d.answered === 4,
                 ),
             );
             codes.add(result.weeklyCode!);
+            suffixes.add(result.contextCode!);
         }
     }
     assert.equal(codes.size, 128);
+    assert.equal(suffixes.size, 8);
     assert.equal(config.forms.forms.length, 16);
+});
+
+test('distinct context letters preserve scores, boundaries and prior release bytes', async () => {
+    const old = await loadRelease(serverRoot, 'miru-weekly-demo-4');
+    const current = await loadRelease(serverRoot, 'miru-weekly-demo-5');
+    assert.equal(current.context!.version, '2.0.0-demo.1');
+    assert.deepEqual(current.manifest.assets, old.manifest.assets);
+    for (const [key, entry] of Object.entries(old.manifest.documents)) {
+        if (key !== 'context')
+            assert.equal(current.manifest.documents[key].sha256, entry.sha256);
+    }
+    const answers = answersFor(current);
+    const before = calculate(old, answers, emptyProfile);
+    const after = calculate(current, answers, emptyProfile);
+    assert.equal(before.contextCode, 'MRA');
+    assert.equal(after.contextCode, 'MFA');
+    assert.deepEqual(after.dimensions, before.dimensions);
+    assert.deepEqual(after.body, before.body);
+    assert.deepEqual(after.artwork, before.artwork);
+    assert.deepEqual(
+        after.contextDimensions.map((d) => d.percentage),
+        before.contextDimensions.map((d) => d.percentage),
+    );
+    const formLetters = new Set(
+        old.rules.dimensions.flatMap((d) => d.bands.map((b) => b.letter)),
+    );
+    assert.ok(
+        current.context!.dimensions.every((d) =>
+            d.bands.every((b) => !formLetters.has(b.letter)),
+        ),
+    );
+    for (const [value, expected] of [
+        [49.999, 'HIB'],
+        [50, 'MFA'],
+        [100, 'MFA'],
+    ] as const) {
+        const config = structuredClone(current);
+        for (const dimension of config.context!.dimensions)
+            for (const question of config.questions.questions.filter((q) =>
+                dimension.questionIds.includes(q.id),
+            ))
+                question.choices[2].percentage = value;
+        assert.equal(
+            calculate(config, answers, emptyProfile).contextCode,
+            expected,
+        );
+    }
+    const unsure = answers.map((a) =>
+        current.context!.dimensions.some((d) =>
+            d.questionIds.includes(a.questionId),
+        )
+            ? { ...a, choiceId: 'not-sure' }
+            : a,
+    );
+    const unknown = calculate(current, unsure, emptyProfile);
+    assert.equal(unknown.contextCode, '???');
+    assert.ok(
+        unknown.contextDimensions.every(
+            (d) =>
+                d.letter === null &&
+                d.meaning === null &&
+                d.percentage === null,
+        ),
+    );
 });
 
 test('context bands use raw boundaries, inverse items, configurable coverage and unknown markers', async () => {
@@ -369,4 +432,82 @@ test('publication is immutable and catches changed documents and changed artwork
     await writeFile(file, before);
     await writeFile(join(f.root, 'media/v1/rpce-medium.png'), Buffer.alloc(30));
     await assert.rejects(() => loadRelease(f.root), /Artwork dimensions/);
+});
+
+test('question help release preserves calculations and legacy content', async () => {
+    const old = await loadRelease(serverRoot, 'miru-weekly-demo-3');
+    const current = await loadRelease(serverRoot, 'miru-weekly-demo-4');
+    assert.equal(current.questions.questions.length, 28);
+    assert.ok(
+        displayQuestions(current).every((q) => q.help && q.help.length > 20),
+    );
+    assert.ok(displayQuestions(old).every((q) => q.help === null));
+    for (const form of old.forms.forms) {
+        const answers = answersFor(old, form.code);
+        const before = calculate(old, answers, emptyProfile);
+        const after = calculate(current, answers, emptyProfile);
+        assert.deepEqual(after.dimensions, before.dimensions);
+        assert.deepEqual(after.contextDimensions, before.contextDimensions);
+        assert.deepEqual(after.body, before.body);
+        assert.deepEqual(after.artwork, before.artwork);
+    }
+    assert.deepEqual(current.manifest.assets, old.manifest.assets);
+    for (const [key, entry] of Object.entries(old.manifest.documents)) {
+        if (key !== 'questions')
+            assert.equal(current.manifest.documents[key].sha256, entry.sha256);
+    }
+});
+
+test('choice sub info is versioned with the day ranges', async () => {
+    const previous = await loadRelease(serverRoot, 'miru-weekly-demo-5');
+    const current = await loadRelease(serverRoot, 'miru-weekly-demo-6');
+    const expected = {
+        never: '0 days',
+        rarely: '1-2 days',
+        sometimes: '3-4 days',
+        often: '5-6 days',
+        always: '7 days',
+    };
+    const questionIds = [
+        'rest-01',
+        'feelings-01',
+        'pressure-01',
+        'energy-01',
+        'access-04',
+    ];
+    const questions = new Map(
+        displayQuestions(current).map((question) => [question.id, question]),
+    );
+
+    for (const questionId of questionIds) {
+        assert.deepEqual(
+            Object.fromEntries(
+                questions
+                    .get(questionId)!
+                    .choices.filter((choice) => choice.kind === 'frequency')
+                    .map((choice) => [choice.id, choice.subInfo]),
+            ),
+            expected,
+        );
+    }
+    assert.ok(
+        displayQuestions(previous).every((question) =>
+            question.choices.every((choice) => choice.subInfo === undefined),
+        ),
+    );
+
+    for (const form of current.forms.forms) {
+        const answers = answersFor(current, form.code);
+        const before = calculate(previous, answers, emptyProfile);
+        const after = calculate(current, answers, emptyProfile);
+        assert.deepEqual(after.dimensions, before.dimensions);
+        assert.deepEqual(after.contextDimensions, before.contextDimensions);
+        assert.deepEqual(after.body, before.body);
+        assert.deepEqual(after.artwork, before.artwork);
+    }
+    assert.deepEqual(current.manifest.assets, previous.manifest.assets);
+    for (const [key, entry] of Object.entries(previous.manifest.documents)) {
+        if (key !== 'questions')
+            assert.equal(current.manifest.documents[key].sha256, entry.sha256);
+    }
 });

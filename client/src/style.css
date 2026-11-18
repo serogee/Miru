@@ -120,6 +120,9 @@
         scroll-behavior: smooth;
         scroll-padding-top: 86px;
     }
+    html:has(.home-page) {
+        @apply scroll-pt-[106px] compact:scroll-pt-[93px];
+    }
     button {
         font: inherit;
     }

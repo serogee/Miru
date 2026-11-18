@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import type { Reflection } from '../../../shared/contracts';
-import { trendSegments, trendValue, trendWeeks } from './WeeklyTrends';
+import type { Reflection } from '../../../../shared/contracts';
+import {
+    trendSegments,
+    trendValue,
+    trendWeeks,
+} from '../../../src/pages/WeeklyTrends';
 
 function week(date: string, sample = false): Reflection {
     return {
@@ -110,4 +114,34 @@ describe('weekly graph snapshots', () => {
             trendSegments([a, b, contextChange], 'rest').map((s) => s.length),
         ).toEqual([3]);
     });
+});
+
+it('separates release 3 and release 4 even when scoring is unchanged', () => {
+    const older = week('2026-11-02');
+    const newer = week('2026-11-09');
+    older.result.versions.questionnaire = '1.1.0-demo.2';
+    newer.result.versions.questionnaire = '1.2.0-demo.1';
+    expect(
+        trendSegments([older, newer], 'rest').map((segment) => segment.length),
+    ).toEqual([1, 1]);
+    expect(
+        trendSegments([older, newer], 'movement').map(
+            (segment) => segment.length,
+        ),
+    ).toEqual([1, 1]);
+});
+
+it('keeps form trends continuous and separates context trends at the release 5 letter change', () => {
+    const older = week('2026-11-02');
+    const newer = week('2026-11-09');
+    older.result.versions.context = '1.0.0-demo.1';
+    newer.result.versions.context = '2.0.0-demo.1';
+    newer.result.contextDimensions[0].letter = 'H';
+    expect(trendValue(older, 'movement')).toBe(trendValue(newer, 'movement'));
+    expect(
+        trendSegments([older, newer], 'movement').map((s) => s.length),
+    ).toEqual([1, 1]);
+    expect(trendSegments([older, newer], 'rest').map((s) => s.length)).toEqual([
+        2,
+    ]);
 });

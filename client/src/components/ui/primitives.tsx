@@ -141,8 +141,10 @@ export function Dialog({
     title: label,
     children,
     onClose,
+    compact = false,
 }: {
     title: string;
+    compact?: boolean;
     children: ReactNode;
     onClose: () => void;
 }) {
@@ -164,7 +166,7 @@ export function Dialog({
         <dialog
             ref={ref}
             aria-labelledby={id}
-            className="fixed inset-0 m-auto max-h-[88dvh] w-[min(92vw,760px)] overflow-y-auto rounded-lg border border-[#8fa57e] bg-cream p-5 text-ink shadow-2xl backdrop:bg-black/60 sm:p-7"
+            className={`fixed inset-0 m-auto max-h-[88dvh] ${compact ? 'w-[min(92vw,560px)]' : 'w-[min(92vw,760px)]'} overflow-y-auto rounded-lg border border-[#8fa57e] bg-cream p-5 text-ink shadow-2xl backdrop:bg-black/60 sm:p-7`}
             onCancel={(event) => {
                 event.preventDefault();
                 onClose();
@@ -199,6 +201,16 @@ export function Dialog({
             </div>
             {children}
         </dialog>
+    );
+}
+export function DialogActions({ children }: { children: ReactNode }) {
+    return (
+        <div
+            data-dialog-actions
+            className="mt-5 flex flex-wrap items-center justify-end gap-3"
+        >
+            {children}
+        </div>
     );
 }
 export function Notice({

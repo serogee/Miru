@@ -5,6 +5,7 @@ export const ChoiceSchema = z
         id: z.string(),
         label: z.string(),
         kind: z.enum(['frequency', 'not-sure']),
+        subInfo: z.string().trim().min(1).optional(),
     })
     .strict();
 export const QuestionSchema = z
@@ -12,6 +13,7 @@ export const QuestionSchema = z
         id: z.string(),
         categoryId: z.string(),
         prompt: z.string(),
+        help: z.string().nullable().default(null),
         choices: z.array(ChoiceSchema),
     })
     .strict();
@@ -78,6 +80,7 @@ export const PreferencesSchema = z
         weekStartsOn: z.number().int().min(0).max(6),
         reducedMotion: z.boolean(),
         suggestions: z.boolean(),
+        autoAdvance: z.boolean().default(true),
     })
     .strict();
 export const AnswerSchema = z
@@ -253,6 +256,11 @@ export const AppErrorSchema = z
                 message: z.string(),
                 retryable: z.boolean(),
                 fieldErrors: z.record(z.string(), z.string()).optional(),
+                existingEntry: ReflectionSchema.pick({
+                    id: true,
+                    weekStart: true,
+                    weekEnd: true,
+                }).optional(),
             })
             .strict(),
     })

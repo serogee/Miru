@@ -1,3 +1,4 @@
+import { Select } from '../components/ui/Select';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import type {
@@ -169,7 +170,7 @@ export function ResultDetails({ record }: { record: Reflection }) {
                     ))}
                 </dl>
             </details>
-            <Link className={quiet + ' justify-self-start'} to="/mimu-forms">
+            <Link className={quiet + ' justify-self-end'} to="/mimu-forms">
                 Read the form guide
             </Link>
         </div>
@@ -283,7 +284,7 @@ export function ComparePanel({
         <>
             <label className="grid gap-2 text-sm">
                 Compare with
-                <select
+                <Select
                     className={inputStyle}
                     value={other.id}
                     onChange={(e) => setOtherId(e.target.value)}
@@ -294,7 +295,7 @@ export function ComparePanel({
                             {weekProvenance(item)}
                         </option>
                     ))}
-                </select>
+                </Select>
             </label>
             <div className="mt-5 grid gap-5 sm:grid-cols-2">
                 {[current, other].map((item) => (
@@ -402,7 +403,7 @@ export function ExportPanel({
                 </label>
                 <label className="grid gap-2 text-sm">
                     File format
-                    <select
+                    <Select
                         className={inputStyle}
                         value={format}
                         onChange={(e) =>
@@ -411,13 +412,13 @@ export function ExportPanel({
                     >
                         <option value="text">Plain text</option>
                         <option value="json">JSON</option>
-                    </select>
+                    </Select>
                 </label>
                 {error && <Notice error={error} />}
                 {done && <Notice>Your export is ready in downloads.</Notice>}
                 <button
                     type="submit"
-                    className={primary + ' justify-self-start'}
+                    className={primary + ' justify-self-end'}
                     disabled={!answers && !result}
                 >
                     {busy ? 'Preparing…' : 'Download export'}
