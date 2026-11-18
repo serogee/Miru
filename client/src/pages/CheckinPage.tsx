@@ -478,7 +478,7 @@ export function CheckinPage() {
             <div className="flex min-h-0 flex-1">
                 <aside className="hidden min-h-0 w-[232px] shrink-0 flex-col overflow-y-auto overscroll-contain border-r border-[#496b60] px-4 py-5 md:flex">
                     <p className="text-xs text-[#c4d7c7]">Weekly check-in</p>
-                    {renderWeek('mt-2 w-full text-left')}
+                    {renderWeek('mt-2 w-full text-left md:px-1.5')}
                     <nav
                         aria-label="Check-in categories"
                         className="mt-4 grid gap-1"
@@ -632,7 +632,7 @@ export function CheckinPage() {
                         </div>
                         <div
                             data-question-panel
-                            className="flex min-h-0 flex-1 items-center px-2 py-5 min-[380px]:px-4 sm:px-8 md:px-10 short-view:py-3"
+                            className="flex min-h-0 flex-1 items-center px-2 py-5 min-[380px]:px-4 sm:px-8 md:px-10 short-view:py-1.5"
                         >
                             <div className="mx-auto w-full max-w-[880px]">
                                 <p className="mb-3 text-xs text-[#c4d7c7] short-view:hidden">
