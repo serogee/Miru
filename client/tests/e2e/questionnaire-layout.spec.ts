@@ -245,11 +245,18 @@ for (const viewport of [
             await expect(skipped).toBeVisible();
             const noteBounds = (await note.boundingBox())!;
             const skippedBounds = (await skipped.boundingBox())!;
+            const footerBounds = (await page.locator('footer').boundingBox())!;
             expect(noteBounds.x + noteBounds.width).toBeLessThan(
                 skippedBounds.x,
             );
             expect(noteBounds.y).toBeLessThan(
                 skippedBounds.y + skippedBounds.height,
+            );
+            expect(noteBounds.y + noteBounds.height).toBeLessThanOrEqual(
+                footerBounds.y,
+            );
+            expect(skippedBounds.y + skippedBounds.height).toBeLessThanOrEqual(
+                footerBounds.y,
             );
             await page.getByRole('radio').nth(2).check();
             await expect(

@@ -183,10 +183,10 @@ function ReflectionTools({
             ).map(({ id, label, Icon }) => (
                 <button
                     key={id}
-                    className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-1 px-1 py-2 text-xs text-cream underline-offset-4 [filter:drop-shadow(0_1px_2px_#092f33)] [text-shadow:0_1px_2px_#092f33,0_0_3px_#092f33] hover:text-mint hover:underline active:translate-y-px sm:text-[11px]"
+                    className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-1 rounded-[4px] border border-[#6e8975] bg-forest px-1 py-2 text-xs text-cream hover:bg-[#254f48] hover:text-mint active:translate-y-px sm:text-[11px]"
                     onClick={() => open(id)}
                 >
-                    <Icon className="size-4" aria-hidden="true" />
+                    <Icon className="size-4 shrink-0" aria-hidden="true" />
                     {label}
                 </button>
             ))}

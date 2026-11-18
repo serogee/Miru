@@ -715,29 +715,29 @@ export function CheckinPage() {
                                 </div>
                             </div>
                         </div>
+                        {lastQuestion && (
+                            <div className="flex shrink-0 items-center justify-between gap-3 px-4 sm:px-8 md:px-10">
+                                <button
+                                    type="button"
+                                    className={pillButton + ' shrink-0'}
+                                    disabled={busy}
+                                    onClick={() => setDialog('note')}
+                                >
+                                    <span className={pillSurface}>
+                                        {note
+                                            ? 'Edit weekly note'
+                                            : 'Add a weekly note'}
+                                    </span>
+                                </button>
+                                {!complete && (
+                                    <p className="text-right text-[11px] leading-snug text-[#c4d7c7]">
+                                        Skipped questions will be recorded as
+                                        Not sure when you finish.
+                                    </p>
+                                )}
+                            </div>
+                        )}
                         <footer className="shrink-0 border-t border-[#496b60] px-4 pt-3 pb-[max(12px,env(safe-area-inset-bottom))] sm:px-8 md:px-10 short-view:pt-1 short-view:pb-1">
-                            {lastQuestion && (
-                                <div className="flex items-center justify-between gap-3">
-                                    <button
-                                        type="button"
-                                        className={pillButton + ' shrink-0'}
-                                        disabled={busy}
-                                        onClick={() => setDialog('note')}
-                                    >
-                                        <span className={pillSurface}>
-                                            {note
-                                                ? 'Edit weekly note'
-                                                : 'Add a weekly note'}
-                                        </span>
-                                    </button>
-                                    {!complete && (
-                                        <p className="text-right text-[11px] leading-snug text-[#c4d7c7]">
-                                            Skipped questions will be recorded
-                                            as Not sure when you finish.
-                                        </p>
-                                    )}
-                                </div>
-                            )}
                             <span role="status" className="sr-only">
                                 {busy ? 'Saving your response' : ''}
                             </span>

@@ -79,10 +79,9 @@ bottom pull-up panel. Tap, drag, arrow keys and Escape control the panel. Only i
 contents scroll. The mobile header uses a compact one-line Check in action.
 
 Results and AI remain in one column. On desktop the footer places Answers,
-Trends, Compare and Export between the left and right actions. The tools and
-footer use open spacing instead of visible boxes. Cream icons and labels have
-a dark edge for readability over the scene. Phones show the tools in the
-pull-up panel.
+Trends, Compare and Export between the left and right actions. Each tool has a
+bordered forest button with a cream icon and label. Phones show the same tools
+in the pull-up panel.
 
 ## Design read and reasons
 
@@ -137,7 +136,7 @@ label and have a distinct keyboard focus outline.
 Not sure is a selectable pill beside About this question. Previous and Next
 share the bottom-right action group. Next leaves skipped answers blank. Finish
 records any remaining skips as Not sure. The final question shows the skip
-reminder opposite the optional weekly note pill.
+reminder opposite the optional weekly note pill, above the navigation footer.
 
 The bordered forest control opens week selection. The date stays on one line in
 the sidebar and sits above the category selector on phones. If the selected week

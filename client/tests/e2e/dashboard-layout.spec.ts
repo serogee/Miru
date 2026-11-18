@@ -310,20 +310,20 @@ for (const viewport of [
                     tools.getByRole('button', { name: 'Trends', exact: true }),
                 ).toBeFocused();
             }
+            const toolButtons = page
+                .getByRole('navigation', { name: 'Reflection tools' })
+                .getByRole('button');
+            await expect(toolButtons).toHaveCount(4);
             expect(
-                await page
-                    .getByRole('navigation', { name: 'Reflection tools' })
-                    .locator('button')
-                    .evaluateAll((nodes) =>
-                        nodes.every(
-                            (node) =>
-                                parseFloat(
-                                    getComputedStyle(node).borderTopWidth,
-                                ) === 0 &&
-                                getComputedStyle(node).backgroundColor ===
-                                    'rgba(0, 0, 0, 0)',
-                        ),
-                    ),
+                await toolButtons.evaluateAll((nodes) =>
+                    nodes.every((node) => {
+                        const styles = getComputedStyle(node);
+                        return (
+                            parseFloat(styles.borderTopWidth) > 0 &&
+                            styles.backgroundColor !== 'rgba(0, 0, 0, 0)'
+                        );
+                    }),
+                ),
             ).toBe(true);
             for (const row of geometry.rows) {
                 expect(row.top).toBeGreaterThanOrEqual(geometry.top);
