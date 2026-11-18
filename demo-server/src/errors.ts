@@ -6,6 +6,7 @@ export class ServiceError extends Error {
         message: string,
         public readonly status = 400,
         public readonly fieldErrors?: Record<string, string>,
+        public readonly existingEntry?: ApiError['existingEntry'],
     ) {
         super(message);
     }

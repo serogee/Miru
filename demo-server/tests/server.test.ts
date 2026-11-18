@@ -144,7 +144,19 @@ test('HTTP flow computes, saves, exports, retakes, and restores history without 
         ).json(),
         record,
     );
-    assert.equal((await call('POST', '/api/v1/checkins', {})).statusCode, 409);
+    const duplicate = await call('POST', '/api/v1/checkins', {});
+    assert.equal(duplicate.statusCode, 409);
+    assert.equal(duplicate.json().error.code, 'CONFLICT');
+    assert.deepEqual(duplicate.json().error.existingEntry, {
+        id: record.id,
+        weekStart: record.weekStart,
+        weekEnd: record.weekEnd,
+    });
+    const future = await call('POST', '/api/v1/checkins', {
+        weekDate: '2026-11-16',
+    });
+    assert.equal(future.statusCode, 400);
+    assert.equal(future.json().error.code, 'VALIDATION');
     const history = await call('GET', '/api/v1/reflections');
     assert.equal(
         history.json().items.filter((r: { sample: boolean }) => !r.sample)
@@ -197,10 +209,28 @@ test('HTTP flow computes, saves, exports, retakes, and restores history without 
     ).json();
     assert.equal(retake.weekStart, record.weekStart);
     assert.equal(retake.releaseId, record.result.releaseId);
+    assert.deepEqual(retake.answers, []);
+    assert.equal(retake.note, 'Keep this note.');
+    const newAnswers = answers.slice(0, 1);
+    const savedDraft = await call(
+        'PUT',
+        `/api/v1/checkins/${retake.id}/draft`,
+        {
+            answers: newAnswers,
+            note: retake.note,
+            expectedRevision: 0,
+        },
+    );
+    assert.equal(savedDraft.statusCode, 200, savedDraft.body);
+    const resumed = (
+        await call('POST', '/api/v1/checkins', { retakeId: record.id })
+    ).json();
+    assert.equal(resumed.id, retake.id);
+    assert.deepEqual(resumed.answers, newAnswers);
     const retakePreview = (
         await call('POST', `/api/v1/checkins/${retake.id}/submit`, {
             ...submission,
-            expectedRevision: 0,
+            expectedRevision: resumed.revision,
             idempotencyKey: 'retake-submit',
         })
     ).json();

@@ -255,6 +255,11 @@ export const AppErrorSchema = z
                 message: z.string(),
                 retryable: z.boolean(),
                 fieldErrors: z.record(z.string(), z.string()).optional(),
+                existingEntry: ReflectionSchema.pick({
+                    id: true,
+                    weekStart: true,
+                    weekEnd: true,
+                }).optional(),
             })
             .strict(),
     })
