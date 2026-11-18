@@ -17,20 +17,21 @@ local process, not multiple database clients.
 
 ## Configuration
 
-The active draft and immutable release are `miru-weekly-demo-5`. Releases 1 through 4
-remain available for existing snapshots, drafts and retakes. Release 4 adds question
-help. Release 5 changes only context letters and meanings, with context version
-`2.0.0-demo.1`; questions, scores, thresholds, BMI rules and artwork are unchanged.
+The active draft and immutable release are `miru-weekly-demo-6`. Earlier
+releases remain available for existing snapshots, drafts and retakes. Release 4
+adds question help. Release 5 updates the context letters and meanings. Release
+6 adds optional `subInfo` text to the choices with day ranges. Scoring, thresholds,
+BMI rules and artwork carry over from release 5.
 
-| Document             | Owns                                                                       |
-| -------------------- | -------------------------------------------------------------------------- |
-| `questions.json`     | Stable IDs, display order, help, choices, percentages and question weights |
-| `rules.json`         | Dimension membership, weighted mean, letter bands and disclosure           |
-| `context-rules.json` | Independent context membership, coverage, pair letters and meanings        |
-| `body-rules.json`    | Ages, month conversion, z-score cutoffs, variant mapping and fallback      |
-| `forms.json`         | Codes, names, descriptions, traits and three artwork references per code   |
-| `reference.json`     | Versioned WHO monthly LMS numbers and attribution                          |
-| `manifest.json`      | Release ID and document references                                         |
+| Document             | Owns                                                                                  |
+| -------------------- | ------------------------------------------------------------------------------------- |
+| `questions.json`     | Stable IDs, display order, help, choices, optional choice details and scoring weights |
+| `rules.json`         | Dimension membership, weighted mean, letter bands and disclosure                      |
+| `context-rules.json` | Independent context membership, coverage, pair letters and meanings                   |
+| `body-rules.json`    | Ages, month conversion, z-score cutoffs, variant mapping and fallback                 |
+| `forms.json`         | Codes, names, descriptions, traits and three artwork references per code              |
+| `reference.json`     | Versioned WHO monthly LMS numbers and attribution                                     |
+| `manifest.json`      | Release ID and document references                                                    |
 
 Questions and rules are separate so wording and policy can change independently;
 the manifest publishes them as one validated combination. To change policy,

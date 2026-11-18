@@ -370,10 +370,11 @@ export function displayQuestions(release: Release) {
             categoryId,
             prompt: displayCopy(prompt),
             help: help ? displayCopy(help) : null,
-            choices: choices.map(({ id, label, kind }) => ({
+            choices: choices.map(({ id, label, kind, subInfo }) => ({
                 id,
                 label: displayCopy(label),
                 kind,
+                ...(subInfo ? { subInfo: displayCopy(subInfo) } : {}),
             })),
         }),
     );

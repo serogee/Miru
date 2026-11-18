@@ -1,25 +1,22 @@
 import { z } from 'zod';
 import {
     CategorySchema,
+    ChoiceSchema,
     QuestionSchema,
     ArtworkSchema,
 } from '../../shared/contracts.ts';
 
-const NumericChoice = z
-    .object({
-        id: z.string().min(1),
-        label: z.string().min(1),
-        kind: z.enum(['frequency', 'not-sure']),
-        percentage: z.number().finite().min(0).max(100).nullable(),
-    })
-    .strict()
-    .superRefine((choice, ctx) => {
-        if ((choice.kind === 'not-sure') !== (choice.percentage === null))
-            ctx.addIssue({
-                code: 'custom',
-                message: 'Only Not sure may have a null percentage.',
-            });
-    });
+const NumericChoice = ChoiceSchema.extend({
+    id: z.string().min(1),
+    label: z.string().min(1),
+    percentage: z.number().finite().min(0).max(100).nullable(),
+}).superRefine((choice, ctx) => {
+    if ((choice.kind === 'not-sure') !== (choice.percentage === null))
+        ctx.addIssue({
+            code: 'custom',
+            message: 'Only Not sure may have a null percentage.',
+        });
+});
 export const QuestionsFileSchema = z
     .object({
         schemaVersion: z.union([z.literal(1), z.literal(2)]),

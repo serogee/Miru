@@ -457,3 +457,57 @@ test('question help release preserves calculations and legacy content', async ()
             assert.equal(current.manifest.documents[key].sha256, entry.sha256);
     }
 });
+
+test('choice sub info is versioned with the day ranges', async () => {
+    const previous = await loadRelease(serverRoot, 'miru-weekly-demo-5');
+    const current = await loadRelease(serverRoot, 'miru-weekly-demo-6');
+    const expected = {
+        never: '0 days',
+        rarely: '1-2 days',
+        sometimes: '3-4 days',
+        often: '5-6 days',
+        always: '7 days',
+    };
+    const questionIds = [
+        'rest-01',
+        'feelings-01',
+        'pressure-01',
+        'energy-01',
+        'access-04',
+    ];
+    const questions = new Map(
+        displayQuestions(current).map((question) => [question.id, question]),
+    );
+
+    for (const questionId of questionIds) {
+        assert.deepEqual(
+            Object.fromEntries(
+                questions
+                    .get(questionId)!
+                    .choices.filter((choice) => choice.kind === 'frequency')
+                    .map((choice) => [choice.id, choice.subInfo]),
+            ),
+            expected,
+        );
+    }
+    assert.ok(
+        displayQuestions(previous).every((question) =>
+            question.choices.every((choice) => choice.subInfo === undefined),
+        ),
+    );
+
+    for (const form of current.forms.forms) {
+        const answers = answersFor(current, form.code);
+        const before = calculate(previous, answers, emptyProfile);
+        const after = calculate(current, answers, emptyProfile);
+        assert.deepEqual(after.dimensions, before.dimensions);
+        assert.deepEqual(after.contextDimensions, before.contextDimensions);
+        assert.deepEqual(after.body, before.body);
+        assert.deepEqual(after.artwork, before.artwork);
+    }
+    assert.deepEqual(current.manifest.assets, previous.manifest.assets);
+    for (const [key, entry] of Object.entries(previous.manifest.documents)) {
+        if (key !== 'questions')
+            assert.equal(current.manifest.documents[key].sha256, entry.sha256);
+    }
+});

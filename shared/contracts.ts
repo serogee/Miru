@@ -5,6 +5,7 @@ export const ChoiceSchema = z
         id: z.string(),
         label: z.string(),
         kind: z.enum(['frequency', 'not-sure']),
+        subInfo: z.string().trim().min(1).optional(),
     })
     .strict();
 export const QuestionSchema = z
