@@ -29,10 +29,11 @@ async function expectQuestionToFit(page: Page) {
             .getBoundingClientRect();
         return {
             options,
-            footerControls: [...document.querySelectorAll('footer button')].map(
+            helpAndNotSure: [...panel.querySelectorAll('button')].map(
                 (button) => {
-                    const r = button.getBoundingClientRect();
-                    return { x: r.x, right: r.right };
+                    const { x, top, right, height } =
+                        button.getBoundingClientRect();
+                    return { x, top, right, height };
                 },
             ),
             helpTop: [...panel.querySelectorAll('button')]
@@ -80,13 +81,10 @@ async function expectQuestionToFit(page: Page) {
     }
     expect(geometry.promptTop).toBeGreaterThanOrEqual(geometry.panel.top);
     expect(frequency[0].bottom).toBeLessThanOrEqual(geometry.panel.bottom);
-    expect(geometry.footerControls).toHaveLength(3);
-    expect(geometry.footerControls[0].right).toBeLessThan(
-        geometry.footerControls[1].x,
-    );
-    expect(geometry.footerControls[1].right).toBeLessThan(
-        geometry.footerControls[2].x,
-    );
+    const [help, notSure] = geometry.helpAndNotSure;
+    expect(notSure.x).toBeGreaterThan(help.right);
+    expect(notSure.top).toBe(help.top);
+    expect(notSure.height).toBeGreaterThanOrEqual(44);
     expect(geometry.helpTop).toBeGreaterThanOrEqual(frequency[0].bottom);
     for (const alignment of geometry.alignment) {
         expect(
@@ -178,14 +176,31 @@ for (const viewport of [
             );
             await expectQuestionToFit(page);
             const sidebar = page.getByRole('complementary');
-            if ((await sidebar.isVisible()) && viewport.height <= 600) {
-                await sidebar.evaluate((node) => {
-                    node.scrollTop = node.scrollHeight;
-                });
+            if (await sidebar.isVisible()) {
+                const date = sidebar
+                    .getByRole('button', {
+                        name: /Change check-in week/,
+                    })
+                    .locator('span');
                 expect(
-                    await sidebar.evaluate((node) => node.scrollTop),
-                ).toBeGreaterThan(0);
-                await expectQuestionToFit(page);
+                    await date.evaluate((node) => ({
+                        wrap: getComputedStyle(node).whiteSpace,
+                        fits: node.scrollWidth <= node.clientWidth,
+                    })),
+                ).toEqual({ wrap: 'nowrap', fits: true });
+                if (
+                    await sidebar.evaluate(
+                        (node) => node.scrollHeight > node.clientHeight,
+                    )
+                ) {
+                    await sidebar.evaluate((node) => {
+                        node.scrollTop = node.scrollHeight;
+                    });
+                    expect(
+                        await sidebar.evaluate((node) => node.scrollTop),
+                    ).toBeGreaterThan(0);
+                    await expectQuestionToFit(page);
+                }
             }
             await page.mouse.move(viewport.width - 50, viewport.height / 2);
             await page.mouse.wheel(0, 700);
@@ -209,18 +224,37 @@ for (const viewport of [
             ).toBeVisible();
             for (let number = 1; number <= 28; number++) {
                 await expectQuestionToFit(page);
+                if (number === 28) break;
                 await page.getByRole('radio').nth(2).check();
-                if (number < 28) {
-                    await page
-                        .getByRole('button', { name: 'Next', exact: true })
-                        .click();
-                    await expect(
-                        page.getByText(`Question ${number + 1} of 28`, {
-                            exact: true,
-                        }),
-                    ).toBeVisible();
-                }
+                await page
+                    .getByRole('button', { name: 'Next', exact: true })
+                    .click();
+                await expect(
+                    page.getByText(`Question ${number + 1} of 28`, {
+                        exact: true,
+                    }),
+                ).toBeVisible();
             }
+            const note = page.getByRole('button', {
+                name: 'Add a weekly note',
+            });
+            const skipped = page.getByText(
+                'Skipped questions will be recorded as Not sure when you finish.',
+            );
+            await expect(note).toBeVisible();
+            await expect(skipped).toBeVisible();
+            const noteBounds = (await note.boundingBox())!;
+            const skippedBounds = (await skipped.boundingBox())!;
+            expect(noteBounds.x + noteBounds.width).toBeLessThan(
+                skippedBounds.x,
+            );
+            expect(noteBounds.y).toBeLessThan(
+                skippedBounds.y + skippedBounds.height,
+            );
+            await page.getByRole('radio').nth(2).check();
+            await expect(
+                page.locator('label:has(input:checked) svg'),
+            ).toHaveCount(1);
             await page.screenshot({
                 path: testInfo.outputPath('questionnaire-last.png'),
             });

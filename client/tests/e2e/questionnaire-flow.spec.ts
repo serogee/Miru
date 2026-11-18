@@ -1,10 +1,10 @@
 import { expect, test } from '@playwright/test';
 
-test('default auto-move saves one answer and help cancels pending navigation', async ({
+test('default auto-next saves one answer and help cancels pending navigation', async ({
     page,
 }) => {
     await page.goto('/checkin');
-    await expect(page.getByRole('switch', { name: 'Auto-move' })).toBeChecked();
+    await expect(page.getByRole('switch', { name: 'Auto-next' })).toBeChecked();
     const reset = page.getByRole('button', { name: 'Reset', exact: true });
     await expect(reset).toHaveText('');
     await expect(reset.locator('svg')).toHaveCount(1);
@@ -47,7 +47,7 @@ test('default auto-move saves one answer and help cancels pending navigation', a
             context.fillRect(0, 0, 1, 1);
             return { original, completed: brightness() };
         });
-    expect(shade.completed).toBeLessThan(shade.original * 0.65);
+    expect(shade.completed).toBeGreaterThan(shade.original * 1.25);
     const help = page.getByRole('button', {
         name: 'About this question',
         exact: true,
@@ -73,7 +73,7 @@ test('default auto-move saves one answer and help cancels pending navigation', a
     await expect(
         page.getByText('Question 2 of 28', { exact: true }),
     ).toBeVisible();
-    await page.getByRole('switch', { name: 'Auto-move' }).uncheck();
+    await page.getByRole('switch', { name: 'Auto-next' }).uncheck();
     await expect
         .poll(
             async () =>
@@ -83,7 +83,7 @@ test('default auto-move saves one answer and help cancels pending navigation', a
         .toBe(false);
     await page.reload();
     await expect(
-        page.getByRole('switch', { name: 'Auto-move' }),
+        page.getByRole('switch', { name: 'Auto-next' }),
     ).not.toBeChecked();
     await expect(
         page.getByText('Question 3 of 28', { exact: true }),
@@ -95,7 +95,7 @@ test('default auto-move saves one answer and help cancels pending navigation', a
     ).toBeVisible();
 });
 
-test('a slow answer save can have auto-move disabled and a failed save can retry', async ({
+test('a slow answer save can have auto-next disabled and a failed save can retry', async ({
     page,
 }) => {
     await page.goto('/checkin');
@@ -113,7 +113,7 @@ test('a slow answer save can have auto-move disabled and a failed save can retry
         page.getByRole('button', { name: 'Saving…', exact: true }),
     ).toBeVisible();
     await expect(page.getByRole('radio').first()).toBeDisabled();
-    await page.getByRole('switch', { name: 'Auto-move' }).uncheck();
+    await page.getByRole('switch', { name: 'Auto-next' }).uncheck();
     release();
     await expect(
         page.getByRole('button', { name: 'Next', exact: true }),
@@ -218,7 +218,7 @@ test('reset cancels a pending selection without clearing the preference', async 
     await expect(
         page.getByRole('button', { name: 'Next', exact: true }),
     ).toBeEnabled();
-    await expect(page.getByRole('switch', { name: 'Auto-move' })).toBeChecked();
+    await expect(page.getByRole('switch', { name: 'Auto-next' })).toBeChecked();
     await page.reload();
     await expect(
         page.getByText('Question 1 of 28', { exact: true }),
@@ -226,7 +226,7 @@ test('reset cancels a pending selection without clearing the preference', async 
     await expect(page.getByRole('radio').nth(2)).not.toBeChecked();
 });
 
-test('rapid choices save the latest answer and enabling auto-move affects future selections', async ({
+test('rapid choices save the latest answer and enabling auto-next affects future selections', async ({
     page,
 }) => {
     await page.goto('/checkin');
@@ -246,10 +246,10 @@ test('rapid choices save the latest answer and enabling auto-move affects future
     expect(saved.answers).toEqual([
         { questionId: 'rest-01', choiceId: 'always' },
     ]);
-    await page.getByRole('switch', { name: 'Auto-move' }).uncheck();
-    await expect(page.getByRole('switch', { name: 'Auto-move' })).toBeEnabled();
+    await page.getByRole('switch', { name: 'Auto-next' }).uncheck();
+    await expect(page.getByRole('switch', { name: 'Auto-next' })).toBeEnabled();
     await page.getByRole('radio').nth(2).check();
-    await page.getByRole('switch', { name: 'Auto-move' }).check();
+    await page.getByRole('switch', { name: 'Auto-next' }).check();
     await page.clock.fastForward(400);
     await expect
         .poll(

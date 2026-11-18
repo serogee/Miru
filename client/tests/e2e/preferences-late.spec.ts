@@ -22,7 +22,7 @@ test('a late questionnaire preference response cannot restore signed-in UI after
         await route.fulfill({ response });
     });
     try {
-        await page.getByRole('switch', { name: 'Auto-move' }).uncheck();
+        await page.getByRole('switch', { name: 'Auto-next' }).uncheck();
         await started;
         await page.getByRole('button', { name: 'Exit', exact: true }).click();
         await page

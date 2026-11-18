@@ -27,12 +27,18 @@ const tones: Record<string, string> = {
     'food-drinks': 'bg-[#84a58d]',
     movement: 'bg-[#9ab68e]',
 };
+const pillButton =
+    'group inline-flex min-h-11 cursor-pointer items-center rounded focus-visible:outline-2 focus-visible:outline-cream disabled:cursor-not-allowed disabled:opacity-45';
+const pillSurface =
+    'inline-flex items-center gap-1.5 rounded-full border border-[#759174] bg-[#123d3e] px-2 py-1 text-[11px] text-cream group-hover:bg-[#234f4b]';
 export function CheckinPage() {
     const { api, account, setAccount, accountError, refreshAccount } =
         useServices();
     const navigate = useNavigate();
     const [params, setParams] = useSearchParams();
     const sessionId = params.get('session');
+    const requestedWeek = params.get('week');
+    const retakeId = params.get('retake');
     const draft = useCheckinDraft(api, sessionId || 'opening');
     const {
         session,
@@ -99,12 +105,8 @@ export function CheckinPage() {
         (sessionId
             ? api.getCheckin(sessionId)
             : api.startCheckin({
-                  ...(params.get('retake')
-                      ? { retakeId: params.get('retake')! }
-                      : {}),
-                  ...(params.get('week')
-                      ? { weekDate: params.get('week')! }
-                      : {}),
+                  retakeId: retakeId ?? undefined,
+                  weekDate: requestedWeek ?? undefined,
               })
         )
             .then((value) => {
@@ -130,7 +132,7 @@ export function CheckinPage() {
         return () => {
             active = false;
         };
-    }, [api, sessionId, attempt]);
+    }, [api, sessionId, requestedWeek, retakeId, attempt]);
     useEffect(() => {
         heading.current?.focus({ preventScroll: true });
     }, [index]);
@@ -154,19 +156,25 @@ export function CheckinPage() {
     const serviceUnavailable =
         error instanceof ApiFailure &&
         ['UNAVAILABLE', 'OFFLINE', 'TIMEOUT'].includes(error.detail.code);
+    const existingEntry =
+        error instanceof ApiFailure ? error.detail.existingEntry : undefined;
     async function changeWeek(date: string) {
+        if (actionLock.current) return;
+        actionLock.current = true;
         draft.cancelNavigation(true);
         setBusy(true);
         setError(null);
         try {
             if (session) await persist();
-            draft.load(null);
+            const next = await api.startCheckin({ weekDate: date });
             setDialog(null);
-            setParams({ week: date });
-            setAttempt((value) => value + 1);
+            setParams({ session: next.id });
         } catch (reason) {
             setError(asError(reason));
+            if (reason instanceof ApiFailure && reason.detail.existingEntry)
+                setDialog(null);
         } finally {
+            actionLock.current = false;
             setBusy(false);
         }
     }
@@ -224,6 +232,57 @@ export function CheckinPage() {
                 index === session.questions.length - 1,
             );
     }
+    const weekDialog = dialog === 'week' && (
+        <Dialog title="Choose a check-in week" onClose={() => setDialog(null)}>
+            <p className="text-sm leading-relaxed">
+                Choose any day in the current or a past week.
+                {session &&
+                    ' Your current draft is saved before opening another week.'}
+            </p>
+            {error && !existingEntry && <Notice error={error} />}
+            <WeekChooser
+                initial={existingEntry?.weekStart ?? session?.weekStart}
+                onChoose={changeWeek}
+                busy={busy}
+            />
+        </Dialog>
+    );
+    const existingEntryDialog = existingEntry && !dialog && (
+        <Dialog
+            title="This week already has an entry"
+            compact
+            onClose={() => {
+                setError(null);
+                if (!session) navigate('/dashboard', { replace: true });
+            }}
+        >
+            <p className="text-sm leading-relaxed">
+                You can update your entry for{' '}
+                {weekLabel(existingEntry.weekStart, existingEntry.weekEnd)}.
+            </p>
+            <DialogActions>
+                <button
+                    type="button"
+                    className={secondary}
+                    onClick={() => setDialog('week')}
+                >
+                    Choose another week
+                </button>
+                <button
+                    type="button"
+                    className={primary}
+                    onClick={() =>
+                        setParams(
+                            { retake: existingEntry.id },
+                            { replace: true },
+                        )
+                    }
+                >
+                    Update this entry
+                </button>
+            </DialogActions>
+        </Dialog>
+    );
     if (!session)
         return (
             <>
@@ -236,36 +295,40 @@ export function CheckinPage() {
                     <h1 className="font-display text-4xl">
                         Your weekly check-in
                     </h1>
-                    {error ? (
-                        <>
-                            <Notice
-                                error={error}
-                                onRetry={busy ? undefined : retryOpening}
-                            />
-                            {busy && <Loading message="Reconnecting…" />}
-                            {serviceUnavailable ? (
-                                <Link className={secondary} to="/">
-                                    Back to homepage
-                                </Link>
-                            ) : (
-                                <>
-                                    <Link className={secondary} to="/login">
-                                        Return to demo sign-in
+                    {!existingEntry &&
+                        !weekDialog &&
+                        (error ? (
+                            <>
+                                <Notice
+                                    error={error}
+                                    onRetry={busy ? undefined : retryOpening}
+                                />
+                                {busy && <Loading message="Reconnecting…" />}
+                                {serviceUnavailable ? (
+                                    <Link className={secondary} to="/">
+                                        Back to homepage
                                     </Link>
-                                    <Link className={quiet} to="/dashboard">
-                                        Back to saved weeks
-                                    </Link>
-                                    <WeekChooser
-                                        onChoose={changeWeek}
-                                        busy={busy}
-                                    />
-                                </>
-                            )}
-                        </>
-                    ) : (
-                        <Loading message="Opening the questionnaire…" />
-                    )}
+                                ) : (
+                                    <>
+                                        <Link className={secondary} to="/login">
+                                            Return to demo sign-in
+                                        </Link>
+                                        <Link className={quiet} to="/dashboard">
+                                            Back to saved weeks
+                                        </Link>
+                                        <WeekChooser
+                                            onChoose={changeWeek}
+                                            busy={busy}
+                                        />
+                                    </>
+                                )}
+                            </>
+                        ) : (
+                            <Loading message="Opening the questionnaire…" />
+                        ))}
                 </main>
+                {weekDialog}
+                {existingEntryDialog}
             </>
         );
     const question = session.questions[index];
@@ -328,12 +391,8 @@ export function CheckinPage() {
                     />
                 </svg>
                 <span
-                    className={`relative min-w-0 leading-tight ${checked ? 'font-semibold' : ''}`}
+                    className={`min-w-0 leading-tight ${checked ? 'font-semibold' : ''}`}
                 >
-                    <Check
-                        aria-hidden="true"
-                        className={`absolute -left-3.5 top-0.5 size-3 ${checked ? '' : 'invisible'}`}
-                    />
                     {choice.label}
                 </span>
             </label>
@@ -342,17 +401,20 @@ export function CheckinPage() {
     const notSureChoice = question.choices.find(
         (choice) => choice.kind === 'not-sure',
     )!;
+    const week = weekLabel(session.weekStart, session.weekEnd);
+    const lastQuestion = index === session.questions.length - 1;
     const renderWeek = (className: string) => (
         <button
             type="button"
-            aria-label={`Change check-in week | ${weekLabel(session.weekStart, session.weekEnd)}`}
+            aria-label={`Change check-in week | ${week}`}
+            title={week}
             className={
                 secondary + ' bg-[#123d3e] text-xs leading-relaxed ' + className
             }
             disabled={busy || !!session.retakeId}
             onClick={() => setDialog('week')}
         >
-            {weekLabel(session.weekStart, session.weekEnd)}
+            <span className="min-w-0 truncate">{week}</span>
         </button>
     );
     return (
@@ -386,12 +448,12 @@ export function CheckinPage() {
                 simple
             />
             <div className="flex min-h-0 flex-1">
-                <aside className="hidden min-h-0 w-[232px] shrink-0 flex-col overflow-y-auto overscroll-contain border-r border-[#496b60] px-7 py-9 md:flex">
+                <aside className="hidden min-h-0 w-[232px] shrink-0 flex-col overflow-y-auto overscroll-contain border-r border-[#496b60] px-4 py-5 md:flex">
                     <p className="text-xs text-[#c4d7c7]">Weekly check-in</p>
                     {renderWeek('mt-2 w-full text-left')}
                     <nav
                         aria-label="Check-in categories"
-                        className="mt-10 grid gap-3"
+                        className="mt-4 grid gap-1"
                     >
                         {session.categories.map((item, number) => {
                             const questions = session.questions.filter(
@@ -442,7 +504,7 @@ export function CheckinPage() {
                             );
                         })}
                     </nav>
-                    <p className="mt-auto pt-8 text-xs leading-relaxed text-[#c4d7c7]">
+                    <p className="mt-auto pt-5 text-xs leading-relaxed text-[#c4d7c7]">
                         There are no right answers.
                         <br />
                         Just your week, as it was.
@@ -532,7 +594,7 @@ export function CheckinPage() {
                                                             item.id
                                                         }
                                                         data-answered={answered}
-                                                        className={`relative h-1.5 min-w-0 flex-1 rounded-full ${tones[group.id] || 'bg-mint'} ${answered || item.id === question.id ? '' : 'opacity-80'} ${item.id === question.id ? 'outline outline-offset-2 outline-cream' : ''} ${answered ? "after:absolute after:inset-px after:rounded-full after:bg-forest/75 after:content-['']" : ''}`}
+                                                        className={`relative h-1.5 min-w-0 flex-1 rounded-full ${tones[group.id] || 'bg-mint'} ${answered || item.id === question.id ? '' : 'opacity-80'} ${item.id === question.id ? 'outline outline-offset-2 outline-cream' : ''} ${answered ? "after:absolute after:inset-px after:rounded-full after:bg-cream/80 after:content-['']" : ''}`}
                                                     />
                                                 );
                                             })}
@@ -577,29 +639,54 @@ export function CheckinPage() {
                                             .map(renderChoice)}
                                     </div>
                                 </div>
-                                <div className="mt-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-0">
-                                    <button
-                                        type="button"
-                                        className="group inline-flex min-h-11 cursor-pointer items-center rounded focus-visible:outline-2 focus-visible:outline-cream"
-                                        onPointerDown={() =>
-                                            draft.cancelNavigation()
-                                        }
-                                        onClick={() => setDialog('help')}
-                                    >
-                                        <span className="inline-flex items-center gap-1.5 rounded-full border border-[#759174] bg-[#123d3e] px-2 py-1 text-[11px] text-cream group-hover:bg-[#234f4b]">
-                                            <CircleHelp
-                                                className="size-3"
-                                                aria-hidden="true"
-                                            />
-                                            About this question
-                                        </span>
-                                    </button>
+                                <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3">
+                                    <div className="flex items-center gap-2">
+                                        <button
+                                            type="button"
+                                            className={pillButton}
+                                            onPointerDown={() =>
+                                                draft.cancelNavigation()
+                                            }
+                                            onClick={() => setDialog('help')}
+                                        >
+                                            <span className={pillSurface}>
+                                                <CircleHelp
+                                                    className="size-3"
+                                                    aria-hidden="true"
+                                                />
+                                                About this question
+                                            </span>
+                                        </button>
+                                        <button
+                                            type="button"
+                                            aria-pressed={
+                                                selected === notSureChoice.id
+                                            }
+                                            className={pillButton + ' min-w-11'}
+                                            disabled={busy}
+                                            onClick={() =>
+                                                chooseAnswer(notSureChoice.id)
+                                            }
+                                            onPointerDown={() =>
+                                                draft.cancelNavigation(true)
+                                            }
+                                        >
+                                            <span
+                                                className={
+                                                    pillSurface +
+                                                    ' group-aria-pressed:border-mint group-aria-pressed:bg-mint group-aria-pressed:text-ink'
+                                                }
+                                            >
+                                                Not sure
+                                            </span>
+                                        </button>
+                                    </div>
                                     <label className="relative flex min-h-11 cursor-pointer items-center gap-2 text-xs text-[#c4d7c7]">
                                         <input
                                             type="checkbox"
                                             role="switch"
-                                            aria-label="Auto-move"
-                                            aria-describedby="auto-move-description"
+                                            aria-label="Auto-next"
+                                            aria-describedby="auto-next-description"
                                             className="peer absolute inset-0 z-10 size-full cursor-pointer opacity-0"
                                             checked={autoAdvance}
                                             disabled={preferenceBusy}
@@ -615,9 +702,9 @@ export function CheckinPage() {
                                         >
                                             <span className="size-3 rounded-full bg-[#759174]" />
                                         </span>
-                                        Auto-move
+                                        Auto-next
                                         <span
-                                            id="auto-move-description"
+                                            id="auto-next-description"
                                             className="sr-only"
                                         >
                                             Move to the next question after
@@ -625,28 +712,32 @@ export function CheckinPage() {
                                             blank until you choose Finish.
                                         </span>
                                     </label>
-                                    {index === session.questions.length - 1 && (
-                                        <button
-                                            className={quiet}
-                                            disabled={busy}
-                                            onClick={() => setDialog('note')}
-                                        >
-                                            {note
-                                                ? 'Edit weekly note'
-                                                : 'Add a weekly note'}
-                                        </button>
-                                    )}
                                 </div>
                             </div>
                         </div>
                         <footer className="shrink-0 border-t border-[#496b60] px-4 pt-3 pb-[max(12px,env(safe-area-inset-bottom))] sm:px-8 md:px-10 short-view:pt-1 short-view:pb-1">
-                            {index === session.questions.length - 1 &&
-                                !complete && (
-                                    <p className="mb-2 text-[11px] leading-relaxed text-[#c4d7c7]">
-                                        Skipped questions will be recorded as
-                                        Not sure when you finish.
-                                    </p>
-                                )}
+                            {lastQuestion && (
+                                <div className="flex items-center justify-between gap-3">
+                                    <button
+                                        type="button"
+                                        className={pillButton + ' shrink-0'}
+                                        disabled={busy}
+                                        onClick={() => setDialog('note')}
+                                    >
+                                        <span className={pillSurface}>
+                                            {note
+                                                ? 'Edit weekly note'
+                                                : 'Add a weekly note'}
+                                        </span>
+                                    </button>
+                                    {!complete && (
+                                        <p className="text-right text-[11px] leading-snug text-[#c4d7c7]">
+                                            Skipped questions will be recorded
+                                            as Not sure when you finish.
+                                        </p>
+                                    )}
+                                </div>
+                            )}
                             <span role="status" className="sr-only">
                                 {busy ? 'Saving your response' : ''}
                             </span>
@@ -662,32 +753,6 @@ export function CheckinPage() {
                                     Previous
                                 </button>
                                 <button
-                                    type="button"
-                                    aria-pressed={selected === notSureChoice.id}
-                                    className={
-                                        secondary +
-                                        ' inline-flex min-w-22 items-center gap-1 px-3 text-[#c4d7c7] ' +
-                                        (selected === notSureChoice.id
-                                            ? 'border-mint bg-[#234f4b] text-cream'
-                                            : 'border-[#496b60]')
-                                    }
-                                    disabled={busy}
-                                    onClick={() =>
-                                        chooseAnswer(notSureChoice.id)
-                                    }
-                                    onPointerDown={() =>
-                                        draft.cancelNavigation(true)
-                                    }
-                                >
-                                    {selected === notSureChoice.id && (
-                                        <Check
-                                            className="size-3"
-                                            aria-hidden="true"
-                                        />
-                                    )}
-                                    Not sure
-                                </button>
-                                <button
                                     className={
                                         primary + ' min-w-24 px-3 sm:min-w-28'
                                     }
@@ -701,7 +766,7 @@ export function CheckinPage() {
                                         ? submitting
                                             ? 'Finishing…'
                                             : 'Saving…'
-                                        : index === session.questions.length - 1
+                                        : lastQuestion
                                           ? 'Finish'
                                           : 'Next'}
                                 </button>
@@ -710,7 +775,8 @@ export function CheckinPage() {
                     </fieldset>
                 </main>
             </div>
-            {error && !dialog && (
+            {existingEntryDialog}
+            {error && !dialog && !existingEntry && (
                 <Dialog
                     title="Your check-in is still here"
                     onClose={() => setError(null)}
@@ -777,22 +843,7 @@ export function CheckinPage() {
                     </DialogActions>
                 </Dialog>
             ) : dialog === 'week' ? (
-                <Dialog
-                    title="Choose a check-in week"
-                    onClose={() => setDialog(null)}
-                >
-                    <p className="text-sm leading-relaxed">
-                        Choose any day in the current or a past week. Your
-                        current draft is saved before opening another week.
-                        Retakes keep their original dates.
-                    </p>
-                    {error && <Notice error={error} />}
-                    <WeekChooser
-                        initial={session.weekStart}
-                        onChoose={changeWeek}
-                        busy={busy}
-                    />
-                </Dialog>
+                weekDialog
             ) : (
                 dialog && (
                     <Dialog
