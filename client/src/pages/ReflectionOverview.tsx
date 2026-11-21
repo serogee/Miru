@@ -175,7 +175,7 @@ function AiStatus({
     return (
         <section
             aria-label="AI features"
-            className="rounded-[7px] border border-[#b6c59b] bg-cream px-3 py-2 text-ink [@media(min-width:640px)_and_(max-height:520px)]:py-1"
+            className="rounded-[7px] border border-[#b6c59b] bg-cream px-3 py-2 text-ink [@media(min-width:640px)_and_(max-height:520px)]:py-px"
         >
             <div className="flex items-baseline justify-between gap-2">
                 <h2 className="font-display text-base [@media(min-width:640px)_and_(max-height:520px)]:text-sm">
@@ -185,9 +185,8 @@ function AiStatus({
                     AI-generated
                 </span>
             </div>
-            <p className="mt-1 text-[10px] leading-snug text-[#476650]">
-                Mimu's forms are a reflection tool, not a diagnosis. This AI is
-                not a clinician.
+            <p className="mt-0.5 text-[10px] leading-snug text-[#476650] [@media(min-width:640px)_and_(max-height:520px)]:mt-0 [@media(min-width:640px)_and_(max-height:520px)]:text-[9px]">
+                Reflection tool, not a diagnosis. AI, not a clinician.
             </p>
             {!signedIn ? (
                 <p className="mt-1 text-[11px]">
