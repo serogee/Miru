@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type PointerEvent } from 'react';
+import { useEffect, useId, useRef, useState, type PointerEvent } from 'react';
 import { Link } from 'react-router';
 import {
     ChevronUp,
@@ -8,6 +8,11 @@ import {
     Info,
     TrendingUp,
 } from 'lucide-react';
+import {
+    REPORTED_MESSAGE,
+    requestSuggestions,
+    type ReadyResult,
+} from '../lib/ai';
 import type { Reflection } from '../../../shared/contracts';
 import { CategoryIcon } from '../components/ui/CategoryIcon';
 import {
@@ -135,16 +140,97 @@ function Statistics({ record }: { record: Reflection }) {
         </section>
     );
 }
-function AiStatus() {
+function AiStatus({
+    record,
+    signedIn,
+}: {
+    record: Reflection;
+    signedIn: boolean;
+}) {
+    const [state, setState] = useState<
+        | { kind: 'idle' }
+        | { kind: 'loading' }
+        | { kind: 'ready'; value: ReadyResult }
+        | { kind: 'reported' }
+        | { kind: 'error'; message: string }
+    >({ kind: 'idle' });
+    const [nonce, setNonce] = useState(0);
+    useEffect(() => {
+        if (!signedIn) return;
+        let active = true;
+        setState({ kind: 'loading' });
+        void requestSuggestions(record).then((result) => {
+            if (!active) return;
+            if (result.status === 'error') {
+                setState({ kind: 'error', message: result.message });
+            } else {
+                setState({ kind: 'ready', value: result });
+            }
+        });
+        return () => {
+            active = false;
+        };
+    }, [record, signedIn, nonce]);
+
     return (
         <section
             aria-label="AI features"
             className="rounded-[7px] border border-[#b6c59b] bg-cream px-3 py-2 text-ink [@media(min-width:640px)_and_(max-height:520px)]:py-1"
         >
-            <h2 className="font-display text-base [@media(min-width:640px)_and_(max-height:520px)]:text-sm">
-                AI description &amp; recommendation
-            </h2>
-            <p className="mt-1 text-[11px]">Unavailable in this demo.</p>
+            <div className="flex items-baseline justify-between gap-2">
+                <h2 className="font-display text-base [@media(min-width:640px)_and_(max-height:520px)]:text-sm">
+                    AI description &amp; recommendation
+                </h2>
+                <span className="text-[9px] uppercase tracking-wide text-[#526553]">
+                    AI-generated
+                </span>
+            </div>
+            <p className="mt-1 text-[10px] leading-snug text-[#476650]">
+                Mimu's forms are a reflection tool, not a diagnosis. This AI is
+                not a clinician.
+            </p>
+            {!signedIn ? (
+                <p className="mt-1 text-[11px]">
+                    Log in to get suggestions for this result.
+                </p>
+            ) : state.kind === 'loading' ? (
+                <p role="status" className="mt-1 text-[11px]">
+                    Finding a few gentle ideas…
+                </p>
+            ) : state.kind === 'error' ? (
+                <div className="mt-1 text-[11px]">
+                    <p>{state.message}</p>
+                    <button
+                        className="underline"
+                        onClick={() => setNonce((n) => n + 1)}
+                    >
+                        Try again
+                    </button>
+                </div>
+            ) : state.kind === 'reported' ? (
+                <p className="mt-1 text-[11px]">{REPORTED_MESSAGE}</p>
+            ) : state.kind === 'ready' ? (
+                <div className="mt-1 text-[11px]" data-ai-suggestions>
+                    <p>{state.value.intro}</p>
+                    <ul className="mt-1 grid list-disc gap-0.5 pl-4">
+                        {state.value.suggestions.map((item, index) => (
+                            <li key={index}>{item}</li>
+                        ))}
+                    </ul>
+                    {state.value.status === 'fallback' && (
+                        <p className="mt-1 text-[10px] text-[#526553]">
+                            Live suggestions are unavailable right now. These
+                            are general ideas.
+                        </p>
+                    )}
+                    <button
+                        className="mt-1 underline"
+                        onClick={() => setState({ kind: 'reported' })}
+                    >
+                        Report this response
+                    </button>
+                </div>
+            ) : null}
         </section>
     );
 }
@@ -195,11 +281,13 @@ function ReflectionTools({
 }
 function ResultInformation({
     record,
+    signedIn,
     open,
     expanded,
     onChange,
 }: {
     record: Reflection;
+    signedIn: boolean;
     open: Props['open'];
     expanded: boolean;
     onChange: (value: boolean) => void;
@@ -290,7 +378,7 @@ function ResultInformation({
                     className="grid gap-2 [@media(min-width:640px)_and_(max-height:520px)]:gap-1"
                 >
                     <Statistics record={record} />
-                    <AiStatus />
+                    <AiStatus record={record} signedIn={signedIn} />
                 </div>
                 <ReflectionTools
                     open={open}
@@ -349,6 +437,7 @@ export function ReflectionOverview({
                 </div>
                 <ResultInformation
                     record={record}
+                    signedIn={signedIn}
                     open={open}
                     expanded={expanded}
                     onChange={setExpanded}

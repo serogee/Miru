@@ -85,8 +85,37 @@ Per-user data lives in Supabase tables `profiles`, `user_settings` and
 `(user_id, week_start)`, so re-saving a week updates it instead of duplicating.
 Questionnaire drafts and calculation stay on the demo server in ignored
 `demo-server/.data/state.json` and its HTTP-only cookie only for local session
-continuity. AI descriptions/recommendations remain unconnected. Use development
-data only.
+continuity. Use development data only.
+
+### AI wellbeing suggestions
+
+Signed-in users can get short AI-generated wellbeing suggestions on the result
+page, inside the existing AI card. Guests see a sign-in prompt there instead;
+the questionnaire and guest result are unchanged.
+
+The call goes through `POST /api/v1/ai/suggestions` on the demo server. The
+Google Gemini API key stays on the server (`AI_API_KEY`); it is never exposed to
+the client. The browser sends only the form code, the three context letters
+with their meanings, coarse category bands, and a server-used minor flag. It
+never sends name, email, date of birth, height, weight, BMI, artwork, the
+weekly note or raw answers. The server verifies the Supabase access token,
+applies rate limits, builds a constrained system prompt, and validates the
+model response before returning plain text. Nothing is stored. The model is a
+non-clinical reflection aid, not a diagnosis, and crisis or out-of-scope input
+gets a safe, caring response; a static fallback is shown when the service is
+unavailable or a response is blocked.
+
+The AI card is a placeholder unless `AI_API_KEY` is set. Configure:
+
+1. Copy `demo-server/.env.example` to `demo-server/.env` and set `AI_API_KEY`
+   (Google AI Studio free-tier key). `AI_MODEL` defaults to
+   `gemini-flash-lite-latest`.
+2. Set `SUPABASE_URL` and `SUPABASE_ANON_KEY` to the same values as the client
+   so the server can verify signed-in users.
+3. Restart the demo server. Without a key, the card shows safe static ideas.
+
+No client environment variable is needed. The provider key and system prompt
+are never sent to the browser.
 
 ### Supabase setup
 

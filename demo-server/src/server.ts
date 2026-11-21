@@ -44,6 +44,24 @@ import {
     type DemoRepository,
 } from './store.ts';
 import { ServiceError } from './errors.ts';
+import {
+    buildSystemPrompt,
+    buildUserMessage,
+    createGeminiProvider,
+    createRateLimiter,
+    parsePayload,
+    STATIC_SUGGESTIONS,
+    validateResponse,
+    type AIProvider,
+} from './ai.ts';
+
+type AiOptions = {
+    /** Injected provider for tests; otherwise built from env. */
+    provider?: AIProvider;
+    /** Injected token verifier returning the user id, or null. */
+    verify?: (token: string) => Promise<string | null>;
+    rateLimitNow?: () => number;
+};
 
 type Options = {
     root: string;
@@ -57,6 +75,7 @@ type Options = {
               error?: 'UNAVAILABLE' | 'RATE_LIMITED' | 'TIMEOUT';
           }
         | undefined;
+    ai?: AiOptions;
 };
 const defaultPreferences = {
     weekStartsOn: 1,
@@ -70,6 +89,40 @@ function reflectionDto(value: unknown) {
 export async function createApp(options: Options) {
     const root = resolve(options.root);
     const now = options.now || (() => new Date());
+
+    // AI suggestions: provider and token verification come from options in
+    // tests, otherwise from server-only environment variables.
+    const aiKey = process.env.AI_API_KEY;
+    const aiModel = process.env.AI_MODEL || 'gemini-flash-lite-latest';
+    const aiProvider: AIProvider | undefined =
+        options.ai?.provider ||
+        (aiKey ? createGeminiProvider(aiKey, aiModel) : undefined);
+    const supabaseUrl = process.env.SUPABASE_URL;
+    const supabaseAnonKey = process.env.SUPABASE_ANON_KEY;
+    const defaultVerify = async (token: string): Promise<string | null> => {
+        if (!supabaseUrl || !supabaseAnonKey) return null;
+        try {
+            const response = await fetch(
+                `${supabaseUrl.replace(/\/$/, '')}/auth/v1/user`,
+                {
+                    headers: {
+                        Authorization: `Bearer ${token}`,
+                        apikey: supabaseAnonKey,
+                    },
+                    signal: AbortSignal.timeout(8000),
+                },
+            );
+            if (!response.ok) return null;
+            const user = (await response.json()) as { id?: string };
+            return typeof user.id === 'string' ? user.id : null;
+        } catch {
+            return null;
+        }
+    };
+    const verifyToken = options.ai?.verify || defaultVerify;
+    const rateNow = options.ai?.rateLimitNow || (() => Date.now());
+    const allowUser = createRateLimiter(5, 60 * 60 * 1000, rateNow);
+    const allowIp = createRateLimiter(30, 60 * 60 * 1000, rateNow);
     const store =
         options.repository ||
         (await DemoStore.open(
@@ -318,6 +371,59 @@ export async function createApp(options: Options) {
         requestBrowser.set(request, token!);
     });
     app.get('/health', async () => ({ status: 'ok', mode: 'demo' }));
+
+    // AI wellbeing suggestions. Signed-in users only. The provider key and
+    // system prompt stay on the server; nothing is stored.
+    app.post('/api/v1/ai/suggestions', async (request) => {
+        const header = request.headers.authorization;
+        const token = header?.startsWith('Bearer ') ? header.slice(7) : null;
+        if (!token)
+            throw new ServiceError(
+                'UNAUTHENTICATED',
+                'Sign in to get suggestions.',
+                401,
+            );
+        const userId = await verifyToken(token);
+        if (!userId)
+            throw new ServiceError(
+                'UNAUTHENTICATED',
+                'Sign in to get suggestions.',
+                401,
+            );
+        if (!allowUser(userId) || !allowIp(request.ip))
+            throw new ServiceError(
+                'RATE_LIMITED',
+                'Too many suggestions. Try again later.',
+                429,
+            );
+        const payload = parsePayload(request.body);
+        if (!payload)
+            throw new ServiceError(
+                'VALIDATION',
+                'The suggestion request was not valid.',
+                400,
+            );
+        if (!aiProvider)
+            return {
+                status: 'fallback',
+                reason: 'unavailable',
+                ...STATIC_SUGGESTIONS,
+            };
+        try {
+            const raw = await aiProvider({
+                system: buildSystemPrompt(payload.minorLikely),
+                user: buildUserMessage(payload),
+                maxTokens: 400,
+            });
+            return validateResponse(raw);
+        } catch {
+            return {
+                status: 'fallback',
+                reason: 'error',
+                ...STATIC_SUGGESTIONS,
+            };
+        }
+    });
     app.get('/api/v1/account', async (request) =>
         accountDto(store.snapshot(), request),
     );
