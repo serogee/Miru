@@ -337,9 +337,15 @@ export function ComparePanel({
 export function ExportPanel({
     record,
     preview,
+    exportSaved,
 }: {
     record: Reflection;
     preview?: { sessionId: string; previewId: string };
+    exportSaved?: (selection: {
+        answers: boolean;
+        result: boolean;
+        format: 'json' | 'text';
+    }) => Promise<Blob>;
 }) {
     const { api } = useServices();
     const [answers, setAnswers] = useState(true),
@@ -362,7 +368,9 @@ export function ExportPanel({
                               preview.previewId,
                               selection,
                           )
-                        : await api.exportReflection(record.id, selection);
+                        : exportSaved
+                          ? await exportSaved(selection)
+                          : await api.exportReflection(record.id, selection);
                     const url = URL.createObjectURL(blob),
                         link = document.createElement('a');
                     link.href = url;

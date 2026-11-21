@@ -8,7 +8,10 @@ export default defineConfig({
     forbidOnly: true,
     workers: 1,
     retries: 0,
-    timeout: 30_000,
+    timeout: 60_000,
+    // Sign-in seeds sample weeks on the demo server and Supabase initializes
+    // on every page load; allow a little longer for assertions.
+    expect: { timeout: 15_000 },
     reporter: [['list'], ['html', { open: 'never' }]],
     use: {
         actionTimeout: 30_000,

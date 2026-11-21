@@ -12,18 +12,49 @@ import {
     NotFoundPage,
 } from '../pages/FormPages';
 import { Loading, Notice } from '../components/ui/primitives';
+import { useSession } from '../lib/session';
+import { supabase } from '../lib/supabase';
 
 function WelcomeRoute() {
+    const { user, demoMode } = useSession();
     const { account } = useServices();
     const location = useLocation();
-    const [admitted] = useState(
-        !!account?.signedIn && account.needsProfileSetup,
-    );
     const target = returnDestination(
         new URLSearchParams(location.search).get('returnTo'),
     );
-    if (!account?.signedIn) return <Navigate to={target} replace />;
-    return admitted ? (
+    const [status, setStatus] = useState<'loading' | 'none' | 'exists'>(
+        'loading',
+    );
+    useEffect(() => {
+        let mounted = true;
+        (async () => {
+            if (!user) {
+                setStatus('none');
+                return;
+            }
+            if (demoMode) {
+                setStatus(account?.needsProfileSetup ? 'none' : 'exists');
+                return;
+            }
+            const { data } = await supabase
+                .from('profiles')
+                .select('id')
+                .eq('user_id', user.id)
+                .maybeSingle();
+            if (mounted) setStatus(data ? 'exists' : 'none');
+        })();
+        return () => {
+            mounted = false;
+        };
+    }, [user, demoMode, account]);
+    if (!user) return <Navigate to={target} replace />;
+    if (status === 'loading')
+        return (
+            <main id="main" className="mx-auto max-w-xl p-8">
+                <Loading message="Checking your profile…" />
+            </main>
+        );
+    return status === 'none' ? (
         <ProfilePage welcome />
     ) : (
         <ResumeProfile target={target} />
