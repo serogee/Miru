@@ -10,21 +10,24 @@
         "test": "vitest run",
         "test:watch": "vitest",
         "test:e2e:install": "playwright install chromium firefox webkit",
-        "test:e2e": "npm run build && playwright test",
+        "test:e2e": "vite build --mode test && playwright test",
         "test:visual": "npm run build && playwright test --config playwright.visual.config.ts"
     },
     "devDependencies": {
         "@playwright/test": "^1.64.1",
         "@tailwindcss/vite": "^4.3.3",
+        "@testing-library/react": "^16.3.3",
         "@types/react": "^19.3.0",
         "@types/react-dom": "^19.3.0",
         "@vitejs/plugin-react": "^6.2.1",
+        "jsdom": "^31.0.1",
         "tailwindcss": "^4.3.3",
         "typescript": "~7.0.2",
         "vite": "^8.3.5",
         "vitest": "^5.0.5"
     },
     "dependencies": {
+        "@supabase/supabase-js": "^2.119.2",
         "lucide-react": "1.73.0",
         "react": "^19.3.1",
         "react-dom": "^19.3.1",

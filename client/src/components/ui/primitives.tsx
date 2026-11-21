@@ -3,6 +3,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import type { AssessmentResult } from '../../../../shared/contracts';
 import { useServices } from '../../app/Services';
+import { useSession } from '../../lib/session';
 import { ApiFailure } from '../../integrations/contracts';
 import logo from '../../assets/icons/mimu-logo-reflection.svg';
 import seated from '../../assets/characters/mimu/mimu-camp-seated.png';
@@ -49,7 +50,7 @@ export function Header({
     actions?: ReactNode;
     simple?: boolean;
 }) {
-    const { account, api, setAccount } = useServices();
+    const { user, demoMode, signOut } = useSession();
     const [menuError, setMenuError] = useState<Error | null>(null);
     const menu = useRef<HTMLDetailsElement>(null);
     return (
@@ -98,24 +99,22 @@ export function Header({
                             <Link className={quiet} to="/account-settings">
                                 Account settings
                             </Link>
-                            {account?.signedIn ? (
+                            {user ? (
                                 <button
                                     className={quiet}
                                     onClick={() => {
-                                        api.signOut()
-                                            .then(setAccount)
-                                            .catch((error: unknown) =>
-                                                setMenuError(
-                                                    error instanceof Error
-                                                        ? error
-                                                        : new Error(
-                                                              'Could not sign out.',
-                                                          ),
-                                                ),
-                                            );
+                                        signOut().catch((error: unknown) =>
+                                            setMenuError(
+                                                error instanceof Error
+                                                    ? error
+                                                    : new Error(
+                                                          'Could not sign out.',
+                                                      ),
+                                            ),
+                                        );
                                     }}
                                 >
-                                    Sign out of demo
+                                    {demoMode ? 'Sign out of demo' : 'Sign out'}
                                 </button>
                             ) : (
                                 <Link className={quiet} to="/login">

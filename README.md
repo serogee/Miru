@@ -53,10 +53,17 @@ entry point for app routes and proxy API/media paths to the service.
 
 ## Data
 
-The server owns questions, scoring, BMI-for-age rules, versioned releases,
-selected artwork, profiles, drafts, history, revisions and exports. The browser
-requests display data and individual artwork rather than downloading private
-rules, WHO tables or all 48 appearances.
+The demo server owns questions, scoring, BMI-for-age rules, versioned releases,
+selected artwork, check-in drafts and result calculation. The browser requests
+display data and individual artwork rather than downloading private rules, WHO
+tables or all 48 appearances. Supabase now owns per-user data: profiles,
+preferences and saved weekly results.
+
+Supabase Auth provides real Google sign-in. Each Google account maps to one
+Supabase user id, and every per-user table is tied to that id with Row Level
+Security so users only see their own data. Anonymous callers get no rows. The
+`anon`/publishable key is the only key used in the browser; the `service_role`
+key is never used client-side.
 
 The active assessment has 28 questions and 16 form codes. Movement, Food & drinks
 and Access add three independent context letters, giving weekly codes such as
@@ -66,18 +73,39 @@ height and weight choose the build separately from the weekly code. Incomplete
 or unsupported measurement profiles use a labeled default. These are demo
 artwork rules, not clinical interpretations.
 
-Guests answer directly and see their result before logging in. Only the first
-actual sign-in opens optional profile setup; returning accounts skip it. Login
-and profile edits preserve the draft and return to an unsaved result for review
-and explicit Save. History, Trends and Compare require sign-in. Saved weeks keep
-their original questionnaire and measurement context. Saved results and unsaved
+Guests answer directly and see their result before logging in. Pressing Save
+while signed out preserves the draft in `localStorage`, opens Google sign-in,
+and returns to the unsaved result for review and an explicit Save. History,
+Trends and Compare require sign-in. Saved weeks keep their original
+questionnaire version and measurement context. Saved results and unsaved
 previews can export selected answers/results without private profile data.
 
-Data is stored atomically in ignored `demo-server/.data/state.json`. HTTP-only
-cookies identify local demo sessions. Google OAuth, production authentication,
-a database, and AI descriptions/recommendations are not connected. Either preview
-login choice seeds 12 private sample weeks once for that account. They appear
-alongside personal weeks and can be edited or deleted. Use development data only.
+Per-user data lives in Supabase tables `profiles`, `user_settings` and
+`weekly_checkins` (schema in `supabase/schema.sql`). Saved weeks are upserted on
+`(user_id, week_start)`, so re-saving a week updates it instead of duplicating.
+Questionnaire drafts and calculation stay on the demo server in ignored
+`demo-server/.data/state.json` and its HTTP-only cookie only for local session
+continuity. AI descriptions/recommendations remain unconnected. Use development
+data only.
+
+### Supabase setup
+
+1. Create a Supabase project.
+2. In Google Cloud Console, create a Web OAuth client with redirect URI
+   `https://<PROJECT_REF>.supabase.co/auth/v1/callback`.
+3. In Supabase, enable Authentication > Providers > Google and paste the
+   client ID and secret.
+4. In Authentication > URL Configuration, set Site URL to `http://localhost:5173`
+   (or your Vite port) and add `http://localhost:5173/**` to Redirect URLs.
+5. Run `supabase/schema.sql` in the Supabase SQL editor.
+6. Copy `client/.env.example` to `client/.env` and set `VITE_SUPABASE_URL` and
+   `VITE_SUPABASE_ANON_KEY` to your project URL and anon/publishable key. The
+   app throws a clear error at startup if either is missing.
+
+Row Level Security can be checked against a local Supabase instance with
+`supabase start` followed by `supabase db reset`; see `supabase/tests/rls.sql`
+for a script that verifies user isolation and anonymous denial. This check is
+optional and is not part of `npm run c:test` or `npm run ds:test`.
 
 See [assessment/API behavior](docs/assessment-demo.md),
 [design sources](docs/page-designs.md), [save formatting](docs/formatting.md),
