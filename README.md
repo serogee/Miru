@@ -136,6 +136,27 @@ The AI card is a placeholder unless `AI_API_KEY` is set. Configure:
 No client environment variable is needed. The provider key and system prompt
 are never sent to the browser.
 
+#### Switching AI models
+
+Vendor adapters live in `demo-server/src/connectors/`. The app logic (prompts,
+Mimu personality, input guards, output validators, rate limits and SSE streaming)
+is the same for every connector. To switch to a registered model provider, edit
+`demo-server/.env`:
+
+```
+AI_CONNECTOR=gemini                  # connector id; defaults to gemini
+AI_API_KEY=<that provider's key>     # server-only; never a VITE_ variable
+AI_MODEL=<that provider's model id>  # gemini-flash-lite-latest is Gemini-specific
+AI_TIMEOUT_MS=15000                  # optional
+AI_BASE_URL=                         # optional, for local/Ollama-style endpoints
+```
+
+Then restart the demo server (`npm run dev` after `Ctrl+C`). To add a new vendor,
+add one file under `demo-server/src/connectors/` implementing `AIConnector`,
+register its id in the registry, and set `AI_CONNECTOR` to it. If a new model
+starts producing fallback replies, fix that adapter's request/response mapping —
+the guardrails and personality deliberately stay unchanged.
+
 ### Supabase setup
 
 1. Create a Supabase project.

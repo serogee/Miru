@@ -45,6 +45,7 @@ import {
     type DemoRepository,
 } from './store.ts';
 import { ServiceError } from './errors.ts';
+import { createProviderFromEnv } from './connectors/registry.ts';
 import {
     BLOCKED_REPLY,
     buildChatPrompt,
@@ -52,7 +53,6 @@ import {
     buildUserMessage,
     CHAT_FALLBACK_REPLY,
     CHAT_MAX_TOKENS,
-    createGeminiProvider,
     createRateLimiter,
     CRISIS_REPLY,
     parsePayload,
@@ -101,13 +101,9 @@ export async function createApp(options: Options) {
     const root = resolve(options.root);
     const now = options.now || (() => new Date());
 
-    // AI suggestions: provider and token verification come from options in
-    // tests, otherwise from server-only environment variables.
-    const aiKey = process.env.AI_API_KEY;
-    const aiModel = process.env.AI_MODEL || 'gemini-flash-lite-latest';
+    // AI provider: injected in tests, otherwise selected by server-only env.
     const aiProvider: AIProvider | undefined =
-        options.ai?.provider ||
-        (aiKey ? createGeminiProvider(aiKey, aiModel) : undefined);
+        options.ai?.provider || createProviderFromEnv();
     const supabaseUrl = process.env.SUPABASE_URL;
     const supabaseAnonKey = process.env.SUPABASE_ANON_KEY;
     const defaultVerify = async (token: string): Promise<string | null> => {
