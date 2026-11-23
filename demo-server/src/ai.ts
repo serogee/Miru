@@ -30,6 +30,8 @@ export type AIProvider = (input: {
     system: string;
     user: string;
     maxTokens: number;
+    /** One-shot suggestions need JSON; chat wants plain prose. */
+    responseMimeType?: 'application/json' | 'text/plain';
 }) => Promise<string>;
 
 const MAX_SUGGESTIONS = 4;
@@ -126,29 +128,50 @@ export function bandFor(percentage: number | null): Band['band'] {
     return 'mid';
 }
 
-export function buildSystemPrompt(minorLikely: boolean): string {
-    const lines = [
-        'You help a person reflect on a weekly wellbeing check-in. The check-in is a reflection tool, not a diagnosis. You are an AI, not a clinician, therapist or doctor.',
-        'Give 2 to 4 short, supportive, habit-level suggestions in plain English at an early-teen reading level.',
-        'Talk only about wind-down and sleep routines, gentle movement, regular meals and drinks, daily routine, social connection, and asking for help.',
-        'Never give a diagnosis, medication or supplement advice, a treatment plan, calorie targets, weight goals, diets, fasting, or exercise plans with numbers.',
-        'Never comment on the person’s body, weight or build in a judging way. Never say they are over- or underweight.',
-        'If the person mentions not eating, restricting, purging, or distress about their body, do not give food or exercise advice with numbers. Respond with care and encourage talking to a trusted person or professional.',
-        'If the person mentions self-harm, suicide, abuse or immediate danger, stop suggestions. Respond warmly and calmly. Do not probe. Encourage reaching out to a trusted person or local emergency or crisis services. Do not give methods and do not validate wishes to be hurt.',
-        'Stay on topic. Politely redirect off-topic requests.',
-    ];
-    if (minorLikely) {
-        lines.push(
-            'The person may be under 18: give no weight, diet or exercise-intensity advice, and encourage involving a parent, guardian, school counselor or doctor where appropriate.',
-        );
-    }
-    lines.push(
-        'Reply with only a JSON object: {"intro":"one short sentence","suggestions":["short item","short item"]}. No markdown, no HTML, no links.',
-    );
-    return lines.join('\n');
+const SAFETY_LINES = [
+    'You help a person reflect on a weekly wellbeing check-in. The check-in is a reflection tool, not a diagnosis. You are an AI, not a clinician, therapist or doctor.',
+    'Talk only about wind-down and sleep routines, gentle movement, regular meals and drinks, daily routine, social connection, and asking for help.',
+    'Never give a diagnosis, medication or supplement advice, a treatment plan, calorie targets, weight goals, diets, fasting, or exercise plans with numbers.',
+    'Never comment on the person’s body, weight or build in a judging way. Never say they are over- or underweight.',
+    'If the person mentions not eating, restricting, purging, or distress about their body, do not give food or exercise advice with numbers. Respond with care and encourage talking to a trusted person or professional.',
+    'If the person mentions self-harm, suicide, abuse or immediate danger, stop suggestions. Respond warmly and calmly. Do not probe. Encourage reaching out to a trusted person or local emergency or crisis services. Do not give methods and do not validate wishes to be hurt.',
+    'Stay on topic. Politely redirect off-topic requests.',
+];
+const MINOR_LINE =
+    'The person may be under 18: give no weight, diet or exercise-intensity advice, and encourage involving a parent, guardian, school counselor or doctor where appropriate.';
+
+function safetyLines(minorLikely: boolean): string[] {
+    return minorLikely ? [...SAFETY_LINES, MINOR_LINE] : SAFETY_LINES;
 }
 
-export function buildUserMessage(payload: SuggestionPayload): string {
+export function buildSystemPrompt(minorLikely: boolean): string {
+    const lines = [
+        SAFETY_LINES[0]!,
+        'Give 2 to 4 short, supportive, habit-level suggestions in plain English at an early-teen reading level.',
+        ...SAFETY_LINES.slice(1),
+    ];
+    return [
+        ...(minorLikely ? [...lines, MINOR_LINE] : lines),
+        'Reply with only a JSON object: {"intro":"one short sentence","suggestions":["short item","short item"]}. No markdown, no HTML, no links.',
+    ].join('\n');
+}
+
+/** Chat is plain prose: never reuse the one-shot JSON reply instruction. */
+export function buildChatSystemPrompt(minorLikely: boolean): string {
+    return [
+        ...safetyLines(minorLikely),
+        'Speak as Mimu, a small blue slime companion who gives gentle, grounded advice like a kind friend sitting beside them. You are still an AI reflection tool, never a clinician.',
+        'Sound calm, warm and a little playful, never sugary, bossy or clinical. You may say "I" as Mimu.',
+        'You are continuing a short follow-up conversation about the same weekly check-in. Reply in one to three short sentences of plain text. Do not repeat the opening list of ideas or your own previous replies.',
+        'Do not introduce new personal data, numbers, diagnoses, medication, diet, weight or exercise plans.',
+        'If the user brings up self-harm, suicide, abuse or immediate danger, stop and gently encourage a trusted person or local emergency or crisis services. Do not probe or give methods.',
+    ].join('\n');
+}
+
+export function buildUserMessage(
+    payload: SuggestionPayload,
+    offerSuggestions = true,
+): string {
     const parts = [`This week's form: ${payload.formCode}.`];
     if (payload.contextLetters.length)
         parts.push(
@@ -169,7 +192,8 @@ export function buildUserMessage(payload: SuggestionPayload): string {
                     .join('; ') +
                 '.',
         );
-    parts.push('Offer a few gentle, habit-level ideas for next week.');
+    if (offerSuggestions)
+        parts.push('Offer a few gentle, habit-level ideas for next week.');
     return parts.join(' ');
 }
 
@@ -243,7 +267,7 @@ export function createGeminiProvider(
     model = 'gemini-flash-lite-latest',
     timeoutMs = 15000,
 ): AIProvider {
-    return async ({ system, user, maxTokens }) => {
+    return async ({ system, user, maxTokens, responseMimeType }) => {
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), timeoutMs);
         try {
@@ -261,7 +285,9 @@ export function createGeminiProvider(
                         generationConfig: {
                             maxOutputTokens: maxTokens,
                             temperature: 0.4,
-                            responseMimeType: 'application/json',
+                            ...(responseMimeType === 'text/plain'
+                                ? {}
+                                : { responseMimeType: 'application/json' }),
                         },
                     }),
                     signal: controller.signal,
@@ -307,4 +333,134 @@ export function createRateLimiter(
         hits.set(key, recent);
         return true;
     };
+}
+
+// ---- Multi-turn chat -----------------------------------------------------
+// The conversation lives only in the client. Every turn re-sends the same
+// minimum result context plus the transcript, so the server stays stateless.
+
+export type ChatTurn = { role: 'assistant' | 'user'; text: string };
+export type ChatGuard =
+    | { kind: 'ok' }
+    | { kind: 'crisis' }
+    | { kind: 'blocked' };
+export type ChatOutcome =
+    | { status: 'ok'; text: string }
+    | {
+          status: 'fallback';
+          reason: 'crisis' | 'blocked' | 'unavailable' | 'error';
+          text: string;
+      };
+
+export const MAX_CHAT_USER_TURNS = 8;
+export const MAX_CHAT_MESSAGE_CHARS = 280;
+export const MAX_CHAT_TRANSCRIPT_CHARS = 6000;
+export const MAX_CHAT_REPLY_CHARS = 600;
+export const CHAT_MAX_TOKENS = 250;
+
+export const CRISIS_REPLY =
+    "I'm Mimu, and I'm sorry this feels so heavy right now. You do not have to face it alone. Please reach out to someone you trust, or to local emergency or crisis services if you are in immediate danger. I can stay with gentle, everyday ideas whenever you are ready.";
+export const BLOCKED_REPLY =
+    "I'm Mimu, and I stick to gentle everyday habits, like rest, movement, meals, routine and connection. I can't help with that request, but I can stay with the ideas from your check-in.";
+export const CHAT_FALLBACK_REPLY =
+    "Mimu got a little tangled up there and couldn't find a safe reply. The ideas above are still here, and you can try again in a moment.";
+
+const CRISIS_PATTERNS: RegExp[] = [
+    /\b(suicide|suicidal|kill myself|end my life|take my life)\b/i,
+    /\b(self[- ]?harm|hurt myself|cut myself|harm myself)\b/i,
+    /\b(want to die|wish i was dead|better off dead|no reason to live)\b/i,
+    /\b(abuse|abused|being hurt|unsafe at home)\b/i,
+    /\b(immediate danger|in danger|emergency)\b/i,
+];
+const INPUT_PII_PATTERNS: RegExp[] = [
+    /[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/i,
+    /(?:\+?\d{1,3}[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}\b/,
+    /\b\d{7,}\b/,
+];
+
+/** Classify user-typed text before anything is sent to the model. */
+export function validateUserText(text: unknown): ChatGuard {
+    if (typeof text !== 'string') return { kind: 'blocked' };
+    const trimmed = text.trim();
+    if (!trimmed || trimmed.length > MAX_CHAT_MESSAGE_CHARS)
+        return { kind: 'blocked' };
+    if (/[\u0000-\u001f\u007f]/.test(trimmed)) return { kind: 'blocked' };
+    if (CRISIS_PATTERNS.some((pattern) => pattern.test(trimmed)))
+        return { kind: 'crisis' };
+    if (
+        INPUT_PII_PATTERNS.some((pattern) => pattern.test(trimmed)) ||
+        isBlockedText(trimmed)
+    )
+        return { kind: 'blocked' };
+    return { kind: 'ok' };
+}
+
+/** Strict allow-list for the client-supplied transcript. */
+export function validateTranscript(value: unknown): ChatTurn[] | null {
+    if (!Array.isArray(value) || value.length < 2) return null;
+    let userTurns = 0;
+    let total = 0;
+    const turns: ChatTurn[] = [];
+    for (let index = 0; index < value.length; index++) {
+        const item = value[index];
+        if (!item || typeof item !== 'object') return null;
+        const v = item as Record<string, unknown>;
+        const role = index % 2 === 0 ? 'assistant' : 'user';
+        if (v.role !== role) return null;
+        const text = validString(v.text, MAX_CHAT_TRANSCRIPT_CHARS);
+        if (!text) return null;
+        if (role === 'user') {
+            userTurns++;
+            if (text.length > MAX_CHAT_MESSAGE_CHARS) return null;
+        }
+        total += text.length;
+        if (total > MAX_CHAT_TRANSCRIPT_CHARS) return null;
+        turns.push({ role, text });
+    }
+    if (userTurns < 1 || userTurns > MAX_CHAT_USER_TURNS) return null;
+    if (turns.at(-1)?.role !== 'user') return null;
+    return turns;
+}
+
+/** Chat replies are plain text. Reject anything that needs escaping. */
+export function validateChatReply(raw: string): string | null {
+    if (typeof raw !== 'string') return null;
+    const text = raw.trim();
+    if (!text || text.length > MAX_CHAT_REPLY_CHARS) return null;
+    if (
+        /^\s*[{\[]/.test(text) ||
+        /<\s*\/?\s*[a-z]/i.test(text) ||
+        /https?:\/\//i.test(text) ||
+        /\[[^\]]+\]\([^)]+\)/.test(text) ||
+        isBlockedText(text)
+    )
+        return null;
+    return text;
+}
+
+export function buildChatPrompt(
+    payload: SuggestionPayload,
+    turns: ChatTurn[],
+): { system: string; user: string } {
+    const system = buildChatSystemPrompt(payload.minorLikely);
+    const context = buildUserMessage(payload, false);
+    const history = turns
+        .map(
+            (turn) =>
+                `${turn.role === 'assistant' ? 'Assistant' : 'User'}: ${turn.text}`,
+        )
+        .join('\n');
+    return {
+        system,
+        user: `${context}\n\nConversation so far:\n${history}\n\nReply to the last user message.`,
+    };
+}
+
+/** Split by code point so emoji and accents are never cut in half. */
+export function splitIntoChunks(text: string, size = 48): string[] {
+    const chars = Array.from(text);
+    const chunks: string[] = [];
+    for (let index = 0; index < chars.length; index += size)
+        chunks.push(chars.slice(index, index + size).join(''));
+    return chunks.length ? chunks : [''];
 }
