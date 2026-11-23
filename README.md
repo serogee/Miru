@@ -7,30 +7,49 @@ New pages use Tailwind CSS 4 and the existing local fonts and artwork.
 
 ## Run locally
 
-Use Node 24. Install dependencies from the repository root:
+Use Node 24. After cloning, the only manual step is filling in the two env files.
+Run this from the repository root:
 
 ```sh
-npm ci
-npm ci --prefix demo-server
-npm ci --prefix client
+npm run dev
 ```
 
-Start the API and client in separate terminals:
+It creates `client/.env` and `demo-server/.env` from their `.env.example` files if
+they are missing, checks that every required value is filled in (and that both
+files point at the same Supabase project), installs dependencies only if they are
+missing, checks that ports 5173/5187 are free, and then starts the API and the
+client. It prints `Ready — open http://localhost:5173/` once the API responds, and
+`Ctrl+C` stops both servers including their child processes.
+
+Fill in the generated files before the first run:
+
+- `client/.env`: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`
+- `demo-server/.env`: `AI_API_KEY`, `AI_MODEL` (optional), `SUPABASE_URL`, `SUPABASE_ANON_KEY`
+
+The Supabase URL and anon key must be the same in both files. The Gemini key stays
+only in `demo-server/.env`; never put it in a `VITE_` variable. Both `.env` files
+are git-ignored.
+
+One-time Supabase setup (not automated): run `supabase/schema.sql` in the SQL
+editor, enable the Google provider, and add `http://localhost:5173` to the allowed
+redirect URLs.
+
+To scaffold and validate the env files without starting servers:
 
 ```sh
-npm run ds:dev
-npm run c:dev
+npm run dev:check
 ```
 
-The API listens on `127.0.0.1:5187`. Vite proxies `/api/v1` and `/media` to it.
-If the webpage opens but the questionnaire says the demo service is unavailable,
-start `npm run ds:dev` in a second terminal. `c:dev` starts only the client.
-Choose Try again after the service is ready; the intended week and any existing
-draft answers remain available.
+If a port is already in use, `npm run dev` names it instead of starting a duplicate
+server. Stop the existing process first (Ctrl+C in its terminal, or `Stop-Process`
+on its PID).
 
-Root `ds:*` commands operate on `demo-server/`; `c:*` commands operate on
-`client/`. For a production-mode local preview, run `ds:build`, `ds:start`,
-`c:build`, and `c:preview`. Deployment is not configured.
+Advanced/manual commands still work: install with `npm ci`, `npm ci --prefix
+demo-server`, `npm ci --prefix client`, then run `npm run ds:dev` and `npm run
+c:dev` in separate terminals. The API listens on `127.0.0.1:5187`; Vite proxies
+`/api/v1` and `/media` to it. Root `ds:*` commands operate on `demo-server/`;
+`c:*` commands operate on `client/`. For a production-mode local preview, run
+`ds:build`, `ds:start`, `c:build`, and `c:preview`. Deployment is not configured.
 
 ## Pages
 

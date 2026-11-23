@@ -17,6 +17,8 @@
         "ds:dev": "npm --prefix demo-server run dev",
         "ds:build": "npm --prefix demo-server run build",
         "ds:start": "npm --prefix demo-server run start",
+        "dev": "node scripts/dev.mjs",
+        "dev:check": "node scripts/dev.mjs --check",
         "ds:test": "npm --prefix demo-server run test",
         "ds:config:check": "npm --prefix demo-server run config:check",
         "ds:config:publish": "npm --prefix demo-server run config:publish",
