@@ -8,6 +8,10 @@ import {
     type ChatTurn,
 } from '../../../src/lib/ai';
 
+vi.mock('../../../src/lib/supabase', () => ({
+    supabase: { auth: { getSession: vi.fn() } },
+}));
+
 const reflection = {
     id: 'w1',
     weekStart: '2026-11-16',
@@ -312,5 +316,27 @@ describe('chat transport', () => {
         expect(
             (await sendChatTurn(reflection, transcript, () => {})).status,
         ).toBe('error');
+    });
+
+    it('passes cancellation through to the chat request', async () => {
+        await signedIn();
+        const controller = new AbortController();
+        (globalThis.fetch as ReturnType<typeof vi.fn>).mockImplementation(
+            (_url: string, init: RequestInit) => {
+                expect(init.signal).toBe(controller.signal);
+                controller.abort();
+                return Promise.reject(
+                    new DOMException('Aborted', 'AbortError'),
+                );
+            },
+        );
+        const result = await sendChatTurn(
+            reflection,
+            transcript,
+            () => {},
+            controller.signal,
+        );
+        expect(controller.signal.aborted).toBe(true);
+        expect(result.status).toBe('error');
     });
 });

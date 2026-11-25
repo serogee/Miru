@@ -236,3 +236,49 @@ test.describe('chat at 844x390', () => {
         expect(main.content).toBeLessThanOrEqual(main.height + 1);
     });
 });
+
+for (const failure of ['offline', 'partial'] as const) {
+    test(`a ${failure} chat failure can retry the same turn`, async ({
+        page,
+    }) => {
+        await seedSupabaseSession(page);
+        await mockOpening(page);
+        const sent: ChatPayload[] = [];
+        await page.route('**/api/v1/ai/chat', async (route) => {
+            sent.push(route.request().postDataJSON() as ChatPayload);
+            if (sent.length === 1 && failure === 'offline') {
+                await route.abort('failed');
+                return;
+            }
+            await route.fulfill({
+                status: 200,
+                contentType: 'text/event-stream',
+                body: sseBody(
+                    sent.length === 1
+                        ? [{ type: 'delta', text: 'Incomplete reply' }]
+                        : [
+                              { type: 'delta', text: 'A complete reply.' },
+                              { type: 'done', status: 'ok' },
+                          ],
+                ),
+            });
+        });
+        const { url } = await createPreview(page);
+        await page.goto(url);
+        await page.locator('[data-ai-chat-pill]').click();
+        const input = page.getByLabel('Message the AI');
+        await input.fill('How can I rest?');
+        await page.getByRole('button', { name: 'Send message' }).click();
+        await expect(page.getByRole('alert')).toBeVisible();
+        await expect(input).toHaveValue('How can I rest?');
+        await expect(page.getByText('Incomplete reply')).toHaveCount(0);
+        await page.getByRole('button', { name: 'Send message' }).click();
+        await expect(page.getByText('A complete reply.')).toBeVisible();
+        expect(sent).toHaveLength(2);
+        expect(sent[1]!.turns).toEqual(sent[0]!.turns);
+        expect(sent[1]!.turns.map((turn) => turn.role)).toEqual([
+            'assistant',
+            'user',
+        ]);
+    });
+}

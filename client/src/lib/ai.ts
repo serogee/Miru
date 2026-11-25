@@ -127,6 +127,7 @@ export async function sendChatTurn(
     record: Reflection,
     transcript: ChatTurn[],
     onDelta: (text: string) => void,
+    signal?: AbortSignal,
 ): Promise<ChatReply> {
     const { data } = await supabase.auth.getSession();
     const token = data.session?.access_token;
@@ -135,6 +136,7 @@ export async function sendChatTurn(
     try {
         response = await fetch('/api/v1/ai/chat', {
             method: 'POST',
+            signal,
             headers: {
                 'Content-Type': 'application/json',
                 Authorization: `Bearer ${token}`,

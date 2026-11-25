@@ -20,10 +20,10 @@ import {
 import {
     REPORTED_MESSAGE,
     requestSuggestions,
-    sendChatTurn,
     type ChatTurn,
     type ReadyResult,
 } from '../lib/ai';
+import { createChatSession } from '../lib/chat-session';
 import type { Reflection } from '../../../shared/contracts';
 import { CategoryIcon } from '../components/ui/CategoryIcon';
 import {
@@ -178,7 +178,10 @@ function AiStatus({
     const [chatHeight, setChatHeight] = useState<number | null>(null);
     const chatScroll = useRef<HTMLDivElement>(null);
     const readyContent = useRef<HTMLDivElement>(null);
+    const [chatSession] = useState(() => createChatSession());
+
     useEffect(() => {
+        chatSession.cancel();
         setChatOpen(false);
         setTranscript([]);
         setDraft('');
@@ -199,6 +202,7 @@ function AiStatus({
         });
         return () => {
             active = false;
+            chatSession.cancel();
         };
     }, [record, signedIn, nonce]);
 
@@ -213,6 +217,8 @@ function AiStatus({
 
     function openChat() {
         if (state.kind !== 'ready') return;
+        chatSession.cancel();
+        setChatBusy(false);
         const opener = [state.value.intro, ...state.value.suggestions].join(
             '\n',
         );
@@ -228,28 +234,20 @@ function AiStatus({
         const message = draft.trim();
         if (chatBusy || !message || userTurnCount >= MAX_CHAT_USER_TURNS)
             return;
-        const next: ChatTurn[] = [
-            ...transcript,
-            { role: 'user', text: message.slice(0, MAX_CHAT_MESSAGE_CHARS) },
-        ];
-        setTranscript(next);
         setDraft('');
-        setChatBusy(true);
-        setChatError(null);
         scrollChatToEnd();
-        const result = await sendChatTurn(record, next, (delta) => {
-            setTranscript((current) => {
-                const last = current.at(-1);
-                if (last?.role === 'assistant')
-                    return [
-                        ...current.slice(0, -1),
-                        { role: 'assistant', text: last.text + delta },
-                    ];
-                return [...current, { role: 'assistant', text: delta }];
-            });
-        });
-        setChatBusy(false);
-        if (result.status === 'error') setChatError(result.message);
+        await chatSession.send(
+            record,
+            transcript,
+            message.slice(0, MAX_CHAT_MESSAGE_CHARS),
+            {
+                transcript: setTranscript,
+                busy: setChatBusy,
+                error: setChatError,
+                restoreDraft: (failed) =>
+                    setDraft((current) => current || failed),
+            },
+        );
         scrollChatToEnd();
     }
 
@@ -267,7 +265,11 @@ function AiStatus({
                         (chatOpen ? (
                             <button
                                 type="button"
-                                onClick={() => setChatOpen(false)}
+                                onClick={() => {
+                                    chatSession.cancel();
+                                    setChatBusy(false);
+                                    setChatOpen(false);
+                                }}
                                 aria-label="Close chat"
                                 className="rounded-full border border-[#526553] px-1.5 text-[9px] font-semibold leading-[14px]"
                             >
