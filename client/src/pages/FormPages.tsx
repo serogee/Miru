@@ -302,7 +302,7 @@ export function InformationPage({
         },
         privacy: {
             title: 'About your demo data.',
-            text: 'This local demo stores profiles, drafts and saved reflections on its demo server. It uses a session cookie to connect this browser to that data. Google sign-in and AI services are not connected. Date of birth stays in the profile and is excluded from results and exports. Use Account settings to clear your demo data. This demo does not provide production account security or a published privacy policy.',
+            text: 'This demo stores profiles, preferences and saved reflections in Supabase, and questionnaire drafts on its demo server. Google sign-in connects your account. Signed-in users can request AI wellbeing suggestions; only your form, context letters and coarse category bands are sent, never your name, birth date or measurements, and nothing is stored. Date of birth stays in your profile and is excluded from results and exports. Use Account settings to clear your data. This demo does not provide production account security or a published privacy policy.',
         },
         contact: {
             title: 'About this preview.',

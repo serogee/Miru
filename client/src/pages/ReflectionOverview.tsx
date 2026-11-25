@@ -1,4 +1,11 @@
-import { useId, useRef, useState, type PointerEvent } from 'react';
+import {
+    useEffect,
+    useId,
+    useRef,
+    useState,
+    type FormEvent,
+    type PointerEvent,
+} from 'react';
 import { Link } from 'react-router';
 import {
     ChevronUp,
@@ -6,8 +13,17 @@ import {
     Download,
     GitCompareArrows,
     Info,
+    MessageCircle,
+    Send,
     TrendingUp,
 } from 'lucide-react';
+import {
+    REPORTED_MESSAGE,
+    requestSuggestions,
+    type ChatTurn,
+    type ReadyResult,
+} from '../lib/ai';
+import { createChatSession } from '../lib/chat-session';
 import type { Reflection } from '../../../shared/contracts';
 import { CategoryIcon } from '../components/ui/CategoryIcon';
 import {
@@ -29,6 +45,9 @@ type Props = {
     save: () => Promise<void>;
     open: (tool: Tool) => void;
 };
+
+const MAX_CHAT_USER_TURNS = 8;
+const MAX_CHAT_MESSAGE_CHARS = 280;
 
 function Identity({ record, open }: { record: Reflection; open: () => void }) {
     return (
@@ -135,16 +154,283 @@ function Statistics({ record }: { record: Reflection }) {
         </section>
     );
 }
-function AiStatus() {
+function AiStatus({
+    record,
+    signedIn,
+}: {
+    record: Reflection;
+    signedIn: boolean;
+}) {
+    const [state, setState] = useState<
+        | { kind: 'idle' }
+        | { kind: 'loading' }
+        | { kind: 'ready'; value: ReadyResult }
+        | { kind: 'reported' }
+        | { kind: 'error'; message: string }
+    >({ kind: 'idle' });
+    const [nonce, setNonce] = useState(0);
+    const [chatOpen, setChatOpen] = useState(false);
+    const [transcript, setTranscript] = useState<ChatTurn[]>([]);
+    const [draft, setDraft] = useState('');
+    const [chatBusy, setChatBusy] = useState(false);
+    const [chatError, setChatError] = useState<string | null>(null);
+    const [reportedTurns, setReportedTurns] = useState<number[]>([]);
+    const [chatHeight, setChatHeight] = useState<number | null>(null);
+    const chatScroll = useRef<HTMLDivElement>(null);
+    const readyContent = useRef<HTMLDivElement>(null);
+    const [chatSession] = useState(() => createChatSession());
+
+    useEffect(() => {
+        chatSession.cancel();
+        setChatOpen(false);
+        setTranscript([]);
+        setDraft('');
+        setChatBusy(false);
+        setChatError(null);
+        setReportedTurns([]);
+        setChatHeight(null);
+        if (!signedIn) return;
+        let active = true;
+        setState({ kind: 'loading' });
+        void requestSuggestions(record).then((result) => {
+            if (!active) return;
+            if (result.status === 'error') {
+                setState({ kind: 'error', message: result.message });
+            } else {
+                setState({ kind: 'ready', value: result });
+            }
+        });
+        return () => {
+            active = false;
+            chatSession.cancel();
+        };
+    }, [record, signedIn, nonce]);
+
+    const userTurnCount = transcript.filter(
+        (turn) => turn.role === 'user',
+    ).length;
+
+    function scrollChatToEnd() {
+        const node = chatScroll.current;
+        if (node) node.scrollTop = node.scrollHeight;
+    }
+
+    function openChat() {
+        if (state.kind !== 'ready') return;
+        chatSession.cancel();
+        setChatBusy(false);
+        const opener = [state.value.intro, ...state.value.suggestions].join(
+            '\n',
+        );
+        // Reuse the exact closed-state height: the card must never grow.
+        setChatHeight(readyContent.current?.offsetHeight ?? null);
+        setTranscript([{ role: 'assistant', text: opener }]);
+        setChatError(null);
+        setChatOpen(true);
+    }
+
+    async function sendMessage(event: FormEvent) {
+        event.preventDefault();
+        const message = draft.trim();
+        if (chatBusy || !message || userTurnCount >= MAX_CHAT_USER_TURNS)
+            return;
+        setDraft('');
+        scrollChatToEnd();
+        await chatSession.send(
+            record,
+            transcript,
+            message.slice(0, MAX_CHAT_MESSAGE_CHARS),
+            {
+                transcript: setTranscript,
+                busy: setChatBusy,
+                error: setChatError,
+                restoreDraft: (failed) =>
+                    setDraft((current) => current || failed),
+            },
+        );
+        scrollChatToEnd();
+    }
+
     return (
         <section
             aria-label="AI features"
-            className="rounded-[7px] border border-[#b6c59b] bg-cream px-3 py-2 text-ink [@media(min-width:640px)_and_(max-height:520px)]:py-1"
+            className="rounded-[7px] border border-[#b6c59b] bg-cream px-3 py-2 text-ink [@media(min-width:640px)_and_(max-height:520px)]:py-px"
         >
-            <h2 className="font-display text-base [@media(min-width:640px)_and_(max-height:520px)]:text-sm">
-                AI description &amp; recommendation
-            </h2>
-            <p className="mt-1 text-[11px]">Unavailable in this demo.</p>
+            <div className="flex items-baseline justify-between gap-2">
+                <h2 className="font-display text-base [@media(min-width:640px)_and_(max-height:520px)]:text-sm">
+                    AI description &amp; recommendation
+                </h2>
+                <div className="flex items-center gap-1.5">
+                    {state.kind === 'ready' &&
+                        (chatOpen ? (
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    chatSession.cancel();
+                                    setChatBusy(false);
+                                    setChatOpen(false);
+                                }}
+                                aria-label="Close chat"
+                                className="rounded-full border border-[#526553] px-1.5 text-[9px] font-semibold leading-[14px]"
+                            >
+                                Close
+                            </button>
+                        ) : (
+                            <button
+                                type="button"
+                                data-ai-chat-pill
+                                onClick={openChat}
+                                className="inline-flex items-center gap-0.5 rounded-full border border-[#526553] px-1.5 text-[9px] font-semibold leading-[14px] hover:bg-[#e6edd8]"
+                            >
+                                <MessageCircle
+                                    className="size-2.5"
+                                    aria-hidden="true"
+                                />
+                                Chat
+                            </button>
+                        ))}
+                </div>
+            </div>
+            <p className="mt-0.5 text-[10px] leading-snug text-[#476650] [@media(min-width:640px)_and_(max-height:520px)]:mt-0 [@media(min-width:640px)_and_(max-height:520px)]:text-[9px]">
+                Reflection tool, not a diagnosis. AI, not a clinician.
+            </p>
+            {!signedIn ? (
+                <p className="mt-1 text-[11px]">
+                    Log in to get suggestions for this result.
+                </p>
+            ) : state.kind === 'loading' ? (
+                <p role="status" className="mt-1 text-[11px]">
+                    Finding a few gentle ideas…
+                </p>
+            ) : state.kind === 'error' ? (
+                <div className="mt-1 text-[11px]">
+                    <p>{state.message}</p>
+                    <button
+                        className="underline"
+                        onClick={() => setNonce((n) => n + 1)}
+                    >
+                        Try again
+                    </button>
+                </div>
+            ) : state.kind === 'reported' ? (
+                <p className="mt-1 text-[11px]">{REPORTED_MESSAGE}</p>
+            ) : state.kind === 'ready' ? (
+                chatOpen ? (
+                    <div
+                        className="mt-1 flex flex-col overflow-hidden text-[11px]"
+                        style={chatHeight ? { height: chatHeight } : undefined}
+                        data-ai-chat
+                    >
+                        <div
+                            ref={chatScroll}
+                            role="log"
+                            aria-label="AI chat messages"
+                            data-ai-transcript
+                            className="min-h-0 flex-1 overflow-y-auto rounded border border-[#cbd5b6] bg-white/40 p-1.5"
+                        >
+                            {transcript.map((turn, index) => (
+                                <div key={index} className="mb-1 last:mb-0">
+                                    <p>
+                                        <span className="font-semibold">
+                                            {turn.role === 'user'
+                                                ? 'You'
+                                                : 'Mimu'}
+                                            :{' '}
+                                        </span>
+                                        {turn.text}
+                                    </p>
+                                    {turn.role === 'assistant' &&
+                                        (reportedTurns.includes(index) ? (
+                                            <p className="text-[10px] text-[#526553]">
+                                                {REPORTED_MESSAGE}
+                                            </p>
+                                        ) : (
+                                            <button
+                                                type="button"
+                                                className="mt-0.5 text-[10px] underline"
+                                                onClick={() =>
+                                                    setReportedTurns([
+                                                        ...reportedTurns,
+                                                        index,
+                                                    ])
+                                                }
+                                            >
+                                                Report reply
+                                            </button>
+                                        ))}
+                                </div>
+                            ))}
+                            {chatBusy && (
+                                <p role="status" className="text-[#526553]">
+                                    Thinking…
+                                </p>
+                            )}
+                        </div>
+                        {chatError && (
+                            <p role="alert" className="mt-1 text-[#8a3b3b]">
+                                {chatError}
+                            </p>
+                        )}
+                        {userTurnCount >= MAX_CHAT_USER_TURNS ? (
+                            <p className="mt-1 text-[10px] text-[#526553]">
+                                Conversation limit reached for this result.
+                            </p>
+                        ) : (
+                            <form
+                                onSubmit={sendMessage}
+                                className="mt-1 flex gap-1"
+                            >
+                                <input
+                                    value={draft}
+                                    onChange={(event) =>
+                                        setDraft(event.target.value)
+                                    }
+                                    maxLength={MAX_CHAT_MESSAGE_CHARS}
+                                    aria-label="Message the AI"
+                                    placeholder="Ask a gentle follow-up…"
+                                    className="min-w-0 flex-1 rounded-full border border-[#b6c59b] bg-white px-2 py-0.5 text-[11px] outline-none focus:border-[#346757]"
+                                />
+                                <button
+                                    type="submit"
+                                    disabled={chatBusy || !draft.trim()}
+                                    aria-label="Send message"
+                                    className="grid size-6 shrink-0 place-items-center rounded-full bg-[#346757] text-cream disabled:opacity-50"
+                                >
+                                    <Send
+                                        className="size-3"
+                                        aria-hidden="true"
+                                    />
+                                </button>
+                            </form>
+                        )}
+                    </div>
+                ) : (
+                    <div
+                        className="mt-1 text-[11px]"
+                        data-ai-suggestions
+                        ref={readyContent}
+                    >
+                        <p>{state.value.intro}</p>
+                        <ul className="mt-1 grid list-disc gap-0.5 pl-4">
+                            {state.value.suggestions.map((item, index) => (
+                                <li key={index}>{item}</li>
+                            ))}
+                        </ul>
+                        {state.value.status === 'fallback' && (
+                            <p className="mt-1 text-[10px] text-[#526553]">
+                                Live suggestions are unavailable right now.
+                                These are general ideas.
+                            </p>
+                        )}
+                        <button
+                            className="mt-1 underline"
+                            onClick={() => setState({ kind: 'reported' })}
+                        >
+                            Report this response
+                        </button>
+                    </div>
+                )
+            ) : null}
         </section>
     );
 }
@@ -195,11 +481,13 @@ function ReflectionTools({
 }
 function ResultInformation({
     record,
+    signedIn,
     open,
     expanded,
     onChange,
 }: {
     record: Reflection;
+    signedIn: boolean;
     open: Props['open'];
     expanded: boolean;
     onChange: (value: boolean) => void;
@@ -290,7 +578,7 @@ function ResultInformation({
                     className="grid gap-2 [@media(min-width:640px)_and_(max-height:520px)]:gap-1"
                 >
                     <Statistics record={record} />
-                    <AiStatus />
+                    <AiStatus record={record} signedIn={signedIn} />
                 </div>
                 <ReflectionTools
                     open={open}
@@ -349,6 +637,7 @@ export function ReflectionOverview({
                 </div>
                 <ResultInformation
                     record={record}
+                    signedIn={signedIn}
                     open={open}
                     expanded={expanded}
                     onChange={setExpanded}
