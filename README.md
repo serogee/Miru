@@ -45,11 +45,12 @@ server. Stop the existing process first (Ctrl+C in its terminal, or `Stop-Proces
 on its PID).
 
 Advanced/manual commands still work: install with `npm ci`, `npm ci --prefix
-server`, `npm ci --prefix client`, then run `npm run ds:dev` and `npm run
+server`, `npm ci --prefix client`, then run `npm run s:dev` and `npm run
 c:dev` in separate terminals. The API listens on `127.0.0.1:5187`; Vite proxies
-`/api/v1` and `/media` to it. Root `ds:*` commands operate on `server/`;
+`/api/v1` and `/media` to it. Root `s:*` commands operate on `server/`;
 `c:*` commands operate on `client/`. For a production-mode local preview, run
-`ds:build`, `ds:start`, `c:build`, and `c:preview`. Deployment is not configured.
+`s:build`, `s:start`, `c:build`, and `c:preview`. Deployment is not configured.
+The previous `ds:*` command names remain available as compatibility aliases.
 
 Keep the backend's local `.env` and `.data/` when moving it into `server/`.
 Existing `DEMO_*` settings, cookie names, API paths and port defaults stay the
@@ -179,7 +180,7 @@ the guardrails and personality deliberately stay unchanged.
 Row Level Security can be checked against a local Supabase instance with
 `supabase start` followed by `supabase db reset`; see `supabase/tests/rls.sql`
 for a script that verifies user isolation and anonymous denial. This check is
-optional and is not part of `npm run c:test` or `npm run ds:test`.
+optional and is not part of `npm run c:test` or `npm run s:test`.
 
 See [assessment/API behavior](docs/assessment-demo.md),
 [design sources](docs/page-designs.md), [save formatting](docs/formatting.md),
@@ -196,8 +197,8 @@ Both TypeScript builds include the unit/backend tests in their type checks.
 ```sh
 npm run format:changed
 npm run format:check
-npm run ds:config:check
-npm run ds:test
+npm run s:config:check
+npm run s:test
 npm run c:test
 npm run c:test:e2e:install
 npm run c:test:e2e

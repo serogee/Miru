@@ -192,7 +192,7 @@ async function main() {
     await installIfMissing();
     await preflightPorts();
 
-    const api = start('ds:dev');
+    const api = start('s:dev');
     const client = start('c:dev');
     for (const child of [api, client])
         child.on('exit', (code) => {

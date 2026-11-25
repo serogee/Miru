@@ -1,5 +1,22 @@
 # Implementation verification
 
+## Backend directory and npm command names, 2026-11-25
+
+The backend lives in `server/`. Root commands use `s:*`, with the previous
+`ds:*` names retained as compatibility aliases. Startup, CI, Playwright, ignore
+rules and documentation use the new directory. Backend package metadata uses
+`miru-server`. Environment-variable names, cookies, public API contracts, port
+defaults, artwork, assessment files and existing local data are unchanged.
+
+Configuration validation, all 57 backend tests and the server build passed.
+The environment checker creates files under the new path and validates matching
+settings. Playwright discovers all 234 browser tests. The compiled server starts
+and binds successfully, but live HTTP requests are blocked by `EACCES` in this
+session. Client tests and build could not pass because Supabase and UI-test
+dependencies are unavailable; installing them was blocked by filesystem
+permissions. Browser execution and hosted CI remain unverified. Prettier 3.7.4
+passes repeated stability checks. Interactive VS Code Save was not exercised.
+
 ## Recolored assessment artwork, 2026-11-25
 
 The active catalog is `miru-weekly-demo-7`, with all 48 assigned appearances

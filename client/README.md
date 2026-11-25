@@ -7,7 +7,7 @@ React + TypeScript frontend built with Vite, Tailwind CSS and React Router. The 
 Use Node 24. From this directory:
 
 Install root and server dependencies as described in the root README first.
-Run `npm run ds:dev` from the root alongside the client for API-backed pages.
+Run `npm run s:dev` from the root alongside the client for API-backed pages.
 
 ```sh
 npm ci

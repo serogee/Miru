@@ -37,12 +37,12 @@ jobs:
             - name: Install client dependencies
               run: npm ci --prefix client
             - name: Run unit tests
-              run: npm run ds:config:check && npm run ds:test && npm run c:test
+              run: npm run s:config:check && npm run s:test && npm run c:test
             - name: Install browser engines and system dependencies
               working-directory: client
               run: npx playwright install --with-deps ${{ matrix.browser }}
             - name: Build and run browser tests
-              run: npm run ds:build && npm --prefix client run test:e2e -- --project=${{ matrix.browser }}
+              run: npm run s:build && npm --prefix client run test:e2e -- --project=${{ matrix.browser }}
             - name: Upload browser reports and failure artifacts
               if: ${{ !cancelled() }}
               uses: actions/upload-artifact@v4
