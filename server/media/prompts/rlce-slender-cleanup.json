@@ -1,6 +1,6 @@
 {
-    "name": "spcd-slender",
+    "name": "rlce-slender",
     "prompt": "Remove the entire background and all surrounding smoke, dark haze, gray texture and colored halo from this image. Produce a clean transparent PNG cutout of the blue pixel-art Mimu character only. Outside the character's black pixel outline, every pixel must be fully transparent alpha zero, including the canvas corners and the spaces between arms and torso and between legs. No replacement background, no checkerboard pattern, no glow, no shadow. Preserve the existing exact character, face, outline, build, pose, height, size, placement and all internal pixels. 1024x1536 canvas. This is background removal only.",
-    "source": "C:\\Users\\serosero\\.codex\\generated_images\\01a1ddb6-af72-78f3-b25b-6839d2b06554\\exec-c3cb95d7-b88c-4b38-9630-b94a201e4690.png",
-    "reference": "C:\\Users\\serosero\\Downloads\\Miru\\demo-server\\media\\v1\\spcd-slender.png"
+    "source": "C:\\Users\\serosero\\.codex\\generated_images\\01a1ddb6-af72-78f3-b25b-6839d2b06554\\exec-d52fd1d6-2ee8-455e-ace2-7902274395ba.png",
+    "reference": "C:\\Users\\serosero\\Downloads\\Miru\\server\\media\\v1\\rlce-slender.png"
 }

@@ -14,7 +14,7 @@ Run this from the repository root:
 npm run dev
 ```
 
-It creates `client/.env` and `demo-server/.env` from their `.env.example` files if
+It creates `client/.env` and `server/.env` from their `.env.example` files if
 they are missing, checks that every required value is filled in (and that both
 files point at the same Supabase project), installs dependencies only if they are
 missing, checks that ports 5173/5187 are free, and then starts the API and the
@@ -24,10 +24,10 @@ client. It prints `Ready — open http://localhost:5173/` once the API responds,
 Fill in the generated files before the first run:
 
 - `client/.env`: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`
-- `demo-server/.env`: `AI_API_KEY`, `AI_MODEL` (optional), `SUPABASE_URL`, `SUPABASE_ANON_KEY`
+- `server/.env`: `AI_API_KEY`, `AI_MODEL` (optional), `SUPABASE_URL`, `SUPABASE_ANON_KEY`
 
 The Supabase URL and anon key must be the same in both files. The Gemini key stays
-only in `demo-server/.env`; never put it in a `VITE_` variable. Both `.env` files
+only in `server/.env`; never put it in a `VITE_` variable. Both `.env` files
 are git-ignored.
 
 One-time Supabase setup (not automated): run `supabase/schema.sql` in the SQL
@@ -45,11 +45,16 @@ server. Stop the existing process first (Ctrl+C in its terminal, or `Stop-Proces
 on its PID).
 
 Advanced/manual commands still work: install with `npm ci`, `npm ci --prefix
-demo-server`, `npm ci --prefix client`, then run `npm run ds:dev` and `npm run
+server`, `npm ci --prefix client`, then run `npm run ds:dev` and `npm run
 c:dev` in separate terminals. The API listens on `127.0.0.1:5187`; Vite proxies
-`/api/v1` and `/media` to it. Root `ds:*` commands operate on `demo-server/`;
+`/api/v1` and `/media` to it. Root `ds:*` commands operate on `server/`;
 `c:*` commands operate on `client/`. For a production-mode local preview, run
 `ds:build`, `ds:start`, `c:build`, and `c:preview`. Deployment is not configured.
+
+Keep the backend's local `.env` and `.data/` when moving it into `server/`.
+Existing `DEMO_*` settings, cookie names, API paths and port defaults stay the
+same. Update the value of `DEMO_ROOT` only if it contains the former directory
+path.
 
 ## Pages
 
@@ -103,7 +108,7 @@ Per-user data lives in Supabase tables `profiles`, `user_settings` and
 `weekly_checkins` (schema in `supabase/schema.sql`). Saved weeks are upserted on
 `(user_id, week_start)`, so re-saving a week updates it instead of duplicating.
 Questionnaire drafts and calculation stay on the demo server in ignored
-`demo-server/.data/state.json` and its HTTP-only cookie only for local session
+`server/.data/state.json` and its HTTP-only cookie only for local session
 continuity. Use development data only.
 
 ### AI wellbeing suggestions
@@ -126,7 +131,7 @@ unavailable or a response is blocked.
 
 The AI card is a placeholder unless `AI_API_KEY` is set. Configure:
 
-1. Copy `demo-server/.env.example` to `demo-server/.env` and set `AI_API_KEY`
+1. Copy `server/.env.example` to `server/.env` and set `AI_API_KEY`
    (Google AI Studio free-tier key). `AI_MODEL` defaults to
    `gemini-flash-lite-latest`.
 2. Set `SUPABASE_URL` and `SUPABASE_ANON_KEY` to the same values as the client
@@ -138,10 +143,10 @@ are never sent to the browser.
 
 #### Switching AI models
 
-Vendor adapters live in `demo-server/src/connectors/`. The app logic (prompts,
+Vendor adapters live in `server/src/connectors/`. The app logic (prompts,
 Mimu personality, input guards, output validators, rate limits and SSE streaming)
 is the same for every connector. To switch to a registered model provider, edit
-`demo-server/.env`:
+`server/.env`:
 
 ```
 AI_CONNECTOR=gemini                  # connector id; defaults to gemini
@@ -152,7 +157,7 @@ AI_BASE_URL=                         # optional, for local/Ollama-style endpoint
 ```
 
 Then restart the demo server (`npm run dev` after `Ctrl+C`). To add a new vendor,
-add one file under `demo-server/src/connectors/` implementing `AIConnector`,
+add one file under `server/src/connectors/` implementing `AIConnector`,
 register its id in the registry, and set `AI_CONNECTOR` to it. If a new model
 starts producing fallback replies, fix that adapter's request/response mapping —
 the guardrails and personality deliberately stay unchanged.
@@ -185,7 +190,7 @@ and [verification evidence](docs/verification.md).
 Keep all test files and test-only helpers inside a package's `tests` directory.
 Client unit tests live in `client/tests/unit`, browser tests in `client/tests/e2e`,
 and visual comparisons in `client/tests/visual`. Backend tests and their shared
-fixture live in `demo-server/tests`. Keep new tests in these directories.
+fixture live in `server/tests`. Keep new tests in these directories.
 Both TypeScript builds include the unit/backend tests in their type checks.
 
 ```sh

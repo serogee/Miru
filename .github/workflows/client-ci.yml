@@ -31,9 +31,9 @@ jobs:
                   cache-dependency-path: |
                       package-lock.json
                       client/package-lock.json
-                      demo-server/package-lock.json
-            - name: Install shared and demo dependencies
-              run: npm ci && npm ci --prefix demo-server
+                      server/package-lock.json
+            - name: Install shared and server dependencies
+              run: npm ci && npm ci --prefix server
             - name: Install client dependencies
               run: npm ci --prefix client
             - name: Run unit tests

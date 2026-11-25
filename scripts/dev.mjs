@@ -13,7 +13,7 @@ const apiPort = 5187;
 const clientPort = 5173;
 
 const REQUIRED = {
-    'demo-server/.env': ['AI_API_KEY', 'SUPABASE_URL', 'SUPABASE_ANON_KEY'],
+    'server/.env': ['AI_API_KEY', 'SUPABASE_URL', 'SUPABASE_ANON_KEY'],
     'client/.env': ['VITE_SUPABASE_URL', 'VITE_SUPABASE_ANON_KEY'],
 };
 
@@ -64,7 +64,7 @@ function validate(env) {
                     `"${key}" is empty in ${relative}. Edit that file, then run npm run dev again.`,
                 );
 
-    const server = env['demo-server/.env'];
+    const server = env['server/.env'];
     const client = env['client/.env'];
     if (
         [...client.keys()].some(
@@ -81,7 +81,7 @@ function validate(env) {
         client.get('VITE_SUPABASE_ANON_KEY') !== server.get('SUPABASE_ANON_KEY')
     )
         fail(
-            'client/.env and demo-server/.env must use the same Supabase project ' +
+            'client/.env and server/.env must use the same Supabase project ' +
                 '(same URL and anon key). Fix them, then run npm run dev again.',
         );
 }
@@ -99,7 +99,7 @@ function run(command, args, cwd = root) {
 }
 
 async function installIfMissing() {
-    for (const relative of ['', 'demo-server', 'client']) {
+    for (const relative of ['', 'server', 'client']) {
         const folder = relative ? join(root, relative) : root;
         if (existsSync(join(folder, 'node_modules'))) continue;
         console.log(

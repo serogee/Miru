@@ -56,7 +56,7 @@ screen readers and interactive VS Code Save remain unverified at this checkpoint
 
 All test files and test-only helpers live under package `tests` directories.
 The three client unit files moved to `client/tests/unit`, and the four backend
-test files plus their fixture moved to `demo-server/tests`. Imports, Vitest
+test files plus their fixture moved to `server/tests`. Imports, Vitest
 discovery, the backend test command and TypeScript includes follow the new paths.
 The builds continue to type-check these tests. README records the convention.
 
