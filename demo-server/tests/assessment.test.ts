@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile, writeFile } from 'node:fs/promises';
+import { readFile, readdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { emptyProfile } from '../../shared/contracts.ts';
 import {
@@ -10,6 +10,7 @@ import {
     determineBody,
     displayQuestions,
     validateAnswers,
+    publicForm,
 } from '../src/assessment.ts';
 import { calendarDay, today, weekRange } from '../src/dates.ts';
 import {
@@ -508,6 +509,58 @@ test('choice sub info is versioned with the day ranges', async () => {
     assert.deepEqual(current.manifest.assets, previous.manifest.assets);
     for (const [key, entry] of Object.entries(previous.manifest.documents)) {
         if (key !== 'questions')
+            assert.equal(current.manifest.documents[key].sha256, entry.sha256);
+    }
+});
+
+test('the active catalog uses all v2 recolors and preserves legacy artwork and scoring', async () => {
+    const previous = await loadRelease(serverRoot, 'miru-weekly-demo-6');
+    const current = await loadRelease(serverRoot);
+    assert.equal(current.manifest.releaseId, 'miru-weekly-demo-7');
+    assert.equal(current.forms.artVersion, 'mimu-builds-2');
+    assert.deepEqual(current.forms.unassigned, previous.forms.unassigned);
+    const expectedFiles: string[] = [];
+    for (const form of current.forms.forms) {
+        const original = previous.forms.forms.find(
+            (value) => value.code === form.code,
+        )!;
+        for (const variant of ['slender', 'medium', 'fuller'] as const) {
+            const file = `${form.code.toLowerCase()}-${variant}.png`;
+            expectedFiles.push(file);
+            assert.equal(form.artwork[variant].file, `v2/${file}`);
+            assert.equal(
+                publicForm(current, form.code, variant)!.artwork.url,
+                `/media/v2/${file}`,
+            );
+            assert.equal(
+                publicForm(previous, form.code, variant)!.artwork.url,
+                `/media/v1/${file}`,
+            );
+            assert.equal(
+                form.artwork[variant].width,
+                original.artwork[variant].width,
+            );
+            assert.equal(
+                form.artwork[variant].height,
+                original.artwork[variant].height,
+            );
+        }
+        const answers = answersFor(previous, form.code);
+        const before = calculate(previous, answers, emptyProfile);
+        const after = calculate(current, answers, emptyProfile);
+        assert.deepEqual(after.dimensions, before.dimensions);
+        assert.deepEqual(after.contextDimensions, before.contextDimensions);
+        assert.deepEqual(after.body, before.body);
+        assert.equal(after.weeklyCode, before.weeklyCode);
+        assert.match(after.artwork.url, /^\/media\/v2\//);
+    }
+    assert.equal(expectedFiles.length, 48);
+    assert.deepEqual(
+        (await readdir(join(serverRoot, 'media/v2'))).sort(),
+        expectedFiles.sort(),
+    );
+    for (const [key, entry] of Object.entries(previous.manifest.documents)) {
+        if (key !== 'forms')
             assert.equal(current.manifest.documents[key].sha256, entry.sha256);
     }
 });

@@ -1,5 +1,18 @@
 # Implementation verification
 
+## Recolored assessment artwork, 2026-11-25
+
+The active catalog is `miru-weekly-demo-7`, with all 48 assigned appearances
+under `media/v2/` and the corrected `sptd-slender.png` filename. Earlier
+catalogs and the unassigned portrait retain their original artwork. Questions,
+scoring, context and body rules have the same document hashes as release 6.
+
+Configuration validation passed against the original PNG bytes and their
+dimensions. All 28 backend tests and the server build passed. Regression tests
+cover all 16 forms and three builds, unchanged calculations, legacy artwork,
+form-guide references and media responses for every recolor. Prettier 3.7.4
+passed its repeated stability check. Interactive VS Code Save was not exercised.
+
 ## Dashboard tools and result header, 2026-11-18
 
 The result header uses Mimu's name as its heading. The date range carries the

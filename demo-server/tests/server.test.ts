@@ -5,6 +5,43 @@ import { join } from 'node:path';
 import { createApp } from '../src/server.ts';
 import { fixture, answersFor } from './test-fixture.ts';
 import { emptyProfile } from '../../shared/contracts.ts';
+import { allAssets, sha256 } from '../src/config.ts';
+
+test('the form guide and media route serve every recolored appearance', async (t) => {
+    const f = await fixture('miru-weekly-demo-7');
+    t.after(f.cleanup);
+    const app = await createApp({ root: f.root });
+    t.after(() => app.close());
+    const catalog = await app.inject('/api/v1/forms');
+    assert.equal(catalog.statusCode, 200);
+    const forms = catalog.json().forms as {
+        code: string;
+        artwork: { url: string };
+    }[];
+    assert.equal(forms.length, 16);
+    for (const form of forms) {
+        assert.equal(
+            form.artwork.url,
+            `/media/v2/${form.code.toLowerCase()}-medium.png`,
+        );
+        const detail = await app.inject(`/api/v1/forms/${form.code}`);
+        assert.equal(detail.statusCode, 200);
+        assert.equal(detail.json().artwork.url, form.artwork.url);
+    }
+    const recolors = allAssets(f.release).filter((asset) =>
+        asset.file.startsWith('v2/'),
+    );
+    assert.equal(recolors.length, 48);
+    for (const asset of recolors) {
+        const response = await app.inject(`/media/${asset.file}`);
+        assert.equal(response.statusCode, 200, asset.file);
+        assert.match(response.headers['content-type']!, /^image\/png/);
+        assert.equal(
+            sha256(response.rawPayload),
+            f.release.manifest.assets[asset.file],
+        );
+    }
+});
 
 test('HTTP flow computes, saves, exports, retakes, and restores history without leaking DOB', async (t) => {
     const f = await fixture();
