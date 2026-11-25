@@ -1,6 +1,15 @@
 import { resolve } from 'node:path';
 import { createApp } from './server.ts';
 
+// Optional server-only env file (AI key, Supabase URL/key). Missing file is OK.
+try {
+    process.loadEnvFile(
+        resolve(process.env.DEMO_ROOT || process.cwd(), '.env'),
+    );
+} catch {
+    // No .env file; environment variables may be provided by the shell.
+}
+
 const root = process.env.DEMO_ROOT || process.cwd();
 const port = Number(process.env.DEMO_PORT || 5187);
 try {
