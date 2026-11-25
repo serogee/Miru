@@ -17,11 +17,15 @@ local process, not multiple database clients.
 
 ## Configuration
 
-The active draft and immutable release are `miru-weekly-demo-6`. Earlier
+The active draft and immutable release are `miru-weekly-demo-7`. Earlier
 releases remain available for existing snapshots, drafts and retakes. Release 4
 adds question help. Release 5 updates the context letters and meanings. Release
 6 adds optional `subInfo` text to the choices with day ranges. Scoring, thresholds,
-BMI rules and artwork carry over from release 5.
+BMI rules and artwork carry over from release 5. Release 7 switches all 48
+assigned appearances to `media/v2/` with artwork version `mimu-builds-2`.
+Questions, scoring and body rules carry over from release 6. The unassigned
+portrait and earlier releases retain their original `media/v1/` artwork, so
+saved results and pinned drafts keep the appearances they were created with.
 
 | Document             | Owns                                                                                  |
 | -------------------- | ------------------------------------------------------------------------------------- |
