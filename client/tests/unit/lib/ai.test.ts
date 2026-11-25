@@ -1,6 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Reflection } from '../../../../shared/contracts';
-import { buildAiPayload, requestSuggestions } from '../../../src/lib/ai';
+import {
+    buildAiPayload,
+    buildChatBody,
+    requestSuggestions,
+    sendChatTurn,
+    type ChatTurn,
+} from '../../../src/lib/ai';
+
+vi.mock('../../../src/lib/supabase', () => ({
+    supabase: { auth: { getSession: vi.fn() } },
+}));
 
 const reflection = {
     id: 'w1',
@@ -176,5 +186,157 @@ describe('requestSuggestions', () => {
         );
         const result = await requestSuggestions(reflection);
         expect(result.status).toBe('fallback');
+    });
+});
+
+describe('chat transport', () => {
+    const originalFetch = globalThis.fetch;
+    const transcript: ChatTurn[] = [
+        { role: 'assistant', text: 'A few gentle ideas.' },
+        { role: 'user', text: 'What else could help me rest?' },
+    ];
+    const sse = (events: unknown[]) =>
+        new Response(
+            events
+                .map((event) => `data: ${JSON.stringify(event)}\n\n`)
+                .join(''),
+            { status: 200, headers: { 'Content-Type': 'text/event-stream' } },
+        );
+
+    async function signedIn() {
+        const { supabase } = await import('../../../src/lib/supabase');
+        vi.spyOn(supabase.auth, 'getSession').mockResolvedValue({
+            data: { session: { access_token: 'user-token' } },
+        } as never);
+    }
+
+    beforeEach(() => {
+        vi.stubGlobal('fetch', vi.fn());
+    });
+    afterEach(() => {
+        vi.restoreAllMocks();
+        vi.unstubAllGlobals();
+        globalThis.fetch = originalFetch;
+    });
+
+    it('builds the chat body from the same minimum context and transcript', () => {
+        const body = buildChatBody(reflection, transcript);
+        expect(body.context).toEqual(buildAiPayload(reflection));
+        expect(body.turns).toEqual(transcript);
+        const json = JSON.stringify(body);
+        for (const forbidden of [
+            'dateOfBirth',
+            'displayName',
+            'email',
+            'height',
+            'weight',
+        ])
+            expect(json).not.toContain(forbidden);
+    });
+
+    it('streams deltas and resolves with the assembled reply', async () => {
+        await signedIn();
+        (globalThis.fetch as ReturnType<typeof vi.fn>).mockResolvedValue(
+            sse([
+                { type: 'delta', text: 'A short ' },
+                { type: 'delta', text: 'walk might help.' },
+                { type: 'done', status: 'ok' },
+            ]),
+        );
+        const deltas: string[] = [];
+        const result = await sendChatTurn(reflection, transcript, (text) =>
+            deltas.push(text),
+        );
+        expect(result).toEqual({
+            status: 'ok',
+            text: 'A short walk might help.',
+        });
+        expect(deltas).toEqual(['A short ', 'walk might help.']);
+        const [url, init] = (globalThis.fetch as ReturnType<typeof vi.fn>).mock
+            .calls[0] as [string, RequestInit];
+        expect(url).toBe('/api/v1/ai/chat');
+        expect((init.headers as Record<string, string>).Authorization).toBe(
+            'Bearer user-token',
+        );
+        expect(JSON.parse(String(init.body))).toEqual(
+            buildChatBody(reflection, transcript),
+        );
+    });
+
+    it('returns a fallback reply when the server reports one', async () => {
+        await signedIn();
+        (globalThis.fetch as ReturnType<typeof vi.fn>).mockResolvedValue(
+            sse([
+                {
+                    type: 'delta',
+                    text: 'Please reach out to someone you trust.',
+                },
+                { type: 'done', status: 'fallback', reason: 'crisis' },
+            ]),
+        );
+        const result = await sendChatTurn(reflection, transcript, () => {});
+        expect(result).toEqual({
+            status: 'fallback',
+            reason: 'crisis',
+            text: 'Please reach out to someone you trust.',
+        });
+    });
+
+    it('reports sign-in, rate limit and network errors', async () => {
+        const { supabase } = await import('../../../src/lib/supabase');
+        vi.spyOn(supabase.auth, 'getSession').mockResolvedValue({
+            data: { session: null },
+        } as never);
+        expect(
+            (await sendChatTurn(reflection, transcript, () => {})).status,
+        ).toBe('error');
+
+        await signedIn();
+        (globalThis.fetch as ReturnType<typeof vi.fn>).mockResolvedValue(
+            new Response('', { status: 429 }),
+        );
+        const limited = await sendChatTurn(reflection, transcript, () => {});
+        expect(limited.status).toBe('error');
+        if (limited.status === 'error')
+            expect(limited.message).toMatch(/too many/i);
+
+        (globalThis.fetch as ReturnType<typeof vi.fn>).mockRejectedValue(
+            new Error('offline'),
+        );
+        expect(
+            (await sendChatTurn(reflection, transcript, () => {})).status,
+        ).toBe('error');
+    });
+
+    it('treats a stream without a done event as an error', async () => {
+        await signedIn();
+        (globalThis.fetch as ReturnType<typeof vi.fn>).mockResolvedValue(
+            sse([{ type: 'delta', text: 'partial' }]),
+        );
+        expect(
+            (await sendChatTurn(reflection, transcript, () => {})).status,
+        ).toBe('error');
+    });
+
+    it('passes cancellation through to the chat request', async () => {
+        await signedIn();
+        const controller = new AbortController();
+        (globalThis.fetch as ReturnType<typeof vi.fn>).mockImplementation(
+            (_url: string, init: RequestInit) => {
+                expect(init.signal).toBe(controller.signal);
+                controller.abort();
+                return Promise.reject(
+                    new DOMException('Aborted', 'AbortError'),
+                );
+            },
+        );
+        const result = await sendChatTurn(
+            reflection,
+            transcript,
+            () => {},
+            controller.signal,
+        );
+        expect(controller.signal.aborted).toBe(true);
+        expect(result.status).toBe('error');
     });
 });

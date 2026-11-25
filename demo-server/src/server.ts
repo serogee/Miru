@@ -1,6 +1,7 @@
 import Fastify, { type FastifyRequest, type FastifyReply } from 'fastify';
 import { z } from 'zod';
 import { randomUUID } from 'node:crypto';
+import { Readable } from 'node:stream';
 import { readFile, readdir } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import {
@@ -44,15 +45,25 @@ import {
     type DemoRepository,
 } from './store.ts';
 import { ServiceError } from './errors.ts';
+import { createProviderFromEnv } from './connectors/registry.ts';
 import {
+    BLOCKED_REPLY,
+    buildChatPrompt,
     buildSystemPrompt,
     buildUserMessage,
-    createGeminiProvider,
+    CHAT_FALLBACK_REPLY,
+    CHAT_MAX_TOKENS,
     createRateLimiter,
+    CRISIS_REPLY,
     parsePayload,
+    splitIntoChunks,
     STATIC_SUGGESTIONS,
+    validateChatReply,
     validateResponse,
+    validateTranscript,
+    validateUserText,
     type AIProvider,
+    type ChatOutcome,
 } from './ai.ts';
 
 type AiOptions = {
@@ -90,13 +101,9 @@ export async function createApp(options: Options) {
     const root = resolve(options.root);
     const now = options.now || (() => new Date());
 
-    // AI suggestions: provider and token verification come from options in
-    // tests, otherwise from server-only environment variables.
-    const aiKey = process.env.AI_API_KEY;
-    const aiModel = process.env.AI_MODEL || 'gemini-flash-lite-latest';
+    // AI provider: injected in tests, otherwise selected by server-only env.
     const aiProvider: AIProvider | undefined =
-        options.ai?.provider ||
-        (aiKey ? createGeminiProvider(aiKey, aiModel) : undefined);
+        options.ai?.provider || createProviderFromEnv();
     const supabaseUrl = process.env.SUPABASE_URL;
     const supabaseAnonKey = process.env.SUPABASE_ANON_KEY;
     const defaultVerify = async (token: string): Promise<string | null> => {
@@ -123,6 +130,8 @@ export async function createApp(options: Options) {
     const rateNow = options.ai?.rateLimitNow || (() => Date.now());
     const allowUser = createRateLimiter(5, 60 * 60 * 1000, rateNow);
     const allowIp = createRateLimiter(30, 60 * 60 * 1000, rateNow);
+    const allowChatUser = createRateLimiter(12, 60 * 60 * 1000, rateNow);
+    const allowChatIp = createRateLimiter(60, 60 * 60 * 1000, rateNow);
     const store =
         options.repository ||
         (await DemoStore.open(
@@ -423,6 +432,120 @@ export async function createApp(options: Options) {
                 ...STATIC_SUGGESTIONS,
             };
         }
+    });
+
+    // Multi-turn follow-up chat. Signed-in users only. The client re-sends the
+    // same minimum result context plus the transcript; nothing is stored here.
+    // The whole reply is validated before any delta is released, then streamed
+    // as SSE chunks so unvalidated text can never reach the browser.
+    app.post('/api/v1/ai/chat', async (request, reply) => {
+        const header = request.headers.authorization;
+        const token = header?.startsWith('Bearer ') ? header.slice(7) : null;
+        if (!token)
+            throw new ServiceError(
+                'UNAUTHENTICATED',
+                'Sign in to chat about this result.',
+                401,
+            );
+        const userId = await verifyToken(token);
+        if (!userId)
+            throw new ServiceError(
+                'UNAUTHENTICATED',
+                'Sign in to chat about this result.',
+                401,
+            );
+        if (!allowChatUser(userId) || !allowChatIp(request.ip))
+            throw new ServiceError(
+                'RATE_LIMITED',
+                'Too many messages. Try again later.',
+                429,
+            );
+        const body = request.body as Record<string, unknown> | undefined;
+        const payload = body ? parsePayload(body.context) : null;
+        const turns = body ? validateTranscript(body.turns) : null;
+        if (!payload || !turns)
+            throw new ServiceError(
+                'VALIDATION',
+                'The chat request was not valid.',
+                400,
+            );
+
+        const outcome: ChatOutcome = await (async () => {
+            // Only the newest message can trigger a canned reply. Earlier
+            // sensitive turns were already answered, so replaying the guard
+            // over the whole transcript would trap the chat in that reply.
+            const guard = validateUserText(turns.at(-1)!.text);
+            if (guard.kind === 'crisis')
+                return {
+                    status: 'fallback',
+                    reason: 'crisis',
+                    text: CRISIS_REPLY,
+                };
+            if (guard.kind === 'blocked')
+                return {
+                    status: 'fallback',
+                    reason: 'blocked',
+                    text: BLOCKED_REPLY,
+                };
+            if (!aiProvider)
+                return {
+                    status: 'fallback',
+                    reason: 'unavailable',
+                    text: CHAT_FALLBACK_REPLY,
+                };
+            try {
+                // Keep already-handled sensitive text out of the model prompt.
+                const safeTurns = turns.map((turn, index) => {
+                    if (turn.role !== 'user' || index === turns.length - 1)
+                        return turn;
+                    return validateUserText(turn.text).kind === 'ok'
+                        ? turn
+                        : {
+                              role: turn.role,
+                              text: '[a sensitive question handled earlier]',
+                          };
+                });
+                const prompt = buildChatPrompt(payload, safeTurns);
+                const raw = await aiProvider({
+                    system: prompt.system,
+                    user: prompt.user,
+                    maxTokens: CHAT_MAX_TOKENS,
+                    responseMimeType: 'text/plain',
+                });
+                const text = validateChatReply(raw);
+                return text
+                    ? { status: 'ok', text }
+                    : {
+                          status: 'fallback',
+                          reason: 'error',
+                          text: CHAT_FALLBACK_REPLY,
+                      };
+            } catch {
+                return {
+                    status: 'fallback',
+                    reason: 'error',
+                    text: CHAT_FALLBACK_REPLY,
+                };
+            }
+        })();
+
+        reply.header('Content-Type', 'text/event-stream; charset=utf-8');
+        reply.header('Cache-Control', 'no-cache');
+        reply.header('X-Accel-Buffering', 'no');
+        async function* frames() {
+            for (const text of splitIntoChunks(outcome.text))
+                yield `data: ${JSON.stringify({ type: 'delta', text })}\n\n`;
+            const final =
+                outcome.status === 'ok'
+                    ? { type: 'done', status: 'ok' }
+                    : {
+                          type: 'done',
+                          status: 'fallback',
+                          reason: outcome.reason,
+                      };
+            yield `data: ${JSON.stringify(final)}\n\n`;
+        }
+        return Readable.from(frames());
     });
     app.get('/api/v1/account', async (request) =>
         accountDto(store.snapshot(), request),
