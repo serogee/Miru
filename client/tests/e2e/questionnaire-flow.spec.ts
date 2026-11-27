@@ -153,7 +153,7 @@ test('a slow answer save can have auto-next disabled and a failed save can retry
     ).toBeVisible();
 });
 
-test('final answer stays for explicit Finish and submission occurs once', async ({
+test('final answer with auto-next prompts to proceed and submission occurs once', async ({
     page,
 }) => {
     const session = await (
@@ -190,11 +190,44 @@ test('final answer stays for explicit Finish and submission occurs once', async 
                 ).answers.length,
         )
         .toBe(28);
-    await expect(
-        page.getByRole('button', { name: 'Finish', exact: true }),
-    ).toBeEnabled();
+    const finishDialog = page.getByRole('dialog', {
+        name: 'Ready to finish your check-in?',
+    });
+    await expect(finishDialog).toBeVisible();
     expect(submits).toBe(0);
-    await page.getByRole('button', { name: 'Finish', exact: true }).click();
+    await finishDialog
+        .getByRole('button', { name: 'Stay and review', exact: true })
+        .click();
+    await expect(finishDialog).toHaveCount(0);
+    expect(submits).toBe(0);
+
+    // Turning Auto-next off keeps the final answer without reopening the prompt.
+    await page.getByRole('switch', { name: 'Auto-next' }).uncheck();
+    await page.getByRole('radio', { name: 'Sometimes', exact: true }).check();
+    await expect
+        .poll(
+            async () =>
+                (
+                    await (
+                        await page.request.get('/api/v1/checkins/' + session.id)
+                    ).json()
+                ).answers.find(
+                    (a: { questionId: string }) =>
+                        a.questionId === session.questions[27].id,
+                )?.choiceId,
+        )
+        .toBe('sometimes');
+    await expect(finishDialog).toHaveCount(0);
+    expect(submits).toBe(0);
+
+    // Turning Auto-next back on prompts again on the next final choice and submits once.
+    await page.getByRole('switch', { name: 'Auto-next' }).check();
+    await page.getByRole('radio', { name: 'Often', exact: true }).check();
+    await expect(finishDialog).toBeVisible();
+    expect(submits).toBe(0);
+    await finishDialog
+        .getByRole('button', { name: 'Finish check-in', exact: true })
+        .click();
     await expect(page).toHaveURL(/dashboard.*preview=/);
     expect(submits).toBe(1);
 });
