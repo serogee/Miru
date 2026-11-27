@@ -1,5 +1,41 @@
 # Implementation verification
 
+## Architecture cleanup, server split, and security hardening, 2026-11-27
+
+Implemented across four sequential pull requests on `main`:
+
+1. AI safeguards and stub connector: narrowed `isBlockedText` diagnosis
+   negation handling to explicit disclaimers, removed HTML double-escaping from
+   `validateResponse`, split `none`/`partial`/`classified` AI states, ignored
+   untrusted client prompt fields, added `auth/resolve.ts` and user-JWT profile
+   reads in `store/supabase.ts`, and added the zero-key `stub` connector.
+2. Server-authoritative live saves and zero-credential demo mode: added
+   `supabase/migrations/` baseline and `weekly_checkins` write-restriction
+   migrations, isolated `SUPABASE_SERVICE_ROLE_KEY` to canonical check-in writes
+   in `store/supabase.ts`, enforced preview ownership across users, calculated
+   live BMI-for-age using real Supabase profiles, switched AI endpoints to
+   server-owned `{ target }` references, made `client/src/lib/supabase.ts` lazy,
+   and enabled zero-credential `MIRU_BACKEND_MODE=demo` + `AI_CONNECTOR=stub`.
+3. Unified client boundary: moved AI suggestions and SSE chat into
+   `ApplicationServices` and `integrations/connectors/http.ts`, consolidated
+   account/auth state inside `ServicesProvider`, migrated all pages and routes
+   off direct Supabase queries, retired `client/src/lib/{data,history,ai,session,export}.ts`,
+   made server exports mode-aware, and added `npm run boundaries:check` in CI.
+4. Feature-split server and Supabase live drafts: split `server/src/server.ts`
+   into `features/{context,catalog,account,checkins,history,ai}.ts` and
+   `store/{types,json,supabase}.ts`, removed HTTP status codes from pure domain
+   modules (`errors.ts`, `assessment.ts`, `dates.ts`), added the additive
+   `checkin_sessions` migration with RLS and TTL cleanup, and verified live
+   draft/preview persistence across server restarts and write-free anonymous
+   catalog/account reads.
+
+Verification covers `format:check`, `boundaries:check`, `s:config:check`,
+server unit/HTTP/contract tests, client unit tests, production builds,
+zero-credential `dev:check`, and Chromium/Firefox/WebKit Playwright suites in
+GitHub Actions CI. Interactive VS Code Save and manual execution of
+`supabase/tests/rls.sql` against a local Docker Supabase instance remain
+unexercised in automated runs.
+
 ## Backend directory and npm command names, 2026-11-25
 
 The backend lives in `server/`. Root commands use `s:*`, with the previous

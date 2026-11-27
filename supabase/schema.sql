@@ -51,3 +51,29 @@ create policy "own checkins select" on weekly_checkins
   for select using (auth.uid() = user_id);
 create policy "own checkins delete" on weekly_checkins
   for delete using (auth.uid() = user_id);
+
+-- Live check-in drafts and previews (created lazily on check-in start,
+-- cleaned up via expires_at TTL).
+create table checkin_sessions (
+  id uuid primary key,
+  user_id uuid not null references auth.users on delete cascade,
+  week_start date not null,
+  week_end date not null,
+  release_id text not null,
+  revision integer not null default 0,
+  answers jsonb not null default '[]'::jsonb,
+  note text not null default '',
+  retake_id uuid,
+  retake_revision integer,
+  submissions jsonb not null default '{}'::jsonb,
+  expires_at timestamptz not null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index checkin_sessions_user_week_idx
+  on checkin_sessions (user_id, week_start, expires_at);
+create index checkin_sessions_expires_idx
+  on checkin_sessions (expires_at);
+alter table checkin_sessions enable row level security;
+create policy "own checkin sessions" on checkin_sessions
+  for all using (auth.uid() = user_id) with check (auth.uid() = user_id);

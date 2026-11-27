@@ -23,12 +23,9 @@ export function validateProfile(value: Profile, now = new Date()): Profile {
         try {
             if (calendarDay(date) > current) throw new Error();
         } catch {
-            throw new ServiceError(
-                'VALIDATION',
-                'Check the profile dates.',
-                400,
-                { [field]: 'Enter a real date that is not in the future.' },
-            );
+            throw new ServiceError('VALIDATION', 'Check the profile dates.', {
+                [field]: 'Enter a real date that is not in the future.',
+            });
         }
     }
     if (
@@ -39,7 +36,6 @@ export function validateProfile(value: Profile, now = new Date()): Profile {
         throw new ServiceError(
             'VALIDATION',
             'The measurement date must be on or after the birth date.',
-            400,
             { measuredOn: 'Measurements cannot be taken before birth.' },
         );
     if (
@@ -50,7 +46,6 @@ export function validateProfile(value: Profile, now = new Date()): Profile {
         throw new ServiceError(
             'VALIDATION',
             'Height must be greater than zero.',
-            400,
             { height: 'Enter a positive height.' },
         );
     return profile;

@@ -28,12 +28,22 @@ begin
     (user_a, '2026-11-16', '2026-11-22', 'test', '[]'::jsonb, '{}'::jsonb),
     (user_b, '2026-11-16', '2026-11-22', 'test', '[]'::jsonb, '{}'::jsonb);
 
-  -- As user A, only A's row is visible.
+  -- Seed one checkin_session per user as privileged role.
+  insert into checkin_sessions (id, user_id, week_start, week_end, release_id, expires_at)
+  values
+    (gen_random_uuid(), user_a, '2026-11-16', '2026-11-22', 'test', now() + interval '1 day'),
+    (gen_random_uuid(), user_b, '2026-11-16', '2026-11-22', 'test', now() + interval '1 day');
+
+  -- As user A, only A's weekly_checkins and checkin_sessions rows are visible.
   perform set_config('request.jwt.claim.sub', user_a::text, true);
   perform set_config('role', 'authenticated', true);
   select count(*) into row_count from weekly_checkins;
   if row_count <> 1 then
     raise exception 'RLS read failed: user A sees % rows', row_count;
+  end if;
+  select count(*) into row_count from checkin_sessions;
+  if row_count <> 1 then
+    raise exception 'RLS checkin_sessions read failed: user A sees % rows', row_count;
   end if;
 
   -- As user A, direct INSERT into weekly_checkins is denied even for own user_id.
@@ -62,12 +72,16 @@ begin
     raise exception 'RLS delete isolation failed: user A sees % rows', row_count;
   end if;
 
-  -- As anonymous, no rows are visible.
+  -- As anonymous, no rows are visible in weekly_checkins or checkin_sessions.
   perform set_config('request.jwt.claim.sub', '', true);
   perform set_config('role', 'anon', true);
   select count(*) into row_count from weekly_checkins;
   if row_count <> 0 then
     raise exception 'RLS anonymous failed: anon sees % rows', row_count;
+  end if;
+  select count(*) into row_count from checkin_sessions;
+  if row_count <> 0 then
+    raise exception 'RLS checkin_sessions anonymous failed: anon sees % rows', row_count;
   end if;
 
   raise notice 'RLS checks passed: isolation, canonical write restriction, and anonymous denial verified';

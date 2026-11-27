@@ -1,0 +1,752 @@
+import type { FastifyInstance } from 'fastify';
+import { randomUUID } from 'node:crypto';
+import { z } from 'zod';
+import {
+    DraftInputSchema,
+    emptyProfile,
+    SampleReplacementSchema,
+    SubmitInputSchema,
+} from '../../../shared/contracts.ts';
+import { answerRows, calculate, validateAnswers } from '../assessment.ts';
+import { sha256 } from '../config.ts';
+import { calendarDay, today, weekRange } from '../dates.ts';
+import { ServiceError } from '../errors.ts';
+import {
+    defaultPreferences,
+    type CheckinRecord,
+    type StoredReflection,
+} from '../store/types.ts';
+import {
+    answersDto,
+    localCheckin,
+    localReflection,
+    owner,
+    reflectionDto,
+    resolveCheckinForCaller,
+    resolveLiveBearer,
+    sendExport,
+    sessionDto,
+    type ServerContext,
+} from './context.ts';
+
+const CHECKIN_TTL_MS = 86_400_000;
+
+export function registerCheckinRoutes(
+    app: FastifyInstance,
+    ctx: ServerContext,
+) {
+    app.post('/api/v1/checkins', async (request) => {
+        const input = z
+            .object({
+                weekDate: z.string().optional(),
+                retakeId: z.string().optional(),
+            })
+            .strict()
+            .parse(request.body || {});
+        const liveCaller = await resolveLiveBearer(ctx, request);
+        const liveOriginal =
+            liveCaller && input.retakeId
+                ? await ctx.liveStore.readStoredReflection(
+                      input.retakeId,
+                      liveCaller.userId,
+                      liveCaller.token,
+                  )
+                : null;
+        if (liveCaller && input.retakeId && !liveOriginal)
+            throw new ServiceError(
+                'NOT_FOUND',
+                'That saved check-in was not found.',
+            );
+        if (
+            input.weekDate &&
+            calendarDay(input.weekDate) > calendarDay(today(ctx.now()))
+        )
+            throw new ServiceError(
+                'VALIDATION',
+                'Choose the current week or a past week.',
+            );
+        const liveSettings = liveCaller
+            ? await ctx.liveStore.readSettings(
+                  liveCaller.userId,
+                  liveCaller.token,
+              )
+            : null;
+        const active = await ctx.release();
+
+        // In live mode, signed-in drafts and previews are stored directly in
+        // Supabase checkin_sessions rather than local server/.data/state.json.
+        if (liveCaller && ctx.mode === 'live') {
+            const range = liveOriginal
+                ? {
+                      weekStart: liveOriginal.summary.weekStart,
+                      weekEnd: liveOriginal.summary.weekEnd,
+                  }
+                : weekRange(
+                      input.weekDate || today(ctx.now()),
+                      liveSettings?.weekStartsOn ??
+                          defaultPreferences.weekStartsOn,
+                  );
+            const nowMs = ctx.now().getTime();
+            await ctx.liveStore.pruneExpiredCheckins?.(
+                liveCaller.userId,
+                liveCaller.token,
+                ctx.now().toISOString(),
+            );
+            const existing = await ctx.liveStore.findActiveCheckin(
+                liveCaller.userId,
+                liveCaller.token,
+                {
+                    weekStart: range.weekStart,
+                    retakeId: input.retakeId || null,
+                    retakeRevision: liveOriginal?.summary.revision ?? null,
+                    nowMs,
+                },
+            );
+            if (existing) return sessionDto(ctx, existing);
+            const record: CheckinRecord = {
+                id: randomUUID(),
+                ownerId: liveCaller.userId,
+                liveUserId: liveCaller.userId,
+                profileId: '',
+                profileRevision:
+                    liveOriginal?.summary.result.profileRevision ?? 0,
+                releaseId:
+                    liveOriginal?.summary.result.releaseId ||
+                    active.manifest.releaseId,
+                ...range,
+                revision: 0,
+                answers: [],
+                note: liveOriginal?.note || '',
+                retakeId: input.retakeId || null,
+                replacesId: null,
+                retakeRevision: liveOriginal?.summary.revision ?? null,
+                expiresAt: nowMs + CHECKIN_TTL_MS,
+                submissions: {},
+            };
+            await ctx.release(record.releaseId);
+            const persisted = await ctx.liveStore.saveCheckinSession(
+                liveCaller.userId,
+                liveCaller.token,
+                record,
+            );
+            return sessionDto(ctx, persisted);
+        }
+
+        const result = await ctx.store.update(async (state) => {
+            const account = owner(ctx, state, request);
+            const original = liveCaller
+                ? liveOriginal
+                : input.retakeId
+                  ? localReflection(ctx, state, request, input.retakeId)
+                  : null;
+            const range = original
+                ? {
+                      weekStart: original.summary.weekStart,
+                      weekEnd: original.summary.weekEnd,
+                  }
+                : weekRange(
+                      input.weekDate || today(ctx.now()),
+                      liveSettings?.weekStartsOn ??
+                          account.preferences.weekStartsOn,
+                  );
+            if (!original && !liveCaller) {
+                const duplicate = Object.values(state.reflections).find(
+                    (r) =>
+                        r.ownerId === account.id &&
+                        r.summary.weekStart === range.weekStart,
+                );
+                if (duplicate) {
+                    const { id, weekStart, weekEnd } = duplicate.summary;
+                    throw new ServiceError(
+                        'CONFLICT',
+                        'This week already has an entry. You can update it or choose another week.',
+                        undefined,
+                        { id, weekStart, weekEnd },
+                    );
+                }
+            }
+            const existing = Object.values(state.checkins).find(
+                (c) =>
+                    c.ownerId === account.id &&
+                    c.liveUserId === (liveCaller?.userId ?? null) &&
+                    c.weekStart === range.weekStart &&
+                    c.retakeId === (input.retakeId || null) &&
+                    c.retakeRevision === (original?.summary.revision ?? null) &&
+                    c.profileId ===
+                        (original?.profileId || account.profileId) &&
+                    c.expiresAt > ctx.now().getTime() &&
+                    Object.keys(c.submissions).length === 0,
+            );
+            if (existing) return existing;
+            const id = randomUUID();
+            const record: CheckinRecord = {
+                id,
+                ownerId: account.id,
+                liveUserId: liveCaller?.userId ?? null,
+                profileId: original?.profileId || account.profileId,
+                profileRevision:
+                    original?.summary.result.profileRevision ??
+                    account.profileRevision,
+                releaseId:
+                    original?.summary.result.releaseId ||
+                    active.manifest.releaseId,
+                ...range,
+                revision: 0,
+                answers: [],
+                note: original?.note || '',
+                retakeId: input.retakeId || null,
+                replacesId: null,
+                retakeRevision: original?.summary.revision ?? null,
+                expiresAt: ctx.now().getTime() + CHECKIN_TTL_MS,
+                submissions: {},
+            };
+            await ctx.release(record.releaseId);
+            state.checkins[id] = record;
+            return record;
+        });
+        return sessionDto(ctx, result);
+    });
+
+    app.post<{ Params: { id: string } }>(
+        '/api/v1/checkins/:id/profile',
+        async (request) => {
+            const input = z
+                .object({ expectedRevision: z.number().int() })
+                .strict()
+                .parse(request.body);
+            const liveCaller = await resolveLiveBearer(ctx, request);
+            if (liveCaller && ctx.mode === 'live') {
+                const { record: original } = await resolveCheckinForCaller(
+                    ctx,
+                    request,
+                    request.params.id,
+                    liveCaller,
+                );
+                if (original.retakeId) return sessionDto(ctx, original);
+                if (original.revision !== input.expectedRevision)
+                    throw new ServiceError(
+                        'CONFLICT',
+                        'This draft changed. Reload it before applying your profile.',
+                    );
+                const next: CheckinRecord = {
+                    ...structuredClone(original),
+                    id: randomUUID(),
+                    ownerId: liveCaller.userId,
+                    liveUserId: liveCaller.userId,
+                    replacesId: original.id,
+                    revision: 0,
+                    submissions: {},
+                    expiresAt: ctx.now().getTime() + CHECKIN_TTL_MS,
+                };
+                const persisted = await ctx.liveStore.saveCheckinSession(
+                    liveCaller.userId,
+                    liveCaller.token,
+                    next,
+                );
+                return sessionDto(ctx, persisted);
+            }
+            const record = await ctx.store.update((state) => {
+                const original = localCheckin(
+                    ctx,
+                    state,
+                    request,
+                    request.params.id,
+                );
+                const account = owner(ctx, state, request);
+                if (
+                    original.retakeId ||
+                    Object.values(original.submissions).some(
+                        (s) => !!state.reflections[s.preview.summary.id],
+                    )
+                )
+                    return original;
+                if (original.revision !== input.expectedRevision)
+                    throw new ServiceError(
+                        'CONFLICT',
+                        'This draft changed. Reload it before applying your profile.',
+                    );
+                if (original.profileId === account.profileId) return original;
+                const previous = Object.values(state.checkins).find(
+                    (c) =>
+                        c.replacesId === original.id &&
+                        c.ownerId === account.id &&
+                        c.profileId === account.profileId &&
+                        c.expiresAt > ctx.now().getTime(),
+                );
+                if (previous) return previous;
+                const next: CheckinRecord = {
+                    ...structuredClone(original),
+                    id: randomUUID(),
+                    profileId: account.profileId,
+                    profileRevision: account.profileRevision,
+                    replacesId: original.id,
+                    revision: 0,
+                    submissions: {},
+                    expiresAt: ctx.now().getTime() + CHECKIN_TTL_MS,
+                };
+                state.checkins[next.id] = next;
+                return next;
+            });
+            return sessionDto(ctx, record);
+        },
+    );
+
+    app.get<{ Params: { id: string } }>(
+        '/api/v1/checkins/:id',
+        async (request) => {
+            const liveCaller = await resolveLiveBearer(ctx, request);
+            const { record } = await resolveCheckinForCaller(
+                ctx,
+                request,
+                request.params.id,
+                liveCaller,
+            );
+            return sessionDto(ctx, record);
+        },
+    );
+
+    app.put<{ Params: { id: string } }>(
+        '/api/v1/checkins/:id/draft',
+        async (request) => {
+            const input = DraftInputSchema.parse(request.body);
+            const liveCaller = await resolveLiveBearer(ctx, request);
+            const { record: current, source } = await resolveCheckinForCaller(
+                ctx,
+                request,
+                request.params.id,
+                liveCaller,
+            );
+            const config = await ctx.release(current.releaseId);
+            validateAnswers(config, input.answers);
+            if (source === 'live' && liveCaller) {
+                if (current.revision !== input.expectedRevision)
+                    throw new ServiceError(
+                        'CONFLICT',
+                        'This draft changed. Reload the draft before retrying.',
+                    );
+                const updated: CheckinRecord = {
+                    ...current,
+                    answers: input.answers,
+                    note: input.note,
+                    revision: current.revision + 1,
+                };
+                const persisted = await ctx.liveStore.saveCheckinSession(
+                    liveCaller.userId,
+                    liveCaller.token,
+                    updated,
+                );
+                return sessionDto(ctx, persisted);
+            }
+            const record = await ctx.store.update((state) => {
+                const record = localCheckin(
+                    ctx,
+                    state,
+                    request,
+                    request.params.id,
+                );
+                if (record.revision !== input.expectedRevision)
+                    throw new ServiceError(
+                        'CONFLICT',
+                        'This draft changed. Reload the draft before retrying.',
+                    );
+                record.answers = input.answers;
+                record.note = input.note;
+                record.revision++;
+                return record;
+            });
+            return sessionDto(ctx, record);
+        },
+    );
+
+    app.post<{ Params: { id: string } }>(
+        '/api/v1/checkins/:id/submit',
+        async (request) => {
+            const input = SubmitInputSchema.parse(request.body);
+            const liveCaller = await resolveLiveBearer(ctx, request);
+            const { record: current, source } = await resolveCheckinForCaller(
+                ctx,
+                request,
+                request.params.id,
+                liveCaller,
+            );
+            const config = await ctx.release(current.releaseId);
+            const liveProfile = liveCaller
+                ? await ctx.liveStore.readProfile(
+                      liveCaller.userId,
+                      liveCaller.token,
+                  )
+                : null;
+            const fingerprint = sha256(
+                JSON.stringify({ answers: input.answers, note: input.note }),
+            );
+
+            if (source === 'live' && liveCaller) {
+                const cached = current.submissions[input.idempotencyKey];
+                if (cached) {
+                    if (cached.fingerprint !== fingerprint)
+                        throw new ServiceError(
+                            'CONFLICT',
+                            'This submission key was already used for different answers.',
+                        );
+                    return {
+                        previewId: cached.preview.summary.id,
+                        reflection: reflectionDto(cached.preview.summary),
+                    };
+                }
+                if (current.revision !== input.expectedRevision)
+                    throw new ServiceError(
+                        'CONFLICT',
+                        'This draft changed. Reload it before submitting.',
+                    );
+                validateAnswers(config, input.answers, true);
+                const result = calculate(
+                    config,
+                    input.answers,
+                    liveProfile || emptyProfile,
+                    current.profileRevision,
+                );
+                const timestamp = ctx.now().toISOString();
+                const preview: StoredReflection = {
+                    ownerId: liveCaller.userId,
+                    profileId: current.profileId,
+                    summary: {
+                        id: randomUUID(),
+                        weekStart: current.weekStart,
+                        weekEnd: current.weekEnd,
+                        createdAt: timestamp,
+                        updatedAt: timestamp,
+                        revision: 0,
+                        sample: false,
+                        sampleEdited: false,
+                        result,
+                    },
+                    selections: input.answers,
+                    answers: answerRows(config, input.answers),
+                    note: input.note,
+                };
+                const updated: CheckinRecord = {
+                    ...current,
+                    answers: input.answers,
+                    note: input.note,
+                    submissions: {
+                        ...current.submissions,
+                        [input.idempotencyKey]: { fingerprint, preview },
+                    },
+                };
+                await ctx.liveStore.saveCheckinSession(
+                    liveCaller.userId,
+                    liveCaller.token,
+                    updated,
+                );
+                return {
+                    previewId: preview.summary.id,
+                    reflection: reflectionDto(preview.summary),
+                };
+            }
+
+            const preview = await ctx.store.update((state) => {
+                const record = localCheckin(
+                    ctx,
+                    state,
+                    request,
+                    request.params.id,
+                );
+                if (
+                    liveCaller &&
+                    record.liveUserId !== null &&
+                    record.liveUserId !== liveCaller.userId
+                )
+                    throw new ServiceError(
+                        'FORBIDDEN',
+                        'This check-in belongs to another account.',
+                    );
+                if (liveCaller && record.liveUserId === null)
+                    record.liveUserId = liveCaller.userId;
+                const cached = record.submissions[input.idempotencyKey];
+                if (cached) {
+                    if (cached.fingerprint !== fingerprint)
+                        throw new ServiceError(
+                            'CONFLICT',
+                            'This submission key was already used for different answers.',
+                        );
+                    return cached.preview;
+                }
+                if (record.revision !== input.expectedRevision)
+                    throw new ServiceError(
+                        'CONFLICT',
+                        'This draft changed. Reload it before submitting.',
+                    );
+                validateAnswers(config, input.answers, true);
+                const result = calculate(
+                    config,
+                    input.answers,
+                    liveCaller
+                        ? liveProfile || emptyProfile
+                        : state.profiles[record.profileId],
+                    record.profileRevision,
+                );
+                const timestamp = ctx.now().toISOString();
+                const preview: StoredReflection = {
+                    ownerId: record.ownerId,
+                    profileId: record.profileId,
+                    summary: {
+                        id: randomUUID(),
+                        weekStart: record.weekStart,
+                        weekEnd: record.weekEnd,
+                        createdAt: timestamp,
+                        updatedAt: timestamp,
+                        revision: 0,
+                        sample:
+                            !!record.retakeId &&
+                            !!state.reflections[record.retakeId]?.summary
+                                .sample,
+                        sampleEdited:
+                            !!record.retakeId &&
+                            !!state.reflections[record.retakeId]?.summary
+                                .sample,
+                        result,
+                    },
+                    selections: input.answers,
+                    answers: answerRows(config, input.answers),
+                    note: input.note,
+                };
+                record.answers = input.answers;
+                record.note = input.note;
+                record.submissions[input.idempotencyKey] = {
+                    fingerprint,
+                    preview,
+                };
+                return preview;
+            });
+            return {
+                previewId: preview.summary.id,
+                reflection: reflectionDto(preview.summary),
+            };
+        },
+    );
+
+    app.get<{ Params: { id: string; previewId: string } }>(
+        '/api/v1/checkins/:id/previews/:previewId',
+        async (request) => {
+            const liveCaller = await resolveLiveBearer(ctx, request);
+            const { record } = await resolveCheckinForCaller(
+                ctx,
+                request,
+                request.params.id,
+                liveCaller,
+            );
+            const preview = Object.values(record.submissions).find(
+                (item) => item.preview.summary.id === request.params.previewId,
+            )?.preview;
+            if (!preview)
+                throw new ServiceError(
+                    'NOT_FOUND',
+                    'That unsaved result is no longer available.',
+                );
+            return {
+                previewId: preview.summary.id,
+                reflection: reflectionDto(preview.summary),
+            };
+        },
+    );
+
+    app.get<{ Params: { id: string; previewId: string } }>(
+        '/api/v1/checkins/:id/previews/:previewId/answers',
+        async (request) => {
+            const liveCaller = await resolveLiveBearer(ctx, request);
+            const { record } = await resolveCheckinForCaller(
+                ctx,
+                request,
+                request.params.id,
+                liveCaller,
+            );
+            const preview = Object.values(record.submissions).find(
+                (item) => item.preview.summary.id === request.params.previewId,
+            )?.preview;
+            if (!preview)
+                throw new ServiceError(
+                    'NOT_FOUND',
+                    'That unsaved result is no longer available.',
+                );
+            return answersDto(ctx, preview);
+        },
+    );
+
+    app.post<{ Params: { id: string; previewId: string } }>(
+        '/api/v1/checkins/:id/previews/:previewId/export',
+        async (request, reply) => {
+            const liveCaller = await resolveLiveBearer(ctx, request);
+            const { record } = await resolveCheckinForCaller(
+                ctx,
+                request,
+                request.params.id,
+                liveCaller,
+            );
+            const preview = Object.values(record.submissions).find(
+                (s) => s.preview.summary.id === request.params.previewId,
+            )?.preview;
+            if (!preview)
+                throw new ServiceError(
+                    'NOT_FOUND',
+                    'That unsaved result is no longer available.',
+                );
+            return sendExport(
+                preview,
+                request.body,
+                reply,
+                ctx.mode === 'demo',
+            );
+        },
+    );
+
+    app.post<{ Params: { id: string } }>(
+        '/api/v1/checkins/:id/save',
+        async (request) => {
+            const input = z
+                .object({
+                    previewId: z.string(),
+                    idempotencyKey: z.string().min(8).max(100),
+                    replaceSample: SampleReplacementSchema.optional(),
+                })
+                .strict()
+                .parse(request.body);
+            const liveCaller = await resolveLiveBearer(ctx, request);
+            if (liveCaller) {
+                const { record, source } = await resolveCheckinForCaller(
+                    ctx,
+                    request,
+                    request.params.id,
+                    liveCaller,
+                );
+                const submitted = Object.values(record.submissions).find(
+                    (s) => s.preview.summary.id === input.previewId,
+                )?.preview;
+                if (!submitted)
+                    throw new ServiceError(
+                        'NOT_FOUND',
+                        'Calculate this check-in before saving it.',
+                    );
+                if (source === 'local' && record.liveUserId === null) {
+                    await ctx.store.update((state) => {
+                        const target = state.checkins[request.params.id];
+                        if (target && target.liveUserId === null)
+                            target.liveUserId = liveCaller.userId;
+                    });
+                }
+                const saved = await ctx.liveStore.saveCheckin(
+                    liveCaller.userId,
+                    submitted,
+                );
+                return reflectionDto(saved);
+            }
+            if (ctx.mode === 'live')
+                throw new ServiceError(
+                    'UNAUTHENTICATED',
+                    'Sign in to save your check-in.',
+                );
+            const saved = await ctx.store.update((state) => {
+                const account = owner(ctx, state, request, true);
+                const record = localCheckin(
+                    ctx,
+                    state,
+                    request,
+                    request.params.id,
+                );
+                const submitted = Object.values(record.submissions).find(
+                    (s) => s.preview.summary.id === input.previewId,
+                )?.preview;
+                if (!submitted)
+                    throw new ServiceError(
+                        'NOT_FOUND',
+                        'Calculate this check-in before saving it.',
+                    );
+                const key = account.id + ':' + input.idempotencyKey;
+                const fingerprint = sha256(
+                    record.id +
+                        ':' +
+                        input.previewId +
+                        ':' +
+                        JSON.stringify(input.replaceSample || null),
+                );
+                const cached = state.saveKeys[key];
+                if (cached) {
+                    if (cached.fingerprint !== fingerprint)
+                        throw new ServiceError(
+                            'CONFLICT',
+                            'This save key was already used for another result.',
+                        );
+                    const existing = state.reflections[cached.reflectionId];
+                    if (!existing)
+                        throw new ServiceError(
+                            'CONFLICT',
+                            'This saved entry was removed.',
+                        );
+                    return existing.summary;
+                }
+                if (record.retakeId && input.replaceSample)
+                    throw new ServiceError(
+                        'VALIDATION',
+                        'A retake cannot replace a different sample.',
+                    );
+                const old = record.retakeId
+                    ? localReflection(ctx, state, request, record.retakeId)
+                    : input.replaceSample
+                      ? localReflection(
+                            ctx,
+                            state,
+                            request,
+                            input.replaceSample.id,
+                        )
+                      : null;
+                if (
+                    input.replaceSample &&
+                    (!old?.summary.sample ||
+                        old.summary.weekStart !== record.weekStart)
+                )
+                    throw new ServiceError(
+                        'CONFLICT',
+                        'Only a sample for this same week can be replaced.',
+                    );
+                if (
+                    old &&
+                    old.summary.revision !==
+                        (input.replaceSample?.expectedRevision ??
+                            record.retakeRevision)
+                )
+                    throw new ServiceError(
+                        'CONFLICT',
+                        'This week was updated elsewhere. Its newer result is retained.',
+                    );
+                const duplicate = Object.values(state.reflections).find(
+                    (r) =>
+                        r.ownerId === account.id &&
+                        r.summary.weekStart === record.weekStart,
+                );
+                if (duplicate && duplicate.summary.id !== old?.summary.id)
+                    throw new ServiceError(
+                        'CONFLICT',
+                        'This week already has a saved entry.',
+                    );
+                const next = structuredClone(submitted);
+                next.ownerId = account.id;
+                if (old) {
+                    next.summary.id = old.summary.id;
+                    next.summary.createdAt = old.summary.createdAt;
+                    next.summary.revision = old.summary.revision + 1;
+                    (state.revisions[old.summary.id] ||= []).push(old);
+                } else next.summary.revision = 1;
+                next.summary.sample =
+                    !!old?.summary.sample && !input.replaceSample;
+                next.summary.sampleEdited = next.summary.sample;
+                next.summary.updatedAt = ctx.now().toISOString();
+                state.reflections[next.summary.id] = next;
+                state.saveKeys[key] = {
+                    fingerprint,
+                    reflectionId: next.summary.id,
+                };
+                return next.summary;
+            });
+            return reflectionDto(saved);
+        },
+    );
+}

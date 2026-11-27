@@ -7,38 +7,74 @@ New pages use Tailwind CSS 4 and the existing local fonts and artwork.
 
 ## Run locally
 
-Use Node 24. After cloning, the only manual step is filling in the two env files.
-Run this from the repository root:
+Use Node 24. Run this from the repository root:
 
 ```sh
 npm run dev
 ```
 
 It creates `client/.env` and `server/.env` from their `.env.example` files if
-they are missing, checks that every required value is filled in (and that both
-files point at the same Supabase project), installs dependencies only if they are
-missing, checks that ports 5173/5187 are free, and then starts the API and the
-client. It prints `Ready — open http://localhost:5173/` once the API responds, and
-`Ctrl+C` stops both servers including their child processes.
+they are missing, validates configuration for the active backend mode, installs
+dependencies only if they are missing, checks that ports 5173/5187 are free, and
+starts the API and client. It prints `Ready — open http://localhost:5173/` once
+the API responds, and `Ctrl+C` stops both servers including their child
+processes.
 
-Fill in the generated files before the first run:
+### Backend modes (`demo` vs `live`)
 
-- `client/.env`: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`
-- `server/.env`: `AI_API_KEY`, `AI_MODEL` (optional), `SUPABASE_URL`, `SUPABASE_ANON_KEY`
+Miru runs in two explicit modes configured in `server/.env`:
 
-The Supabase URL and anon key must be the same in both files. The Gemini key stays
-only in `server/.env`; never put it in a `VITE_` variable. Both `.env` files
-are git-ignored.
+- **Demo mode (default, zero credentials required)**:
+  `MIRU_BACKEND_MODE=demo` and `AI_CONNECTOR=stub`. Starts and runs locally with
+  no Supabase keys and no Gemini API key, using local `server/.data/state.json`
+  storage, demo preview sign-in, and the built-in stub AI connector.
+- **Live mode (Supabase + Gemini)**:
+  `MIRU_BACKEND_MODE=live` and `AI_CONNECTOR=gemini`. Requires:
+    - `client/.env`: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`
+    - `server/.env`: `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `AI_API_KEY`, `AI_MODEL` (optional)
 
-One-time Supabase setup (not automated): run `supabase/schema.sql` in the SQL
-editor, enable the Google provider, and add `http://localhost:5173` to the allowed
-redirect URLs.
+`SUPABASE_URL` and `SUPABASE_ANON_KEY` must match between `client/.env` and
+`server/.env`. `SUPABASE_SERVICE_ROLE_KEY` and `AI_API_KEY` stay strictly in
+`server/.env`; never put them in `VITE_` variables. Both `.env` files are
+git-ignored. Live mode fails fast at startup if required server credentials are
+missing.
 
 To scaffold and validate the env files without starting servers:
 
 ```sh
 npm run dev:check
 ```
+
+## Architecture
+
+Miru uses a three-boundary, feature-split structure shared across `demo` and
+`live` modes:
+
+1. **Shared contracts (`shared/contracts.ts`, `shared/presentation.ts`)**:
+   Single Zod schema and TypeScript contract boundary for accounts, profiles,
+   preferences, check-in sessions, previews, reflections, exports, and AI
+   targets.
+2. **Client (`client/src/`)**:
+    - Pages and components (`pages/`, `components/`, `app/AppRoutes.tsx`) talk
+      only to Miru's API via `useServices()` (`ApplicationServices`). They never
+      query Supabase PostgREST directly.
+    - `integrations/connectors/http.ts` sends the `miru-demo` cookie in demo mode
+      and attaches the caller's Supabase Bearer token in live mode.
+    - `lib/auth.ts` and lazy `lib/supabase.ts` handle live Google OAuth sign-in
+      and stay dormant when `VITE_SUPABASE_*` is unset.
+3. **Server (`server/src/`)**:
+    - Thin composition root `server.ts` wires error mapping, hooks, and five
+      feature modules: `features/catalog.ts`, `features/account.ts`,
+      `features/checkins.ts`, `features/history.ts`, and `features/ai.ts`.
+    - Persistence sits behind `store/types.ts` with `store/json.ts` (demo) and
+      `store/supabase.ts` (live), auth resolution in `auth/resolve.ts`, and AI
+      connectors (`gemini`, `stub`) in `connectors/`.
+    - Pure domain modules (`assessment.ts`, `dates.ts`, `errors.ts`,
+      `mimu-context.ts`) carry zero HTTP, Fastify, Supabase, or filesystem
+      dependencies.
+
+Import boundaries for both client UI files and pure server modules are enforced
+by `npm run boundaries:check` and run in CI.
 
 If a port is already in use, `npm run dev` names it instead of starting a duplicate
 server. Stop the existing process first (Ctrl+C in its terminal, or `Stop-Process`
@@ -78,17 +114,26 @@ entry point for app routes and proxy API/media paths to the service.
 
 ## Data
 
-The demo server owns questions, scoring, BMI-for-age rules, versioned releases,
-selected artwork, check-in drafts and result calculation. The browser requests
-display data and individual artwork rather than downloading private rules, WHO
-tables or all 48 appearances. Supabase now owns per-user data: profiles,
-preferences and saved weekly results.
+Miru's server owns questions, scoring, BMI-for-age rules, versioned releases,
+selected artwork, check-in calculation, canonical saves, and AI safety
+guardrails. The browser requests display data and individual artwork through
+`/api/v1` and `/media` rather than downloading private rules, WHO tables, or all
+48 appearances, and never queries Supabase PostgREST directly.
 
-Supabase Auth provides real Google sign-in. Each Google account maps to one
-Supabase user id, and every per-user table is tied to that id with Row Level
-Security so users only see their own data. Anonymous callers get no rows. The
-`anon`/publishable key is the only key used in the browser; the `service_role`
-key is never used client-side.
+In live mode, Supabase Auth provides Google sign-in and Postgres Row Level
+Security enforces per-user isolation across `profiles`, `user_settings`,
+`checkin_sessions`, and `weekly_checkins`:
+
+- All reads, profile/settings updates, live check-in drafts/previews
+  (`checkin_sessions`), and deletes execute through Miru's server using the
+  **caller's own Bearer JWT** so RLS remains active.
+- `weekly_checkins` RLS allows `SELECT` and `DELETE` for `auth.uid() = user_id`
+  only; direct client `INSERT` and `UPDATE` are blocked. Canonical server-scored
+  writes go through the single isolated `writeCanonicalCheckin` path in
+  `server/src/store/supabase.ts` using `SUPABASE_SERVICE_ROLE_KEY`.
+- `checkin_sessions` rows are created lazily when a signed-in user starts a
+  check-in (keeping anonymous catalog and account reads DB-write-free) and expire
+  via `expires_at` TTL cleanup.
 
 The active assessment has 28 questions and 16 form codes. Movement, Food & drinks
 and Access add three independent context letters, giving weekly codes such as
@@ -99,71 +144,47 @@ or unsupported measurement profiles use a labeled default. These are demo
 artwork rules, not clinical interpretations.
 
 Guests answer directly and see their result before logging in. Pressing Save
-while signed out preserves the draft in `localStorage`, opens Google sign-in,
-and returns to the unsaved result for review and an explicit Save. History,
-Trends and Compare require sign-in. Saved weeks keep their original
-questionnaire version and measurement context. Saved results and unsaved
-previews can export selected answers/results without private profile data.
+while signed out preserves the draft in `localStorage`, opens sign-in, and
+returns to the unsaved result for review and an explicit Save. History, Trends
+and Compare require sign-in. Saved weeks keep their original questionnaire
+version and measurement context. Saved results and unsaved previews can export
+selected answers/results without private profile data; server exports label
+live records as `Miru weekly check-in` and demo records as `Miru demo check-in`.
 
-Per-user data lives in Supabase tables `profiles`, `user_settings` and
-`weekly_checkins` (schema in `supabase/schema.sql`). Saved weeks are upserted on
-`(user_id, week_start)`, so re-saving a week updates it instead of duplicating.
-Questionnaire drafts and calculation stay on the demo server in ignored
-`server/.data/state.json` and its HTTP-only cookie only for local session
-continuity. Use development data only.
+### AI wellbeing suggestions and chat
 
-### AI wellbeing suggestions
+Signed-in users (both live Google accounts and signed-in demo sessions) can
+request short wellbeing suggestions and follow-up chat inside the AI card.
+Guests see a sign-in prompt there instead; the questionnaire and guest result
+are unchanged.
 
-Signed-in users can get short AI-generated wellbeing suggestions on the result
-page, inside the existing AI card. Guests see a sign-in prompt there instead;
-the questionnaire and guest result are unchanged.
-
-The call goes through `POST /api/v1/ai/suggestions` on the demo server. The
-Google Gemini API key stays on the server (`AI_API_KEY`); it is never exposed to
-the client. The browser sends only the form code, the three context letters
-with their meanings, coarse category bands, and a server-used minor flag. It
-never sends name, email, date of birth, height, weight, BMI, artwork, the
-weekly note or raw answers. The server verifies the Supabase access token,
-applies rate limits, builds a constrained system prompt, and validates the
-model response before returning plain text. Nothing is stored. The model is a
-non-clinical reflection aid, not a diagnosis, and crisis or out-of-scope input
-gets a safe, caring response; a static fallback is shown when the service is
-unavailable or a response is blocked.
-
-The AI card is a placeholder unless `AI_API_KEY` is set. Configure:
-
-1. Copy `server/.env.example` to `server/.env` and set `AI_API_KEY`
-   (Google AI Studio free-tier key). `AI_MODEL` defaults to
-   `gemini-flash-lite-latest`.
-2. Set `SUPABASE_URL` and `SUPABASE_ANON_KEY` to the same values as the client
-   so the server can verify signed-in users.
-3. Restart the demo server. Without a key, the card shows safe static ideas.
-
-No client environment variable is needed. The provider key and system prompt
-are never sent to the browser.
+Calls go through `POST /api/v1/ai/suggestions` and `POST /api/v1/ai/chat`. The
+browser sends only a server-owned target identifier
+(`{ kind: 'preview', checkinId, previewId }` or `{ kind: 'reflection', id }`)
+plus chat user turns. The server verifies caller identity and target ownership,
+derives the under-18 safety flag server-side (from stored
+`ageAtMeasurementYears` on saved reflections or the caller's profile on
+previews), resolves form copy from the stored snapshot or server catalog,
+applies rate limits, and validates model output before returning plain text.
+Nothing is stored. The model is a non-clinical reflection aid, not a diagnosis,
+and crisis or out-of-scope input receives a safe, caring response; a static
+fallback is shown when the provider is unavailable or a response is blocked.
 
 #### Switching AI models
 
-Vendor adapters live in `server/src/connectors/`. The app logic (prompts,
-Mimu personality, input guards, output validators, rate limits and SSE streaming)
-is the same for every connector. To switch to a registered model provider, edit
-`server/.env`:
+Vendor adapters live in `server/src/connectors/`. The app logic (prompts, Mimu
+personas, input guards, output validators, rate limits, and SSE streaming) is
+shared across every connector. Configure in `server/.env`:
 
 ```
-AI_CONNECTOR=gemini                  # connector id; defaults to gemini
-AI_API_KEY=<that provider's key>     # server-only; never a VITE_ variable
-AI_MODEL=<that provider's model id>  # gemini-flash-lite-latest is Gemini-specific
+AI_CONNECTOR=stub                    # stub (default in demo) or gemini
+AI_API_KEY=<provider key>            # required for gemini; server-only
+AI_MODEL=<model id>                  # optional; defaults per connector
 AI_TIMEOUT_MS=15000                  # optional
 AI_BASE_URL=                         # optional, for local/Ollama-style endpoints
 ```
 
-Then restart the demo server (`npm run dev` after `Ctrl+C`). To add a new vendor,
-add one file under `server/src/connectors/` implementing `AIConnector`,
-register its id in the registry, and set `AI_CONNECTOR` to it. If a new model
-starts producing fallback replies, fix that adapter's request/response mapping —
-the guardrails and personality deliberately stay unchanged.
-
-### Supabase setup
+### Supabase setup and migrations
 
 1. Create a Supabase project.
 2. In Google Cloud Console, create a Web OAuth client with redirect URI
@@ -172,15 +193,28 @@ the guardrails and personality deliberately stay unchanged.
    client ID and secret.
 4. In Authentication > URL Configuration, set Site URL to `http://localhost:5173`
    (or your Vite port) and add `http://localhost:5173/**` to Redirect URLs.
-5. Run `supabase/schema.sql` in the Supabase SQL editor.
-6. Copy `client/.env.example` to `client/.env` and set `VITE_SUPABASE_URL` and
-   `VITE_SUPABASE_ANON_KEY` to your project URL and anon/publishable key. The
-   app throws a clear error at startup if either is missing.
+5. Apply database schema/migrations:
+    - **Fresh project**: run `supabase/schema.sql` in the SQL editor, or apply
+      all files in `supabase/migrations/` in timestamp order.
+    - **Existing project created from an earlier `schema.sql`**: record the
+      baseline migration as already applied first, then push the incremental
+      migrations:
+        ```sh
+        supabase migration repair --status applied 20261115000000
+        supabase db push
+        ```
+        This applies `20261127000000_restrict_weekly_checkins_writes.sql` (removing
+        client `INSERT`/`UPDATE` on `weekly_checkins`) and
+        `20261127010000_create_checkin_sessions.sql` (creating `checkin_sessions`).
+6. Configure `client/.env` (`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`) and
+   `server/.env` (`MIRU_BACKEND_MODE=live`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`,
+   `SUPABASE_SERVICE_ROLE_KEY`, `AI_CONNECTOR=gemini`, `AI_API_KEY`).
 
-Row Level Security can be checked against a local Supabase instance with
-`supabase start` followed by `supabase db reset`; see `supabase/tests/rls.sql`
-for a script that verifies user isolation and anonymous denial. This check is
-optional and is not part of `npm run c:test` or `npm run s:test`.
+Row Level Security can be verified against a local Supabase instance with
+`supabase start`, `supabase db reset`, and `supabase/tests/rls.sql` (which
+checks per-user isolation on `weekly_checkins` and `checkin_sessions`, direct
+`INSERT`/`UPDATE` denial on `weekly_checkins`, and anonymous denial). This
+check is optional and is not part of `npm run c:test` or `npm run s:test`.
 
 See [assessment/API behavior](docs/assessment-demo.md),
 [design sources](docs/page-designs.md), [save formatting](docs/formatting.md),
@@ -197,6 +231,7 @@ Both TypeScript builds include the unit/backend tests in their type checks.
 ```sh
 npm run format:changed
 npm run format:check
+npm run boundaries:check
 npm run s:config:check
 npm run s:test
 npm run c:test
