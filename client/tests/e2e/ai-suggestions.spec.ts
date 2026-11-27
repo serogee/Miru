@@ -8,7 +8,7 @@ async function seedSupabaseSession(page: Page) {
     await page.route('**/rest/v1/**', async (route) => {
         await route.abort('failed');
     });
-    await page.route('**/api/v1/reflections*', async (route) => {
+    await page.route('**/api/v1/reflections**', async (route) => {
         await route.fulfill({
             status: 200,
             contentType: 'application/json',

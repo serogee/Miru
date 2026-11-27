@@ -95,7 +95,7 @@ test('guest result survives Google redirect, saves and loads history only throug
     // reflections & save endpoints so zero direct Supabase DB calls happen.
     await seedSession(page);
     let saveAuthHeader = '';
-    await page.route('**/api/v1/reflections*', async (route) => {
+    await page.route('**/api/v1/reflections**', async (route) => {
         const pathname = new URL(route.request().url()).pathname;
         if (pathname === '/api/v1/reflections') {
             await route.fulfill({
@@ -147,11 +147,7 @@ test('guest result survives Google redirect, saves and loads history only throug
     // 5. Save and history go exclusively through Miru's /api/v1 endpoints.
     await page.getByRole('button', { name: 'Save this check-in' }).click();
     await expect(page).toHaveURL(/\/dashboard\?id=/);
-    await page.locator('summary').filter({ hasText: 'Menu' }).click();
-    await page
-        .getByRole('button', { name: 'Past weeks' })
-        .click()
-        .catch(() => {});
+    await expect(page.locator('[data-stat-row]')).toHaveCount(7);
     await expect(page.getByText('Past weeks').first()).toBeVisible();
     expect(directRestCalls()).toBe(0);
     expect(saveAuthHeader).toBe('Bearer fake-access-token');
