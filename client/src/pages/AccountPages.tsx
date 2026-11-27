@@ -42,7 +42,6 @@ export function LoginPage() {
         account: currentAccount,
         authLoading: loading,
         accountLoading,
-        signedIn,
         liveSignedIn,
         signInWithGoogle,
     } = useServices();
@@ -57,11 +56,12 @@ export function LoginPage() {
     const [demoOpen, setDemoOpen] = useState(false);
     const restored = useRef(false);
 
-    // After OAuth redirect (or when visiting /login while already signed in),
-    // recover the return destination or guest draft, route first-time users to
+    // After the OAuth redirect reloads this page with a live session, recover
+    // the return destination or guest draft, route first-time users to
     // /welcome, and resume any in-progress check-in preview.
     useEffect(() => {
-        if (loading || accountLoading || restored.current || !signedIn) return;
+        if (loading || accountLoading || restored.current || !liveSignedIn)
+            return;
         restored.current = true;
         const storedReturn = consumeOAuthReturnTo();
         clearOAuthReturnTo();
@@ -95,7 +95,7 @@ export function LoginPage() {
         api,
         loading,
         accountLoading,
-        signedIn,
+        liveSignedIn,
         currentAccount?.needsProfileSetup,
         navigate,
         destination,
@@ -175,11 +175,11 @@ export function LoginPage() {
                         <h1 className="font-display text-4xl font-normal tracking-[-0.04em]">
                             Welcome to Miru.
                         </h1>
-                        {loading || (signedIn && accountLoading) ? (
+                        {loading || (liveSignedIn && accountLoading) ? (
                             <p className="mt-7 text-xs leading-relaxed">
                                 Signing in…
                             </p>
-                        ) : signedIn || liveSignedIn ? (
+                        ) : liveSignedIn ? (
                             <p className="mt-7 text-xs leading-relaxed">
                                 Signed in. Returning to your clearing…
                             </p>
@@ -214,17 +214,14 @@ export function LoginPage() {
                             </>
                         )}
                         {error && <Notice error={error} />}
-                        {destination &&
-                            !loading &&
-                            !signedIn &&
-                            !liveSignedIn && (
-                                <Link
-                                    className={quiet + ' mt-5'}
-                                    to={safeDestination}
-                                >
-                                    Back to my unsaved result
-                                </Link>
-                            )}
+                        {destination && !loading && !liveSignedIn && (
+                            <Link
+                                className={quiet + ' mt-5'}
+                                to={safeDestination}
+                            >
+                                Back to my unsaved result
+                            </Link>
+                        )}
                     </section>
                 </div>
             </main>
