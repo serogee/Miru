@@ -45,6 +45,12 @@ import {
     type DemoRepository,
 } from './store.ts';
 import { ServiceError } from './errors.ts';
+import {
+    createSupabaseTokenVerifier,
+    resolveSignedInCaller,
+    type ResolvedCaller,
+} from './auth/resolve.ts';
+import { isMinorFromProfile, readLiveProfile } from './store/supabase.ts';
 import { createProviderFromEnv } from './connectors/registry.ts';
 import { personaFor } from './mimu-context.ts';
 import {
@@ -72,11 +78,14 @@ type AiOptions = {
     provider?: AIProvider;
     /** Injected token verifier returning the user id, or null. */
     verify?: (token: string) => Promise<string | null>;
+    /** Optional override for live profile lookup in tests. */
+    resolveMinorLikely?: (caller: ResolvedCaller) => Promise<boolean>;
     rateLimitNow?: () => number;
 };
 
 type Options = {
     root: string;
+    mode?: 'demo' | 'live';
     dataFile?: string;
     repository?: DemoRepository;
     configuration?: { load(releaseId?: string): Promise<Release> };
@@ -100,6 +109,9 @@ function reflectionDto(value: unknown) {
 }
 export async function createApp(options: Options) {
     const root = resolve(options.root);
+    const mode: 'demo' | 'live' =
+        options.mode ??
+        (process.env.MIRU_BACKEND_MODE === 'live' ? 'live' : 'demo');
     const now = options.now || (() => new Date());
 
     // AI provider: injected in tests, otherwise selected by server-only env.
@@ -107,27 +119,9 @@ export async function createApp(options: Options) {
         options.ai?.provider || createProviderFromEnv();
     const supabaseUrl = process.env.SUPABASE_URL;
     const supabaseAnonKey = process.env.SUPABASE_ANON_KEY;
-    const defaultVerify = async (token: string): Promise<string | null> => {
-        if (!supabaseUrl || !supabaseAnonKey) return null;
-        try {
-            const response = await fetch(
-                `${supabaseUrl.replace(/\/$/, '')}/auth/v1/user`,
-                {
-                    headers: {
-                        Authorization: `Bearer ${token}`,
-                        apikey: supabaseAnonKey,
-                    },
-                    signal: AbortSignal.timeout(8000),
-                },
-            );
-            if (!response.ok) return null;
-            const user = (await response.json()) as { id?: string };
-            return typeof user.id === 'string' ? user.id : null;
-        } catch {
-            return null;
-        }
-    };
-    const verifyToken = options.ai?.verify || defaultVerify;
+    const verifyToken =
+        options.ai?.verify ||
+        createSupabaseTokenVerifier({ supabaseUrl, supabaseAnonKey });
     const rateNow = options.ai?.rateLimitNow || (() => Date.now());
     const allowUser = createRateLimiter(5, 60 * 60 * 1000, rateNow);
     const allowIp = createRateLimiter(30, 60 * 60 * 1000, rateNow);
@@ -382,25 +376,62 @@ export async function createApp(options: Options) {
     });
     app.get('/health', async () => ({ status: 'ok', mode: 'demo' }));
 
+    const resolveDemoUserId = (request: FastifyRequest): string | null => {
+        const token = requestBrowser.get(request);
+        if (!token) return null;
+        const session = store.snapshot().browserSessions[token];
+        if (
+            !session ||
+            !session.signedIn ||
+            session.expiresAt <= now().getTime()
+        )
+            return null;
+        return session.ownerId;
+    };
+    const resolveMinorLikely = async (
+        caller: ResolvedCaller,
+    ): Promise<boolean> => {
+        if (options.ai?.resolveMinorLikely)
+            return options.ai.resolveMinorLikely(caller);
+        if (caller.kind === 'demo') {
+            const snapshot = store.snapshot();
+            const account = snapshot.owners[caller.userId];
+            const profile = account
+                ? snapshot.profiles[account.profileId]
+                : null;
+            return isMinorFromProfile(profile, now());
+        }
+        const profile = await readLiveProfile(caller.userId, caller.token, {
+            supabaseUrl,
+            supabaseAnonKey,
+        });
+        return isMinorFromProfile(profile, now());
+    };
+    const catalogFormFor = async (formCode: string) => {
+        const { code } = personaFor(formCode);
+        if (!code) return undefined;
+        const config = await release();
+        const form = publicForm(config, code);
+        return form
+            ? { formName: form.name, formDescription: form.description }
+            : undefined;
+    };
+
     // AI wellbeing suggestions. Signed-in users only. The provider key and
     // system prompt stay on the server; nothing is stored.
     app.post('/api/v1/ai/suggestions', async (request) => {
-        const header = request.headers.authorization;
-        const token = header?.startsWith('Bearer ') ? header.slice(7) : null;
-        if (!token)
+        const caller = await resolveSignedInCaller(request, {
+            mode,
+            verifyToken,
+            resolveDemoUserId,
+        });
+        if (!caller)
             throw new ServiceError(
                 'UNAUTHENTICATED',
                 'Sign in to get suggestions.',
                 401,
             );
-        const userId = await verifyToken(token);
-        if (!userId)
-            throw new ServiceError(
-                'UNAUTHENTICATED',
-                'Sign in to get suggestions.',
-                401,
-            );
-        if (!allowUser(userId) || !allowIp(request.ip))
+        if (!allowUser(caller.userId) || !allowIp(request.ip))
             throw new ServiceError(
                 'RATE_LIMITED',
                 'Too many suggestions. Try again later.',
@@ -420,12 +451,15 @@ export async function createApp(options: Options) {
                 ...STATIC_SUGGESTIONS,
             };
         try {
+            const minorLikely = await resolveMinorLikely(caller);
+            const resolved = personaFor(payload.formCode);
             const raw = await aiProvider({
                 system: buildSystemPrompt(
-                    payload.minorLikely,
-                    personaFor(payload.formCode).persona,
+                    minorLikely,
+                    resolved.persona,
+                    resolved.state,
                 ),
-                user: buildUserMessage(payload),
+                user: buildUserMessage({ ...payload, minorLikely }),
                 maxTokens: 400,
             });
             return validateResponse(raw);
@@ -443,22 +477,18 @@ export async function createApp(options: Options) {
     // The whole reply is validated before any delta is released, then streamed
     // as SSE chunks so unvalidated text can never reach the browser.
     app.post('/api/v1/ai/chat', async (request, reply) => {
-        const header = request.headers.authorization;
-        const token = header?.startsWith('Bearer ') ? header.slice(7) : null;
-        if (!token)
+        const caller = await resolveSignedInCaller(request, {
+            mode,
+            verifyToken,
+            resolveDemoUserId,
+        });
+        if (!caller)
             throw new ServiceError(
                 'UNAUTHENTICATED',
                 'Sign in to chat about this result.',
                 401,
             );
-        const userId = await verifyToken(token);
-        if (!userId)
-            throw new ServiceError(
-                'UNAUTHENTICATED',
-                'Sign in to chat about this result.',
-                401,
-            );
-        if (!allowChatUser(userId) || !allowChatIp(request.ip))
+        if (!allowChatUser(caller.userId) || !allowChatIp(request.ip))
             throw new ServiceError(
                 'RATE_LIMITED',
                 'Too many messages. Try again later.',
@@ -509,7 +539,16 @@ export async function createApp(options: Options) {
                               text: '[a sensitive question handled earlier]',
                           };
                 });
-                const prompt = buildChatPrompt(payload, safeTurns);
+                const minorLikely = await resolveMinorLikely(caller);
+                const catalog = await catalogFormFor(payload.formCode);
+                const prompt = buildChatPrompt(
+                    { ...payload, minorLikely },
+                    safeTurns,
+                    {
+                        ...catalog,
+                        mode,
+                    },
+                );
                 const raw = await aiProvider({
                     system: prompt.system,
                     user: prompt.user,

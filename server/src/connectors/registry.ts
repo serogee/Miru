@@ -1,12 +1,14 @@
-import { geminiConnector } from './gemini.ts';
+import { GEMINI_DEFAULT_MODEL, geminiConnector } from './gemini.ts';
+import { stubConnector } from './stub.ts';
 import type { AIConnector, AIProvider } from './types.ts';
 
 const connectors = new Map<string, AIConnector>([
     [geminiConnector.id, geminiConnector],
+    [stubConnector.id, stubConnector],
 ]);
 
 export const DEFAULT_CONNECTOR = geminiConnector.id;
-export const DEFAULT_MODEL = 'gemini-flash-lite-latest';
+export const DEFAULT_MODEL = GEMINI_DEFAULT_MODEL;
 export const DEFAULT_TIMEOUT_MS = 15000;
 
 export function connectorIds(): string[] {
@@ -28,9 +30,13 @@ function timeoutFrom(value: string | undefined): number {
 }
 
 /**
- * Build the active provider from server-only env. Missing key means the app
- * falls back to static content, exactly as before. An unknown connector id is
- * a configuration error and fails loudly at startup.
+ * Build the active provider from server-only env.
+ * - Unknown connector id fails loudly at startup.
+ * - Zero-key connectors (such as stub) initialize without AI_API_KEY.
+ * - Keyed connectors without AI_API_KEY fall back to static content unless
+ *   strict mode is requested.
+ * - Model defaults come from the connector itself so a non-Gemini connector
+ *   never accidentally inherits a Gemini model id.
  */
 export function createProviderFromEnv(
     env: NodeJS.ProcessEnv = process.env,
@@ -41,11 +47,17 @@ export function createProviderFromEnv(
         throw new Error(
             `Unknown AI_CONNECTOR "${id}". Available: ${connectorIds().join(', ')}.`,
         );
-    const apiKey = env.AI_API_KEY;
-    if (!apiKey) return undefined;
+    const requiresApiKey = connector.requiresApiKey ?? true;
+    const apiKey = env.AI_API_KEY || '';
+    if (requiresApiKey && !apiKey) return undefined;
+    const model = env.AI_MODEL || connector.defaultModel;
+    if (!model)
+        throw new Error(
+            `AI_MODEL is required for AI_CONNECTOR "${id}" (no default model is configured).`,
+        );
     return connector.create({
         apiKey,
-        model: env.AI_MODEL || DEFAULT_MODEL,
+        model,
         timeoutMs: timeoutFrom(env.AI_TIMEOUT_MS),
         ...(env.AI_BASE_URL ? { baseUrl: env.AI_BASE_URL } : {}),
     });
