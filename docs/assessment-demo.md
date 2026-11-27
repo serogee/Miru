@@ -3,17 +3,29 @@
 ## Data ownership
 
 `shared/contracts.ts` contains public Zod schemas and types. The client HTTP
-connector validates responses through the `ApplicationServices` boundary. The
-Node 24 TypeScript/Fastify service owns calculation and persistence.
+connector (`client/src/integrations/connectors/http.ts`) validates responses
+through the `ApplicationServices` boundary and attaches either the `miru-demo`
+cookie (demo mode) or the caller's Supabase Bearer token (live mode). Pages and
+components never query Supabase PostgREST directly.
 
-The homepage does not bootstrap the API. Other pages establish a cookie before
-concurrent reads. A session returns only the pinned release's display questions,
-choice IDs, categories, draft and week dates. Weights, percentages, code bands
-and WHO tables remain private. Dashboard history is paged; answers and details
-load on demand. The gallery loads 16 public metadata records. Images load
-individually. `DemoRepository` and the injectable configuration loader provide
-boundaries for future database adapters. The JSON implementation supports one
-local process, not multiple database clients.
+The Node 24 TypeScript/Fastify service (`server/src/server.ts`) wires five
+feature modules (`features/catalog.ts`, `features/account.ts`,
+`features/checkins.ts`, `features/history.ts`, `features/ai.ts`) over
+`store/types.ts` (`store/json.ts` for demo mode and `store/supabase.ts` for live
+mode), `auth/resolve.ts`, and `connectors/` (`stub` and `gemini`). Pure domain
+helpers (`assessment.ts`, `dates.ts`, `errors.ts`, `mimu-context.ts`) carry no
+HTTP status codes or transport/database imports.
+
+The homepage does not bootstrap the API. Public catalog routes (`/api/v1/forms`)
+and anonymous live `/api/v1/account` reads perform zero store writes. A check-in
+session returns only the pinned release's display questions, choice IDs,
+categories, draft and week dates. Weights, percentages, code bands and WHO
+tables remain private. In live mode, signed-in check-in drafts and previews are
+persisted in Supabase `checkin_sessions` via the caller's JWT under RLS with
+`expires_at` TTL cleanup; canonical `weekly_checkins` saves use the sole
+isolated service-role write path in `store/supabase.ts`. Dashboard history is
+paged; answers and details load on demand. The gallery loads 16 public metadata
+records, and images load individually.
 
 ## Configuration
 
@@ -233,14 +245,18 @@ Vite proxy.
 | `POST /checkins/:id/save`                                        | Save/replace week                                  |
 | `GET /reflections`, `GET /reflections/:id` and `/answers`        | Signed-in, owned personal/sample history           |
 | `DELETE /reflections/:id`, `POST /reflections/:id/export`        | Revision-checked delete and selected export        |
-| `POST /account/clear`                                            | Remove local data                                  |
+| `POST /account/clear`                                            | Remove account data                                |
+| `POST /ai/suggestions`, `POST /ai/chat`                          | Server-owned target AI suggestions and SSE chat    |
 | `GET /forms`, `GET /forms/:code`                                 | Public catalog                                     |
 | `GET /media/*`, `GET /health`                                    | Allowlisted media and health                       |
 
-`DEMO_PORT`, `DEMO_ROOT`, `DEMO_DATA_FILE` configure local runtime paths.
-`DEMO_SCENARIO=unavailable` simulates failure. Tests also inject delays, rate limits
-and timeouts through `createApp`, without client fixture switches.
-`VITE_API_BASE_URL` overrides the relative connector base when needed.
+`MIRU_BACKEND_MODE` (`demo` | `live`), `AI_CONNECTOR` (`stub` | `gemini`),
+`DEMO_PORT`, `DEMO_ROOT`, and `DEMO_DATA_FILE` configure local runtime behavior.
+`DEMO_SCENARIO=unavailable` simulates failure. Tests also inject delays, rate
+limits and timeouts through `createApp`, without client fixture switches.
+`VITE_API_BASE_URL` overrides the relative connector base when needed. Server
+exports label live records as `Miru weekly check-in` (`demo: false`) and demo
+records as `Miru demo check-in` (`demo: true`).
 
 ## Question explanations and navigation preferences
 
