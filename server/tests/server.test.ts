@@ -14,6 +14,7 @@ import type {
     LiveStore,
     StoredReflection,
 } from '../src/store.ts';
+import { writeCanonicalCheckin } from '../src/store/supabase.ts';
 import { allAssets, sha256 } from '../src/config.ts';
 
 test('the form guide and media route serve every recolored appearance', async (t) => {
@@ -911,4 +912,96 @@ test('single-service static handler serves built client assets, SPA routes, and 
     const api404 = await app.inject('/api/v1/does-not-exist');
     assert.equal(api404.statusCode, 404);
     assert.equal(api404.json().error.code, 'NOT_FOUND');
+});
+
+test('writeCanonicalCheckin supports both sb_secret keys and legacy JWT service_role keys', async () => {
+    const originalFetch = globalThis.fetch;
+    const seenHeaders: Array<Record<string, string>> = [];
+    const sampleRecord = {
+        ownerId: 'user-a',
+        profileId: '',
+        selections: [],
+        answers: [],
+        note: '',
+        summary: {
+            id: 'tmp-1',
+            weekStart: '2026-11-16',
+            weekEnd: '2026-11-22',
+            createdAt: '2026-11-20T00:00:00Z',
+            updatedAt: '2026-11-20T00:00:00Z',
+            revision: 0,
+            sample: false,
+            sampleEdited: false,
+            result: {
+                status: 'complete',
+                code: 'RPTE',
+                name: 'Zippy Mimu',
+                description: 'Desc',
+                dimensions: [],
+                categories: [],
+                contextDimensions: [],
+                contextCode: 'MFA',
+                weeklyCode: 'RPTE-MFA',
+                body: {
+                    variant: 'medium',
+                    source: 'default',
+                    reason: null,
+                    bmi: null,
+                    ageAtMeasurementDays: null,
+                    ageAtMeasurementMonths: null,
+                    ageAtMeasurementYears: null,
+                    ageMethod: 'date-of-birth',
+                    referenceId: 'who-2007',
+                },
+                artwork: {
+                    url: '/media/v2/rpte-medium.png',
+                    width: 1,
+                    height: 1,
+                    alt: 'Zippy Mimu',
+                },
+                releaseId: 'miru-weekly-demo-7',
+                versions: {},
+                profileRevision: 0,
+                disclosure: 'Reflection only.',
+            },
+        },
+    } as unknown as StoredReflection;
+
+    globalThis.fetch = (async (_url: string, init?: RequestInit) => {
+        seenHeaders.push(init?.headers as Record<string, string>);
+        return new Response(
+            JSON.stringify([
+                {
+                    id: 'row-1',
+                    week_start: '2026-11-16',
+                    week_end: '2026-11-22',
+                    created_at: '2026-11-20T00:00:00Z',
+                    updated_at: '2026-11-20T00:00:00Z',
+                    result: sampleRecord.summary.result,
+                },
+            ]),
+            { status: 201, headers: { 'Content-Type': 'application/json' } },
+        );
+    }) as typeof fetch;
+
+    try {
+        await writeCanonicalCheckin('user-a', sampleRecord, {
+            supabaseUrl: 'https://example.supabase.co',
+            supabaseServiceRoleKey: 'sb_secret_test_key',
+        });
+        assert.equal(seenHeaders[0]!.apikey, 'sb_secret_test_key');
+        assert.equal(seenHeaders[0]!.Authorization, undefined);
+
+        await writeCanonicalCheckin('user-a', sampleRecord, {
+            supabaseUrl: 'https://example.supabase.co',
+            supabaseServiceRoleKey: 'eyJhbGciOiJIUzI1NiJ9.legacy',
+        });
+        assert.equal(seenHeaders[1]!.apikey, 'eyJhbGciOiJIUzI1NiJ9.legacy');
+        assert.equal(
+            seenHeaders[1]!.Authorization,
+            'Bearer eyJhbGciOiJIUzI1NiJ9.legacy',
+        );
+    } finally {
+        globalThis.fetch = originalFetch;
+    }
 });
