@@ -999,8 +999,8 @@ function PreferencesEditor({ initial }: { initial: Preferences }) {
                 </label>
                 <p className="text-xs leading-relaxed">
                     Your system’s reduced-motion preference is always respected.
-                    AI descriptions and recommendations are unavailable in this
-                    demo.
+                    Signed-in accounts can view AI wellbeing suggestions and
+                    chat on the dashboard.
                 </p>
                 {error && <Notice error={error} />}
                 {saved && <Notice>Preferences saved.</Notice>}

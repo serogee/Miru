@@ -63,11 +63,13 @@ export function CheckinPage() {
     }, []);
     const [submitting, setSubmitting] = useState(false);
     const [autoAdvance, setAutoAdvance] = useState(true);
-    useEffect(() => {
-        if (account && mounted.current)
-            setAutoAdvance(account.preferences.autoAdvance);
-    }, [account]);
     const auto = useRef(autoAdvance);
+    useEffect(() => {
+        if (account && mounted.current) {
+            auto.current = account.preferences.autoAdvance;
+            setAutoAdvance(account.preferences.autoAdvance);
+        }
+    }, [account]);
     const [preferenceError, setPreferenceError] = useState<Error | null>(null);
     const [preferenceBusy, setPreferenceBusy] = useState(false);
     const [dialog, updateDialog] = useState<
@@ -312,6 +314,22 @@ export function CheckinPage() {
                                     </Link>
                                 ) : (
                                     <>
+                                        {sessionId && (
+                                            <button
+                                                type="button"
+                                                className={primary}
+                                                disabled={busy}
+                                                onClick={() => {
+                                                    setError(null);
+                                                    setParams(
+                                                        {},
+                                                        { replace: true },
+                                                    );
+                                                }}
+                                            >
+                                                Start a new check-in
+                                            </button>
+                                        )}
                                         <Link className={secondary} to="/login">
                                             Return to demo sign-in
                                         </Link>
@@ -851,12 +869,25 @@ export function CheckinPage() {
                             className={inputStyle + ' min-h-32 resize-y'}
                         />
                     </label>
+                    {error && <Notice error={error} />}
                     <DialogActions>
                         <button
                             className={primary}
-                            onClick={() => setDialog(null)}
+                            disabled={busy}
+                            onClick={async () => {
+                                setBusy(true);
+                                setError(null);
+                                try {
+                                    await persist();
+                                    setDialog(null);
+                                } catch (reason) {
+                                    setError(asError(reason));
+                                } finally {
+                                    setBusy(false);
+                                }
+                            }}
                         >
-                            Keep note
+                            {busy ? 'Saving…' : 'Keep note'}
                         </button>
                     </DialogActions>
                 </Dialog>

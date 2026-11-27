@@ -316,4 +316,71 @@ describe('AI suggestion card in the result page', () => {
         fireEvent.click(reports[0]!);
         expect(screen.getByText('Thanks for letting us know.')).toBeTruthy();
     });
+
+    it('caches suggestions per target across week switches and allows restoring reported ideas', async () => {
+        const requestSuggestions = vi.fn(async () => fakeSuggestions);
+        mockServices({ requestSuggestions });
+        const { ReflectionOverview } =
+            await import('../../../src/pages/ReflectionOverview');
+        const secondReflection = { ...(reflection as object), id: 'w2' };
+        const view = render(
+            createElement(
+                MemoryRouter,
+                null,
+                createElement(ReflectionOverview, {
+                    ...(props(true) as Record<string, unknown>),
+                    preview: false,
+                    record: reflection,
+                } as never),
+            ),
+        );
+        await waitFor(() =>
+            expect(
+                screen.getByText(fakeSuggestions.suggestions[0]!),
+            ).toBeTruthy(),
+        );
+        expect(requestSuggestions).toHaveBeenCalledTimes(1);
+
+        fireEvent.click(
+            screen.getByRole('button', { name: /Report this response/i }),
+        );
+        expect(screen.getByText('Thanks for letting us know.')).toBeTruthy();
+        fireEvent.click(
+            screen.getByRole('button', { name: 'Show ideas again' }),
+        );
+        expect(screen.getByText(fakeSuggestions.suggestions[0]!)).toBeTruthy();
+
+        view.rerender(
+            createElement(
+                MemoryRouter,
+                null,
+                createElement(ReflectionOverview, {
+                    ...(props(true) as Record<string, unknown>),
+                    preview: false,
+                    record: secondReflection,
+                } as never),
+            ),
+        );
+        await waitFor(() =>
+            expect(requestSuggestions).toHaveBeenCalledTimes(2),
+        );
+
+        view.rerender(
+            createElement(
+                MemoryRouter,
+                null,
+                createElement(ReflectionOverview, {
+                    ...(props(true) as Record<string, unknown>),
+                    preview: false,
+                    record: reflection,
+                } as never),
+            ),
+        );
+        await waitFor(() =>
+            expect(
+                screen.getByText(fakeSuggestions.suggestions[0]!),
+            ).toBeTruthy(),
+        );
+        expect(requestSuggestions).toHaveBeenCalledTimes(2);
+    });
 });

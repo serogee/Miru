@@ -145,12 +145,19 @@ export function createHttpServices(
 
     async function requestSuggestions(
         target: AiTarget,
+        signal?: AbortSignal,
     ): Promise<SuggestionResult> {
         let response: Response;
+        const requestSignal =
+            signal ??
+            (typeof AbortSignal.timeout === 'function'
+                ? AbortSignal.timeout(20000)
+                : undefined);
         try {
             response = await fetch(`${apiBase}/ai/suggestions`, {
                 method: 'POST',
                 credentials: 'include',
+                signal: requestSignal,
                 headers: await authHeaders({
                     'Content-Type': 'application/json',
                 }),
@@ -166,6 +173,11 @@ export function createHttpServices(
         if (!response.ok) {
             if (response.status === 401)
                 return { status: 'error', message: 'Please sign in first.' };
+            if (response.status === 429)
+                return {
+                    status: 'error',
+                    message: 'Too many suggestions. Try again later.',
+                };
             return {
                 status: 'fallback',
                 reason: 'error',
@@ -182,11 +194,16 @@ export function createHttpServices(
         signal?: AbortSignal,
     ): Promise<ChatReply> {
         let response: Response;
+        const requestSignal =
+            signal ??
+            (typeof AbortSignal.timeout === 'function'
+                ? AbortSignal.timeout(30000)
+                : undefined);
         try {
             response = await fetch(`${apiBase}/ai/chat`, {
                 method: 'POST',
                 credentials: 'include',
-                signal,
+                signal: requestSignal,
                 headers: await authHeaders({
                     'Content-Type': 'application/json',
                 }),
