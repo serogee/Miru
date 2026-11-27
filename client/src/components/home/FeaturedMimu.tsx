@@ -20,7 +20,7 @@ const forms: FeaturedForm[] = [
         kind: 'sunny',
         icon: 'sun',
         image: homeAssets.sunnyMimu,
-        alt: 'Alert blue Mimu smiling with an upright, open stance',
+        alt: 'Sunny Mimu stands tall with bright open eyes, a cheerful smile and an easy welcoming gesture',
         description:
             'Well-rested and ready to wander. A little sunshine, with room to breathe.',
     },
@@ -30,7 +30,7 @@ const forms: FeaturedForm[] = [
         kind: 'sleepy',
         icon: 'moon',
         image: homeAssets.sleepyMimu,
-        alt: 'Sleepy blue Mimu nodding off, with a drooping head, closed eyelids and a tiny yawning mouth',
+        alt: 'Sleepy Mimu dozes with closed eyes and a tiny yawn, its hands resting in its lap',
         description:
             'Heavy eyelids and a light heart. Happily drifting into the slow lane.',
     },
@@ -40,7 +40,7 @@ const forms: FeaturedForm[] = [
         kind: 'stormy',
         icon: 'cloud',
         image: homeAssets.stormyMimu,
-        alt: 'Exhausted blue Mimu with heavy eyes, slumped shoulders and a hand against its temple',
+        alt: 'Stormy Mimu slumps with heavy eyelids and a tired flat mouth, one hand resting at its temple',
         description:
             'A crowded mind and a battery blinking low. It’s been a heavy week on sleepy shoulders.',
     },
@@ -50,7 +50,7 @@ const forms: FeaturedForm[] = [
         kind: 'ember',
         icon: 'bolt',
         image: homeAssets.emberMimu,
-        alt: 'Awake blue Mimu standing upright with steady open eyes, a small frown, gently raised shoulders and both feet planted',
+        alt: 'Ember Mimu stands awake and firmly planted with open eyes, a small frown and tense raised shoulders',
         description:
             'Rested and carrying a few clouds. There’s still a spark in you, even when the week feels heavy.',
     },
