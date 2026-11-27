@@ -1,0 +1,310 @@
+import type { FastifyInstance } from 'fastify';
+import { randomUUID } from 'node:crypto';
+import { z } from 'zod';
+import {
+    emptyProfile,
+    PreferencesSchema,
+    ProfileResponseSchema,
+    ProfileSchema,
+} from '../../../shared/contracts.ts';
+import { validateProfile } from '../assessment.ts';
+import { completedYears, today } from '../dates.ts';
+import { ServiceError } from '../errors.ts';
+import { seedSampleWeeks } from '../samples.ts';
+import { defaultPreferences } from '../store/types.ts';
+import {
+    accountDto,
+    actor,
+    anonymousLiveAccountDto,
+    liveAccountDto,
+    measurementGuidance,
+    newOwner,
+    owner,
+    resolveLiveBearer,
+    type ServerContext,
+} from './context.ts';
+
+export function registerAccountRoutes(
+    app: FastifyInstance,
+    ctx: ServerContext,
+) {
+    app.get('/api/v1/account', async (request) => {
+        const liveCaller = await resolveLiveBearer(ctx, request);
+        if (liveCaller) {
+            const [profile, settings] = await Promise.all([
+                ctx.liveStore.readProfile(liveCaller.userId, liveCaller.token),
+                ctx.liveStore.readSettings(liveCaller.userId, liveCaller.token),
+            ]);
+            return liveAccountDto(ctx.mode, profile, settings);
+        }
+        if (ctx.mode === 'live' && !ctx.requestBrowser.has(request)) {
+            return anonymousLiveAccountDto(ctx.mode);
+        }
+        return accountDto(ctx, ctx.store.snapshot(), request);
+    });
+
+    app.post('/api/v1/auth/preview', async (request) => {
+        if (ctx.mode === 'live')
+            throw new ServiceError(
+                'FORBIDDEN',
+                'Demo sign-in is disabled in live mode.',
+            );
+        const input = z
+            .object({ mode: z.enum(['first', 'returning']) })
+            .strict()
+            .parse(request.body);
+        const config = await ctx.release();
+        await ctx.store.update((state) => {
+            const browser = actor(ctx, state, request);
+            if (
+                input.mode === 'returning' &&
+                browser.lastAccountId &&
+                state.owners[browser.lastAccountId]
+            ) {
+                const guestOwner = browser.ownerId;
+                browser.ownerId = browser.lastAccountId;
+                Object.values(state.checkins)
+                    .filter((c) => c.ownerId === guestOwner)
+                    .forEach((c) => {
+                        c.ownerId = browser.ownerId;
+                        Object.values(c.submissions).forEach((submission) => {
+                            submission.preview.ownerId = browser.ownerId;
+                        });
+                    });
+                if (
+                    guestOwner !== browser.ownerId &&
+                    !Object.values(state.browserSessions).some(
+                        (session) => session.ownerId === guestOwner,
+                    )
+                )
+                    delete state.owners[guestOwner];
+            }
+            const account = state.owners[browser.ownerId];
+            browser.firstLoginSetupPending = !account.hasSignedIn;
+            if (browser.firstLoginSetupPending)
+                account.setupStatus = 'not-started';
+            account.hasSignedIn = true;
+            browser.signedIn = true;
+            browser.lastAccountId = browser.ownerId;
+            seedSampleWeeks(
+                state,
+                browser.ownerId,
+                config,
+                ctx.sampleRecipes,
+                ctx.now(),
+            );
+        });
+        return accountDto(ctx, ctx.store.snapshot(), request);
+    });
+
+    app.post('/api/v1/auth/signout', async (request) => {
+        if (ctx.mode === 'live' && !ctx.requestBrowser.has(request)) {
+            return anonymousLiveAccountDto(ctx.mode);
+        }
+        await ctx.store.update((state) => {
+            const browser = actor(ctx, state, request);
+            browser.lastAccountId = browser.signedIn
+                ? browser.ownerId
+                : browser.lastAccountId;
+            browser.ownerId = newOwner(state);
+            browser.signedIn = false;
+            browser.firstLoginSetupPending = false;
+        });
+        return accountDto(ctx, ctx.store.snapshot(), request);
+    });
+
+    app.get('/api/v1/profile', async (request) => {
+        const liveCaller = await resolveLiveBearer(ctx, request);
+        if (liveCaller) {
+            const profile =
+                (await ctx.liveStore.readProfile(
+                    liveCaller.userId,
+                    liveCaller.token,
+                )) ?? emptyProfile;
+            return ProfileResponseSchema.parse({
+                measurementGuidance: await measurementGuidance(ctx),
+                profile,
+                revision: 0,
+                ageYears: profile.dateOfBirth
+                    ? completedYears(profile.dateOfBirth, today(ctx.now()))
+                    : null,
+            });
+        }
+        const state = ctx.store.snapshot();
+        const account = owner(ctx, state, request);
+        const profile = state.profiles[account.profileId];
+        return ProfileResponseSchema.parse({
+            measurementGuidance: await measurementGuidance(ctx),
+            profile,
+            revision: account.profileRevision,
+            ageYears: profile.dateOfBirth
+                ? completedYears(profile.dateOfBirth, today(ctx.now()))
+                : null,
+        });
+    });
+
+    app.put('/api/v1/profile', async (request) => {
+        const input = z
+            .object({
+                profile: ProfileSchema,
+                expectedRevision: z.number().int(),
+            })
+            .strict()
+            .parse(request.body);
+        const profile = validateProfile(input.profile, ctx.now());
+        const liveCaller = await resolveLiveBearer(ctx, request);
+        if (liveCaller) {
+            const saved = await ctx.liveStore.writeProfile(
+                liveCaller.userId,
+                liveCaller.token,
+                profile,
+            );
+            return ProfileResponseSchema.parse({
+                measurementGuidance: await measurementGuidance(ctx),
+                profile: saved,
+                revision: 0,
+                ageYears: saved.dateOfBirth
+                    ? completedYears(saved.dateOfBirth, today(ctx.now()))
+                    : null,
+            });
+        }
+        await ctx.store.update((state) => {
+            const account = owner(ctx, state, request);
+            if (account.profileRevision !== input.expectedRevision)
+                throw new ServiceError(
+                    'CONFLICT',
+                    'The profile changed. Reload it before saving.',
+                );
+            const id = randomUUID();
+            state.profiles[id] = profile;
+            account.profileId = id;
+            account.profileRevision++;
+            account.setupStatus = 'completed';
+            actor(ctx, state, request).firstLoginSetupPending = false;
+        });
+        const state = ctx.store.snapshot();
+        const account = owner(ctx, state, request);
+        return ProfileResponseSchema.parse({
+            measurementGuidance: await measurementGuidance(ctx),
+            profile,
+            revision: account.profileRevision,
+            ageYears: profile.dateOfBirth
+                ? completedYears(profile.dateOfBirth, today(ctx.now()))
+                : null,
+        });
+    });
+
+    app.post('/api/v1/profile/skip', async (request) => {
+        const input = z
+            .object({ expectedRevision: z.number().int() })
+            .strict()
+            .parse(request.body);
+        const liveCaller = await resolveLiveBearer(ctx, request);
+        if (liveCaller) {
+            const existing = await ctx.liveStore.readProfile(
+                liveCaller.userId,
+                liveCaller.token,
+            );
+            if (!existing)
+                await ctx.liveStore.writeProfile(
+                    liveCaller.userId,
+                    liveCaller.token,
+                    emptyProfile,
+                );
+            const settings = await ctx.liveStore.readSettings(
+                liveCaller.userId,
+                liveCaller.token,
+            );
+            return liveAccountDto(ctx.mode, existing, settings, {
+                setupStatus: 'skipped',
+                needsProfileSetup: false,
+            });
+        }
+        await ctx.store.update((state) => {
+            const account = owner(ctx, state, request);
+            if (account.profileRevision !== input.expectedRevision)
+                throw new ServiceError(
+                    'CONFLICT',
+                    'The profile changed. Reload it before continuing.',
+                );
+            if (account.setupStatus === 'not-started')
+                account.setupStatus = 'skipped';
+            actor(ctx, state, request).firstLoginSetupPending = false;
+        });
+        return accountDto(ctx, ctx.store.snapshot(), request);
+    });
+
+    app.put('/api/v1/preferences', async (request) => {
+        const input = PreferencesSchema.omit({ autoAdvance: true })
+            .extend({ autoAdvance: z.boolean().optional() })
+            .parse(request.body);
+        const liveCaller = await resolveLiveBearer(ctx, request);
+        if (liveCaller) {
+            const current =
+                (await ctx.liveStore.readSettings(
+                    liveCaller.userId,
+                    liveCaller.token,
+                )) ?? defaultPreferences;
+            const next = PreferencesSchema.parse({ ...current, ...input });
+            return ctx.liveStore.writeSettings(
+                liveCaller.userId,
+                liveCaller.token,
+                next,
+            );
+        }
+        let preferences = input as z.infer<typeof PreferencesSchema>;
+        await ctx.store.update((state) => {
+            const account = owner(ctx, state, request);
+            preferences = { ...account.preferences, ...input };
+            account.preferences = preferences;
+        });
+        return preferences;
+    });
+
+    app.post('/api/v1/account/clear', async (request) => {
+        z.object({ confirm: z.enum(['clear-demo-data', 'clear-data']) })
+            .strict()
+            .parse(request.body);
+        const liveCaller = await resolveLiveBearer(ctx, request);
+        if (liveCaller) {
+            await ctx.liveStore.clearUserData(
+                liveCaller.userId,
+                liveCaller.token,
+            );
+            return liveAccountDto(ctx.mode, null, null, {
+                setupStatus: 'not-started',
+                needsProfileSetup: true,
+            });
+        }
+        await ctx.store.update((state) => {
+            const browser = actor(ctx, state, request);
+            const id = browser.ownerId;
+            for (const [key, record] of Object.entries(state.reflections))
+                if (record.ownerId === id) {
+                    delete state.reflections[key];
+                    delete state.revisions[key];
+                }
+            for (const [key, record] of Object.entries(state.checkins))
+                if (record.ownerId === id) delete state.checkins[key];
+            for (const key of Object.keys(state.saveKeys))
+                if (key.startsWith(id + ':')) delete state.saveKeys[key];
+            browser.ownerId = newOwner(state);
+            browser.lastAccountId = null;
+            browser.signedIn = false;
+            browser.firstLoginSetupPending = false;
+            delete state.owners[id];
+            const used = new Set([
+                ...Object.values(state.owners).map((o) => o.profileId),
+                ...Object.values(state.checkins).map((c) => c.profileId),
+                ...Object.values(state.reflections).map((r) => r.profileId),
+                ...Object.values(state.examples).map((r) => r.profileId),
+                ...Object.values(state.revisions)
+                    .flat()
+                    .map((r) => r.profileId),
+            ]);
+            for (const key of Object.keys(state.profiles))
+                if (!used.has(key)) delete state.profiles[key];
+        });
+        return accountDto(ctx, ctx.store.snapshot(), request);
+    });
+}

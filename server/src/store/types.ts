@@ -1,0 +1,196 @@
+import { z } from 'zod';
+import {
+    AnswerRowSchema,
+    AnswerSchema,
+    PreferencesSchema,
+    ProfileSchema,
+    ReflectionSchema,
+    type HistoryPage,
+    type Preferences,
+    type Profile,
+    type Reflection,
+} from '../../../shared/contracts.ts';
+
+export const defaultPreferences: Preferences = {
+    weekStartsOn: 1,
+    reducedMotion: false,
+    suggestions: false,
+    autoAdvance: true,
+};
+
+export const OwnerSchema = z
+    .object({
+        id: z.string(),
+        profileId: z.string(),
+        profileRevision: z.number().int(),
+        preferences: PreferencesSchema,
+        setupStatus: z
+            .enum(['not-started', 'completed', 'skipped'])
+            .default('not-started'),
+        hasSignedIn: z.boolean().default(false),
+        seededSamplesVersion: z.string().nullable().default(null),
+    })
+    .strict();
+
+export const BrowserSessionSchema = z
+    .object({
+        ownerId: z.string(),
+        signedIn: z.boolean(),
+        firstLoginSetupPending: z.boolean().default(false),
+        lastAccountId: z.string().nullable(),
+        expiresAt: z.number(),
+    })
+    .strict();
+
+export const StoredReflectionSchema = z
+    .object({
+        ownerId: z.string(),
+        profileId: z.string(),
+        summary: ReflectionSchema,
+        selections: z.array(AnswerSchema),
+        answers: z.array(AnswerRowSchema),
+        note: z.string(),
+    })
+    .strict();
+
+export const CheckinSubmissionSchema = z
+    .object({
+        fingerprint: z.string(),
+        preview: StoredReflectionSchema,
+    })
+    .strict();
+
+export const CheckinSchema = z
+    .object({
+        id: z.string(),
+        ownerId: z.string(),
+        liveUserId: z.string().nullable().default(null),
+        profileId: z.string(),
+        profileRevision: z.number().int(),
+        releaseId: z.string(),
+        weekStart: z.string(),
+        weekEnd: z.string(),
+        revision: z.number().int(),
+        answers: z.array(AnswerSchema),
+        note: z.string(),
+        retakeId: z.string().nullable(),
+        replacesId: z.string().nullable().default(null),
+        retakeRevision: z.number().nullable(),
+        expiresAt: z.number(),
+        submissions: z.record(z.string(), CheckinSubmissionSchema),
+    })
+    .strict();
+
+export const StateSchema = z
+    .object({
+        schemaVersion: z.literal(1),
+        owners: z.record(z.string(), OwnerSchema),
+        profiles: z.record(z.string(), ProfileSchema),
+        browserSessions: z.record(z.string(), BrowserSessionSchema),
+        checkins: z.record(z.string(), CheckinSchema),
+        reflections: z.record(z.string(), StoredReflectionSchema),
+        examples: z.record(z.string(), StoredReflectionSchema),
+        revisions: z.record(z.string(), z.array(StoredReflectionSchema)),
+        saveKeys: z.record(
+            z.string(),
+            z
+                .object({ fingerprint: z.string(), reflectionId: z.string() })
+                .strict(),
+        ),
+    })
+    .strict();
+
+export type State = z.infer<typeof StateSchema>;
+export type StoredReflection = z.infer<typeof StoredReflectionSchema>;
+export type CheckinRecord = z.infer<typeof CheckinSchema>;
+
+export const newState = (): State => ({
+    schemaVersion: 1,
+    owners: {},
+    profiles: {},
+    browserSessions: {},
+    checkins: {},
+    reflections: {},
+    examples: {},
+    revisions: {},
+    saveKeys: {},
+});
+
+export interface DemoRepository {
+    snapshot(): State;
+    update<T>(operation: (state: State) => T | Promise<T>): Promise<T>;
+}
+
+export type ActiveCheckinFilter = {
+    weekStart: string;
+    retakeId: string | null;
+    retakeRevision: number | null;
+    nowMs: number;
+};
+
+/**
+ * Per-user Supabase store for live mode.
+ * All user reads, profile/settings edits, check-in draft sessions, and deletes
+ * run with the caller's own Bearer JWT so Postgres RLS enforces isolation.
+ * Only `saveCheckin` uses the server-only service-role key to write canonical
+ * weekly_checkins rows.
+ */
+export interface LiveStore {
+    readProfile(userId: string, accessToken: string): Promise<Profile | null>;
+    writeProfile(
+        userId: string,
+        accessToken: string,
+        profile: Profile,
+    ): Promise<Profile>;
+    readSettings(
+        userId: string,
+        accessToken: string,
+    ): Promise<Preferences | null>;
+    writeSettings(
+        userId: string,
+        accessToken: string,
+        preferences: Preferences,
+    ): Promise<Preferences>;
+    listReflections(
+        userId: string,
+        accessToken: string,
+        input: { cursor?: string; limit: number },
+    ): Promise<HistoryPage>;
+    readReflection(
+        id: string,
+        userId: string,
+        accessToken: string,
+    ): Promise<Reflection | null>;
+    readStoredReflection(
+        id: string,
+        userId: string,
+        accessToken: string,
+    ): Promise<StoredReflection | null>;
+    deleteReflection(
+        id: string,
+        userId: string,
+        accessToken: string,
+    ): Promise<boolean>;
+    clearUserData(userId: string, accessToken: string): Promise<void>;
+    readCheckin(
+        id: string,
+        userId: string,
+        accessToken: string,
+    ): Promise<CheckinRecord | null>;
+    findActiveCheckin(
+        userId: string,
+        accessToken: string,
+        filter: ActiveCheckinFilter,
+    ): Promise<CheckinRecord | null>;
+    saveCheckinSession(
+        userId: string,
+        accessToken: string,
+        record: CheckinRecord,
+    ): Promise<CheckinRecord>;
+    pruneExpiredCheckins?(
+        userId: string,
+        accessToken: string,
+        nowIso: string,
+    ): Promise<void>;
+    saveCheckin(userId: string, record: StoredReflection): Promise<Reflection>;
+}

@@ -65,6 +65,7 @@ for (const file of clientUiFiles) {
 const pureServerFiles = [
     join(root, 'server/src/assessment.ts'),
     join(root, 'server/src/dates.ts'),
+    join(root, 'server/src/errors.ts'),
     join(root, 'server/src/mimu-context.ts'),
 ];
 const forbiddenPureSpecs = [

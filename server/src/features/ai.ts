@@ -1,0 +1,322 @@
+import type { FastifyInstance, FastifyRequest } from 'fastify';
+import { Readable } from 'node:stream';
+import { z } from 'zod';
+import { AiTargetSchema, type AiTarget } from '../../../shared/contracts.ts';
+import {
+    BLOCKED_REPLY,
+    buildChatPrompt,
+    buildPayload,
+    buildSystemPrompt,
+    buildUserMessage,
+    CHAT_FALLBACK_REPLY,
+    CHAT_MAX_TOKENS,
+    CRISIS_REPLY,
+    splitIntoChunks,
+    STATIC_SUGGESTIONS,
+    validateChatReply,
+    validateResponse,
+    validateTranscript,
+    validateUserText,
+    type ChatOutcome,
+} from '../ai.ts';
+import { publicForm } from '../assessment.ts';
+import { resolveSignedInCaller, type ResolvedCaller } from '../auth/resolve.ts';
+import { ServiceError } from '../errors.ts';
+import { personaFor } from '../mimu-context.ts';
+import { isMinorFromProfile } from '../store/supabase.ts';
+import {
+    resolveCheckinForCaller,
+    resolveDemoUserId,
+    type ServerContext,
+} from './context.ts';
+
+export function registerAiRoutes(app: FastifyInstance, ctx: ServerContext) {
+    const resolveMinorLikely = async (
+        caller: ResolvedCaller,
+    ): Promise<boolean> => {
+        if (ctx.resolveMinorLikelyOverride)
+            return ctx.resolveMinorLikelyOverride(caller);
+        if (caller.kind === 'demo') {
+            const snapshot = ctx.store.snapshot();
+            const account = snapshot.owners[caller.userId];
+            const profile = account
+                ? snapshot.profiles[account.profileId]
+                : null;
+            return isMinorFromProfile(profile, ctx.now());
+        }
+        const profile = await ctx.liveStore.readProfile(
+            caller.userId,
+            caller.token,
+        );
+        return isMinorFromProfile(profile, ctx.now());
+    };
+
+    const catalogFormFor = async (formCode: string) => {
+        const { code } = personaFor(formCode);
+        if (!code) return undefined;
+        const config = await ctx.release();
+        const form = publicForm(config, code);
+        return form
+            ? { formName: form.name, formDescription: form.description }
+            : undefined;
+    };
+
+    const resolveAiTarget = async (
+        caller: ResolvedCaller,
+        request: FastifyRequest,
+        target: AiTarget,
+    ) => {
+        if (target.kind === 'reflection') {
+            if (caller.kind === 'demo') {
+                const record = ctx.store.snapshot().reflections[target.id];
+                if (!record)
+                    throw new ServiceError(
+                        'NOT_FOUND',
+                        'That saved check-in was not found.',
+                    );
+                if (record.ownerId !== caller.userId)
+                    throw new ServiceError(
+                        'FORBIDDEN',
+                        'This check-in belongs to another account.',
+                    );
+                const years = record.summary.result.body.ageAtMeasurementYears;
+                return {
+                    reflection: record.summary,
+                    formName: record.summary.result.name,
+                    formDescription: record.summary.result.description,
+                    minorLikely: years === null || years < 18,
+                };
+            }
+            const found = await ctx.liveStore.readReflection(
+                target.id,
+                caller.userId,
+                caller.token,
+            );
+            if (!found)
+                throw new ServiceError(
+                    'NOT_FOUND',
+                    'That saved check-in was not found.',
+                );
+            const years = found.result.body.ageAtMeasurementYears;
+            return {
+                reflection: found,
+                formName: found.result.name,
+                formDescription: found.result.description,
+                minorLikely: years === null || years < 18,
+            };
+        }
+        const { record } = await resolveCheckinForCaller(
+            ctx,
+            request,
+            target.checkinId,
+            caller.kind === 'live'
+                ? { userId: caller.userId, token: caller.token }
+                : null,
+        );
+        if (caller.kind === 'demo' && record.ownerId !== caller.userId) {
+            throw new ServiceError(
+                'FORBIDDEN',
+                'This check-in belongs to another demo session.',
+            );
+        }
+        const preview = Object.values(record.submissions).find(
+            (s) => s.preview.summary.id === target.previewId,
+        )?.preview;
+        if (!preview)
+            throw new ServiceError(
+                'NOT_FOUND',
+                'That unsaved result is no longer available.',
+            );
+        const minorLikely = await resolveMinorLikely(caller);
+        const code =
+            preview.summary.result.code ||
+            preview.summary.result.weeklyCode ||
+            'Partial';
+        const catalog = await catalogFormFor(code);
+        return {
+            reflection: preview.summary,
+            formName: catalog?.formName,
+            formDescription: catalog?.formDescription,
+            minorLikely,
+        };
+    };
+
+    app.post('/api/v1/ai/suggestions', async (request) => {
+        const caller = await resolveSignedInCaller(request, {
+            mode: ctx.mode,
+            verifyToken: ctx.verifyToken,
+            resolveDemoUserId: (req) => resolveDemoUserId(ctx, req),
+        });
+        if (!caller)
+            throw new ServiceError(
+                'UNAUTHENTICATED',
+                'Sign in to get suggestions.',
+            );
+        if (
+            !ctx.rateLimiters.allowUser(caller.userId) ||
+            !ctx.rateLimiters.allowIp(request.ip)
+        )
+            throw new ServiceError(
+                'RATE_LIMITED',
+                'Too many suggestions. Try again later.',
+            );
+        const parsed = z
+            .object({ target: AiTargetSchema })
+            .strict()
+            .safeParse(request.body);
+        if (!parsed.success)
+            throw new ServiceError(
+                'VALIDATION',
+                'The suggestion request was not valid.',
+            );
+        const resolvedTarget = await resolveAiTarget(
+            caller,
+            request,
+            parsed.data.target,
+        );
+        if (!ctx.aiProvider)
+            return {
+                status: 'fallback',
+                reason: 'unavailable',
+                ...STATIC_SUGGESTIONS,
+            };
+        try {
+            const payload = {
+                ...buildPayload(resolvedTarget.reflection),
+                minorLikely: resolvedTarget.minorLikely,
+            };
+            const resolved = personaFor(payload.formCode);
+            const raw = await ctx.aiProvider({
+                system: buildSystemPrompt(
+                    resolvedTarget.minorLikely,
+                    resolved.persona,
+                    resolved.state,
+                ),
+                user: buildUserMessage(payload),
+                maxTokens: 400,
+            });
+            return validateResponse(raw);
+        } catch {
+            return {
+                status: 'fallback',
+                reason: 'error',
+                ...STATIC_SUGGESTIONS,
+            };
+        }
+    });
+
+    app.post('/api/v1/ai/chat', async (request, reply) => {
+        const caller = await resolveSignedInCaller(request, {
+            mode: ctx.mode,
+            verifyToken: ctx.verifyToken,
+            resolveDemoUserId: (req) => resolveDemoUserId(ctx, req),
+        });
+        if (!caller)
+            throw new ServiceError(
+                'UNAUTHENTICATED',
+                'Sign in to chat about this result.',
+            );
+        if (
+            !ctx.rateLimiters.allowChatUser(caller.userId) ||
+            !ctx.rateLimiters.allowChatIp(request.ip)
+        )
+            throw new ServiceError(
+                'RATE_LIMITED',
+                'Too many messages. Try again later.',
+            );
+        const body = request.body as Record<string, unknown> | undefined;
+        const target = body ? AiTargetSchema.safeParse(body.target) : null;
+        const turns = body ? validateTranscript(body.turns) : null;
+        if (!target?.success || !turns)
+            throw new ServiceError(
+                'VALIDATION',
+                'The chat request was not valid.',
+            );
+        const resolvedTarget = await resolveAiTarget(
+            caller,
+            request,
+            target.data,
+        );
+
+        const outcome: ChatOutcome = await (async () => {
+            const guard = validateUserText(turns.at(-1)!.text);
+            if (guard.kind === 'crisis')
+                return {
+                    status: 'fallback',
+                    reason: 'crisis',
+                    text: CRISIS_REPLY,
+                };
+            if (guard.kind === 'blocked')
+                return {
+                    status: 'fallback',
+                    reason: 'blocked',
+                    text: BLOCKED_REPLY,
+                };
+            if (!ctx.aiProvider)
+                return {
+                    status: 'fallback',
+                    reason: 'unavailable',
+                    text: CHAT_FALLBACK_REPLY,
+                };
+            try {
+                const safeTurns = turns.map((turn, index) => {
+                    if (turn.role !== 'user' || index === turns.length - 1)
+                        return turn;
+                    return validateUserText(turn.text).kind === 'ok'
+                        ? turn
+                        : {
+                              role: turn.role,
+                              text: '[a sensitive question handled earlier]',
+                          };
+                });
+                const payload = {
+                    ...buildPayload(resolvedTarget.reflection),
+                    minorLikely: resolvedTarget.minorLikely,
+                };
+                const prompt = buildChatPrompt(payload, safeTurns, {
+                    formName: resolvedTarget.formName,
+                    formDescription: resolvedTarget.formDescription,
+                    mode: ctx.mode,
+                });
+                const raw = await ctx.aiProvider({
+                    system: prompt.system,
+                    user: prompt.user,
+                    maxTokens: CHAT_MAX_TOKENS,
+                    responseMimeType: 'text/plain',
+                });
+                const text = validateChatReply(raw);
+                return text
+                    ? { status: 'ok', text }
+                    : {
+                          status: 'fallback',
+                          reason: 'error',
+                          text: CHAT_FALLBACK_REPLY,
+                      };
+            } catch {
+                return {
+                    status: 'fallback',
+                    reason: 'error',
+                    text: CHAT_FALLBACK_REPLY,
+                };
+            }
+        })();
+
+        reply.header('Content-Type', 'text/event-stream; charset=utf-8');
+        reply.header('Cache-Control', 'no-cache');
+        reply.header('X-Accel-Buffering', 'no');
+        async function* frames() {
+            for (const text of splitIntoChunks(outcome.text))
+                yield `data: ${JSON.stringify({ type: 'delta', text })}\n\n`;
+            const final =
+                outcome.status === 'ok'
+                    ? { type: 'done', status: 'ok' }
+                    : {
+                          type: 'done',
+                          status: 'fallback',
+                          reason: outcome.reason,
+                      };
+            yield `data: ${JSON.stringify(final)}\n\n`;
+        }
+        return Readable.from(frames());
+    });
+}

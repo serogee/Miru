@@ -1063,6 +1063,9 @@ test('saved reflection AI preserves historical form copy and stored measurement 
             readStoredReflection: async () => null,
             deleteReflection: async () => false,
             clearUserData: async () => {},
+            readCheckin: async () => null,
+            findActiveCheckin: async () => null,
+            saveCheckinSession: async (_u, _t, r) => r,
             saveCheckin: async () => historicalReflection,
         },
         ai: {
@@ -1179,19 +1182,68 @@ test('signed-in demo session can use AI routes with stub provider and profile mi
     }
 });
 
-test('live profile lookup reads via caller JWT through RLS and derives minor flag', async () => {
+test('live profile and checkin_sessions lookups use caller JWT through RLS and derive minor flag', async () => {
     const originalFetch = globalThis.fetch;
     const savedUrl = process.env.SUPABASE_URL;
     const savedAnon = process.env.SUPABASE_ANON_KEY;
     process.env.SUPABASE_URL = 'https://example.supabase.co';
     process.env.SUPABASE_ANON_KEY = 'anon-key';
     const capturedHeaders: Record<string, string>[] = [];
-    globalThis.fetch = (async (_url: string, init?: RequestInit) => {
+    const sessionRows = new Map<string, Record<string, unknown>>();
+    globalThis.fetch = (async (url: string, init?: RequestInit) => {
         capturedHeaders.push(init?.headers as Record<string, string>);
-        return new Response(
-            JSON.stringify([{ data: { dateOfBirth: '2012-06-15' } }]),
-            { status: 200, headers: { 'Content-Type': 'application/json' } },
-        );
+        const parsed = new URL(String(url));
+        if (parsed.pathname.endsWith('/rest/v1/profiles')) {
+            return new Response(
+                JSON.stringify([{ data: { dateOfBirth: '2012-06-15' } }]),
+                {
+                    status: 200,
+                    headers: { 'Content-Type': 'application/json' },
+                },
+            );
+        }
+        if (parsed.pathname.endsWith('/rest/v1/user_settings')) {
+            return new Response(JSON.stringify([]), {
+                status: 200,
+                headers: { 'Content-Type': 'application/json' },
+            });
+        }
+        if (parsed.pathname.endsWith('/rest/v1/checkin_sessions')) {
+            const method = (init?.method || 'GET').toUpperCase();
+            if (method === 'POST') {
+                const row = JSON.parse(String(init?.body)) as Record<
+                    string,
+                    unknown
+                >;
+                sessionRows.set(String(row.id), row);
+                return new Response(JSON.stringify([row]), {
+                    status: 201,
+                    headers: { 'Content-Type': 'application/json' },
+                });
+            }
+            if (method === 'DELETE') {
+                return new Response('[]', {
+                    status: 200,
+                    headers: { 'Content-Type': 'application/json' },
+                });
+            }
+            const idFilter = parsed.searchParams.get('id');
+            if (idFilter?.startsWith('eq.')) {
+                const found = sessionRows.get(idFilter.slice(3));
+                return new Response(JSON.stringify(found ? [found] : []), {
+                    status: 200,
+                    headers: { 'Content-Type': 'application/json' },
+                });
+            }
+            return new Response(JSON.stringify([...sessionRows.values()]), {
+                status: 200,
+                headers: { 'Content-Type': 'application/json' },
+            });
+        }
+        return new Response('[]', {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+        });
     }) as typeof fetch;
 
     const systems: string[] = [];
@@ -1220,8 +1272,11 @@ test('live profile lookup reads via caller JWT through RLS and derives minor fla
         );
         assert.equal(res.statusCode, 200);
         assert.match(systems[0]!, /under 18/);
-        assert.equal(capturedHeaders[0]?.Authorization, 'Bearer live-jwt');
-        assert.equal(capturedHeaders[0]?.apikey, 'anon-key');
+        assert.ok(capturedHeaders.length > 0);
+        for (const headers of capturedHeaders) {
+            assert.equal(headers?.Authorization, 'Bearer live-jwt');
+            assert.equal(headers?.apikey, 'anon-key');
+        }
     } finally {
         globalThis.fetch = originalFetch;
         if (savedUrl === undefined) delete process.env.SUPABASE_URL;
