@@ -196,7 +196,9 @@ export async function createApp(options: Options) {
             error: {
                 code: 'UNEXPECTED',
                 message:
-                    'The demo could not complete that request. Your saved check-ins have not been replaced.',
+                    mode === 'demo'
+                        ? 'The demo could not complete that request. Your saved check-ins have not been replaced.'
+                        : 'Miru could not complete that request. Your saved check-ins have not been replaced.',
                 retryable: true,
             },
         });
@@ -296,7 +298,10 @@ export async function createApp(options: Options) {
         return reply.code(404).send({
             error: {
                 code: 'NOT_FOUND',
-                message: 'That demo API resource was not found.',
+                message:
+                    mode === 'demo'
+                        ? 'That demo API resource was not found.'
+                        : 'That API resource was not found.',
                 retryable: false,
             },
         });

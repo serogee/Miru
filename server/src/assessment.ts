@@ -140,7 +140,7 @@ export function determineBody(
         ageYears > rules.supportedAgeYears[1]
     ) {
         body.reason =
-            'This age is outside the demo’s supported reference range. This is the default appearance.';
+            'This age is outside the supported reference range. This is the default appearance.';
         return body;
     }
     const cm =
