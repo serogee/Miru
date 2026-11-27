@@ -1,0 +1,231 @@
+import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+import {
+    BASELINE_VERSION,
+    MIGRATION_LOCK_KEY,
+    MIGRATIONS,
+    resolveMigrationsDir,
+    runMigrations,
+    shouldUseSsl,
+    type SqlClient,
+} from '../src/db/migrate.ts';
+
+type RecordedQuery = { sql: string; params?: unknown[] };
+
+function createMockSqlClient(options?: {
+    initialApplied?: string[];
+    existingProfilesTable?: boolean;
+    failOnSqlContaining?: string;
+}) {
+    const queries: RecordedQuery[] = [];
+    const committed = new Set<string>(options?.initialApplied ?? []);
+    let staged: Set<string> | null = null;
+    let locked = false;
+    let unlocked = false;
+
+    const client: SqlClient = {
+        async query<T extends Record<string, unknown>>(
+            sql: string,
+            params?: unknown[],
+        ) {
+            queries.push({ sql: sql.trim(), params });
+            const trimmed = sql.trim();
+
+            if (trimmed === 'SELECT pg_advisory_lock($1)') {
+                locked = true;
+                return { rows: [] as T[] };
+            }
+            if (trimmed === 'SELECT pg_advisory_unlock($1)') {
+                unlocked = true;
+                return { rows: [] as T[] };
+            }
+            if (trimmed === 'BEGIN') {
+                staged = new Set(committed);
+                return { rows: [] as T[] };
+            }
+            if (trimmed === 'COMMIT') {
+                if (staged) {
+                    committed.clear();
+                    for (const v of staged) committed.add(v);
+                }
+                staged = null;
+                return { rows: [] as T[] };
+            }
+            if (trimmed === 'ROLLBACK') {
+                staged = null;
+                return { rows: [] as T[] };
+            }
+            if (
+                trimmed.startsWith(
+                    'SELECT version FROM miru_internal.schema_migrations',
+                )
+            ) {
+                return {
+                    rows: [...committed]
+                        .sort()
+                        .map((version) => ({ version }) as unknown as T),
+                };
+            }
+            if (trimmed.includes("to_regclass('public.profiles')")) {
+                return {
+                    rows: [
+                        {
+                            existing: options?.existingProfilesTable
+                                ? 'profiles'
+                                : null,
+                        } as unknown as T,
+                    ],
+                };
+            }
+            if (
+                trimmed.startsWith(
+                    'INSERT INTO miru_internal.schema_migrations',
+                )
+            ) {
+                const version = String(params?.[0]);
+                (staged ?? committed).add(version);
+                return { rows: [] as T[] };
+            }
+            if (
+                options?.failOnSqlContaining &&
+                trimmed.includes(options.failOnSqlContaining)
+            ) {
+                throw new Error('simulated DDL syntax failure');
+            }
+            return { rows: [] as T[] };
+        },
+    };
+
+    return {
+        client,
+        queries,
+        committed,
+        isLocked: () => locked,
+        isUnlocked: () => unlocked,
+    };
+}
+
+const serverRoot = resolve(fileURLToPath(new URL('..', import.meta.url)));
+
+test('every registered migration file exists under supabase/migrations in ascending version order', () => {
+    const dir = resolveMigrationsDir(serverRoot);
+    assert.ok(MIGRATIONS.length >= 3);
+    for (let i = 0; i < MIGRATIONS.length; i++) {
+        const entry = MIGRATIONS[i]!;
+        assert.ok(
+            existsSync(join(dir, entry.filename)),
+            `missing ${entry.filename}`,
+        );
+        assert.ok(entry.filename.startsWith(`${entry.version}_`));
+        if (i > 0) {
+            assert.ok(
+                entry.version > MIGRATIONS[i - 1]!.version,
+                'migrations must be strictly ordered',
+            );
+        }
+    }
+});
+
+test('fresh database applies all migrations in per-migration transactions with advisory lock', async () => {
+    const mock = createMockSqlClient();
+    const dir = resolveMigrationsDir(serverRoot);
+    const result = await runMigrations(mock.client, { migrationsDir: dir });
+
+    assert.equal(result.baselineAdopted, false);
+    assert.equal(result.alreadyCurrent, false);
+    assert.deepEqual(
+        result.applied,
+        MIGRATIONS.map((m) => m.filename),
+    );
+    assert.equal(mock.isLocked(), true);
+    assert.equal(mock.isUnlocked(), true);
+    assert.deepEqual(
+        [...mock.committed].sort(),
+        MIGRATIONS.map((m) => m.version),
+    );
+    assert.deepEqual(mock.queries[0], {
+        sql: 'SELECT pg_advisory_lock($1)',
+        params: [MIGRATION_LOCK_KEY],
+    });
+    assert.deepEqual(mock.queries.at(-1), {
+        sql: 'SELECT pg_advisory_unlock($1)',
+        params: [MIGRATION_LOCK_KEY],
+    });
+
+    // Running a second time is a no-op.
+    const second = await runMigrations(mock.client, { migrationsDir: dir });
+    assert.equal(second.alreadyCurrent, true);
+    assert.deepEqual(second.applied, []);
+});
+
+test('existing schema.sql database adopts baseline and applies only newer migrations', async () => {
+    const mock = createMockSqlClient({ existingProfilesTable: true });
+    const dir = resolveMigrationsDir(serverRoot);
+    const result = await runMigrations(mock.client, { migrationsDir: dir });
+
+    assert.equal(result.baselineAdopted, true);
+    assert.deepEqual(
+        result.applied,
+        MIGRATIONS.slice(1).map((m) => m.filename),
+    );
+    assert.ok(mock.committed.has(BASELINE_VERSION));
+    assert.equal(mock.isUnlocked(), true);
+});
+
+test('failed migration rolls back cleanly and still releases advisory lock', async () => {
+    const mock = createMockSqlClient({
+        failOnSqlContaining: 'checkin_sessions',
+    });
+    const dir = resolveMigrationsDir(serverRoot);
+
+    await assert.rejects(
+        () => runMigrations(mock.client, { migrationsDir: dir }),
+        /simulated DDL syntax failure/,
+    );
+    // First two succeeded and committed; third rolled back and was not recorded.
+    assert.deepEqual(
+        [...mock.committed].sort(),
+        MIGRATIONS.slice(0, 2).map((m) => m.version),
+    );
+    assert.ok(mock.queries.some((q) => q.sql === 'ROLLBACK'));
+    assert.equal(mock.isUnlocked(), true);
+});
+
+test('rejects startup when database contains a migration newer than this server', async () => {
+    const mock = createMockSqlClient({
+        initialApplied: ['20990101000000'],
+    });
+    const dir = resolveMigrationsDir(serverRoot);
+
+    await assert.rejects(
+        () => runMigrations(mock.client, { migrationsDir: dir }),
+        /The database is newer than this server/,
+    );
+    assert.equal(mock.isUnlocked(), true);
+});
+
+test('shouldUseSsl enables SSL for remote Supabase hosts and disables for localhost or sslmode=disable', () => {
+    assert.equal(
+        shouldUseSsl(
+            'postgresql://postgres.ref:pw@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres',
+        ),
+        true,
+    );
+    assert.equal(
+        shouldUseSsl('postgresql://postgres:pw@127.0.0.1:5432/postgres'),
+        false,
+    );
+    assert.equal(
+        shouldUseSsl('postgresql://postgres:pw@localhost:5432/postgres'),
+        false,
+    );
+    assert.equal(
+        shouldUseSsl(
+            'postgresql://postgres:pw@db.example.com:5432/postgres?sslmode=disable',
+        ),
+        false,
+    );
+});

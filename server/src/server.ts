@@ -18,6 +18,7 @@ import { registerCatalogRoutes } from './features/catalog.ts';
 import { registerCheckinRoutes } from './features/checkins.ts';
 import { newOwner, type ServerContext } from './features/context.ts';
 import { registerHistoryRoutes } from './features/history.ts';
+import { createClientStaticHandler } from './features/static.ts';
 import type { Release } from './model.ts';
 import { loadSampleRecipes } from './samples.ts';
 import { DemoStore } from './store/json.ts';
@@ -42,6 +43,9 @@ type Options = {
     liveStore?: LiveStore;
     configuration?: { load(releaseId?: string): Promise<Release> };
     now?: () => Date;
+    trustProxy?: boolean;
+    /** Optional built Vite client directory to serve alongside the API (single-service deploy). */
+    clientDistDir?: string;
     scenario?: (request: FastifyRequest) =>
         | {
               delayMs?: number;
@@ -152,7 +156,11 @@ export async function createApp(options: Options) {
         requestBrowser: new WeakMap<FastifyRequest, string>(),
     };
 
-    const app = Fastify({ logger: false, bodyLimit: 262144 });
+    const app = Fastify({
+        logger: false,
+        bodyLimit: 262144,
+        trustProxy: options.trustProxy ?? false,
+    });
 
     app.setErrorHandler((error, _request, reply) => {
         if (error instanceof ServiceError)
@@ -272,14 +280,19 @@ export async function createApp(options: Options) {
     registerHistoryRoutes(app, ctx);
     registerAiRoutes(app, ctx);
 
-    app.setNotFoundHandler((_request, reply) =>
-        reply.code(404).send({
+    const serveClientStatic = createClientStaticHandler(options.clientDistDir);
+
+    app.setNotFoundHandler(async (request, reply) => {
+        if (serveClientStatic && (await serveClientStatic(request, reply))) {
+            return;
+        }
+        return reply.code(404).send({
             error: {
                 code: 'NOT_FOUND',
                 message: 'That demo API resource was not found.',
                 retryable: false,
             },
-        }),
-    );
+        });
+    });
     return app;
 }

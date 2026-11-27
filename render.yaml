@@ -1,0 +1,33 @@
+services:
+    - type: web
+      name: miru
+      runtime: node
+      plan: free
+      buildCommand: npm ci && npm ci --prefix server && npm ci --prefix client && npm run s:build && npm run c:build
+      startCommand: npm run s:start
+      healthCheckPath: /health
+      envVars:
+          - key: NODE_VERSION
+            value: '24'
+          - key: MIRU_BACKEND_MODE
+            value: live
+          - key: AI_CONNECTOR
+            value: gemini
+          - key: AI_MODEL
+            value: gemini-flash-lite-latest
+          - key: VITE_API_BASE_URL
+            value: /api/v1
+          - key: AI_API_KEY
+            sync: false
+          - key: SUPABASE_URL
+            sync: false
+          - key: SUPABASE_ANON_KEY
+            sync: false
+          - key: SUPABASE_SERVICE_ROLE_KEY
+            sync: false
+          - key: DATABASE_URL
+            sync: false
+          - key: VITE_SUPABASE_URL
+            sync: false
+          - key: VITE_SUPABASE_ANON_KEY
+            sync: false

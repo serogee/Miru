@@ -193,22 +193,39 @@ AI_BASE_URL=                         # optional, for local/Ollama-style endpoint
    client ID and secret.
 4. In Authentication > URL Configuration, set Site URL to `http://localhost:5173`
    (or your Vite port) and add `http://localhost:5173/**` to Redirect URLs.
-5. Apply database schema/migrations:
-    - **Fresh project**: run `supabase/schema.sql` in the SQL editor, or apply
-      all files in `supabase/migrations/` in timestamp order.
-    - **Existing project created from an earlier `schema.sql`**: record the
-      baseline migration as already applied first, then push the incremental
-      migrations:
+5. Apply database schema/migrations (two options):
+    - **Automatic on startup (recommended for Render)**: set `DATABASE_URL` in
+      `server/.env` (or Render env vars) to your Supabase **Session Pooler** URI
+      (`Project Settings > Database > Connect > Session pooler`). When
+      `MIRU_BACKEND_MODE=live` and `DATABASE_URL` is set, Miru runs
+      `supabase/migrations/` automatically on startup inside per-migration
+      transactions under a Postgres advisory lock, tracks versions in private
+      `miru_internal.schema_migrations`, rejects stale servers against a newer
+      DB, and automatically adopts an existing `schema.sql` baseline. You can
+      also run the same runner manually via `npm run db:migrate`.
+    - **Manual / Supabase CLI**: for a fresh project run `supabase/schema.sql`,
+      or for an existing project mark the baseline applied and push:
         ```sh
         supabase migration repair --status applied 20261115000000
         supabase db push
         ```
-        This applies `20261127000000_restrict_weekly_checkins_writes.sql` (removing
-        client `INSERT`/`UPDATE` on `weekly_checkins`) and
-        `20261127010000_create_checkin_sessions.sql` (creating `checkin_sessions`).
 6. Configure `client/.env` (`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`) and
    `server/.env` (`MIRU_BACKEND_MODE=live`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`,
-   `SUPABASE_SERVICE_ROLE_KEY`, `AI_CONNECTOR=gemini`, `AI_API_KEY`).
+   `SUPABASE_SERVICE_ROLE_KEY`, `DATABASE_URL`, `AI_CONNECTOR=gemini`,
+   `AI_API_KEY`).
+
+### Deploy on Render (single Web Service)
+
+`render.yaml` defines a single Render Node 24 Web Service that builds both the
+API and the Vite client and serves `client/dist/` alongside `/api/v1/*`,
+`/media/*`, and `/health`:
+
+- **Build command**: `npm ci && npm ci --prefix server && npm ci --prefix client && npm run s:build && npm run c:build`
+- **Start command**: `npm run s:start`
+- **Health check**: `/health`
+- **Automatic startup behavior**: when `PORT` or `RENDER` is set, the server
+  binds to `0.0.0.0:$PORT`, enables Fastify `trustProxy`, runs pending
+  migrations from `DATABASE_URL`, and serves `client/dist/` with SPA fallback.
 
 Row Level Security can be verified against a local Supabase instance with
 `supabase start`, `supabase db reset`, and `supabase/tests/rls.sql` (which
