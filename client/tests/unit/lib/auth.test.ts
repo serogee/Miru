@@ -97,22 +97,34 @@ describe('AuthProvider', () => {
         expect(unsubscribe).toHaveBeenCalled();
     });
 
-    it('calls signInWithOAuth with provider google', async () => {
+    it('calls signInWithOAuth with provider google and preserves returnTo', async () => {
+        sessionStorage.clear();
         authModule = await import('../../../src/lib/auth');
-        const view = render(
+        let captured: ReturnType<typeof authModule.useAuth> | null = null;
+        function Capture() {
+            captured = authModule.useAuth();
+            return null;
+        }
+        render(
             createElement(
                 authModule.AuthProvider,
                 null,
-                createElement(Consumer),
+                createElement(Capture),
             ),
         );
         await waitFor(() => expect(mock.getSession).toHaveBeenCalled());
         await act(async () => {
-            view.getByText('sign in').click();
+            await captured!.signInWithGoogle(
+                '/dashboard?session=s1&preview=p1',
+            );
         });
         expect(mock.signInWithOAuth).toHaveBeenCalledWith(
             expect.objectContaining({ provider: 'google' }),
         );
+        expect(authModule.consumeOAuthReturnTo()).toBe(
+            '/dashboard?session=s1&preview=p1',
+        );
+        expect(authModule.consumeOAuthReturnTo()).toBeNull();
     });
 
     it('calls signOut on the Supabase client', async () => {
