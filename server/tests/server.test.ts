@@ -662,7 +662,7 @@ test('live mode calculates with Supabase profile, persists drafts in liveStore a
     });
     assert.equal(started.statusCode, 200, started.body);
     assert.equal(sessionWriteCount, 1);
-    const session = started.json() as { id: string };
+    const session = started.json() as { id: string; weekStart: string };
     const answers = answersFor(f.release, 'RLTE');
     const drafted = await app.inject({
         method: 'PUT',
@@ -782,6 +782,32 @@ test('live mode calculates with Supabase profile, persists drafts in liveStore a
     assert.equal(listed.statusCode, 200);
     assert.equal(listed.json().items.length, 1);
     assert.equal(listed.json().items[0].id, 'live-row-1');
+
+    // A signed-in retake resolves the saved week through the live store and
+    // starts a blank questionnaire for the same week (no demo sign-in needed).
+    const liveRetake = await app.inject({
+        method: 'POST',
+        url: '/api/v1/checkins',
+        headers: { Authorization: 'Bearer token-a' },
+        payload: { retakeId: 'live-row-1' },
+    });
+    assert.equal(liveRetake.statusCode, 200, liveRetake.body);
+    const retakeSession = liveRetake.json() as {
+        weekStart: string;
+        retakeId: string | null;
+        answers: unknown[];
+    };
+    assert.equal(retakeSession.weekStart, session.weekStart);
+    assert.equal(retakeSession.retakeId, 'live-row-1');
+    assert.deepEqual(retakeSession.answers, []);
+
+    const stolenRetake = await app.inject({
+        method: 'POST',
+        url: '/api/v1/checkins',
+        headers: { Authorization: 'Bearer token-b' },
+        payload: { retakeId: 'live-row-1' },
+    });
+    assert.equal(stolenRetake.statusCode, 404);
 
     const answersRes = await app.inject({
         method: 'GET',
