@@ -3,12 +3,21 @@ import type { Answer, CheckinSession } from '../../../shared/contracts';
 import { asError } from './Services';
 import type { ApplicationServices } from '../integrations/contracts';
 
+export type PendingAdvance = {
+    questionId: string;
+    choiceId: string;
+    token: number;
+};
+
 export function useCheckinDraft(api: ApplicationServices, ownerKey: string) {
     const [session, setSession] = useState<CheckinSession | null>(null);
     const [answers, updateAnswers] = useState<Answer[]>([]);
     const [note, updateNote] = useState('');
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<Error | null>(null);
+    const [pendingAdvance, setPendingAdvance] = useState<PendingAdvance | null>(
+        null,
+    );
     const current = useRef<CheckinSession | null>(null);
     const values = useRef({ answers, note });
     const generation = useRef(0);
@@ -18,6 +27,7 @@ export function useCheckinDraft(api: ApplicationServices, ownerKey: string) {
     const pending = useRef(0);
     function cancelNavigation(clearTimer = false) {
         intent.current++;
+        setPendingAdvance(null);
         if (clearTimer && timer.current) {
             clearTimeout(timer.current);
             timer.current = null;
@@ -96,8 +106,12 @@ export function useCheckinDraft(api: ApplicationServices, ownerKey: string) {
         ]);
         const token = intent.current;
         const epoch = generation.current;
+        if (auto()) setPendingAdvance({ questionId, choiceId, token });
         timer.current = setTimeout(() => {
             timer.current = null;
+            setPendingAdvance((currentPending) =>
+                currentPending?.token === token ? null : currentPending,
+            );
             void persist()
                 .then((saved) => {
                     if (
@@ -119,6 +133,7 @@ export function useCheckinDraft(api: ApplicationServices, ownerKey: string) {
         note,
         busy,
         error,
+        pendingAdvance,
         setError,
         setAnswers,
         setNote,

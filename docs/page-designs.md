@@ -155,7 +155,12 @@ outline remains distinct. Modal action groups and submit buttons align right.
 
 Auto-next defaults on. Its compact switch shares the row below the choices with
 question help and Not sure. A 400ms delay permits corrections, and only a
-successful save advances. Enabling Auto-next affects future selections. On the
+successful save advances. During the 400ms delay, a slim progress fill appears
+beneath the chosen option and across the primary action button; selecting a
+choice plays a subtle scale pop, unselected choices dim while saving, and
+question navigation uses a short directional fade/slide (all disabled under
+reduced motion). Every top progress-bar segment is selectable to jump directly
+to that question. Enabling Auto-next affects future selections. On the
 final answer, Auto-next opens a compact confirmation dialog asking whether to
 proceed or stay to review; when Auto-next is off, the final answer stays for
 explicit Finish. Safe-area padding protects the phone
