@@ -225,15 +225,21 @@ export async function createApp(options: Options) {
             ?.slice(10);
         const existing = token && store.snapshot().browserSessions[token];
 
-        // In live mode, keep anonymous account reads and Bearer-authenticated
-        // requests free of local JSON store writes when no cookie is active.
+        // In live mode, keep anonymous account/history/profile reads and
+        // Bearer-authenticated requests free of local JSON store writes when no
+        // cookie is active.
         if (
             mode === 'live' &&
             !existing &&
             (extractBearerToken(request) !== null ||
                 pathname === '/api/v1/account' ||
+                pathname === '/api/v1/account/clear' ||
                 pathname === '/api/v1/auth/preview' ||
-                pathname === '/api/v1/auth/signout')
+                pathname === '/api/v1/auth/signout' ||
+                pathname === '/api/v1/profile' ||
+                pathname === '/api/v1/profile/skip' ||
+                pathname === '/api/v1/reflections' ||
+                pathname.startsWith('/api/v1/reflections/'))
         ) {
             return;
         }
@@ -266,9 +272,10 @@ export async function createApp(options: Options) {
                     expiresAt: now().getTime() + 86400000,
                 };
             });
+            const secure = request.protocol === 'https' ? '; Secure' : '';
             reply.header(
                 'Set-Cookie',
-                `miru-demo=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=86400`,
+                `miru-demo=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=86400${secure}`,
             );
         }
         ctx.requestBrowser.set(request, token!);
