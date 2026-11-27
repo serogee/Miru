@@ -88,10 +88,10 @@ export function FeaturedMimu() {
                 </div>
                 <div className={styles.slimeGallery}>
                     {forms.map((form) => (
-                        <article
-                            className={`slime-card ${form.kind}-card ${styles.card}`}
+                        <Link
+                            to={`/mimu-forms/${form.code.toLowerCase()}`}
+                            className={`slime-card ${form.kind}-card ${styles.card} text-inherit no-underline`}
                             key={form.code}
-                            tabIndex={0}
                             aria-label={`${form.name}, ${form.code}: ${form.description}`}
                         >
                             <div className={styles.slimeCardTop}>
@@ -123,7 +123,7 @@ export function FeaturedMimu() {
                                     {form.description}
                                 </p>
                             </div>
-                        </article>
+                        </Link>
                     ))}
                 </div>
                 <div className="all-forms-link mt-[32px] flex justify-center phone:mt-[28px]">

@@ -295,20 +295,36 @@ export function InformationPage({
 }: {
     kind: 'about' | 'privacy' | 'contact';
 }) {
-    const content = {
-        about: {
-            title: 'A little space for your week.',
-            text: 'Miru is a weekly reflection demo. Questions cover your week. Your answers choose a Mimu form. Results are reflections, not diagnoses or health advice.',
-        },
-        privacy: {
-            title: 'About your demo data.',
-            text: 'This demo stores profiles, preferences and saved reflections in Supabase, and questionnaire drafts on its demo server. Google sign-in connects your account. Signed-in users can request AI wellbeing suggestions; only your form, context letters and coarse category bands are sent, never your name, birth date or measurements, and nothing is stored. Date of birth stays in your profile and is excluded from results and exports. Use Account settings to clear your data. This demo does not provide production account security or a published privacy policy.',
-        },
-        contact: {
-            title: 'About this preview.',
-            text: 'This is a local development demo. A contact service has not been connected. You can return to the app to try the questionnaire and review the form guide.',
-        },
-    }[kind];
+    const { isDemo } = useServices();
+    const content = isDemo
+        ? {
+              about: {
+                  title: 'A little space for your week.',
+                  text: 'Miru is a weekly reflection demo. Questions cover your week. Your answers choose a Mimu form. Results are reflections, not diagnoses or health advice.',
+              },
+              privacy: {
+                  title: 'About your demo data.',
+                  text: 'This local demo stores profiles, preferences, drafts and saved reflections on its demo server. Signed-in demo sessions can request AI wellbeing suggestions; only your form, context letters and coarse category bands are sent, never your name, birth date or measurements, and nothing is stored. Date of birth stays in your profile and is excluded from results and exports. Use Account settings to clear your data.',
+              },
+              contact: {
+                  title: 'About this preview.',
+                  text: 'This is a local development demo. A contact service has not been connected. You can return to the app to try the questionnaire and review the form guide.',
+              },
+          }[kind]
+        : {
+              about: {
+                  title: 'A little space for your week.',
+                  text: 'Miru is a weekly reflection space with Mimu. Questions cover your week, and your answers choose a Mimu form. Results are reflections, not diagnoses or health advice.',
+              },
+              privacy: {
+                  title: 'About your data.',
+                  text: 'Miru stores your profile, preferences, check-in drafts, and saved reflections in your Supabase-backed account with Google sign-in. Signed-in users can request AI wellbeing suggestions; only your form, context letters, and coarse category bands are sent, never your name, birth date, or measurements, and AI chats are not stored. Date of birth stays in your profile and is excluded from results and exports. Use Account settings to clear your data at any time.',
+              },
+              contact: {
+                  title: 'About Miru.',
+                  text: 'A direct contact form is not connected yet. You can return to the app to take a weekly check-in or explore the Mimu form guide.',
+              },
+          }[kind];
     return (
         <Page heading={content.title}>
             <section className={paper + ' mt-8 max-w-2xl'}>
