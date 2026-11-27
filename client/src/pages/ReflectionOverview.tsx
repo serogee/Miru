@@ -410,7 +410,7 @@ function AiStatus({
                     </div>
                 ) : (
                     <div
-                        className="mt-1 text-[11px]"
+                        className="mt-1 text-[11px] [@media(min-width:640px)_and_(max-height:520px)]:mt-0.5 [@media(min-width:640px)_and_(max-height:520px)]:max-h-[44px] [@media(min-width:640px)_and_(max-height:520px)]:overflow-y-auto [@media(min-width:640px)_and_(max-height:520px)]:text-[10px] [@media(min-width:640px)_and_(max-height:520px)]:leading-tight"
                         data-ai-suggestions
                         ref={readyContent}
                     >
