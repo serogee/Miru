@@ -51,6 +51,11 @@ export function LoginPage() {
     const [params] = useSearchParams();
     const destination = params.get('returnTo');
     const safeDestination = returnDestination(destination, '/dashboard');
+    const hasUnsavedPreview =
+        Boolean(destination) &&
+        new URL(safeDestination, window.location.origin).searchParams.has(
+            'preview',
+        );
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<Error | null>(null);
     const [demoOpen, setDemoOpen] = useState(false);
@@ -209,19 +214,13 @@ export function LoginPage() {
                                             : '/checkin'
                                     }
                                 >
-                                    Continue as a guest
+                                    {hasUnsavedPreview
+                                        ? 'Back to my unsaved result'
+                                        : 'Continue as a guest'}
                                 </Link>
                             </>
                         )}
                         {error && <Notice error={error} />}
-                        {destination && !loading && !liveSignedIn && (
-                            <Link
-                                className={quiet + ' mt-5'}
-                                to={safeDestination}
-                            >
-                                Back to my unsaved result
-                            </Link>
-                        )}
                     </section>
                 </div>
             </main>
@@ -809,7 +808,10 @@ export function ProfilePage({ welcome = false }: { welcome?: boolean }) {
                             guest. Log in when you want to save weeks or add
                             optional profile details.
                         </p>
-                        <Link className={primary + ' mt-5'} to="/login">
+                        <Link
+                            className={primary + ' mt-5'}
+                            to="/login?returnTo=%2Faccount-settings"
+                        >
                             Log in to continue
                         </Link>
                     </section>
@@ -1033,7 +1035,10 @@ export function SettingsPage() {
                             Log in to save your week start and motion choices
                             with your account.
                         </p>
-                        <Link className={primary + ' mt-5'} to="/login">
+                        <Link
+                            className={primary + ' mt-5'}
+                            to="/login?returnTo=%2Fsettings"
+                        >
                             Log in to continue
                         </Link>
                     </section>

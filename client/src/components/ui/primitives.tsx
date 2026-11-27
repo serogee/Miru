@@ -1,6 +1,6 @@
 import { Menu, X } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { Link } from 'react-router';
+import { Link, useLocation } from 'react-router';
 import type { AssessmentResult } from '../../../../shared/contracts';
 import { useServices } from '../../app/Services';
 import { ApiFailure } from '../../integrations/contracts';
@@ -50,6 +50,10 @@ export function Header({
     simple?: boolean;
 }) {
     const { signedIn, isDemo, signOut } = useServices();
+    const location = useLocation();
+    const loginHref = ['/login', '/register'].includes(location.pathname)
+        ? '/login'
+        : `/login?returnTo=${encodeURIComponent(location.pathname + location.search)}`;
     const [menuError, setMenuError] = useState<Error | null>(null);
     const menu = useRef<HTMLDetailsElement>(null);
     return (
@@ -116,7 +120,7 @@ export function Header({
                                     {isDemo ? 'Sign out of demo' : 'Sign out'}
                                 </button>
                             ) : (
-                                <Link className={quiet} to="/login">
+                                <Link className={quiet} to={loginHref}>
                                     Log in
                                 </Link>
                             )}
