@@ -174,6 +174,28 @@ test('signed-in tester can send a follow-up from the Chat pill', async ({
         .fill('What else could help me rest?');
     await page.getByRole('button', { name: 'Send message' }).click();
     await expect(page.getByText(/A short walk might help/)).toBeVisible();
+    await expect(page.locator('[data-chat-bubble="assistant"]')).toHaveCount(2);
+    await expect(page.locator('[data-chat-bubble="user"]')).toHaveCount(1);
+
+    // Collapsing Form & context expands the AI panel and prevents collapsing both.
+    const aiSection = page.getByRole('region', { name: 'AI features' });
+    const heightBothOpen = (await aiSection.boundingBox())!.height;
+    await page
+        .getByRole('button', { name: 'Collapse form and context' })
+        .click();
+    await expect(page.locator('[data-stat-row]')).toHaveCount(0);
+    await expect(
+        page.getByRole('button', { name: 'Collapse AI panel' }),
+    ).toBeDisabled();
+    const heightAiOnly = (await aiSection.boundingBox())!.height;
+    expect(heightAiOnly).toBeGreaterThan(heightBothOpen);
+
+    await page.getByRole('button', { name: 'Expand form and context' }).click();
+    await expect(page.locator('[data-stat-row]')).toHaveCount(7);
+    await page.getByRole('button', { name: 'Collapse AI panel' }).click();
+    await expect(
+        page.getByRole('button', { name: 'Collapse form and context' }),
+    ).toBeDisabled();
     expect(sent).not.toBeNull();
     const payload = sent!;
     expect(payload.turns[0].role).toBe('assistant');
