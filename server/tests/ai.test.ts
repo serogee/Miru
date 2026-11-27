@@ -325,6 +325,67 @@ test('gemini adapter omits the JSON response mode for plain-text chat', async ()
     }
 });
 
+test('gemini adapter routes AQ. keys to Vertex AI Express Mode and skips thought parts', async () => {
+    const originalFetch = globalThis.fetch;
+    const urls: string[] = [];
+    const keys: string[] = [];
+    globalThis.fetch = (async (url: string, init: RequestInit) => {
+        urls.push(url);
+        keys.push((init.headers as Record<string, string>)['x-goog-api-key']!);
+        return new Response(
+            JSON.stringify({
+                candidates: [
+                    {
+                        content: {
+                            parts: [
+                                { text: 'internal reasoning', thought: true },
+                                { text: 'A calm Vertex reply.' },
+                            ],
+                        },
+                    },
+                ],
+            }),
+            { status: 200 },
+        );
+    }) as typeof fetch;
+    try {
+        const defaultModelProvider = createGeminiProvider(
+            'AQ.vertex-express-test-key',
+            'gemini-flash-lite-latest',
+        );
+        const text1 = await defaultModelProvider({
+            system: 'sys',
+            user: 'usr',
+            maxTokens: 250,
+            responseMimeType: 'text/plain',
+        });
+        assert.equal(text1, 'A calm Vertex reply.');
+        assert.equal(
+            urls[0],
+            'https://aiplatform.googleapis.com/v1/publishers/google/models/gemini-2.5-flash-lite:generateContent',
+        );
+        assert.equal(keys[0], 'AQ.vertex-express-test-key');
+
+        const explicitModelProvider = createGeminiProvider(
+            'AQ.vertex-express-test-key',
+            'gemini-2.5-flash',
+        );
+        const text2 = await explicitModelProvider({
+            system: 'sys',
+            user: 'usr',
+            maxTokens: 250,
+            responseMimeType: 'text/plain',
+        });
+        assert.equal(text2, 'A calm Vertex reply.');
+        assert.equal(
+            urls[1],
+            'https://aiplatform.googleapis.com/v1/publishers/google/models/gemini-2.5-flash:generateContent',
+        );
+    } finally {
+        globalThis.fetch = originalFetch;
+    }
+});
+
 async function createOwnedPreview(
     app: Awaited<ReturnType<typeof createApp>>,
     release: Awaited<ReturnType<typeof fixture>>['release'],
