@@ -647,17 +647,23 @@ export async function writeCanonicalCheckin(
         },
         updated_at: new Date().toISOString(),
     };
+    // Supabase's new `sb_secret_*` keys are non-JWT API keys and must be sent
+    // only via `apikey` (sending `Authorization: Bearer sb_secret_*` fails JWT
+    // parsing on PostgREST). Legacy JWT `service_role` keys use both headers.
+    const headers: Record<string, string> = {
+        Accept: 'application/json',
+        'Content-Type': 'application/json',
+        Prefer: 'resolution=merge-duplicates,return=representation',
+        apikey: serviceRoleKey,
+    };
+    if (!serviceRoleKey.startsWith('sb_secret_')) {
+        headers.Authorization = `Bearer ${serviceRoleKey}`;
+    }
     const response = await fetch(
         `${supabaseUrl.replace(/\/$/, '')}/rest/v1/weekly_checkins?on_conflict=user_id,week_start`,
         {
             method: 'POST',
-            headers: {
-                Accept: 'application/json',
-                'Content-Type': 'application/json',
-                Prefer: 'resolution=merge-duplicates,return=representation',
-                Authorization: `Bearer ${serviceRoleKey}`,
-                apikey: serviceRoleKey,
-            },
+            headers,
             body: JSON.stringify(body),
             signal: AbortSignal.timeout(8000),
         },
