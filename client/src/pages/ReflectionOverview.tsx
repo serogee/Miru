@@ -411,11 +411,11 @@ function AiStatus({
                         ref={readyContent}
                     >
                         <p>{state.value.intro}</p>
-                        <ul className="mt-1 grid list-disc gap-0.5 pl-4">
+                        <div className="mt-1 grid gap-0.5">
                             {state.value.suggestions.map((item, index) => (
-                                <li key={index}>{item}</li>
+                                <p key={index}>{item}</p>
                             ))}
-                        </ul>
+                        </div>
                         {state.value.status === 'fallback' && (
                             <p className="mt-1 text-[10px] text-[#526553]">
                                 Live suggestions are unavailable right now.

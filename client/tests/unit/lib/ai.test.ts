@@ -78,6 +78,8 @@ describe('AI payload', () => {
         ]);
         expect(payload.bands).toEqual([{ id: 'rest', band: 'low' }]);
         expect(payload.minorLikely).toBe(true);
+        expect(payload.formName).toBe('Test');
+        expect(payload.formDescription).toBe('Test');
         const json = JSON.stringify(payload);
         for (const forbidden of [
             'dateOfBirth',
