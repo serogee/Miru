@@ -130,6 +130,8 @@ export function registerAccountRoutes(
                     : null,
             });
         }
+        if (ctx.mode === 'live')
+            throw new ServiceError('UNAUTHENTICATED', 'Sign in to continue.');
         const state = ctx.store.snapshot();
         const account = owner(ctx, state, request);
         const profile = state.profiles[account.profileId];
@@ -168,6 +170,8 @@ export function registerAccountRoutes(
                     : null,
             });
         }
+        if (ctx.mode === 'live')
+            throw new ServiceError('UNAUTHENTICATED', 'Sign in to continue.');
         await ctx.store.update((state) => {
             const account = owner(ctx, state, request);
             if (account.profileRevision !== input.expectedRevision)
@@ -220,6 +224,8 @@ export function registerAccountRoutes(
                 needsProfileSetup: false,
             });
         }
+        if (ctx.mode === 'live')
+            throw new ServiceError('UNAUTHENTICATED', 'Sign in to continue.');
         await ctx.store.update((state) => {
             const account = owner(ctx, state, request);
             if (account.profileRevision !== input.expectedRevision)
@@ -276,6 +282,8 @@ export function registerAccountRoutes(
                 needsProfileSetup: true,
             });
         }
+        if (ctx.mode === 'live')
+            throw new ServiceError('UNAUTHENTICATED', 'Sign in to continue.');
         await ctx.store.update((state) => {
             const browser = actor(ctx, state, request);
             const id = browser.ownerId;
