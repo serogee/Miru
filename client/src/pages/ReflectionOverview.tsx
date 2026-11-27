@@ -211,12 +211,14 @@ function AiStatus({
     open,
     canCollapse,
     onToggle,
+    onOpenChat,
 }: {
     target: AiTarget;
     signedIn: boolean;
     open: boolean;
     canCollapse: boolean;
     onToggle: () => void;
+    onOpenChat: () => void;
 }) {
     const { api } = useServices();
     const targetKey =
@@ -301,6 +303,7 @@ function AiStatus({
         const opener = [state.value.intro, ...state.value.suggestions].join(
             '\n',
         );
+        onOpenChat();
         setTranscript([{ role: 'assistant', text: opener }]);
         setChatError(null);
         setChatOpen(true);
@@ -752,6 +755,9 @@ function ResultInformation({
                         open={aiOpen}
                         canCollapse={formOpen}
                         onToggle={toggleAi}
+                        onOpenChat={() => {
+                            if (window.innerHeight <= 520) setFormOpen(false);
+                        }}
                     />
                 </div>
                 <ReflectionTools
