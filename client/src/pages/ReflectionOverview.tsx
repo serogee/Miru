@@ -19,10 +19,10 @@ import {
 } from 'lucide-react';
 import {
     REPORTED_MESSAGE,
-    requestSuggestions,
     type ChatTurn,
     type ReadyResult,
-} from '../lib/ai';
+} from '../integrations/contracts';
+import { useServices } from '../app/Services';
 import { createChatSession } from '../lib/chat-session';
 import type { AiTarget, Reflection } from '../../../shared/contracts';
 import { CategoryIcon } from '../components/ui/CategoryIcon';
@@ -161,6 +161,7 @@ function AiStatus({
     target: AiTarget;
     signedIn: boolean;
 }) {
+    const { api } = useServices();
     const targetKey =
         target.kind === 'preview'
             ? `preview:${target.checkinId}:${target.previewId}`
@@ -182,7 +183,7 @@ function AiStatus({
     const [chatHeight, setChatHeight] = useState<number | null>(null);
     const chatScroll = useRef<HTMLDivElement>(null);
     const readyContent = useRef<HTMLDivElement>(null);
-    const [chatSession] = useState(() => createChatSession());
+    const [chatSession] = useState(() => createChatSession(api.sendChatTurn));
 
     useEffect(() => {
         chatSession.cancel();
@@ -196,7 +197,7 @@ function AiStatus({
         if (!signedIn) return;
         let active = true;
         setState({ kind: 'loading' });
-        void requestSuggestions(target).then((result) => {
+        void api.requestSuggestions(target).then((result) => {
             if (!active) return;
             if (result.status === 'error') {
                 setState({ kind: 'error', message: result.message });
@@ -208,7 +209,7 @@ function AiStatus({
             active = false;
             chatSession.cancel();
         };
-    }, [targetKey, signedIn, nonce]);
+    }, [api, targetKey, signedIn, nonce]);
 
     const userTurnCount = transcript.filter(
         (turn) => turn.role === 'user',

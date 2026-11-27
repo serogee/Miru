@@ -9,7 +9,7 @@ import {
 } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ChatTurn } from '../../../src/lib/ai';
+import type { ChatTurn } from '../../../src/integrations/contracts';
 
 const fakeSuggestions = {
     status: 'ok' as const,
@@ -76,26 +76,36 @@ function props(signedIn: boolean) {
     } as never;
 }
 
+function mockServices(overrides: {
+    requestSuggestions?: ReturnType<typeof vi.fn>;
+    sendChatTurn?: ReturnType<typeof vi.fn>;
+}) {
+    const services = {
+        api: {
+            assetUrl: (p: string) => p,
+            requestSuggestions:
+                overrides.requestSuggestions ??
+                vi.fn(async () => fakeSuggestions),
+            sendChatTurn: overrides.sendChatTurn ?? vi.fn(),
+        },
+    };
+    vi.doMock('../../../src/app/Services', () => ({
+        useServices: () => services,
+    }));
+}
+
 describe('AI suggestion card in the result page', () => {
     beforeEach(() => {
         vi.resetModules();
-        vi.doMock('../../../src/app/Services', () => ({
-            useServices: () => ({ api: { assetUrl: (p: string) => p } }),
-        }));
     });
     afterEach(() => {
         cleanup();
-        vi.doUnmock('../../../src/lib/ai');
         vi.doUnmock('../../../src/app/Services');
     });
 
     it('shows the AI notice and does not request for guests', async () => {
         const requestSuggestions = vi.fn();
-        vi.doMock('../../../src/lib/ai', () => ({
-            REPORTED_MESSAGE: 'Thanks for letting us know.',
-            sendChatTurn: vi.fn(),
-            requestSuggestions,
-        }));
+        mockServices({ requestSuggestions });
         const { ReflectionOverview } =
             await import('../../../src/pages/ReflectionOverview');
         render(
@@ -113,11 +123,7 @@ describe('AI suggestion card in the result page', () => {
     });
 
     it('shows loading then the suggestions for signed-in users', async () => {
-        vi.doMock('../../../src/lib/ai', () => ({
-            REPORTED_MESSAGE: 'Thanks for letting us know.',
-            sendChatTurn: vi.fn(),
-            requestSuggestions: vi.fn(async () => fakeSuggestions),
-        }));
+        mockServices({});
         const { ReflectionOverview } =
             await import('../../../src/pages/ReflectionOverview');
         render(
@@ -138,9 +144,7 @@ describe('AI suggestion card in the result page', () => {
     });
 
     it('renders apostrophes and ampersands as plain text without HTML entities', async () => {
-        vi.doMock('../../../src/lib/ai', () => ({
-            REPORTED_MESSAGE: 'Thanks for letting us know.',
-            sendChatTurn: vi.fn(),
+        mockServices({
             requestSuggestions: vi.fn(async () => ({
                 status: 'ok' as const,
                 intro: "Here's a calm & steady plan.",
@@ -149,7 +153,7 @@ describe('AI suggestion card in the result page', () => {
                     'Keep water & meals steady.',
                 ],
             })),
-        }));
+        });
         const { ReflectionOverview } =
             await import('../../../src/pages/ReflectionOverview');
         render(
@@ -171,16 +175,14 @@ describe('AI suggestion card in the result page', () => {
     });
 
     it('shows the safe fallback when the endpoint reports blocked', async () => {
-        vi.doMock('../../../src/lib/ai', () => ({
-            REPORTED_MESSAGE: 'Thanks for letting us know.',
-            sendChatTurn: vi.fn(),
+        mockServices({
             requestSuggestions: vi.fn(async () => ({
                 status: 'fallback',
                 reason: 'blocked',
                 intro: 'General ideas',
                 suggestions: ['General tip'],
             })),
-        }));
+        });
         const { ReflectionOverview } =
             await import('../../../src/pages/ReflectionOverview');
         render(
@@ -199,14 +201,12 @@ describe('AI suggestion card in the result page', () => {
     });
 
     it('shows an error with retry when sign-in is required', async () => {
-        vi.doMock('../../../src/lib/ai', () => ({
-            REPORTED_MESSAGE: 'Thanks for letting us know.',
-            sendChatTurn: vi.fn(),
+        mockServices({
             requestSuggestions: vi.fn(async () => ({
                 status: 'error',
                 message: 'Please sign in first.',
             })),
-        }));
+        });
         const { ReflectionOverview } =
             await import('../../../src/pages/ReflectionOverview');
         render(
@@ -225,7 +225,7 @@ describe('AI suggestion card in the result page', () => {
     it('opens the chat pill and streams a follow-up reply into the card', async () => {
         const sendChatTurn = vi.fn(
             async (
-                _record: unknown,
+                _target: unknown,
                 _transcript: ChatTurn[],
                 onDelta: (text: string) => void,
             ) => {
@@ -234,11 +234,7 @@ describe('AI suggestion card in the result page', () => {
                 return { status: 'ok', text: 'A short walk might help.' };
             },
         );
-        vi.doMock('../../../src/lib/ai', () => ({
-            REPORTED_MESSAGE: 'Thanks for letting us know.',
-            requestSuggestions: vi.fn(async () => fakeSuggestions),
-            sendChatTurn,
-        }));
+        mockServices({ sendChatTurn });
         const { ReflectionOverview } =
             await import('../../../src/pages/ReflectionOverview');
         render(
@@ -267,8 +263,7 @@ describe('AI suggestion card in the result page', () => {
             expect(screen.getByText(/A short walk might help/)).toBeTruthy(),
         );
         expect(sendChatTurn).toHaveBeenCalledTimes(1);
-        const turns = (sendChatTurn as ReturnType<typeof vi.fn>).mock
-            .calls[0]![1];
+        const turns = sendChatTurn.mock.calls[0]![1];
         expect(turns[0].role).toBe('assistant');
         expect(turns.at(-1)).toEqual({
             role: 'user',
@@ -279,7 +274,7 @@ describe('AI suggestion card in the result page', () => {
     it('renders a crisis reply and allows local reporting of chat messages', async () => {
         const sendChatTurn = vi.fn(
             async (
-                _record: unknown,
+                _target: unknown,
                 _transcript: ChatTurn[],
                 onDelta: (text: string) => void,
             ) => {
@@ -291,11 +286,7 @@ describe('AI suggestion card in the result page', () => {
                 };
             },
         );
-        vi.doMock('../../../src/lib/ai', () => ({
-            REPORTED_MESSAGE: 'Thanks for letting us know.',
-            requestSuggestions: vi.fn(async () => fakeSuggestions),
-            sendChatTurn,
-        }));
+        mockServices({ sendChatTurn });
         const { ReflectionOverview } =
             await import('../../../src/pages/ReflectionOverview');
         render(

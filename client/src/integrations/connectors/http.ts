@@ -10,14 +10,50 @@ import {
     ProfileResponseSchema,
     ReflectionSchema,
     SessionSchema,
+    type AiTarget,
 } from '../../../../shared/contracts';
-import { ApiFailure, type ApplicationServices } from '../contracts';
+import {
+    ApiFailure,
+    type ApplicationServices,
+    type ChatReply,
+    type ChatTurn,
+    type SuggestionResult,
+} from '../contracts';
 import { getLiveAccessToken } from '../../lib/auth';
+
+const STATIC_AI_FALLBACK = {
+    intro: 'Here are a few gentle ideas for your week.',
+    suggestions: [
+        'Try a short, steady wind-down before bed.',
+        'Step outside for a few minutes if you can.',
+        'Keep meals and drinks at regular times.',
+        'Reach out to someone you trust if the week feels heavy.',
+    ],
+};
+
+type StreamEvent = {
+    type?: string;
+    text?: string;
+    status?: string;
+    reason?: ChatReply extends { status: 'fallback'; reason: infer R }
+        ? R
+        : never;
+};
 
 export function createHttpServices(
     base = import.meta.env.VITE_API_BASE_URL || '/api/v1',
     getAccessToken: () => Promise<string | null> = getLiveAccessToken,
 ): ApplicationServices {
+    const apiBase = base.replace(/\/$/, '');
+
+    async function authHeaders(extra?: Record<string, string>) {
+        const token = await getAccessToken();
+        return {
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+            ...extra,
+        };
+    }
+
     async function send(
         method: string,
         path: string,
@@ -34,18 +70,16 @@ export function createHttpServices(
         signal?.addEventListener('abort', abort, { once: true });
         if (signal?.aborted) controller.abort();
         try {
-            const token = await getAccessToken();
-            const response = await fetch(base.replace(/\/$/, '') + path, {
+            const response = await fetch(apiBase + path, {
                 method,
                 credentials: 'include',
                 signal: controller.signal,
-                headers: {
+                headers: await authHeaders({
                     Accept: 'application/json',
-                    ...(token ? { Authorization: `Bearer ${token}` } : {}),
                     ...(payload === undefined
                         ? {}
                         : { 'Content-Type': 'application/json' }),
-                },
+                }),
                 ...(payload === undefined
                     ? {}
                     : { body: JSON.stringify(payload) }),
@@ -108,6 +142,135 @@ export function createHttpServices(
             });
         return parsed.data;
     }
+
+    async function requestSuggestions(
+        target: AiTarget,
+    ): Promise<SuggestionResult> {
+        let response: Response;
+        try {
+            response = await fetch(`${apiBase}/ai/suggestions`, {
+                method: 'POST',
+                credentials: 'include',
+                headers: await authHeaders({
+                    'Content-Type': 'application/json',
+                }),
+                body: JSON.stringify({ target }),
+            });
+        } catch {
+            return {
+                status: 'fallback',
+                reason: 'unavailable',
+                ...STATIC_AI_FALLBACK,
+            };
+        }
+        if (!response.ok) {
+            if (response.status === 401)
+                return { status: 'error', message: 'Please sign in first.' };
+            return {
+                status: 'fallback',
+                reason: 'error',
+                ...STATIC_AI_FALLBACK,
+            };
+        }
+        return (await response.json()) as SuggestionResult;
+    }
+
+    async function sendChatTurn(
+        target: AiTarget,
+        transcript: ChatTurn[],
+        onDelta: (text: string) => void,
+        signal?: AbortSignal,
+    ): Promise<ChatReply> {
+        let response: Response;
+        try {
+            response = await fetch(`${apiBase}/ai/chat`, {
+                method: 'POST',
+                credentials: 'include',
+                signal,
+                headers: await authHeaders({
+                    'Content-Type': 'application/json',
+                }),
+                body: JSON.stringify({ target, turns: transcript }),
+            });
+        } catch {
+            return {
+                status: 'error',
+                message: 'Connection unavailable. Please try again.',
+            };
+        }
+        if (response.status === 401)
+            return { status: 'error', message: 'Please sign in first.' };
+        if (response.status === 429)
+            return {
+                status: 'error',
+                message: 'Too many messages. Try again later.',
+            };
+        if (!response.ok || !response.body)
+            return {
+                status: 'error',
+                message: 'Something went wrong. Please try again.',
+            };
+
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = '';
+        let text = '';
+        let done: { status: string; reason?: StreamEvent['reason'] } | null =
+            null;
+        try {
+            for (;;) {
+                const { done: end, value } = await reader.read();
+                if (end) break;
+                buffer += decoder
+                    .decode(value, { stream: true })
+                    .replace(/\r\n/g, '\n');
+                let boundary: number;
+                while ((boundary = buffer.indexOf('\n\n')) >= 0) {
+                    const frame = buffer.slice(0, boundary);
+                    buffer = buffer.slice(boundary + 2);
+                    const line = frame
+                        .split('\n')
+                        .find((entry) => entry.startsWith('data:'));
+                    if (!line) continue;
+                    let event: StreamEvent;
+                    try {
+                        event = JSON.parse(line.slice(5).trim()) as StreamEvent;
+                    } catch {
+                        continue;
+                    }
+                    if (
+                        event.type === 'delta' &&
+                        typeof event.text === 'string'
+                    ) {
+                        text += event.text;
+                        onDelta(event.text);
+                    } else if (event.type === 'done' && event.status) {
+                        done = { status: event.status, reason: event.reason };
+                    }
+                }
+            }
+        } catch {
+            return {
+                status: 'error',
+                message: 'Connection lost. Please try again.',
+            };
+        } finally {
+            reader.releaseLock();
+        }
+        if (!done)
+            return {
+                status: 'error',
+                message: 'Something went wrong. Please try again.',
+            };
+        if (done.status === 'fallback')
+            return {
+                status: 'fallback',
+                reason: done.reason ?? 'unavailable',
+                text,
+            };
+        return { status: 'ok', text };
+    }
+
     const id = encodeURIComponent;
     return {
         getAccount: (signal) =>
@@ -236,8 +399,6 @@ export function createHttpServices(
             (
                 await send('POST', `/reflections/${id(key)}/export`, input)
             ).blob(),
-        assetUrl: (path) =>
-            new URL(path, new URL(base, window.location.origin)).toString(),
         exportPreview: async (key, previewId, input) =>
             (
                 await send(
@@ -246,5 +407,9 @@ export function createHttpServices(
                     input,
                 )
             ).blob(),
+        requestSuggestions,
+        sendChatTurn,
+        assetUrl: (path) =>
+            new URL(path, new URL(base, window.location.origin)).toString(),
     };
 }

@@ -3,7 +3,6 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import type { AssessmentResult } from '../../../../shared/contracts';
 import { useServices } from '../../app/Services';
-import { useSession } from '../../lib/session';
 import { ApiFailure } from '../../integrations/contracts';
 import logo from '../../assets/icons/mimu-logo-reflection.svg';
 import seated from '../../assets/characters/mimu/mimu-camp-seated.png';
@@ -50,7 +49,7 @@ export function Header({
     actions?: ReactNode;
     simple?: boolean;
 }) {
-    const { user, demoMode, signOut } = useSession();
+    const { signedIn, isDemo, signOut } = useServices();
     const [menuError, setMenuError] = useState<Error | null>(null);
     const menu = useRef<HTMLDetailsElement>(null);
     return (
@@ -99,7 +98,7 @@ export function Header({
                             <Link className={quiet} to="/account-settings">
                                 Account settings
                             </Link>
-                            {user ? (
+                            {signedIn ? (
                                 <button
                                     className={quiet}
                                     onClick={() => {
@@ -114,7 +113,7 @@ export function Header({
                                         );
                                     }}
                                 >
-                                    {demoMode ? 'Sign out of demo' : 'Sign out'}
+                                    {isDemo ? 'Sign out of demo' : 'Sign out'}
                                 </button>
                             ) : (
                                 <Link className={quiet} to="/login">

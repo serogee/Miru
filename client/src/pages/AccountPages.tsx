@@ -8,23 +8,15 @@ import {
 } from 'react';
 import { Link, NavLink, useNavigate, useSearchParams } from 'react-router';
 import { ArrowLeft, Settings, UserRound } from 'lucide-react';
-import type {
-    Preferences,
-    Profile,
-    ProfileResponse,
+import {
+    emptyProfile,
+    type Preferences,
+    type Profile,
+    type ProfileResponse,
 } from '../../../shared/contracts';
 import { asError, useServices } from '../app/Services';
 import { resumeAfterProfile, returnDestination } from '../app/navigation';
-import { useSession } from '../lib/session';
 import { clearGuestDraft, restoreGuestDraft } from '../lib/draft';
-import {
-    defaultProfile,
-    getProfile,
-    getSettings,
-    setProfile as saveProfile,
-    setSettings,
-} from '../lib/data';
-import { supabase } from '../lib/supabase';
 import {
     Dialog,
     DialogActions,
@@ -43,8 +35,14 @@ import {
 const DEMO_LOGIN = import.meta.env.VITE_DEMO_LOGIN === 'true';
 
 export function LoginPage() {
-    const { user, loading, demoMode, signInWithGoogle } = useSession();
-    const { api, setAccount, account: currentAccount } = useServices();
+    const {
+        api,
+        setAccount,
+        account: currentAccount,
+        authLoading: loading,
+        liveSignedIn,
+        signInWithGoogle,
+    } = useServices();
     const demoLoginEnabled =
         DEMO_LOGIN || Boolean(currentAccount?.capabilities?.demoImpersonation);
     const navigate = useNavigate();
@@ -59,13 +57,12 @@ export function LoginPage() {
     // After the OAuth redirect reloads this page with a session, restore any
     // guest draft saved before the redirect and continue to the destination.
     useEffect(() => {
-        if (loading || restored.current || demoMode) return;
-        if (!user) return;
+        if (loading || restored.current || !liveSignedIn) return;
         restored.current = true;
         const draft = restoreGuestDraft();
         if (draft) clearGuestDraft();
         void navigate(safeDestination, { replace: true });
-    }, [loading, user, demoMode, navigate, safeDestination]);
+    }, [loading, liveSignedIn, navigate, safeDestination]);
 
     async function handleGoogleSignIn() {
         if (demoLoginEnabled) {
@@ -145,7 +142,7 @@ export function LoginPage() {
                             <p className="mt-7 text-xs leading-relaxed">
                                 Signing in…
                             </p>
-                        ) : user && !demoMode ? (
+                        ) : liveSignedIn ? (
                             <p className="mt-7 text-xs leading-relaxed">
                                 Signed in. Returning to your clearing…
                             </p>
@@ -180,7 +177,7 @@ export function LoginPage() {
                             </>
                         )}
                         {error && <Notice error={error} />}
-                        {destination && !loading && !user && (
+                        {destination && !loading && !liveSignedIn && (
                             <Link
                                 className={quiet + ' mt-5'}
                                 to={safeDestination}
@@ -302,8 +299,7 @@ function ProfileEditor({
     initial: ProfileResponse;
     welcome?: boolean;
 }) {
-    const { user, demoMode } = useSession();
-    const { api, setAccount } = useServices();
+    const { api, setAccount, refreshAccount, isDemo } = useServices();
     const navigate = useNavigate();
     const [params] = useSearchParams();
     const [profile, setProfile] = useState<Profile>(initial.profile);
@@ -323,17 +319,14 @@ function ProfileEditor({
         setBusy(true);
         setError(null);
         try {
-            if (demoMode) {
-                const value = await api.saveProfile(profile, initial.revision);
-                setProfile(value.profile);
-            } else {
-                await saveProfile(user!.id, profile);
-            }
+            const value = await api.saveProfile(profile, initial.revision);
+            setProfile(value.profile);
+            await refreshAccount();
             setSaved(true);
             if (welcome) {
                 const target = returnDestination(params.get('returnTo'));
                 navigate(
-                    demoMode ? await resumeAfterProfile(api, target) : target,
+                    isDemo ? await resumeAfterProfile(api, target) : target,
                 );
             }
         } catch (reason) {
@@ -643,18 +636,11 @@ function ProfileEditor({
                                 setBusy(true);
                                 setError(null);
                                 try {
-                                    if (demoMode) {
-                                        setAccount(
-                                            await api.skipProfileSetup(
-                                                initial.revision,
-                                            ),
-                                        );
-                                    } else {
-                                        await saveProfile(
-                                            user!.id,
-                                            defaultProfile,
-                                        );
-                                    }
+                                    setAccount(
+                                        await api.skipProfileSetup(
+                                            initial.revision,
+                                        ),
+                                    );
                                     navigate(
                                         returnDestination(
                                             params.get('returnTo'),
@@ -694,8 +680,7 @@ function ProfileEditor({
     );
 }
 export function ProfilePage({ welcome = false }: { welcome?: boolean }) {
-    const { user, demoMode, signOut } = useSession();
-    const { api } = useServices();
+    const { api, signedIn, isDemo, signOut, setAccount } = useServices();
     const [profile, setProfile] = useState<ProfileResponse | null>(null);
     const [loading, setLoading] = useState(true);
     const [loadError, setLoadError] = useState<Error | null>(null);
@@ -703,33 +688,25 @@ export function ProfilePage({ welcome = false }: { welcome?: boolean }) {
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<Error | null>(null);
     useEffect(() => {
-        if (!user) {
+        if (!signedIn) {
             setLoading(false);
             return;
         }
+        const controller = new AbortController();
         (async () => {
             setLoading(true);
             setLoadError(null);
             try {
-                if (demoMode) {
-                    setProfile(await api.getProfile());
-                } else {
-                    const data = await getProfile(user.id);
-                    setProfile({
-                        profile: data,
-                        revision: 0,
-                        ageYears: null,
-                        measurementGuidance:
-                            'Build selection uses BMI for age at measurement. This is a customizable artwork rule, not a health assessment.',
-                    });
-                }
+                const loaded = await api.getProfile(controller.signal);
+                if (!controller.signal.aborted) setProfile(loaded);
             } catch (reason) {
-                setLoadError(asError(reason));
+                if (!controller.signal.aborted) setLoadError(asError(reason));
             } finally {
-                setLoading(false);
+                if (!controller.signal.aborted) setLoading(false);
             }
         })();
-    }, [user]);
+        return () => controller.abort();
+    }, [api, signedIn]);
     return (
         <AccountLayout
             welcome={welcome}
@@ -741,7 +718,7 @@ export function ProfilePage({ welcome = false }: { welcome?: boolean }) {
             }
         >
             <div className="mt-8">
-                {!user ? (
+                {!signedIn ? (
                     <section className={paper + ' max-w-[720px]'}>
                         <h2 className="font-display text-2xl">
                             Your profile starts after sign-in.
@@ -772,36 +749,36 @@ export function ProfilePage({ welcome = false }: { welcome?: boolean }) {
             {!welcome && (
                 <section className={paper + ' mt-8 max-w-[720px]'}>
                     <h2 className="font-display text-2xl">
-                        {demoMode ? 'Demo data' : 'Your data'}
+                        {isDemo ? 'Demo data' : 'Your data'}
                     </h2>
                     <p className="mt-3 text-sm leading-relaxed">
-                        {demoMode
+                        {isDemo
                             ? 'You are using a local demo account.'
-                            : user
-                              ? 'Your profile and saved weeks are stored in Supabase.'
+                            : signedIn
+                              ? 'Your profile and saved weeks are stored with your account.'
                               : 'You are browsing as a guest.'}{' '}
                         Clear your profile, settings and saved check-ins.
                     </p>
                     <button
                         className={secondary + ' mt-5'}
-                        disabled={!user}
+                        disabled={!signedIn}
                         onClick={() => setClear(true)}
                     >
-                        {demoMode ? 'Clear my demo data' : 'Clear my data'}
+                        {isDemo ? 'Clear my demo data' : 'Clear my data'}
                     </button>
                 </section>
             )}
             {clear && (
                 <Dialog
                     title={
-                        demoMode ? 'Clear your demo data?' : 'Clear your data?'
+                        isDemo ? 'Clear your demo data?' : 'Clear your data?'
                     }
                     onClose={() => setClear(false)}
                 >
                     <p className="text-sm leading-relaxed">
                         This deletes your profile, settings and saved check-ins
-                        {demoMode ? ' from this demo server' : ' from Supabase'}
-                        . It cannot be undone.
+                        {isDemo ? ' from this demo server' : ''}. It cannot be
+                        undone.
                     </p>
                     {error && <Notice error={error} />}
                     <DialogActions>
@@ -811,26 +788,12 @@ export function ProfilePage({ welcome = false }: { welcome?: boolean }) {
                             onClick={async () => {
                                 setBusy(true);
                                 try {
-                                    if (demoMode) {
-                                        await api.clearData();
-                                        await signOut();
-                                    } else {
-                                        await supabase
-                                            .from('weekly_checkins')
-                                            .delete()
-                                            .eq('user_id', user!.id);
-                                        await supabase
-                                            .from('profiles')
-                                            .delete()
-                                            .eq('user_id', user!.id);
-                                        await supabase
-                                            .from('user_settings')
-                                            .delete()
-                                            .eq('user_id', user!.id);
-                                    }
+                                    const nextAccount = await api.clearData();
+                                    setAccount(nextAccount);
+                                    if (isDemo) await signOut();
                                     setClear(false);
                                     setProfile({
-                                        profile: defaultProfile,
+                                        profile: emptyProfile,
                                         revision: 0,
                                         ageYears: null,
                                         measurementGuidance: '',
@@ -844,7 +807,7 @@ export function ProfilePage({ welcome = false }: { welcome?: boolean }) {
                         >
                             {busy
                                 ? 'Clearing…'
-                                : demoMode
+                                : isDemo
                                   ? 'Clear my demo data'
                                   : 'Clear my data'}
                         </button>
@@ -861,8 +824,7 @@ export function ProfilePage({ welcome = false }: { welcome?: boolean }) {
     );
 }
 function PreferencesEditor({ initial }: { initial: Preferences }) {
-    const { user, demoMode } = useSession();
-    const { api } = useServices();
+    const { api, account, setAccount } = useServices();
     const [draft, setDraft] = useState(initial);
     const [busy, setBusy] = useState(false);
     const [saved, setSaved] = useState(false);
@@ -876,11 +838,9 @@ function PreferencesEditor({ initial }: { initial: Preferences }) {
                 setSaved(false);
                 setError(null);
                 try {
-                    if (demoMode) {
-                        setDraft(await api.savePreferences(draft));
-                    } else {
-                        await setSettings(user!.id, draft);
-                    }
+                    const next = await api.savePreferences(draft);
+                    setDraft(next);
+                    if (account) setAccount({ ...account, preferences: next });
                     setSaved(true);
                 } catch (reason) {
                     setError(asError(reason));
@@ -971,35 +931,16 @@ function PreferencesEditor({ initial }: { initial: Preferences }) {
     );
 }
 export function SettingsPage() {
-    const { user, loading, demoMode } = useSession();
-    const { account } = useServices();
-    const [settings, setSettingsState] = useState<Preferences | null>(null);
-    const [error, setError] = useState<Error | null>(null);
-    useEffect(() => {
-        if (!user) return;
-        if (demoMode) {
-            if (account) setSettingsState(account.preferences);
-            return;
-        }
-        (async () => {
-            try {
-                setSettingsState(await getSettings(user.id));
-            } catch (reason) {
-                setError(asError(reason));
-            }
-        })();
-    }, [user, demoMode, account]);
+    const { account, signedIn, authLoading } = useServices();
     return (
         <AccountLayout
             heading="Your preferences"
             caption="A few choices for your weekly space."
         >
             <div className="mt-8">
-                {demoMode && account ? (
-                    <PreferencesEditor initial={account.preferences} />
-                ) : loading ? (
+                {authLoading ? (
                     <Loading />
-                ) : !user ? (
+                ) : !signedIn ? (
                     <section className={paper + ' max-w-[720px]'}>
                         <h2 className="font-display text-2xl">
                             Preferences start after sign-in.
@@ -1012,10 +953,8 @@ export function SettingsPage() {
                             Log in to continue
                         </Link>
                     </section>
-                ) : error ? (
-                    <Notice error={error} />
-                ) : settings ? (
-                    <PreferencesEditor initial={settings} />
+                ) : account ? (
+                    <PreferencesEditor initial={account.preferences} />
                 ) : (
                     <Loading />
                 )}
