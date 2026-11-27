@@ -383,4 +383,79 @@ describe('AI suggestion card in the result page', () => {
         );
         expect(requestSuggestions).toHaveBeenCalledTimes(2);
     });
+
+    it('collapses either Form & context or the AI panel while preventing collapsing both, and renders chat bubbles', async () => {
+        const sendChatTurn = vi.fn(
+            async (
+                _target: unknown,
+                _transcript: ChatTurn[],
+                onDelta: (text: string) => void,
+            ) => {
+                onDelta('Try a calm wind-down.');
+                return { status: 'ok', text: 'Try a calm wind-down.' };
+            },
+        );
+        mockServices({ sendChatTurn });
+        const { ReflectionOverview } =
+            await import('../../../src/pages/ReflectionOverview');
+        const { container } = render(
+            createElement(
+                MemoryRouter,
+                null,
+                createElement(ReflectionOverview, props(true)),
+            ),
+        );
+        await waitFor(() =>
+            expect(
+                screen.getByText(fakeSuggestions.suggestions[0]!),
+            ).toBeTruthy(),
+        );
+
+        const collapseForm = screen.getByRole('button', {
+            name: 'Collapse form and context',
+        }) as HTMLButtonElement;
+        const collapseAi = screen.getByRole('button', {
+            name: 'Collapse AI panel',
+        }) as HTMLButtonElement;
+        expect(collapseForm.disabled).toBe(false);
+        expect(collapseAi.disabled).toBe(false);
+
+        // Collapse Form & context: AI panel cannot also be collapsed.
+        fireEvent.click(collapseForm);
+        expect(container.querySelectorAll('[data-stat-row]').length).toBe(0);
+        expect(collapseAi.disabled).toBe(true);
+
+        // Open chat and verify assistant + user chat bubbles.
+        fireEvent.click(screen.getByRole('button', { name: 'Chat' }));
+        fireEvent.change(screen.getByLabelText('Message the AI'), {
+            target: { value: 'Any sleep tip?' },
+        });
+        fireEvent.click(screen.getByRole('button', { name: 'Send message' }));
+        await waitFor(() =>
+            expect(screen.getByText('Try a calm wind-down.')).toBeTruthy(),
+        );
+        expect(
+            container.querySelectorAll('[data-chat-bubble="assistant"]').length,
+        ).toBe(2);
+        expect(
+            container.querySelectorAll('[data-chat-bubble="user"]').length,
+        ).toBe(1);
+
+        // Re-expand Form & context, then collapse AI: Form cannot also be collapsed.
+        fireEvent.click(
+            screen.getByRole('button', { name: 'Expand form and context' }),
+        );
+        expect(container.querySelectorAll('[data-stat-row]').length).toBe(1);
+        expect(collapseAi.disabled).toBe(false);
+
+        fireEvent.click(collapseAi);
+        expect(screen.queryByLabelText('AI chat messages')).toBeNull();
+        expect(
+            (
+                screen.getByRole('button', {
+                    name: 'Collapse form and context',
+                }) as HTMLButtonElement
+            ).disabled,
+        ).toBe(true);
+    });
 });
