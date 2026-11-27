@@ -17,6 +17,7 @@ import {
 import { asError, useServices } from '../app/Services';
 import { resumeAfterProfile, returnDestination } from '../app/navigation';
 import { clearGuestDraft, restoreGuestDraft } from '../lib/draft';
+import { clearOAuthReturnTo, consumeOAuthReturnTo } from '../lib/auth';
 import {
     Dialog,
     DialogActions,
@@ -40,6 +41,8 @@ export function LoginPage() {
         setAccount,
         account: currentAccount,
         authLoading: loading,
+        accountLoading,
+        signedIn,
         liveSignedIn,
         signInWithGoogle,
     } = useServices();
@@ -54,15 +57,49 @@ export function LoginPage() {
     const [demoOpen, setDemoOpen] = useState(false);
     const restored = useRef(false);
 
-    // After the OAuth redirect reloads this page with a session, restore any
-    // guest draft saved before the redirect and continue to the destination.
+    // After OAuth redirect (or when visiting /login while already signed in),
+    // recover the return destination or guest draft, route first-time users to
+    // /welcome, and resume any in-progress check-in preview.
     useEffect(() => {
-        if (loading || restored.current || !liveSignedIn) return;
+        if (loading || accountLoading || restored.current || !signedIn) return;
         restored.current = true;
+        const storedReturn = consumeOAuthReturnTo();
+        clearOAuthReturnTo();
         const draft = restoreGuestDraft();
         if (draft) clearGuestDraft();
-        void navigate(safeDestination, { replace: true });
-    }, [loading, liveSignedIn, navigate, safeDestination]);
+        const draftTarget = draft
+            ? `/dashboard?session=${encodeURIComponent(draft.sessionId)}&preview=${encodeURIComponent(draft.previewId)}`
+            : null;
+        const needsSetup = Boolean(currentAccount?.needsProfileSetup);
+        const fallback = needsSetup ? '/checkin' : '/dashboard';
+        const target = returnDestination(
+            destination || storedReturn || draftTarget,
+            fallback,
+        );
+        if (needsSetup) {
+            void navigate(`/welcome?returnTo=${encodeURIComponent(target)}`, {
+                replace: true,
+            });
+            return;
+        }
+        let active = true;
+        void resumeAfterProfile(api, target)
+            .catch(() => target)
+            .then((nextTarget) => {
+                if (active) void navigate(nextTarget, { replace: true });
+            });
+        return () => {
+            active = false;
+        };
+    }, [
+        api,
+        loading,
+        accountLoading,
+        signedIn,
+        currentAccount?.needsProfileSetup,
+        navigate,
+        destination,
+    ]);
 
     async function handleGoogleSignIn() {
         if (demoLoginEnabled) {
@@ -72,7 +109,7 @@ export function LoginPage() {
         setBusy(true);
         setError(null);
         try {
-            await signInWithGoogle();
+            await signInWithGoogle(destination ? safeDestination : undefined);
         } catch (reason) {
             setError(asError(reason));
         } finally {
@@ -138,11 +175,11 @@ export function LoginPage() {
                         <h1 className="font-display text-4xl font-normal tracking-[-0.04em]">
                             Welcome to Miru.
                         </h1>
-                        {loading ? (
+                        {loading || (signedIn && accountLoading) ? (
                             <p className="mt-7 text-xs leading-relaxed">
                                 Signing in…
                             </p>
-                        ) : liveSignedIn ? (
+                        ) : signedIn || liveSignedIn ? (
                             <p className="mt-7 text-xs leading-relaxed">
                                 Signed in. Returning to your clearing…
                             </p>
@@ -177,14 +214,17 @@ export function LoginPage() {
                             </>
                         )}
                         {error && <Notice error={error} />}
-                        {destination && !loading && !liveSignedIn && (
-                            <Link
-                                className={quiet + ' mt-5'}
-                                to={safeDestination}
-                            >
-                                Back to my unsaved result
-                            </Link>
-                        )}
+                        {destination &&
+                            !loading &&
+                            !signedIn &&
+                            !liveSignedIn && (
+                                <Link
+                                    className={quiet + ' mt-5'}
+                                    to={safeDestination}
+                                >
+                                    Back to my unsaved result
+                                </Link>
+                            )}
                     </section>
                 </div>
             </main>
@@ -299,7 +339,7 @@ function ProfileEditor({
     initial: ProfileResponse;
     welcome?: boolean;
 }) {
-    const { api, setAccount, refreshAccount, isDemo } = useServices();
+    const { api, setAccount, refreshAccount } = useServices();
     const navigate = useNavigate();
     const [params] = useSearchParams();
     const [profile, setProfile] = useState<Profile>(initial.profile);
@@ -325,9 +365,7 @@ function ProfileEditor({
             setSaved(true);
             if (welcome) {
                 const target = returnDestination(params.get('returnTo'));
-                navigate(
-                    isDemo ? await resumeAfterProfile(api, target) : target,
-                );
+                navigate(await resumeAfterProfile(api, target));
             }
         } catch (reason) {
             setError(asError(reason));

@@ -20,10 +20,11 @@ type ContextValue = {
     account: Account | null;
     accountError: Error | null;
     authLoading: boolean;
+    accountLoading: boolean;
     signedIn: boolean;
     isDemo: boolean;
     liveSignedIn: boolean;
-    signInWithGoogle: () => Promise<void>;
+    signInWithGoogle: (returnTo?: string) => Promise<void>;
     signOut: () => Promise<void>;
     refreshAccount: () => Promise<void>;
     setAccount: (account: Account) => void;
@@ -41,6 +42,9 @@ function ServicesInner({
     const api = useMemo(() => services || createHttpServices(), [services]);
     const [account, setAccount] = useState<Account | null>(null);
     const [accountError, setAccountError] = useState<Error | null>(null);
+    const [loadedForUserId, setLoadedForUserId] = useState<
+        string | null | undefined
+    >(undefined);
     const liveUserId = auth.user?.id ?? null;
 
     async function refreshAccount() {
@@ -49,6 +53,8 @@ function ServicesInner({
             setAccountError(null);
         } catch (error) {
             setAccountError(asError(error));
+        } finally {
+            setLoadedForUserId(liveUserId);
         }
     }
 
@@ -59,13 +65,18 @@ function ServicesInner({
             .then((next) => {
                 setAccount(next);
                 setAccountError(null);
+                setLoadedForUserId(liveUserId);
             })
             .catch((error: unknown) => {
-                if (!controller.signal.aborted) setAccountError(asError(error));
+                if (!controller.signal.aborted) {
+                    setAccountError(asError(error));
+                    setLoadedForUserId(liveUserId);
+                }
             });
         return () => controller.abort();
     }, [api, auth.loading, liveUserId]);
 
+    const accountLoading = auth.loading || loadedForUserId !== liveUserId;
     const liveSignedIn = Boolean(liveUserId);
     const isDemo = Boolean(account?.demo && !liveSignedIn);
     const signedIn = Boolean(liveSignedIn || account?.signedIn);
@@ -86,6 +97,7 @@ function ServicesInner({
                 account,
                 accountError,
                 authLoading: auth.loading,
+                accountLoading,
                 signedIn,
                 isDemo,
                 liveSignedIn,
