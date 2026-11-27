@@ -1,5 +1,17 @@
 # Implementation verification
 
+## Homepage featured Mimu forms on v2 artwork, 2026-11-27
+
+Replaced the four homepage "Meet Mimu" portraits
+(`client/src/assets/characters/mimu/{sunny-rpce,sleepy-spcd,stormy-sltd,ember-rlte}.png`)
+with their `server/media/v2/*-medium.png` counterparts so the homepage matches
+the active `miru-weekly-demo-7` release (`artVersion` `mimu-builds-2`), and
+updated `FeaturedMimu.tsx` alt text to the release's v2 descriptions. The
+unassigned portrait stays on `v1/unassigned.png`, since no v2 version exists.
+
+Verified via `format:check`, `boundaries:check`, `s:config:check`, `c:build`,
+unit tests, and three-browser GitHub Actions CI.
+
 ## Cloud Run container and Vercel frontend deployment config, 2026-11-27
 
 Added a multi-stage Node 24 `Dockerfile` and `.dockerignore` for deploying
