@@ -497,6 +497,16 @@ test('live mode calculates with Supabase profile, persists drafts in liveStore a
             const item = storedReflections.get(id);
             return item && item.ownerId === userId ? item.summary : null;
         },
+        findReflectionByWeek: async (userId, _token, weekStart) => {
+            for (const item of storedReflections.values()) {
+                if (
+                    item.ownerId === userId &&
+                    item.summary.weekStart === weekStart
+                )
+                    return item.summary;
+            }
+            return null;
+        },
         readStoredReflection: async (id, userId) => {
             const item = storedReflections.get(id);
             return item && item.ownerId === userId ? item : null;
@@ -610,6 +620,31 @@ test('live mode calculates with Supabase profile, persists drafts in liveStore a
         payload: { mode: 'first' },
     });
     assert.equal(blockedPreviewAuth.statusCode, 403);
+
+    // Unauthenticated live calls to profile, history, and clear endpoints return 401 without setting cookies.
+    for (const req of [
+        { method: 'GET' as const, url: '/api/v1/profile' },
+        {
+            method: 'PUT' as const,
+            url: '/api/v1/profile',
+            payload: { profile: emptyProfile, expectedRevision: 0 },
+        },
+        {
+            method: 'POST' as const,
+            url: '/api/v1/profile/skip',
+            payload: { expectedRevision: 0 },
+        },
+        {
+            method: 'POST' as const,
+            url: '/api/v1/account/clear',
+            payload: { confirm: 'clear-data' },
+        },
+        { method: 'GET' as const, url: '/api/v1/reflections' },
+    ]) {
+        const res = await app.inject(req);
+        assert.equal(res.statusCode, 401, `${req.method} ${req.url}`);
+        assert.equal(res.headers['set-cookie'], undefined);
+    }
 
     // Live signed-in account, profile, and preferences endpoints operate through liveStore.
     const signedAccount = await app.inject({
@@ -760,6 +795,19 @@ test('live mode calculates with Supabase profile, persists drafts in liveStore a
     assert.equal(stolenGuestSave.statusCode, 403);
     assert.equal(savedCalls.length, 0);
 
+    // User A can still update a liveUserId-stamped local draft even without the miru-demo cookie.
+    const cookielessDraft = await app.inject({
+        method: 'PUT',
+        url: `/api/v1/checkins/${guestId}/draft`,
+        headers: { Authorization: 'Bearer token-a' },
+        payload: {
+            answers: answers.slice(0, 1),
+            note: 'Cookieless update',
+            expectedRevision: 0,
+        },
+    });
+    assert.equal(cookielessDraft.statusCode, 200, cookielessDraft.body);
+
     // User A saves canonically through Miru's server.
     const saved = await app.inject({
         method: 'POST',
@@ -773,6 +821,64 @@ test('live mode calculates with Supabase profile, persists drafts in liveStore a
     assert.equal(saved.statusCode, 200, saved.body);
     assert.equal(saved.json().id, 'live-row-1');
     assert.deepEqual(savedCalls, [{ userId: 'user-a', code: 'RLTE' }]);
+
+    // Starting a new check-in or saving another non-retake preview for an occupied week returns 409 CONFLICT.
+    const duplicateStart = await app.inject({
+        method: 'POST',
+        url: '/api/v1/checkins',
+        headers: { Authorization: 'Bearer token-a' },
+        payload: {},
+    });
+    assert.equal(duplicateStart.statusCode, 409, duplicateStart.body);
+    assert.equal(duplicateStart.json().error.existingEntry.id, 'live-row-1');
+    const duplicateSave = await app.inject({
+        method: 'POST',
+        url: `/api/v1/checkins/${session.id}/save`,
+        headers: { Authorization: 'Bearer token-a' },
+        payload: {
+            previewId: preview.previewId,
+            idempotencyKey: 'duplicate-week-save',
+        },
+    });
+    assert.equal(duplicateSave.statusCode, 409, duplicateSave.body);
+
+    // Live retakes preserve the original measurement context even after profile changes.
+    await app.inject({
+        method: 'PUT',
+        url: '/api/v1/profile',
+        headers: { Authorization: 'Bearer token-a' },
+        payload: {
+            profile: { ...emptyProfile, displayName: 'Changed' },
+            expectedRevision: 0,
+        },
+    });
+    const liveRetake = await app.inject({
+        method: 'POST',
+        url: '/api/v1/checkins',
+        headers: { Authorization: 'Bearer token-a' },
+        payload: { retakeId: 'live-row-1' },
+    });
+    assert.equal(liveRetake.statusCode, 200, liveRetake.body);
+    const liveRetakeSub = await app.inject({
+        method: 'POST',
+        url: `/api/v1/checkins/${liveRetake.json().id}/submit`,
+        headers: { Authorization: 'Bearer token-a' },
+        payload: {
+            answers: answersFor(f.release, 'RPCE'),
+            note: 'Updated live note',
+            expectedRevision: 0,
+            idempotencyKey: 'live-retake-sub-1',
+        },
+    });
+    assert.equal(liveRetakeSub.statusCode, 200, liveRetakeSub.body);
+    assert.equal(
+        liveRetakeSub.json().reflection.result.body.source,
+        'bmi-for-age',
+    );
+    assert.equal(
+        liveRetakeSub.json().reflection.result.body.ageAtMeasurementYears,
+        15,
+    );
 
     // Live history, answers, export (non-demo label), delete, and clear work via Miru's API.
     const listed = await app.inject({
