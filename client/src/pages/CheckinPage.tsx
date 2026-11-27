@@ -672,7 +672,7 @@ export function CheckinPage() {
                                                             item.id
                                                         }
                                                         data-answered={answered}
-                                                        aria-label={`Question ${questionIndex + 1} of ${session.questions.length}: ${group.label}${answered ? ' (answered)' : ''}`}
+                                                        aria-label={`Question ${questionIndex + 1} of ${session.questions.length}${answered ? ' (answered)' : ''}`}
                                                         aria-current={
                                                             item.id ===
                                                             question.id
