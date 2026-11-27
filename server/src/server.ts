@@ -6,6 +6,7 @@ import { readFile, readdir } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import {
     AccountSchema,
+    AiTargetSchema,
     ProfileSchema,
     PreferencesSchema,
     DraftInputSchema,
@@ -17,6 +18,7 @@ import {
     ReflectionSchema,
     FormSchema,
     ProfileResponseSchema,
+    type AiTarget,
     type CheckinSession,
 } from '../../shared/contracts.ts';
 import {
@@ -47,22 +49,27 @@ import {
 import { ServiceError } from './errors.ts';
 import {
     createSupabaseTokenVerifier,
+    extractBearerToken,
     resolveSignedInCaller,
     type ResolvedCaller,
 } from './auth/resolve.ts';
-import { isMinorFromProfile, readLiveProfile } from './store/supabase.ts';
+import {
+    createSupabaseLiveStore,
+    isMinorFromProfile,
+    type LiveStore,
+} from './store/supabase.ts';
 import { createProviderFromEnv } from './connectors/registry.ts';
 import { personaFor } from './mimu-context.ts';
 import {
     BLOCKED_REPLY,
     buildChatPrompt,
+    buildPayload,
     buildSystemPrompt,
     buildUserMessage,
     CHAT_FALLBACK_REPLY,
     CHAT_MAX_TOKENS,
     createRateLimiter,
     CRISIS_REPLY,
-    parsePayload,
     splitIntoChunks,
     STATIC_SUGGESTIONS,
     validateChatReply,
@@ -88,6 +95,7 @@ type Options = {
     mode?: 'demo' | 'live';
     dataFile?: string;
     repository?: DemoRepository;
+    liveStore?: LiveStore;
     configuration?: { load(releaseId?: string): Promise<Release> };
     now?: () => Date;
     scenario?: (request: FastifyRequest) =>
@@ -119,6 +127,24 @@ export async function createApp(options: Options) {
         options.ai?.provider || createProviderFromEnv();
     const supabaseUrl = process.env.SUPABASE_URL;
     const supabaseAnonKey = process.env.SUPABASE_ANON_KEY;
+    const supabaseServiceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+    if (
+        mode === 'live' &&
+        !options.liveStore &&
+        !options.ai?.verify &&
+        (!supabaseUrl || !supabaseAnonKey || !supabaseServiceRoleKey)
+    ) {
+        throw new Error(
+            'MIRU_BACKEND_MODE=live requires SUPABASE_URL, SUPABASE_ANON_KEY, and SUPABASE_SERVICE_ROLE_KEY.',
+        );
+    }
+    const liveStore: LiveStore =
+        options.liveStore ||
+        createSupabaseLiveStore({
+            supabaseUrl,
+            supabaseAnonKey,
+            supabaseServiceRoleKey,
+        });
     const verifyToken =
         options.ai?.verify ||
         createSupabaseTokenVerifier({ supabaseUrl, supabaseAnonKey });
@@ -250,7 +276,20 @@ export async function createApp(options: Options) {
         const account = state.owners[browser.ownerId];
         return AccountSchema.parse({
             signedIn: browser.signedIn,
-            demo: true,
+            demo: mode === 'demo',
+            mode,
+            capabilities:
+                mode === 'demo'
+                    ? {
+                          authProviders: ['demo'],
+                          sampleSeeding: true,
+                          demoImpersonation: true,
+                      }
+                    : {
+                          authProviders: ['google'],
+                          sampleSeeding: false,
+                          demoImpersonation: false,
+                      },
             displayName: state.profiles[account.profileId].displayName,
             profileRevision: account.profileRevision,
             preferences: account.preferences,
@@ -374,8 +413,15 @@ export async function createApp(options: Options) {
         }
         requestBrowser.set(request, token!);
     });
-    app.get('/health', async () => ({ status: 'ok', mode: 'demo' }));
+    app.get('/health', async () => ({ status: 'ok', mode }));
 
+    const resolveBrowserOwnerId = (request: FastifyRequest): string | null => {
+        const token = requestBrowser.get(request);
+        if (!token) return null;
+        const session = store.snapshot().browserSessions[token];
+        if (!session || session.expiresAt <= now().getTime()) return null;
+        return session.ownerId;
+    };
     const resolveDemoUserId = (request: FastifyRequest): string | null => {
         const token = requestBrowser.get(request);
         if (!token) return null;
@@ -387,6 +433,20 @@ export async function createApp(options: Options) {
         )
             return null;
         return session.ownerId;
+    };
+    const resolveLiveBearer = async (
+        request: FastifyRequest,
+    ): Promise<{ userId: string; token: string } | null> => {
+        const token = extractBearerToken(request);
+        if (!token) return null;
+        const userId = await verifyToken(token);
+        if (!userId)
+            throw new ServiceError(
+                'UNAUTHENTICATED',
+                'Sign in again to continue.',
+                401,
+            );
+        return { userId, token };
     };
     const resolveMinorLikely = async (
         caller: ResolvedCaller,
@@ -401,10 +461,10 @@ export async function createApp(options: Options) {
                 : null;
             return isMinorFromProfile(profile, now());
         }
-        const profile = await readLiveProfile(caller.userId, caller.token, {
-            supabaseUrl,
-            supabaseAnonKey,
-        });
+        const profile = await liveStore.readProfile(
+            caller.userId,
+            caller.token,
+        );
         return isMinorFromProfile(profile, now());
     };
     const catalogFormFor = async (formCode: string) => {
@@ -416,9 +476,114 @@ export async function createApp(options: Options) {
             ? { formName: form.name, formDescription: form.description }
             : undefined;
     };
+    const resolveAiTarget = async (
+        caller: ResolvedCaller,
+        request: FastifyRequest,
+        target: AiTarget,
+    ) => {
+        if (target.kind === 'reflection') {
+            if (caller.kind === 'demo') {
+                const record = store.snapshot().reflections[target.id];
+                if (!record)
+                    throw new ServiceError(
+                        'NOT_FOUND',
+                        'That saved check-in was not found.',
+                        404,
+                    );
+                if (record.ownerId !== caller.userId)
+                    throw new ServiceError(
+                        'FORBIDDEN',
+                        'This check-in belongs to another account.',
+                        403,
+                    );
+                const years = record.summary.result.body.ageAtMeasurementYears;
+                return {
+                    reflection: record.summary,
+                    formName: record.summary.result.name,
+                    formDescription: record.summary.result.description,
+                    minorLikely: years === null || years < 18,
+                };
+            }
+            const found = await liveStore.readReflection(
+                target.id,
+                caller.userId,
+                caller.token,
+            );
+            if (!found)
+                throw new ServiceError(
+                    'NOT_FOUND',
+                    'That saved check-in was not found.',
+                    404,
+                );
+            const years = found.result.body.ageAtMeasurementYears;
+            return {
+                reflection: found,
+                formName: found.result.name,
+                formDescription: found.result.description,
+                minorLikely: years === null || years < 18,
+            };
+        }
+        const snapshot = store.snapshot();
+        const record = snapshot.checkins[target.checkinId];
+        if (!record)
+            throw new ServiceError(
+                'NOT_FOUND',
+                'That check-in is no longer available.',
+                404,
+            );
+        if (record.expiresAt <= now().getTime())
+            throw new ServiceError(
+                'UNAUTHENTICATED',
+                'This draft expired. Start another check-in.',
+                401,
+            );
+        if (caller.kind === 'live') {
+            if (record.liveUserId !== null) {
+                if (record.liveUserId !== caller.userId)
+                    throw new ServiceError(
+                        'FORBIDDEN',
+                        'This check-in belongs to another account.',
+                        403,
+                    );
+            } else if (record.ownerId !== resolveBrowserOwnerId(request)) {
+                throw new ServiceError(
+                    'FORBIDDEN',
+                    'This check-in belongs to another session.',
+                    403,
+                );
+            }
+        } else if (record.ownerId !== caller.userId) {
+            throw new ServiceError(
+                'FORBIDDEN',
+                'This check-in belongs to another demo session.',
+                403,
+            );
+        }
+        const preview = Object.values(record.submissions).find(
+            (s) => s.preview.summary.id === target.previewId,
+        )?.preview;
+        if (!preview)
+            throw new ServiceError(
+                'NOT_FOUND',
+                'That unsaved result is no longer available.',
+                404,
+            );
+        const minorLikely = await resolveMinorLikely(caller);
+        const code =
+            preview.summary.result.code ||
+            preview.summary.result.weeklyCode ||
+            'Partial';
+        const catalog = await catalogFormFor(code);
+        return {
+            reflection: preview.summary,
+            formName: catalog?.formName,
+            formDescription: catalog?.formDescription,
+            minorLikely,
+        };
+    };
 
-    // AI wellbeing suggestions. Signed-in users only. The provider key and
-    // system prompt stay on the server; nothing is stored.
+    // AI wellbeing suggestions. Signed-in users only. The server resolves
+    // owned result context and minor safety from the target id.
     app.post('/api/v1/ai/suggestions', async (request) => {
         const caller = await resolveSignedInCaller(request, {
             mode,
@@ -437,13 +602,21 @@ export async function createApp(options: Options) {
                 'Too many suggestions. Try again later.',
                 429,
             );
-        const payload = parsePayload(request.body);
-        if (!payload)
+        const parsed = z
+            .object({ target: AiTargetSchema })
+            .strict()
+            .safeParse(request.body);
+        if (!parsed.success)
             throw new ServiceError(
                 'VALIDATION',
                 'The suggestion request was not valid.',
                 400,
             );
+        const resolvedTarget = await resolveAiTarget(
+            caller,
+            request,
+            parsed.data.target,
+        );
         if (!aiProvider)
             return {
                 status: 'fallback',
@@ -451,15 +624,18 @@ export async function createApp(options: Options) {
                 ...STATIC_SUGGESTIONS,
             };
         try {
-            const minorLikely = await resolveMinorLikely(caller);
+            const payload = {
+                ...buildPayload(resolvedTarget.reflection),
+                minorLikely: resolvedTarget.minorLikely,
+            };
             const resolved = personaFor(payload.formCode);
             const raw = await aiProvider({
                 system: buildSystemPrompt(
-                    minorLikely,
+                    resolvedTarget.minorLikely,
                     resolved.persona,
                     resolved.state,
                 ),
-                user: buildUserMessage({ ...payload, minorLikely }),
+                user: buildUserMessage(payload),
                 maxTokens: 400,
             });
             return validateResponse(raw);
@@ -472,10 +648,9 @@ export async function createApp(options: Options) {
         }
     });
 
-    // Multi-turn follow-up chat. Signed-in users only. The client re-sends the
-    // same minimum result context plus the transcript; nothing is stored here.
-    // The whole reply is validated before any delta is released, then streamed
-    // as SSE chunks so unvalidated text can never reach the browser.
+    // Multi-turn follow-up chat. Signed-in users only. The server resolves
+    // owned result context from the target id and validates the whole reply
+    // before streaming SSE chunks.
     app.post('/api/v1/ai/chat', async (request, reply) => {
         const caller = await resolveSignedInCaller(request, {
             mode,
@@ -495,14 +670,19 @@ export async function createApp(options: Options) {
                 429,
             );
         const body = request.body as Record<string, unknown> | undefined;
-        const payload = body ? parsePayload(body.context) : null;
+        const target = body ? AiTargetSchema.safeParse(body.target) : null;
         const turns = body ? validateTranscript(body.turns) : null;
-        if (!payload || !turns)
+        if (!target?.success || !turns)
             throw new ServiceError(
                 'VALIDATION',
                 'The chat request was not valid.',
                 400,
             );
+        const resolvedTarget = await resolveAiTarget(
+            caller,
+            request,
+            target.data,
+        );
 
         const outcome: ChatOutcome = await (async () => {
             // Only the newest message can trigger a canned reply. Earlier
@@ -539,16 +719,15 @@ export async function createApp(options: Options) {
                               text: '[a sensitive question handled earlier]',
                           };
                 });
-                const minorLikely = await resolveMinorLikely(caller);
-                const catalog = await catalogFormFor(payload.formCode);
-                const prompt = buildChatPrompt(
-                    { ...payload, minorLikely },
-                    safeTurns,
-                    {
-                        ...catalog,
-                        mode,
-                    },
-                );
+                const payload = {
+                    ...buildPayload(resolvedTarget.reflection),
+                    minorLikely: resolvedTarget.minorLikely,
+                };
+                const prompt = buildChatPrompt(payload, safeTurns, {
+                    formName: resolvedTarget.formName,
+                    formDescription: resolvedTarget.formDescription,
+                    mode,
+                });
                 const raw = await aiProvider({
                     system: prompt.system,
                     user: prompt.user,
@@ -594,6 +773,12 @@ export async function createApp(options: Options) {
         accountDto(store.snapshot(), request),
     );
     app.post('/api/v1/auth/preview', async (request) => {
+        if (mode === 'live')
+            throw new ServiceError(
+                'FORBIDDEN',
+                'Demo sign-in is disabled in live mode.',
+                403,
+            );
         const input = z
             .object({ mode: z.enum(['first', 'returning']) })
             .strict()
@@ -740,6 +925,7 @@ export async function createApp(options: Options) {
             })
             .strict()
             .parse(request.body || {});
+        const liveCaller = await resolveLiveBearer(request);
         const active = await release();
         const result = await store.update(async (state) => {
             const account = owner(state, request);
@@ -783,6 +969,7 @@ export async function createApp(options: Options) {
             const existing = Object.values(state.checkins).find(
                 (c) =>
                     c.ownerId === account.id &&
+                    c.liveUserId === (liveCaller?.userId ?? null) &&
                     c.weekStart === range.weekStart &&
                     c.retakeId === (input.retakeId || null) &&
                     c.retakeRevision === (original?.summary.revision ?? null) &&
@@ -796,6 +983,7 @@ export async function createApp(options: Options) {
             const record: CheckinRecord = {
                 id,
                 ownerId: account.id,
+                liveUserId: liveCaller?.userId ?? null,
                 profileId: original?.profileId || account.profileId,
                 profileRevision:
                     original?.summary.result.profileRevision ??
@@ -903,14 +1091,46 @@ export async function createApp(options: Options) {
         '/api/v1/checkins/:id/submit',
         async (request) => {
             const input = SubmitInputSchema.parse(request.body);
-            const config = await release(
-                checkin(store.snapshot(), request, request.params.id).releaseId,
+            const liveCaller = await resolveLiveBearer(request);
+            const current = checkin(
+                store.snapshot(),
+                request,
+                request.params.id,
             );
+            if (
+                liveCaller &&
+                current.liveUserId !== null &&
+                current.liveUserId !== liveCaller.userId
+            )
+                throw new ServiceError(
+                    'FORBIDDEN',
+                    'This check-in belongs to another account.',
+                    403,
+                );
+            const config = await release(current.releaseId);
+            const liveProfile = liveCaller
+                ? await liveStore.readProfile(
+                      liveCaller.userId,
+                      liveCaller.token,
+                  )
+                : null;
             const fingerprint = sha256(
                 JSON.stringify({ answers: input.answers, note: input.note }),
             );
             const preview = await store.update((state) => {
                 const record = checkin(state, request, request.params.id);
+                if (
+                    liveCaller &&
+                    record.liveUserId !== null &&
+                    record.liveUserId !== liveCaller.userId
+                )
+                    throw new ServiceError(
+                        'FORBIDDEN',
+                        'This check-in belongs to another account.',
+                        403,
+                    );
+                if (liveCaller && record.liveUserId === null)
+                    record.liveUserId = liveCaller.userId;
                 const cached = record.submissions[input.idempotencyKey];
                 if (cached) {
                     if (cached.fingerprint !== fingerprint)
@@ -931,7 +1151,9 @@ export async function createApp(options: Options) {
                 const result = calculate(
                     config,
                     input.answers,
-                    state.profiles[record.profileId],
+                    liveCaller
+                        ? liveProfile || emptyProfile
+                        : state.profiles[record.profileId],
                     record.profileRevision,
                 );
                 const timestamp = now().toISOString();
@@ -1027,6 +1249,64 @@ export async function createApp(options: Options) {
                 })
                 .strict()
                 .parse(request.body);
+            const liveCaller = await resolveLiveBearer(request);
+            if (liveCaller) {
+                const snapshot = store.snapshot();
+                const record = snapshot.checkins[request.params.id];
+                if (!record)
+                    throw new ServiceError(
+                        'NOT_FOUND',
+                        'That check-in is no longer available.',
+                        404,
+                    );
+                if (record.expiresAt <= now().getTime())
+                    throw new ServiceError(
+                        'UNAUTHENTICATED',
+                        'This draft expired. Start another check-in.',
+                        401,
+                    );
+                if (record.liveUserId !== null) {
+                    if (record.liveUserId !== liveCaller.userId)
+                        throw new ServiceError(
+                            'FORBIDDEN',
+                            'This check-in belongs to another account.',
+                            403,
+                        );
+                } else if (record.ownerId !== resolveBrowserOwnerId(request)) {
+                    throw new ServiceError(
+                        'FORBIDDEN',
+                        'This check-in belongs to another session.',
+                        403,
+                    );
+                }
+                const submitted = Object.values(record.submissions).find(
+                    (s) => s.preview.summary.id === input.previewId,
+                )?.preview;
+                if (!submitted)
+                    throw new ServiceError(
+                        'NOT_FOUND',
+                        'Calculate this check-in before saving it.',
+                        404,
+                    );
+                if (record.liveUserId === null) {
+                    await store.update((state) => {
+                        const target = state.checkins[request.params.id];
+                        if (target && target.liveUserId === null)
+                            target.liveUserId = liveCaller.userId;
+                    });
+                }
+                const saved = await liveStore.saveCheckin(
+                    liveCaller.userId,
+                    submitted,
+                );
+                return reflectionDto(saved);
+            }
+            if (mode === 'live')
+                throw new ServiceError(
+                    'UNAUTHENTICATED',
+                    'Sign in to save your check-in.',
+                    401,
+                );
             const saved = await store.update((state) => {
                 const account = owner(state, request, true);
                 const record = checkin(state, request, request.params.id);

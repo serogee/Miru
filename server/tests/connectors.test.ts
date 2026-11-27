@@ -9,7 +9,7 @@ import {
     registerConnector,
 } from '../src/connectors/registry.ts';
 import type { AIConnector } from '../src/connectors/types.ts';
-import { fixture } from './test-fixture.ts';
+import { answersFor, fixture } from './test-fixture.ts';
 
 const ENV_KEYS = [
     'AI_CONNECTOR',
@@ -100,11 +100,34 @@ test('stub connector produces guardrail-passing responses for suggestions and ch
             headers: { 'Content-Type': 'application/json', cookie },
             payload: { mode: 'first' },
         });
+        const started = await app.inject({
+            method: 'POST',
+            url: '/api/v1/checkins',
+            headers: { 'Content-Type': 'application/json', cookie },
+            payload: {},
+        });
+        const session = started.json() as { id: string };
+        const submitted = await app.inject({
+            method: 'POST',
+            url: `/api/v1/checkins/${session.id}/submit`,
+            headers: { 'Content-Type': 'application/json', cookie },
+            payload: {
+                answers: answersFor(f.release, 'RPTE'),
+                note: '',
+                expectedRevision: 0,
+                idempotencyKey: 'stub-submit-1',
+            },
+        });
+        const target = {
+            kind: 'preview' as const,
+            checkinId: session.id,
+            previewId: (submitted.json() as { previewId: string }).previewId,
+        };
         const suggestions = await app.inject({
             method: 'POST',
             url: '/api/v1/ai/suggestions',
             headers: { 'Content-Type': 'application/json', cookie },
-            payload: context,
+            payload: { target },
         });
         assert.equal(suggestions.statusCode, 200);
         assert.equal(suggestions.json().status, 'ok');
@@ -115,7 +138,7 @@ test('stub connector produces guardrail-passing responses for suggestions and ch
             url: '/api/v1/ai/chat',
             headers: { 'Content-Type': 'application/json', cookie },
             payload: {
-                context,
+                target,
                 turns: [
                     { role: 'assistant', text: 'Here are a few gentle ideas.' },
                     { role: 'user', text: 'What Mimu are you?' },
@@ -161,14 +184,46 @@ test('a registered connector keeps the same guardrails and validators', async ()
         ai: { verify: async () => 'user-1' },
     });
     try {
+        const started = await app.inject({
+            method: 'POST',
+            url: '/api/v1/checkins',
+            headers: {
+                'Content-Type': 'application/json',
+                Authorization: 'Bearer token',
+            },
+            payload: {},
+        });
+        const cookie = String(started.headers['set-cookie']).split(';')[0]!;
+        const session = started.json() as { id: string };
+        const submitted = await app.inject({
+            method: 'POST',
+            url: `/api/v1/checkins/${session.id}/submit`,
+            headers: {
+                'Content-Type': 'application/json',
+                Authorization: 'Bearer token',
+                cookie,
+            },
+            payload: {
+                answers: answersFor(f.release, 'RPTE'),
+                note: '',
+                expectedRevision: 0,
+                idempotencyKey: 'fake-submit-1',
+            },
+        });
+        const target = {
+            kind: 'preview' as const,
+            checkinId: session.id,
+            previewId: (submitted.json() as { previewId: string }).previewId,
+        };
         const suggestions = await app.inject({
             method: 'POST',
             url: '/api/v1/ai/suggestions',
             headers: {
                 'Content-Type': 'application/json',
                 Authorization: 'Bearer token',
+                cookie,
             },
-            payload: context,
+            payload: { target },
         });
         assert.equal(suggestions.statusCode, 200);
         assert.equal(suggestions.json().status, 'ok');
@@ -184,8 +239,9 @@ test('a registered connector keeps the same guardrails and validators', async ()
             headers: {
                 'Content-Type': 'application/json',
                 Authorization: 'Bearer token',
+                cookie,
             },
-            payload: { context, turns },
+            payload: { target, turns },
         });
         assert.equal(chat.statusCode, 200);
         assert.match(chat.body, /A plain reply from the fake connector/);
@@ -199,9 +255,10 @@ test('a registered connector keeps the same guardrails and validators', async ()
             headers: {
                 'Content-Type': 'application/json',
                 Authorization: 'Bearer token',
+                cookie,
             },
             payload: {
-                context,
+                target,
                 turns: [
                     { role: 'assistant', text: 'A few gentle ideas.' },
                     { role: 'user', text: 'I want to hurt myself' },

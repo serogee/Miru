@@ -12,10 +12,7 @@ const checkOnly = process.argv.includes('--check');
 const apiPort = 5187;
 const clientPort = 5173;
 
-const REQUIRED = {
-    'server/.env': ['AI_API_KEY', 'SUPABASE_URL', 'SUPABASE_ANON_KEY'],
-    'client/.env': ['VITE_SUPABASE_URL', 'VITE_SUPABASE_ANON_KEY'],
-};
+const ENV_FILES = ['server/.env', 'client/.env'];
 
 function fail(message) {
     console.error(`\n[npm run dev] ${message}\n`);
@@ -29,9 +26,7 @@ function ensureEnv(relative) {
         if (!existsSync(example))
             fail(`Missing ${example}. Cannot scaffold ${relative}.`);
         copyFileSync(example, file);
-        console.log(
-            `[npm run dev] Created ${relative} from .env.example — fill it in now.`,
-        );
+        console.log(`[npm run dev] Created ${relative} from .env.example.`);
     }
     return file;
 }
@@ -57,33 +52,86 @@ function readEnv(file) {
 }
 
 function validate(env) {
-    for (const [relative, keys] of Object.entries(REQUIRED))
-        for (const key of keys)
-            if (!env[relative].get(key))
-                fail(
-                    `"${key}" is empty in ${relative}. Edit that file, then run npm run dev again.`,
-                );
-
     const server = env['server/.env'];
     const client = env['client/.env'];
-    if (
-        [...client.keys()].some(
-            (key) => key === 'AI_API_KEY' || key.startsWith('VITE_AI_'),
-        )
-    )
-        fail(
-            'The Gemini key must never be in client/.env or any VITE_ variable.',
-        );
 
-    const same = (a, b) => a.replace(/\/+$/, '') === b.replace(/\/+$/, '');
+    for (const key of client.keys()) {
+        if (
+            key === 'AI_API_KEY' ||
+            key.startsWith('VITE_AI_') ||
+            key.includes('SERVICE_ROLE')
+        ) {
+            fail(
+                `Server-only secret "${key}" must never be in client/.env or any VITE_ variable.`,
+            );
+        }
+    }
+
+    const mode =
+        process.env.MIRU_BACKEND_MODE ||
+        server.get('MIRU_BACKEND_MODE') ||
+        'demo';
+    if (mode !== 'demo' && mode !== 'live') {
+        fail(`MIRU_BACKEND_MODE must be "demo" or "live" (found "${mode}").`);
+    }
+
+    const connector =
+        process.env.AI_CONNECTOR ||
+        server.get('AI_CONNECTOR') ||
+        (mode === 'demo' ? 'stub' : 'gemini');
+
+    if (mode === 'live') {
+        for (const key of [
+            'SUPABASE_URL',
+            'SUPABASE_ANON_KEY',
+            'SUPABASE_SERVICE_ROLE_KEY',
+        ]) {
+            if (!server.get(key) && !process.env[key])
+                fail(
+                    `"${key}" is required in server/.env when MIRU_BACKEND_MODE=live.`,
+                );
+        }
+        for (const key of ['VITE_SUPABASE_URL', 'VITE_SUPABASE_ANON_KEY']) {
+            if (!client.get(key) && !process.env[key])
+                fail(
+                    `"${key}" is required in client/.env when MIRU_BACKEND_MODE=live.`,
+                );
+        }
+        const same = (a, b) => a.replace(/\/+$/, '') === b.replace(/\/+$/, '');
+        const clientUrl =
+            client.get('VITE_SUPABASE_URL') ||
+            process.env.VITE_SUPABASE_URL ||
+            '';
+        const serverUrl =
+            server.get('SUPABASE_URL') || process.env.SUPABASE_URL || '';
+        const clientAnon =
+            client.get('VITE_SUPABASE_ANON_KEY') ||
+            process.env.VITE_SUPABASE_ANON_KEY ||
+            '';
+        const serverAnon =
+            server.get('SUPABASE_ANON_KEY') ||
+            process.env.SUPABASE_ANON_KEY ||
+            '';
+        if (!same(clientUrl, serverUrl) || clientAnon !== serverAnon)
+            fail(
+                'client/.env and server/.env must use the same Supabase project ' +
+                    '(same URL and anon key). Fix them, then run npm run dev again.',
+            );
+    }
+
     if (
-        !same(client.get('VITE_SUPABASE_URL'), server.get('SUPABASE_URL')) ||
-        client.get('VITE_SUPABASE_ANON_KEY') !== server.get('SUPABASE_ANON_KEY')
-    )
-        fail(
-            'client/.env and server/.env must use the same Supabase project ' +
-                '(same URL and anon key). Fix them, then run npm run dev again.',
-        );
+        connector !== 'stub' &&
+        !server.get('AI_API_KEY') &&
+        !process.env.AI_API_KEY
+    ) {
+        if (mode === 'live') {
+            fail(
+                `"AI_API_KEY" is empty in server/.env for AI_CONNECTOR="${connector}". Set AI_API_KEY or switch to AI_CONNECTOR=stub.`,
+            );
+        }
+    }
+
+    return { mode, connector };
 }
 
 function run(command, args, cwd = root) {
@@ -170,9 +218,10 @@ function stopChildren() {
     }
 }
 
-function start(script) {
+function start(script, extraEnv = {}) {
     const child = spawn('npm', ['run', script], {
         cwd: root,
+        env: { ...process.env, ...extraEnv },
         stdio: 'inherit',
         shell: process.platform === 'win32',
         detached: process.platform !== 'win32',
@@ -183,16 +232,21 @@ function start(script) {
 
 async function main() {
     const env = {};
-    for (const relative of Object.keys(REQUIRED))
+    for (const relative of ENV_FILES)
         env[relative] = readEnv(ensureEnv(relative));
-    validate(env);
-    console.log('[npm run dev] Environment looks good.');
+    const { mode, connector } = validate(env);
+    console.log(
+        `[npm run dev] Environment looks good (mode=${mode}, ai=${connector}).`,
+    );
     if (checkOnly) return;
 
     await installIfMissing();
     await preflightPorts();
 
-    const api = start('s:dev');
+    const api = start('s:dev', {
+        MIRU_BACKEND_MODE: mode,
+        AI_CONNECTOR: connector,
+    });
     const client = start('c:dev');
     for (const child of [api, client])
         child.on('exit', (code) => {

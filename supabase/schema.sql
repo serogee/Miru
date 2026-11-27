@@ -1,6 +1,7 @@
--- Miru: per-user data stored in Supabase.
--- Run this in the Supabase SQL editor after enabling Google in
--- Authentication > Providers and adding your redirect URLs.
+-- Miru: per-user data stored in Supabase (fresh-install schema).
+-- For existing projects created earlier, apply incremental migrations under
+-- supabase/migrations/ after marking 20261115000000_baseline.sql as applied:
+--   supabase migration repair --status applied 20261115000000
 
 create table profiles (
   id uuid primary key default gen_random_uuid(),
@@ -44,5 +45,9 @@ create table weekly_checkins (
   unique (user_id, week_start)
 );
 alter table weekly_checkins enable row level security;
-create policy "own checkins" on weekly_checkins
-  for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+-- Authenticated users may only read and delete their own canonical results;
+-- inserts and updates are restricted to Miru's trusted server path.
+create policy "own checkins select" on weekly_checkins
+  for select using (auth.uid() = user_id);
+create policy "own checkins delete" on weekly_checkins
+  for delete using (auth.uid() = user_id);

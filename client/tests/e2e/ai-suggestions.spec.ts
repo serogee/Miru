@@ -101,7 +101,12 @@ test('signed-in tester sees AI suggestions and can send a follow-up; crisis inpu
 });
 
 type ChatPayload = {
-    context: Record<string, unknown>;
+    target: {
+        kind: string;
+        checkinId?: string;
+        previewId?: string;
+        id?: string;
+    };
     turns: Array<{ role: string; text: string }>;
 };
 function sseBody(events: unknown[]) {
@@ -173,10 +178,14 @@ test('signed-in tester can send a follow-up from the Chat pill', async ({
         role: 'user',
         text: 'What else could help me rest?',
     });
-    expect(payload.context.formName).toBeTruthy();
-    expect(payload.context.formDescription).toBeTruthy();
-    const json = JSON.stringify(payload.context);
+    expect(payload.target.kind).toBe('preview');
+    expect(payload.target.checkinId).toBeTruthy();
+    expect(payload.target.previewId).toBeTruthy();
+    const json = JSON.stringify(payload.target);
     for (const forbidden of [
+        'formName',
+        'formDescription',
+        'minorLikely',
         'dateOfBirth',
         'displayName',
         'email',

@@ -23,7 +23,8 @@ try {
             : {}),
     });
     await app.listen({ host: '127.0.0.1', port });
-    console.log(`Miru demo API: http://127.0.0.1:${port}`);
+    const mode = process.env.MIRU_BACKEND_MODE === 'live' ? 'live' : 'demo';
+    console.log(`Miru ${mode} API: http://127.0.0.1:${port}`);
     const close = async () => {
         await app.close();
         process.exit(0);

@@ -19,6 +19,7 @@ type CheckinRow = {
 };
 
 async function mockSupabaseNetwork(page: Page, rows: CheckinRow[]) {
+    let directSupabaseWrites = 0;
     await page.route(`${SUPABASE_ORIGIN}/**`, async (route) => {
         const url = new URL(route.request().url());
         const method = route.request().method();
@@ -55,27 +56,14 @@ async function mockSupabaseNetwork(page: Page, rows: CheckinRow[]) {
                 });
                 return;
             }
-            if (method === 'POST') {
-                const payload = route.request().postDataJSON() as Omit<
-                    CheckinRow,
-                    'id' | 'created_at'
-                >;
-                const existing = rows.find(
-                    (r) =>
-                        r.user_id === payload.user_id &&
-                        r.week_start === payload.week_start,
-                );
-                if (existing) Object.assign(existing, payload);
-                else
-                    rows.push({
-                        ...payload,
-                        id: `row-${rows.length + 1}`,
-                        created_at: new Date().toISOString(),
-                    });
+            if (method === 'POST' || method === 'PATCH') {
+                directSupabaseWrites++;
                 await route.fulfill({
-                    status: 201,
+                    status: 403,
                     contentType: 'application/json',
-                    body: JSON.stringify(payload),
+                    body: JSON.stringify({
+                        message: 'Direct client writes are disabled by RLS.',
+                    }),
                 });
                 return;
             }
@@ -113,6 +101,7 @@ async function mockSupabaseNetwork(page: Page, rows: CheckinRow[]) {
             body: JSON.stringify([]),
         });
     });
+    return () => directSupabaseWrites;
 }
 
 async function seedSession(page: Page) {
@@ -139,12 +128,12 @@ async function seedSession(page: Page) {
     }, USER_ID);
 }
 
-test('guest result survives Google redirect, saves to Supabase and appears in History', async ({
+test('guest result survives Google redirect, saves through Miru server and appears in History', async ({
     page,
 }) => {
     test.slow();
     const rows: CheckinRow[] = [];
-    await mockSupabaseNetwork(page, rows);
+    const directWrites = await mockSupabaseNetwork(page, rows);
 
     // 1. Guest finishes the questionnaire and sees a result.
     const { url, session, preview } = await createPreview(page);
@@ -161,13 +150,44 @@ test('guest result survives Google redirect, saves to Supabase and appears in Hi
     // 3. Mocked sign-in: seed a Supabase session, then reload. The app detects
     // the session on load, restores the draft and returns to the result.
     await seedSession(page);
+    let saveAuthHeader = '';
+    await page.route('**/api/v1/checkins/*/save', async (route) => {
+        saveAuthHeader = route.request().headers()['authorization'] || '';
+        const now = new Date().toISOString();
+        const savedId = `row-${rows.length + 1}`;
+        rows.push({
+            id: savedId,
+            user_id: USER_ID,
+            week_start: session.weekStart,
+            week_end: session.weekEnd,
+            release_version: preview.reflection.result.releaseId,
+            answers: [],
+            note: '',
+            result: preview.reflection.result,
+            measurement_context: {},
+            created_at: now,
+            updated_at: now,
+        });
+        await route.fulfill({
+            status: 200,
+            contentType: 'application/json',
+            body: JSON.stringify({
+                ...preview.reflection,
+                id: savedId,
+                createdAt: now,
+                updatedAt: now,
+                revision: 1,
+            }),
+        });
+    });
     await page.reload();
     await expect(page).not.toHaveURL(/\/login/);
 
     // 4. The guest draft is restored; the unsaved result is back.
     await expect(page.locator('[data-stat-row]')).toHaveCount(7);
 
-    // 5. Save upserts to weekly_checkins; the week appears in History.
+    // 5. Save goes through Miru's server endpoint (never directly to Supabase);
+    // the saved week appears in History.
     await page.getByRole('button', { name: 'Save this check-in' }).click();
     await expect(page).toHaveURL(/\/dashboard\?id=/);
     await page.locator('summary').filter({ hasText: 'Menu' }).click();
@@ -176,6 +196,8 @@ test('guest result survives Google redirect, saves to Supabase and appears in Hi
         .click()
         .catch(() => {});
     await expect(page.getByText('Past weeks').first()).toBeVisible();
+    expect(directWrites()).toBe(0);
+    expect(saveAuthHeader).toBe('Bearer fake-access-token');
     expect(rows.length).toBeGreaterThan(0);
     expect(rows[0]!.user_id).toBe(USER_ID);
     expect(rows[0]!.week_start).toBe(session.weekStart);

@@ -1,5 +1,5 @@
-import type { Reflection } from '../../../shared/contracts';
-import { supabase } from './supabase';
+import type { AiTarget } from '../../../shared/contracts';
+import { getLiveAccessToken } from './auth';
 
 export type Suggestions = {
     intro: string;
@@ -18,54 +18,25 @@ export type ReadyResult = Exclude<SuggestionResult, { status: 'error' }>;
 
 export const REPORTED_MESSAGE = 'Thanks for letting us know.';
 
-function bandFor(percentage: number | null): 'low' | 'mid' | 'high' | null {
-    if (percentage === null) return null;
-    if (percentage < 40) return 'low';
-    if (percentage >= 60) return 'high';
-    return 'mid';
-}
-
-/** Build the minimum agreed payload from a result. No personal data included. */
-export function buildAiPayload(record: Reflection) {
-    const formCode =
-        record.result.code || record.result.weeklyCode || 'Partial';
-    const years = record.result.body.ageAtMeasurementYears;
-    return {
-        formCode,
-        contextLetters: record.result.contextDimensions
-            .slice(0, 3)
-            .map((d) => ({
-                dimension: d.label,
-                letter: d.letter || '?',
-                meaning: d.meaning,
-            })),
-        bands: record.result.dimensions.map((d) => ({
-            id: d.id,
-            band: bandFor(d.percentage),
-        })),
-        minorLikely: years === null || years < 18,
-        // Form-guide copy, not personal data: lets Mimu speak in the
-        // classification's voice. The server maps the code to a persona.
-        formName: record.result.name,
-        formDescription: record.result.description,
-    };
+/** Build the minimal owned-target payload; the server resolves all result context. */
+export function buildAiTargetBody(target: AiTarget) {
+    return { target };
 }
 
 export async function requestSuggestions(
-    record: Reflection,
+    target: AiTarget,
 ): Promise<SuggestionResult> {
-    const { data } = await supabase.auth.getSession();
-    const token = data.session?.access_token;
-    if (!token) return { status: 'error', message: 'Please sign in first.' };
+    const token = await getLiveAccessToken();
     let response: Response;
     try {
         response = await fetch('/api/v1/ai/suggestions', {
             method: 'POST',
+            credentials: 'include',
             headers: {
                 'Content-Type': 'application/json',
-                Authorization: `Bearer ${token}`,
+                ...(token ? { Authorization: `Bearer ${token}` } : {}),
             },
-            body: JSON.stringify(buildAiPayload(record)),
+            body: JSON.stringify(buildAiTargetBody(target)),
         });
     } catch {
         return {
@@ -100,8 +71,8 @@ export async function requestSuggestions(
 }
 
 // ---- Multi-turn chat -----------------------------------------------------
-// The transcript lives only in React state. Each turn re-sends the same
-// minimum result context, so no new personal data is introduced by chatting.
+// The transcript lives only in React state. Each turn sends only the owned
+// target identifier plus the transcript; the server resolves trusted context.
 
 export type ChatTurn = { role: 'assistant' | 'user'; text: string };
 export type ChatReply =
@@ -113,8 +84,8 @@ export type ChatReply =
       }
     | { status: 'error'; message: string };
 
-export function buildChatBody(record: Reflection, transcript: ChatTurn[]) {
-    return { context: buildAiPayload(record), turns: transcript };
+export function buildChatBody(target: AiTarget, transcript: ChatTurn[]) {
+    return { target, turns: transcript };
 }
 
 type StreamEvent = {
@@ -128,24 +99,23 @@ type StreamEvent = {
 
 /** POST one turn and assemble the validated SSE reply, exposing deltas live. */
 export async function sendChatTurn(
-    record: Reflection,
+    target: AiTarget,
     transcript: ChatTurn[],
     onDelta: (text: string) => void,
     signal?: AbortSignal,
 ): Promise<ChatReply> {
-    const { data } = await supabase.auth.getSession();
-    const token = data.session?.access_token;
-    if (!token) return { status: 'error', message: 'Please sign in first.' };
+    const token = await getLiveAccessToken();
     let response: Response;
     try {
         response = await fetch('/api/v1/ai/chat', {
             method: 'POST',
+            credentials: 'include',
             signal,
             headers: {
                 'Content-Type': 'application/json',
-                Authorization: `Bearer ${token}`,
+                ...(token ? { Authorization: `Bearer ${token}` } : {}),
             },
-            body: JSON.stringify(buildChatBody(record, transcript)),
+            body: JSON.stringify(buildChatBody(target, transcript)),
         });
     } catch {
         return {

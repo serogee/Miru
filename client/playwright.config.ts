@@ -31,6 +31,8 @@ export default defineConfig({
             env: {
                 DEMO_DATA_FILE: `../.local/e2e-state-${apiPort}.json`,
                 DEMO_PORT: apiPort,
+                MIRU_BACKEND_MODE: 'demo',
+                AI_CONNECTOR: 'stub',
             },
             reuseExistingServer: false,
             timeout: 60_000,
