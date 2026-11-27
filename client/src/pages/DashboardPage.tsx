@@ -323,9 +323,9 @@ export function DashboardPage() {
                 .
             </h2>
             <p className="mt-3 text-sm leading-relaxed">
-                Your current result is available as a guest. A test account lets
-                you save weeks and try the full dashboard with editable sample
-                history.
+                {isDemo
+                    ? 'Your current result is available as a guest. A test account lets you save weeks and try the full dashboard with editable sample history.'
+                    : 'Your current result is available as a guest. Log in with Google to save your weeks and view history, trends, and comparisons.'}
             </p>
             <div
                 className={panel === 'login' ? 'mt-5 flex justify-end' : 'mt-5'}
@@ -549,7 +549,9 @@ export function DashboardPage() {
                                 </Link>
                                 {!signedIn && (
                                     <Link className={secondary} to={loginUrl}>
-                                        Log in to a test account
+                                        {isDemo
+                                            ? 'Log in to a test account'
+                                            : 'Log in with Google'}
                                     </Link>
                                 )}
                             </div>
