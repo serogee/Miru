@@ -127,10 +127,17 @@ describe('HTTP AI suggestions and chat transport', () => {
         expect(JSON.parse(String(init.body))).toEqual({ target });
     });
 
-    it('returns sign-in error on 401 and static fallback on network failure', async () => {
+    it('returns sign-in error on 401, rate-limit error on 429, and static fallback on network failure', async () => {
         const api = createHttpServices('/api/v1', async () => null);
         fetchResponse.mockResolvedValueOnce(new Response('', { status: 401 }));
         expect((await api.requestSuggestions(target)).status).toBe('error');
+
+        fetchResponse.mockResolvedValueOnce(new Response('', { status: 429 }));
+        const limited = await api.requestSuggestions(target);
+        expect(limited).toEqual({
+            status: 'error',
+            message: 'Too many suggestions. Try again later.',
+        });
 
         fetchResponse.mockRejectedValueOnce(new Error('offline'));
         const fallback = await api.requestSuggestions(target);

@@ -161,6 +161,11 @@ export interface LiveStore {
         userId: string,
         accessToken: string,
     ): Promise<Reflection | null>;
+    findReflectionByWeek?(
+        userId: string,
+        accessToken: string,
+        weekStart: string,
+    ): Promise<Reflection | null>;
     readStoredReflection(
         id: string,
         userId: string,

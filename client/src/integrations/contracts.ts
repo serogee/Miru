@@ -110,7 +110,10 @@ export interface ApplicationServices {
         previewId: string,
         input: { answers: boolean; result: boolean; format: 'json' | 'text' },
     ): Promise<Blob>;
-    requestSuggestions(target: AiTarget): Promise<SuggestionResult>;
+    requestSuggestions(
+        target: AiTarget,
+        signal?: AbortSignal,
+    ): Promise<SuggestionResult>;
     sendChatTurn(
         target: AiTarget,
         transcript: ChatTurn[],

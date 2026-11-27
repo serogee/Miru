@@ -13,10 +13,39 @@ export type AuthUser = {
     email: string | null;
 };
 
+const OAUTH_RETURN_KEY = 'miru-oauth-return-to';
+
+export function saveOAuthReturnTo(path: string | null): void {
+    try {
+        if (path) sessionStorage.setItem(OAUTH_RETURN_KEY, path);
+        else sessionStorage.removeItem(OAUTH_RETURN_KEY);
+    } catch {
+        // sessionStorage unavailable; fall back to draft/default destination.
+    }
+}
+
+export function consumeOAuthReturnTo(): string | null {
+    try {
+        const value = sessionStorage.getItem(OAUTH_RETURN_KEY);
+        sessionStorage.removeItem(OAUTH_RETURN_KEY);
+        return value;
+    } catch {
+        return null;
+    }
+}
+
+export function clearOAuthReturnTo(): void {
+    try {
+        sessionStorage.removeItem(OAUTH_RETURN_KEY);
+    } catch {
+        // ignore
+    }
+}
+
 type AuthContextValue = {
     user: AuthUser | null;
     loading: boolean;
-    signInWithGoogle(): Promise<void>;
+    signInWithGoogle(returnTo?: string): Promise<void>;
     signOut(): Promise<void>;
 };
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -71,13 +100,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         };
     }, []);
 
-    async function signInWithGoogle() {
+    async function signInWithGoogle(returnTo?: string) {
+        if (returnTo) saveOAuthReturnTo(returnTo);
         const redirectTo = `${window.location.origin}/login`;
         const { error } = await getSupabase().auth.signInWithOAuth({
             provider: 'google',
             options: { redirectTo },
         });
-        if (error) throw error;
+        if (error) {
+            if (returnTo) clearOAuthReturnTo();
+            throw error;
+        }
     }
 
     async function signOut() {

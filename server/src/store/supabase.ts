@@ -350,6 +350,35 @@ export async function readLiveReflection(
     }
 }
 
+export async function findLiveReflectionByWeek(
+    userId: string,
+    accessToken: string,
+    weekStart: string,
+    config: SupabaseReadConfig = {
+        supabaseUrl: process.env.SUPABASE_URL,
+        supabaseAnonKey: process.env.SUPABASE_ANON_KEY,
+    },
+): Promise<Reflection | null> {
+    const rest = userRestConfig(config);
+    if (!rest) return null;
+    try {
+        const url =
+            `${rest.base}/rest/v1/weekly_checkins` +
+            `?user_id=eq.${encodeURIComponent(userId)}&week_start=eq.${encodeURIComponent(weekStart)}` +
+            `&select=id,week_start,week_end,created_at,updated_at,result&limit=1`;
+        const response = await fetch(url, {
+            headers: userHeaders(accessToken, rest.anonKey),
+            signal: AbortSignal.timeout(8000),
+        });
+        if (!response.ok) return null;
+        const rows = (await response.json()) as CheckinRow[];
+        if (!Array.isArray(rows) || !rows[0]) return null;
+        return mapCheckinRow(rows[0]);
+    } catch {
+        return null;
+    }
+}
+
 export async function readLiveStoredReflection(
     id: string,
     userId: string,
@@ -702,6 +731,8 @@ export function createSupabaseLiveStore(
             listLiveReflections(userId, accessToken, input, config),
         readReflection: (id, userId, accessToken) =>
             readLiveReflection(id, userId, accessToken, config),
+        findReflectionByWeek: (userId, accessToken, weekStart) =>
+            findLiveReflectionByWeek(userId, accessToken, weekStart, config),
         readStoredReflection: (id, userId, accessToken) =>
             readLiveStoredReflection(id, userId, accessToken, config),
         deleteReflection: (id, userId, accessToken) =>

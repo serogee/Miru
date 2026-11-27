@@ -20,6 +20,7 @@ import {
     type SuggestionResult,
 } from '../contracts';
 import { getLiveAccessToken } from '../../lib/auth';
+import { isSupabaseConfigured } from '../../lib/supabase';
 
 const STATIC_AI_FALLBACK = {
     intro: 'Here are a few gentle ideas for your week.',
@@ -45,6 +46,8 @@ export function createHttpServices(
     getAccessToken: () => Promise<string | null> = getLiveAccessToken,
 ): ApplicationServices {
     const apiBase = base.replace(/\/$/, '');
+    const isLiveRuntime =
+        isSupabaseConfigured() && import.meta.env.MODE !== 'test';
 
     async function authHeaders(extra?: Record<string, string>) {
         const token = await getAccessToken();
@@ -95,7 +98,9 @@ export function createHttpServices(
                         : {
                               code: unavailable ? 'UNAVAILABLE' : 'UNEXPECTED',
                               message: unavailable
-                                  ? 'The demo service is unavailable. Make sure it is running, then try again.'
+                                  ? isLiveRuntime
+                                      ? 'Miru is temporarily unavailable. Please try again.'
+                                      : 'The demo service is unavailable. Make sure it is running, then try again.'
                                   : 'The service returned an unreadable error. Please try again.',
                               retryable: true,
                           },
@@ -114,7 +119,9 @@ export function createHttpServices(
                     ? 'The request took too long. Your answers are still here.'
                     : controller.signal.aborted
                       ? 'The request was cancelled.'
-                      : 'Miru could not reach the demo server. Start it and try again.',
+                      : isLiveRuntime
+                        ? 'Miru could not reach the server. Check your connection and try again.'
+                        : 'Miru could not reach the demo server. Start it and try again.',
                 retryable: true,
             });
         } finally {
@@ -145,12 +152,19 @@ export function createHttpServices(
 
     async function requestSuggestions(
         target: AiTarget,
+        signal?: AbortSignal,
     ): Promise<SuggestionResult> {
         let response: Response;
+        const requestSignal =
+            signal ??
+            (typeof AbortSignal.timeout === 'function'
+                ? AbortSignal.timeout(20000)
+                : undefined);
         try {
             response = await fetch(`${apiBase}/ai/suggestions`, {
                 method: 'POST',
                 credentials: 'include',
+                signal: requestSignal,
                 headers: await authHeaders({
                     'Content-Type': 'application/json',
                 }),
@@ -166,6 +180,11 @@ export function createHttpServices(
         if (!response.ok) {
             if (response.status === 401)
                 return { status: 'error', message: 'Please sign in first.' };
+            if (response.status === 429)
+                return {
+                    status: 'error',
+                    message: 'Too many suggestions. Try again later.',
+                };
             return {
                 status: 'fallback',
                 reason: 'error',
@@ -182,11 +201,16 @@ export function createHttpServices(
         signal?: AbortSignal,
     ): Promise<ChatReply> {
         let response: Response;
+        const requestSignal =
+            signal ??
+            (typeof AbortSignal.timeout === 'function'
+                ? AbortSignal.timeout(30000)
+                : undefined);
         try {
             response = await fetch(`${apiBase}/ai/chat`, {
                 method: 'POST',
                 credentials: 'include',
-                signal,
+                signal: requestSignal,
                 headers: await authHeaders({
                     'Content-Type': 'application/json',
                 }),

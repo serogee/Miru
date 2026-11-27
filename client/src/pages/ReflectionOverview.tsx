@@ -170,10 +170,11 @@ function AiStatus({
         | { kind: 'idle' }
         | { kind: 'loading' }
         | { kind: 'ready'; value: ReadyResult }
-        | { kind: 'reported' }
+        | { kind: 'reported'; previous: ReadyResult }
         | { kind: 'error'; message: string }
     >({ kind: 'idle' });
     const [nonce, setNonce] = useState(0);
+    const cache = useRef(new Map<string, ReadyResult>());
     const [chatOpen, setChatOpen] = useState(false);
     const [transcript, setTranscript] = useState<ChatTurn[]>([]);
     const [draft, setDraft] = useState('');
@@ -194,19 +195,38 @@ function AiStatus({
         setChatError(null);
         setReportedTurns([]);
         setChatHeight(null);
-        if (!signedIn) return;
+        if (!signedIn) {
+            cache.current.clear();
+            return;
+        }
+        const cached = nonce === 0 ? cache.current.get(targetKey) : undefined;
+        if (cached) {
+            setState({ kind: 'ready', value: cached });
+            return;
+        }
         let active = true;
+        const controller = new AbortController();
         setState({ kind: 'loading' });
-        void api.requestSuggestions(target).then((result) => {
-            if (!active) return;
-            if (result.status === 'error') {
-                setState({ kind: 'error', message: result.message });
-            } else {
-                setState({ kind: 'ready', value: result });
-            }
-        });
+        void api
+            .requestSuggestions(target, controller.signal)
+            .then((result) => {
+                if (!active) return;
+                if (result.status === 'error') {
+                    setState({ kind: 'error', message: result.message });
+                } else {
+                    if (result.status === 'ok') {
+                        if (cache.current.size >= 50) {
+                            const oldest = cache.current.keys().next().value;
+                            if (oldest) cache.current.delete(oldest);
+                        }
+                        cache.current.set(targetKey, result);
+                    }
+                    setState({ kind: 'ready', value: result });
+                }
+            });
         return () => {
             active = false;
+            controller.abort();
             chatSession.cancel();
         };
     }, [api, targetKey, signedIn, nonce]);
@@ -318,7 +338,18 @@ function AiStatus({
                     </button>
                 </div>
             ) : state.kind === 'reported' ? (
-                <p className="mt-1 text-[11px]">{REPORTED_MESSAGE}</p>
+                <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px]">
+                    <p>{REPORTED_MESSAGE}</p>
+                    <button
+                        type="button"
+                        className="underline"
+                        onClick={() =>
+                            setState({ kind: 'ready', value: state.previous })
+                        }
+                    >
+                        Show ideas again
+                    </button>
+                </div>
             ) : state.kind === 'ready' ? (
                 chatOpen ? (
                     <div
@@ -429,7 +460,12 @@ function AiStatus({
                         )}
                         <button
                             className="mt-1 underline"
-                            onClick={() => setState({ kind: 'reported' })}
+                            onClick={() =>
+                                setState({
+                                    kind: 'reported',
+                                    previous: state.value,
+                                })
+                            }
                         >
                             Report this response
                         </button>
