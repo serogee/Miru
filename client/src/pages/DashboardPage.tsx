@@ -334,11 +334,7 @@ export function DashboardPage() {
                 <Notice error={error} onRetry={fetchAndSetHistory} />
             ) : (
                 <>
-                    <p className="my-4 text-xs leading-relaxed">
-                        Sample weeks belong to this test account. You can update
-                        or delete them.
-                    </p>
-                    <ol className="grid gap-2">
+                    <ol className="mt-4 grid gap-2">
                         {items.map((item) => (
                             <li key={item.id}>
                                 <button
@@ -395,11 +391,6 @@ export function DashboardPage() {
                     )}
                 </>
             )}
-            <p className="mt-8 text-xs leading-relaxed text-[#c4d7c7]">
-                A collection of weeks,
-                <br />
-                not a measure of you.
-            </p>
         </>
     );
     const headings: Record<Exclude<Panel, null>, string> = {
