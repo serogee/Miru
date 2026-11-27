@@ -219,7 +219,7 @@ export function DashboardPage() {
                     sessionId,
                     previewId,
                 );
-                const reflection = selectedReflection;
+                const reflection = previewReflection;
                 if (reflection) {
                     saveGuestDraft({
                         sessionId,
@@ -227,7 +227,12 @@ export function DashboardPage() {
                         weekStart: reflection.weekStart,
                         weekEnd: reflection.weekEnd,
                         releaseVersion: reflection.result.releaseId,
-                        answers: answers.answers,
+                        answers: answers.answers.map(
+                            ({ questionId, choiceId }) => ({
+                                questionId,
+                                choiceId,
+                            }),
+                        ),
                         note: answers.note,
                         result: reflection.result,
                     });
