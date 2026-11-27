@@ -1,5 +1,6 @@
 import type {
     Account,
+    AiTarget,
     ApiError,
     AnswersResponse,
     CheckinSession,
@@ -13,6 +14,34 @@ import type {
     Reflection,
     SampleReplacement,
 } from '../../../shared/contracts';
+
+export type Suggestions = {
+    intro: string;
+    suggestions: string[];
+};
+
+export type SuggestionResult =
+    | ({ status: 'ok' } & Suggestions)
+    | ({
+          status: 'fallback';
+          reason: 'unavailable' | 'blocked' | 'error';
+      } & Suggestions)
+    | { status: 'error'; message: string };
+
+export type ReadyResult = Exclude<SuggestionResult, { status: 'error' }>;
+
+export type ChatTurn = { role: 'assistant' | 'user'; text: string };
+
+export type ChatReply =
+    | { status: 'ok'; text: string }
+    | {
+          status: 'fallback';
+          reason: 'crisis' | 'blocked' | 'unavailable' | 'error';
+          text: string;
+      }
+    | { status: 'error'; message: string };
+
+export const REPORTED_MESSAGE = 'Thanks for letting us know.';
 
 export class ApiFailure extends Error {
     readonly detail: ApiError;
@@ -81,5 +110,12 @@ export interface ApplicationServices {
         previewId: string,
         input: { answers: boolean; result: boolean; format: 'json' | 'text' },
     ): Promise<Blob>;
+    requestSuggestions(target: AiTarget): Promise<SuggestionResult>;
+    sendChatTurn(
+        target: AiTarget,
+        transcript: ChatTurn[],
+        onDelta: (text: string) => void,
+        signal?: AbortSignal,
+    ): Promise<ChatReply>;
     assetUrl(path: string): string;
 }

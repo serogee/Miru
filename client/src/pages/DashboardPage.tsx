@@ -1,18 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams, useNavigate } from 'react-router';
 import { History, LogIn } from 'lucide-react';
-import type {
-    AnswerRow,
-    AnswersResponse,
-    Reflection,
-} from '../../../shared/contracts';
+import type { Reflection } from '../../../shared/contracts';
 import { asError, useServices } from '../app/Services';
 import { ApiFailure } from '../integrations/contracts';
-import { useSession } from '../lib/session';
-import { supabase } from '../lib/supabase';
 import { clearGuestDraft, saveGuestDraft } from '../lib/draft';
-import { buildExport } from '../lib/export';
-import { mapCheckinToReflection } from '../lib/history';
 import {
     Dialog,
     DialogActions,
@@ -51,10 +43,9 @@ type Panel =
     | null;
 
 export function DashboardPage() {
-    const { api, accountError, refreshAccount } = useServices();
-    const { user, demoMode } = useSession();
-    const signedIn = !!user;
-    const demoCursor = useRef<string | null>(null);
+    const { api, account, accountError, refreshAccount, signedIn, isDemo } =
+        useServices();
+    const historyCursor = useRef<string | null>(null);
     const navigate = useNavigate();
     const [params, setParams] = useSearchParams();
     const sessionId = params.get('session'),
@@ -81,32 +72,13 @@ export function DashboardPage() {
     useEffect(() => {
         saveKey.current = crypto.randomUUID();
     }, [previewId]);
-    function nextCursorFor(page: Reflection[]) {
-        return demoMode
-            ? demoCursor.current
-            : page.length > 0
-              ? page[page.length - 1]!.weekStart
-              : null;
-    }
     async function fetchHistoryPage(limit: number, after?: string) {
-        if (demoMode) {
-            const page = await api.listHistory({
-                limit,
-                cursor: after ?? undefined,
-            });
-            demoCursor.current = page.nextCursor;
-            return page.items;
-        }
-        let query = supabase
-            .from('weekly_checkins')
-            .select('*')
-            .eq('user_id', user!.id)
-            .order('week_start', { ascending: false })
-            .limit(limit);
-        if (after) query = query.lt('week_start', after);
-        const { data, error: supabaseError } = await query;
-        if (supabaseError) throw asError(supabaseError);
-        return (data || []).map(mapCheckinToReflection);
+        const page = await api.listHistory({
+            limit,
+            cursor: after ?? undefined,
+        });
+        historyCursor.current = page.nextCursor;
+        return page.items;
     }
     useEffect(() => {
         if (!signedIn) {
@@ -126,14 +98,14 @@ export function DashboardPage() {
                 const page = await fetchHistoryPage(12);
                 if (epoch !== accessEpoch.current) return;
                 setItems(page);
-                setCursor(nextCursorFor(page));
+                setCursor(historyCursor.current);
             } catch (reason) {
                 if (epoch === accessEpoch.current) setError(asError(reason));
             } finally {
                 if (epoch === accessEpoch.current) setBusy(false);
             }
         })();
-    }, [signedIn, user]);
+    }, [signedIn, account?.signedIn]);
     const selectedId =
         signedIn && !isPreview ? params.get('id') || items[0]?.id : null;
     const [selectedReflection, setSelectedReflection] =
@@ -148,28 +120,16 @@ export function DashboardPage() {
         const epoch = accessEpoch.current;
         setError(null);
         try {
-            if (demoMode) {
-                const reflection = await api.getReflection(selectedId);
-                if (epoch !== accessEpoch.current) return;
-                setSelectedReflection(reflection);
-                return;
-            }
-            const { data, error: supabaseError } = await supabase
-                .from('weekly_checkins')
-                .select('*')
-                .eq('id', selectedId)
-                .eq('user_id', user!.id)
-                .maybeSingle();
+            const reflection = await api.getReflection(selectedId);
             if (epoch !== accessEpoch.current) return;
-            if (supabaseError) throw asError(supabaseError);
-            setSelectedReflection(data ? mapCheckinToReflection(data) : null);
+            setSelectedReflection(reflection);
         } catch (reason) {
             if (epoch === accessEpoch.current) setError(asError(reason));
         }
     }
     useEffect(() => {
         void loadSelectedReflection();
-    }, [signedIn, user, selectedId]);
+    }, [signedIn, selectedId]);
     useEffect(() => {
         if (!isPreview || !sessionId || !previewId) {
             setPreviewReflection(null);
@@ -223,76 +183,28 @@ export function DashboardPage() {
                 ...old,
                 ...page.filter((item) => !old.some((o) => o.id === item.id)),
             ]);
-            setCursor(nextCursorFor(page));
+            setCursor(historyCursor.current);
         } catch (reason) {
             if (epoch === accessEpoch.current) setError(asError(reason));
         } finally {
             if (epoch === accessEpoch.current) setBusy(false);
         }
     }
-    async function loadSavedAnswers(id: string): Promise<AnswersResponse> {
-        const stored = await loadSavedRecord(id);
-        return {
-            answers: stored.answers,
-            note: stored.note,
-            releaseId: stored.releaseVersion,
-        };
-    }
-    async function loadSavedRecord(id: string): Promise<{
-        answers: AnswerRow[];
-        note: string;
-        releaseVersion: string;
-    }> {
-        if (demoMode) {
-            const [answers, record] = await Promise.all([
-                api.getAnswers(id),
-                api.getReflection(id),
-            ]);
-            return {
-                answers: answers.answers,
-                note: answers.note,
-                releaseVersion: record.result.releaseId,
-            };
-        }
-        const { data, error: supabaseError } = await supabase
-            .from('weekly_checkins')
-            .select('answers, note, release_version')
-            .eq('id', id)
-            .eq('user_id', user!.id)
-            .maybeSingle();
-        if (supabaseError) throw asError(supabaseError);
-        if (!data) throw new Error('That saved week is no longer available.');
-        return {
-            answers: data.answers as AnswerRow[],
-            note: (data.note as string) || '',
-            releaseVersion: data.release_version as string,
-        };
-    }
     async function findWeek(weekStart: string): Promise<Reflection | null> {
         const existing = items.find((item) => item.weekStart === weekStart);
         if (existing) return existing;
-        if (demoMode) {
-            let page = await api.listHistory({ limit: 50 });
-            while (true) {
-                const match = page.items.find(
-                    (item) => item.weekStart === weekStart,
-                );
-                if (match) return match;
-                if (!page.nextCursor || !page.items.length) return null;
-                page = await api.listHistory({
-                    cursor: page.nextCursor,
-                    limit: 50,
-                });
-            }
+        let page = await api.listHistory({ limit: 50 });
+        while (true) {
+            const match = page.items.find(
+                (item) => item.weekStart === weekStart,
+            );
+            if (match) return match;
+            if (!page.nextCursor || !page.items.length) return null;
+            page = await api.listHistory({
+                cursor: page.nextCursor,
+                limit: 50,
+            });
         }
-        const { data, error: supabaseError } = await supabase
-            .from('weekly_checkins')
-            .select('*')
-            .eq('user_id', user!.id)
-            .eq('week_start', weekStart)
-            .maybeSingle();
-        if (supabaseError) throw asError(supabaseError);
-        return data ? mapCheckinToReflection(data) : null;
     }
     async function save(replaceSample?: {
         id: string;
@@ -343,12 +255,11 @@ export function DashboardPage() {
             clearGuestDraft();
             setPanel(null);
             setCollision(null);
-            setParams({ id: saved.id }, { replace: !demoMode });
+            setParams({ id: saved.id }, { replace: !isDemo });
             await fetchAndSetHistory();
         } catch (reason) {
             if (epoch !== accessEpoch.current) return;
             if (
-                demoMode &&
                 reason instanceof ApiFailure &&
                 reason.detail.code === 'CONFLICT' &&
                 record
@@ -381,7 +292,7 @@ export function DashboardPage() {
             const page = await fetchHistoryPage(12);
             if (epoch !== accessEpoch.current) return;
             setItems(page);
-            setCursor(nextCursorFor(page));
+            setCursor(historyCursor.current);
         } catch (reason) {
             if (epoch === accessEpoch.current) setError(asError(reason));
         } finally {
@@ -726,7 +637,7 @@ export function DashboardPage() {
                                           sessionId!,
                                           previewId!,
                                       )
-                                    : loadSavedAnswers(record.id)
+                                    : api.getAnswers(record.id)
                             }
                         />
                     ) : record && panel === 'details' ? (
@@ -741,21 +652,6 @@ export function DashboardPage() {
                                           previewId: previewId!,
                                       }
                                     : undefined
-                            }
-                            exportSaved={
-                                isPreview || demoMode
-                                    ? undefined
-                                    : async (selection) => {
-                                          const stored = await loadSavedRecord(
-                                              record.id,
-                                          );
-                                          return buildExport(
-                                              record,
-                                              stored.answers,
-                                              stored.note,
-                                              selection,
-                                          );
-                                      }
                             }
                         />
                     ) : record && panel === 'trends' && signedIn ? (
@@ -794,26 +690,10 @@ export function DashboardPage() {
                                         setBusy(true);
                                         setError(null);
                                         try {
-                                            if (demoMode) {
-                                                await api.removeReflection(
-                                                    record.id,
-                                                    record.revision,
-                                                );
-                                            } else {
-                                                const { error: supabaseError } =
-                                                    await supabase
-                                                        .from('weekly_checkins')
-                                                        .delete()
-                                                        .eq('id', record.id)
-                                                        .eq(
-                                                            'user_id',
-                                                            user!.id,
-                                                        );
-                                                if (supabaseError)
-                                                    throw asError(
-                                                        supabaseError,
-                                                    );
-                                            }
+                                            await api.removeReflection(
+                                                record.id,
+                                                record.revision,
+                                            );
                                             if (epoch !== accessEpoch.current)
                                                 return;
                                             setPanel(null);

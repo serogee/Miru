@@ -4,12 +4,15 @@ import { createPreview } from './setup';
 const USER_ID = '11111111-1111-1111-1111-111111111111';
 
 async function seedSupabaseSession(page: Page) {
-    // The fake session must not fall through to the real Supabase host.
-    await page.route('**/rest/v1/weekly_checkins*', async (route) => {
+    // Pages must talk only to Miru's API, never directly to Supabase PostgREST.
+    await page.route('**/rest/v1/**', async (route) => {
+        await route.abort('failed');
+    });
+    await page.route('**/api/v1/reflections**', async (route) => {
         await route.fulfill({
             status: 200,
             contentType: 'application/json',
-            body: '[]',
+            body: JSON.stringify({ items: [], nextCursor: null }),
         });
     });
     await page.addInitScript((userId) => {

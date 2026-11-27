@@ -37,7 +37,7 @@ jobs:
             - name: Install client dependencies
               run: npm ci --prefix client
             - name: Run unit tests
-              run: npm run s:config:check && npm run s:test && npm run c:test
+              run: npm run boundaries:check && npm run s:config:check && npm run s:test && npm run c:test
             - name: Install browser engines and system dependencies
               working-directory: client
               run: npx playwright install --with-deps ${{ matrix.browser }}

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router';
 import { ServicesProvider, useServices, useResource } from './Services';
 import { resumeAfterProfile, returnDestination } from './navigation';
@@ -12,49 +12,21 @@ import {
     NotFoundPage,
 } from '../pages/FormPages';
 import { Loading, Notice } from '../components/ui/primitives';
-import { useSession } from '../lib/session';
-import { supabase } from '../lib/supabase';
 
 function WelcomeRoute() {
-    const { user, demoMode } = useSession();
-    const { account } = useServices();
+    const { account, signedIn, authLoading } = useServices();
     const location = useLocation();
     const target = returnDestination(
         new URLSearchParams(location.search).get('returnTo'),
     );
-    const [status, setStatus] = useState<'loading' | 'none' | 'exists'>(
-        'loading',
-    );
-    useEffect(() => {
-        let mounted = true;
-        (async () => {
-            if (!user) {
-                setStatus('none');
-                return;
-            }
-            if (demoMode) {
-                setStatus(account?.needsProfileSetup ? 'none' : 'exists');
-                return;
-            }
-            const { data } = await supabase
-                .from('profiles')
-                .select('id')
-                .eq('user_id', user.id)
-                .maybeSingle();
-            if (mounted) setStatus(data ? 'exists' : 'none');
-        })();
-        return () => {
-            mounted = false;
-        };
-    }, [user, demoMode, account]);
-    if (!user) return <Navigate to={target} replace />;
-    if (status === 'loading')
+    if (authLoading)
         return (
             <main id="main" className="mx-auto max-w-xl p-8">
                 <Loading message="Checking your profile…" />
             </main>
         );
-    return status === 'none' ? (
+    if (!signedIn) return <Navigate to={target} replace />;
+    return account?.needsProfileSetup ? (
         <ProfilePage welcome />
     ) : (
         <ResumeProfile target={target} />

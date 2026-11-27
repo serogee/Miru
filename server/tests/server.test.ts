@@ -4,7 +4,12 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createApp } from '../src/server.ts';
 import { fixture, answersFor } from './test-fixture.ts';
-import { emptyProfile } from '../../shared/contracts.ts';
+import {
+    emptyProfile,
+    type Preferences,
+    type Profile,
+} from '../../shared/contracts.ts';
+import type { StoredReflection } from '../src/store.ts';
 import { allAssets, sha256 } from '../src/config.ts';
 
 test('the form guide and media route serve every recolored appearance', async (t) => {
@@ -445,35 +450,84 @@ test('live mode calculates with Supabase profile, stamps preview ownership and w
     const f = await fixture();
     t.after(f.cleanup);
     const savedCalls: Array<{ userId: string; code: string | null }> = [];
+    const profiles = new Map<string, Profile>([
+        [
+            'user-a',
+            {
+                ...emptyProfile,
+                displayName: 'User A',
+                dateOfBirth: '2010-11-15',
+                referenceSex: 'female',
+                height: { unit: 'cm', value: 160 },
+                weight: { unit: 'kg', value: 50 },
+                measuredOn: '2026-11-14',
+                provenance: 'measured',
+            },
+        ],
+    ]);
+    const settings = new Map<string, Preferences>();
+    const storedReflections = new Map<string, StoredReflection>();
+    let clearedCount = 0;
+
     const app = await createApp({
         root: f.root,
         mode: 'live',
         now: () => new Date('2026-11-15T03:00:00Z'),
         liveStore: {
-            readProfile: async (userId) =>
-                userId === 'user-a'
-                    ? {
-                          ...emptyProfile,
-                          displayName: 'User A',
-                          dateOfBirth: '2010-11-15',
-                          referenceSex: 'female',
-                          height: { unit: 'cm', value: 160 },
-                          weight: { unit: 'kg', value: 50 },
-                          measuredOn: '2026-11-14',
-                          provenance: 'measured',
-                      }
-                    : null,
-            readReflection: async () => null,
+            readProfile: async (userId) => profiles.get(userId) ?? null,
+            writeProfile: async (userId, _token, profile) => {
+                profiles.set(userId, profile);
+                return profile;
+            },
+            readSettings: async (userId) => settings.get(userId) ?? null,
+            writeSettings: async (userId, _token, prefs) => {
+                settings.set(userId, prefs);
+                return prefs;
+            },
+            listReflections: async (userId) => ({
+                items: [...storedReflections.values()]
+                    .filter((item) => item.ownerId === userId)
+                    .map((item) => item.summary),
+                nextCursor: null,
+            }),
+            readReflection: async (id, userId) => {
+                const item = storedReflections.get(id);
+                return item && item.ownerId === userId ? item.summary : null;
+            },
+            readStoredReflection: async (id, userId) => {
+                const item = storedReflections.get(id);
+                return item && item.ownerId === userId ? item : null;
+            },
+            deleteReflection: async (id, userId) => {
+                const item = storedReflections.get(id);
+                if (!item || item.ownerId !== userId) return false;
+                storedReflections.delete(id);
+                return true;
+            },
+            clearUserData: async (userId) => {
+                clearedCount++;
+                profiles.delete(userId);
+                settings.delete(userId);
+                for (const [id, item] of storedReflections) {
+                    if (item.ownerId === userId) storedReflections.delete(id);
+                }
+            },
             saveCheckin: async (userId, record) => {
                 savedCalls.push({
                     userId,
                     code: record.summary.result.code,
                 });
-                return {
+                const summary = {
                     ...record.summary,
                     id: 'live-row-1',
                     revision: 1,
                 };
+                storedReflections.set(summary.id, {
+                    ...record,
+                    ownerId: userId,
+                    summary,
+                });
+                return summary;
             },
         },
         ai: {
@@ -502,6 +556,49 @@ test('live mode calculates with Supabase profile, stamps preview ownership and w
         payload: { mode: 'first' },
     });
     assert.equal(blockedPreviewAuth.statusCode, 403);
+
+    // Live signed-in account, profile, and preferences endpoints operate through liveStore.
+    const signedAccount = await app.inject({
+        method: 'GET',
+        url: '/api/v1/account',
+        headers: { cookie, Authorization: 'Bearer token-a' },
+    });
+    assert.equal(signedAccount.statusCode, 200);
+    assert.equal(signedAccount.json().signedIn, true);
+    assert.equal(signedAccount.json().needsProfileSetup, false);
+    assert.equal(signedAccount.json().displayName, 'User A');
+
+    const newAccount = await app.inject({
+        method: 'GET',
+        url: '/api/v1/account',
+        headers: { cookie, Authorization: 'Bearer token-b' },
+    });
+    assert.equal(newAccount.statusCode, 200);
+    assert.equal(newAccount.json().signedIn, true);
+    assert.equal(newAccount.json().needsProfileSetup, true);
+
+    const fetchedProfile = await app.inject({
+        method: 'GET',
+        url: '/api/v1/profile',
+        headers: { cookie, Authorization: 'Bearer token-a' },
+    });
+    assert.equal(fetchedProfile.statusCode, 200);
+    assert.equal(fetchedProfile.json().profile.displayName, 'User A');
+
+    const updatedPrefs = await app.inject({
+        method: 'PUT',
+        url: '/api/v1/preferences',
+        headers: { cookie, Authorization: 'Bearer token-a' },
+        payload: {
+            weekStartsOn: 0,
+            reducedMotion: true,
+            suggestions: true,
+            autoAdvance: true,
+        },
+    });
+    assert.equal(updatedPrefs.statusCode, 200);
+    assert.equal(updatedPrefs.json().weekStartsOn, 0);
+    assert.equal(updatedPrefs.json().reducedMotion, true);
 
     // User A starts and submits a check-in with Bearer token -> real profile BMI-for-age is used.
     const started = await app.inject({
@@ -561,6 +658,70 @@ test('live mode calculates with Supabase profile, stamps preview ownership and w
     assert.equal(saved.statusCode, 200, saved.body);
     assert.equal(saved.json().id, 'live-row-1');
     assert.deepEqual(savedCalls, [{ userId: 'user-a', code: 'RLTE' }]);
+
+    // Live history, answers, export (non-demo label), delete, and clear work via Miru's API.
+    const listed = await app.inject({
+        method: 'GET',
+        url: '/api/v1/reflections',
+        headers: { cookie, Authorization: 'Bearer token-a' },
+    });
+    assert.equal(listed.statusCode, 200);
+    assert.equal(listed.json().items.length, 1);
+    assert.equal(listed.json().items[0].id, 'live-row-1');
+
+    const answersRes = await app.inject({
+        method: 'GET',
+        url: '/api/v1/reflections/live-row-1/answers',
+        headers: { cookie, Authorization: 'Bearer token-a' },
+    });
+    assert.equal(answersRes.statusCode, 200);
+    assert.equal(answersRes.json().answers.length, 28);
+    assert.equal(answersRes.json().note, 'Live note');
+
+    const textExport = await app.inject({
+        method: 'POST',
+        url: '/api/v1/reflections/live-row-1/export',
+        headers: { cookie, Authorization: 'Bearer token-a' },
+        payload: { answers: false, result: true, format: 'text' },
+    });
+    assert.equal(textExport.statusCode, 200);
+    assert.match(textExport.body, /Miru weekly check-in/);
+    assert.doesNotMatch(textExport.body, /Miru demo check-in/);
+
+    const jsonExport = await app.inject({
+        method: 'POST',
+        url: '/api/v1/reflections/live-row-1/export',
+        headers: { cookie, Authorization: 'Bearer token-a' },
+        payload: { answers: true, result: true, format: 'json' },
+    });
+    assert.equal(jsonExport.statusCode, 200);
+    assert.equal(jsonExport.json().demo, false);
+
+    // User B cannot read or delete User A's live reflection.
+    const otherRead = await app.inject({
+        method: 'GET',
+        url: '/api/v1/reflections/live-row-1',
+        headers: { cookie, Authorization: 'Bearer token-b' },
+    });
+    assert.equal(otherRead.statusCode, 404);
+
+    const deleted = await app.inject({
+        method: 'DELETE',
+        url: '/api/v1/reflections/live-row-1',
+        headers: { cookie, Authorization: 'Bearer token-a' },
+        payload: { expectedRevision: 1 },
+    });
+    assert.equal(deleted.statusCode, 200);
+    assert.equal(storedReflections.size, 0);
+
+    const cleared = await app.inject({
+        method: 'POST',
+        url: '/api/v1/account/clear',
+        headers: { cookie, Authorization: 'Bearer token-a' },
+        payload: { confirm: 'clear-demo-data' },
+    });
+    assert.equal(cleared.statusCode, 200);
+    assert.equal(clearedCount, 1);
 });
 
 test('live mode fails loudly at startup when Supabase server credentials are missing', async (t) => {

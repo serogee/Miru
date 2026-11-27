@@ -29,6 +29,7 @@
         "ds:test": "npm --prefix server run test",
         "ds:config:check": "npm --prefix server run config:check",
         "ds:config:publish": "npm --prefix server run config:publish",
+        "boundaries:check": "node scripts/check-boundaries.mjs",
         "format:changed": "node scripts/format-changed.mjs",
         "format:check": "node scripts/format-changed.mjs --check"
     },

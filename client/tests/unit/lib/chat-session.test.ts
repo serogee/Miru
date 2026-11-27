@@ -1,9 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { AiTarget } from '../../../../shared/contracts';
-import type { ChatReply, ChatTurn, sendChatTurn } from '../../../src/lib/ai';
+import type {
+    ApplicationServices,
+    ChatReply,
+    ChatTurn,
+} from '../../../src/integrations/contracts';
 import { createChatSession } from '../../../src/lib/chat-session';
 
-vi.mock('../../../src/lib/ai', () => ({ sendChatTurn: vi.fn() }));
+type ChatTransport = ApplicationServices['sendChatTurn'];
 
 const record: AiTarget = { kind: 'reflection', id: 'first' };
 const opener: ChatTurn[] = [{ role: 'assistant', text: 'Gentle ideas.' }];
@@ -20,7 +24,7 @@ describe('chat session recovery', () => {
     it.each([false, true])(
         'retries a failed turn after partial output: %s',
         async (partial) => {
-            const transport = vi.fn<typeof sendChatTurn>();
+            const transport = vi.fn<ChatTransport>();
             transport.mockImplementationOnce(async (_record, _turns, delta) => {
                 if (partial) delta('Incomplete reply');
                 return { status: 'error', message: 'Connection lost.' };
@@ -51,7 +55,7 @@ describe('chat session recovery', () => {
 
     it('recovers when session lookup throws before the transport starts', async () => {
         const transport = vi
-            .fn<typeof sendChatTurn>()
+            .fn<ChatTransport>()
             .mockRejectedValue(new Error('Auth unavailable'));
         const state = events();
         await createChatSession(transport).send(
@@ -69,7 +73,7 @@ describe('chat session recovery', () => {
         let resolveFirst!: (reply: ChatReply) => void;
         let oldDelta!: (text: string) => void;
         let oldSignal!: AbortSignal;
-        const transport = vi.fn<typeof sendChatTurn>();
+        const transport = vi.fn<ChatTransport>();
         transport.mockImplementationOnce((_record, _turns, delta, signal) => {
             oldDelta = delta;
             oldSignal = signal!;

@@ -28,12 +28,3 @@ export function getSupabase(): SupabaseClient {
     cached = createClient(url, anonKey);
     return cached;
 }
-
-/** Lazy proxy kept during migration so demo mode never initializes Supabase on import. */
-export const supabase: SupabaseClient = new Proxy({} as SupabaseClient, {
-    get(_target, property, receiver) {
-        const client = getSupabase();
-        const value = Reflect.get(client, property, receiver);
-        return typeof value === 'function' ? value.bind(client) : value;
-    },
-});

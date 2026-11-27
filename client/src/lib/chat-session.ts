@@ -1,5 +1,5 @@
 import type { AiTarget } from '../../../shared/contracts';
-import { sendChatTurn, type ChatTurn } from './ai';
+import type { ApplicationServices, ChatTurn } from '../integrations/contracts';
 
 type ChatEvents = {
     transcript(turns: ChatTurn[]): void;
@@ -9,7 +9,9 @@ type ChatEvents = {
 };
 
 /** Keep only complete exchanges and ignore replies after cancellation. */
-export function createChatSession(transport = sendChatTurn) {
+export function createChatSession(
+    transport: ApplicationServices['sendChatTurn'],
+) {
     let active: AbortController | null = null;
     return {
         cancel() {

@@ -13,25 +13,36 @@ import {
     ApiFailure,
     type ApplicationServices,
 } from '../integrations/contracts';
+import { AuthProvider, useAuth } from '../lib/auth';
 
 type ContextValue = {
     api: ApplicationServices;
     account: Account | null;
     accountError: Error | null;
+    authLoading: boolean;
+    signedIn: boolean;
+    isDemo: boolean;
+    liveSignedIn: boolean;
+    signInWithGoogle: () => Promise<void>;
+    signOut: () => Promise<void>;
     refreshAccount: () => Promise<void>;
     setAccount: (account: Account) => void;
 };
 const Context = createContext<ContextValue | null>(null);
-export function ServicesProvider({
+
+function ServicesInner({
     children,
     services,
 }: {
     children: ReactNode;
     services?: ApplicationServices;
 }) {
+    const auth = useAuth();
     const api = useMemo(() => services || createHttpServices(), [services]);
     const [account, setAccount] = useState<Account | null>(null);
     const [accountError, setAccountError] = useState<Error | null>(null);
+    const liveUserId = auth.user?.id ?? null;
+
     async function refreshAccount() {
         try {
             setAccount(await api.getAccount());
@@ -40,18 +51,49 @@ export function ServicesProvider({
             setAccountError(asError(error));
         }
     }
+
     useEffect(() => {
+        if (auth.loading) return;
         const controller = new AbortController();
         api.getAccount(controller.signal)
-            .then(setAccount)
+            .then((next) => {
+                setAccount(next);
+                setAccountError(null);
+            })
             .catch((error: unknown) => {
                 if (!controller.signal.aborted) setAccountError(asError(error));
             });
         return () => controller.abort();
-    }, [api]);
+    }, [api, auth.loading, liveUserId]);
+
+    const liveSignedIn = Boolean(liveUserId);
+    const isDemo = Boolean(account?.demo && !liveSignedIn);
+    const signedIn = Boolean(liveSignedIn || account?.signedIn);
+
+    async function signOut() {
+        if (liveSignedIn) {
+            await auth.signOut();
+            await refreshAccount();
+        } else {
+            setAccount(await api.signOut());
+        }
+    }
+
     return (
         <Context.Provider
-            value={{ api, account, accountError, refreshAccount, setAccount }}
+            value={{
+                api,
+                account,
+                accountError,
+                authLoading: auth.loading,
+                signedIn,
+                isDemo,
+                liveSignedIn,
+                signInWithGoogle: auth.signInWithGoogle,
+                signOut,
+                refreshAccount,
+                setAccount,
+            }}
         >
             {account || accountError ? (
                 children
@@ -61,6 +103,20 @@ export function ServicesProvider({
                 </main>
             )}
         </Context.Provider>
+    );
+}
+
+export function ServicesProvider({
+    children,
+    services,
+}: {
+    children: ReactNode;
+    services?: ApplicationServices;
+}) {
+    return (
+        <AuthProvider>
+            <ServicesInner services={services}>{children}</ServicesInner>
+        </AuthProvider>
     );
 }
 export function useServices() {

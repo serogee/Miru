@@ -5,8 +5,6 @@ import { Link, useNavigate, useSearchParams } from 'react-router';
 import { useCheckinDraft } from '../app/useCheckinDraft';
 import { asError, useServices } from '../app/Services';
 import { ApiFailure } from '../integrations/contracts';
-import { useSession } from '../lib/session';
-import { getSettings, setSettings } from '../lib/data';
 import {
     Dialog,
     DialogActions,
@@ -36,7 +34,6 @@ const pillSurface =
 export function CheckinPage() {
     const { api, account, setAccount, accountError, refreshAccount } =
         useServices();
-    const { user, demoMode } = useSession();
     const navigate = useNavigate();
     const [params, setParams] = useSearchParams();
     const sessionId = params.get('session');
@@ -67,21 +64,9 @@ export function CheckinPage() {
     const [submitting, setSubmitting] = useState(false);
     const [autoAdvance, setAutoAdvance] = useState(true);
     useEffect(() => {
-        // Guests and demo users keep preferences on the demo server.
-        if (!user || demoMode) {
-            if (account && mounted.current)
-                setAutoAdvance(account.preferences.autoAdvance);
-            return;
-        }
-        (async () => {
-            try {
-                const settings = await getSettings(user.id);
-                if (mounted.current) setAutoAdvance(settings.autoAdvance);
-            } catch {
-                // Default is fine.
-            }
-        })();
-    }, [user, demoMode, account]);
+        if (account && mounted.current)
+            setAutoAdvance(account.preferences.autoAdvance);
+    }, [account]);
     const auto = useRef(autoAdvance);
     const [preferenceError, setPreferenceError] = useState<Error | null>(null);
     const [preferenceBusy, setPreferenceBusy] = useState(false);
@@ -99,18 +84,12 @@ export function CheckinPage() {
         setPreferenceError(null);
         setPreferenceBusy(true);
         try {
-            if (!user || demoMode) {
-                if (account) {
-                    const preferences = await api.savePreferences({
-                        ...account.preferences,
-                        autoAdvance: value,
-                    });
-                    if (mounted.current)
-                        setAccount({ ...account, preferences });
-                }
-            } else if (user) {
-                const current = await getSettings(user.id);
-                await setSettings(user.id, { ...current, autoAdvance: value });
+            if (account) {
+                const preferences = await api.savePreferences({
+                    ...account.preferences,
+                    autoAdvance: value,
+                });
+                if (mounted.current) setAccount({ ...account, preferences });
             }
         } catch (reason) {
             if (mounted.current) setPreferenceError(asError(reason));
