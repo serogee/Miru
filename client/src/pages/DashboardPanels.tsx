@@ -267,9 +267,15 @@ export function AnswersPanel({
 export function ComparePanel({
     current,
     items,
+    hasEarlier = false,
+    loadEarlier,
+    busy = false,
 }: {
     current: Reflection;
     items: Reflection[];
+    hasEarlier?: boolean;
+    loadEarlier?: () => Promise<void>;
+    busy?: boolean;
 }) {
     const options = items.filter(
         (item) => item.weekStart !== current.weekStart,
@@ -277,26 +283,48 @@ export function ComparePanel({
     const [otherId, setOtherId] = useState(options[0]?.id || '');
     const other = options.find((item) => item.id === otherId) || options[0];
     return !other ? (
-        <p className="text-sm">
-            Another saved week is needed to compare it with this result.
-        </p>
+        <div className="grid gap-3">
+            <p className="text-sm">
+                Another saved week is needed to compare it with this result.
+            </p>
+            {hasEarlier && loadEarlier && (
+                <button
+                    className={quiet + ' justify-self-start'}
+                    disabled={busy}
+                    onClick={() => void loadEarlier()}
+                >
+                    {busy ? 'Loading earlier weeks…' : 'Load earlier weeks'}
+                </button>
+            )}
+        </div>
     ) : (
         <>
-            <label className="grid gap-2 text-sm">
-                Compare with
-                <Select
-                    className={inputStyle}
-                    value={other.id}
-                    onChange={(e) => setOtherId(e.target.value)}
-                >
-                    {options.map((item) => (
-                        <option key={item.id} value={item.id}>
-                            {item.weekStart} | {item.result.name} |{' '}
-                            {weekProvenance(item)}
-                        </option>
-                    ))}
-                </Select>
-            </label>
+            <div className="flex flex-wrap items-end justify-between gap-3">
+                <label className="grid min-w-0 flex-1 gap-2 text-sm">
+                    Compare with
+                    <Select
+                        className={inputStyle}
+                        value={other.id}
+                        onChange={(e) => setOtherId(e.target.value)}
+                    >
+                        {options.map((item) => (
+                            <option key={item.id} value={item.id}>
+                                {item.weekStart} | {item.result.name} |{' '}
+                                {weekProvenance(item)}
+                            </option>
+                        ))}
+                    </Select>
+                </label>
+                {hasEarlier && loadEarlier && (
+                    <button
+                        className={quiet}
+                        disabled={busy}
+                        onClick={() => void loadEarlier()}
+                    >
+                        {busy ? 'Loading earlier weeks…' : 'Load earlier weeks'}
+                    </button>
+                )}
+            </div>
             <div className="mt-5 grid gap-5 sm:grid-cols-2">
                 {[current, other].map((item) => (
                     <section

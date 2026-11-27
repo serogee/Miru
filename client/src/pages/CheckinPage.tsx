@@ -32,7 +32,7 @@ const pillButton =
 const pillSurface =
     'inline-flex items-center gap-1.5 rounded-full border border-[#759174] bg-[#123d3e] px-2 py-1 text-[11px] text-cream group-hover:bg-[#234f4b]';
 export function CheckinPage() {
-    const { api, account, setAccount, accountError, refreshAccount } =
+    const { api, account, setAccount, accountError, refreshAccount, isDemo } =
         useServices();
     const navigate = useNavigate();
     const [params, setParams] = useSearchParams();
@@ -331,7 +331,9 @@ export function CheckinPage() {
                                             </button>
                                         )}
                                         <Link className={secondary} to="/login">
-                                            Return to demo sign-in
+                                            {isDemo
+                                                ? 'Return to demo sign-in'
+                                                : 'Return to sign-in'}
                                         </Link>
                                         <Link className={quiet} to="/dashboard">
                                             Back to saved weeks
