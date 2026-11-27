@@ -1,6 +1,6 @@
 .local
 node_modules/
-demo-server/node_modules/
-demo-server/dist/
-demo-server/.data/
-demo-server/.env
+server/node_modules/
+server/dist/
+server/.data/
+server/.env

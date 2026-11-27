@@ -9,7 +9,7 @@ export type SessionUser = {
 const DEMO_USER: SessionUser = { id: 'demo-user', email: null };
 
 /**
- * Combines Supabase auth with the legacy demo-server account. Demo mode is
+ * Combines Supabase auth with the legacy server account. Demo mode is
  * derived from the already-loaded account state (no extra network call), so
  * there is no race with ServicesProvider's own getAccount().
  */

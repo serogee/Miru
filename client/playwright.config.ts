@@ -26,7 +26,7 @@ export default defineConfig({
     ],
     webServer: [
         {
-            command: 'npm --prefix ../demo-server run start',
+            command: 'npm --prefix ../server run start',
             url: `http://127.0.0.1:${apiPort}/health`,
             env: {
                 DEMO_DATA_FILE: `../.local/e2e-state-${apiPort}.json`,

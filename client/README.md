@@ -6,8 +6,8 @@ React + TypeScript frontend built with Vite, Tailwind CSS and React Router. The 
 
 Use Node 24. From this directory:
 
-Install root and demo-server dependencies as described in the root README first.
-Run `npm run ds:dev` from the root alongside the client for API-backed pages.
+Install root and server dependencies as described in the root README first.
+Run `npm run s:dev` from the root alongside the client for API-backed pages.
 
 ```sh
 npm ci
@@ -62,7 +62,7 @@ The homepage source reference in ignored `.local/v2/` remains unchanged. New pag
 ```sh
 npm run test:e2e:install
 npm run test
-npm --prefix ../demo-server run build
+npm --prefix ../server run build
 npm run test:e2e
 ```
 

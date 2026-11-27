@@ -44,9 +44,9 @@ document versions, and preserve IDs for unchanged questions and choices. Changed
 artwork needs a new media path.
 
 ```sh
-npm run ds:config:check -- config/drafts/your-new-draft
-npm run ds:config:publish -- config/drafts/your-new-draft
-npm run ds:config:check
+npm run s:config:check -- config/drafts/your-new-draft
+npm run s:config:publish -- config/drafts/your-new-draft
+npm run s:config:check
 ```
 
 Publication checks IDs, references, weighted dimensions, complete binary bands,

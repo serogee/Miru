@@ -1,5 +1,5 @@
 {
-    "name": "miru-demo-server",
+    "name": "miru-server",
     "private": true,
     "type": "module",
     "scripts": {
