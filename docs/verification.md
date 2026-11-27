@@ -1,5 +1,19 @@
 # Implementation verification
 
+## Cloud Run container and Vercel frontend deployment config, 2026-11-27
+
+Added a multi-stage Node 24 `Dockerfile` and `.dockerignore` for deploying
+Miru's Fastify API to Google Cloud Run (non-root `node` user, writable
+`/app/server/.data` for guest previews, bundled `server/dist`, `server/config`,
+`server/media`, and `supabase/migrations`), added `K_SERVICE` detection for
+`0.0.0.0` binding and Fastify `trustProxy` in `server/src/main.ts`, and added a
+root `vercel.json` for deploying the Vite client on Vercel with immutable
+`/assets/*` caching and SPA rewrites.
+
+Verified via `format:check`, `boundaries:check`, `s:config:check`, `s:build`,
+`c:build`, unit tests, and three-browser GitHub Actions CI. Interactive VS Code
+Save and live Cloud Run/Vercel builds remain outside automated CI.
+
 ## Automatic SQL migrations and Render single-service hosting, 2026-11-27
 
 Added a transactional Postgres SQL migration runner (`server/src/db/migrate.ts`,

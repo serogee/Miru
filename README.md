@@ -227,6 +227,23 @@ API and the Vite client and serves `client/dist/` alongside `/api/v1/*`,
   binds to `0.0.0.0:$PORT`, enables Fastify `trustProxy`, runs pending
   migrations from `DATABASE_URL`, and serves `client/dist/` with SPA fallback.
 
+### Deploy on Google Cloud Run (API) + Vercel (Frontend)
+
+- **Backend (`Dockerfile`)**: Multi-stage Node 24 container serving `/api/v1/*`,
+  `/media/*`, and `/health`. On Cloud Run (`K_SERVICE` + `PORT=8080`), the
+  server automatically binds `0.0.0.0:8080`, enables Fastify `trustProxy`, and
+  runs pending migrations from `DATABASE_URL` on boot. Use `--max-instances=1`
+  so guest check-in previews during Google OAuth redirects and in-memory AI rate
+  limits remain on one instance.
+- **Frontend (`vercel.json`)**: Builds `client/dist` from the repository root
+  (so `client/` shares `shared/` and root `zod`) with immutable `/assets/*`
+  caching and SPA routing. After Cloud Run creates your service URL, add two
+  same-origin rewrites ahead of the catch-all in `vercel.json`:
+    ```json
+    { "source": "/api/v1/:path*", "destination": "https://<YOUR-CLOUD-RUN-URL>/api/v1/:path*" },
+    { "source": "/media/:path*", "destination": "https://<YOUR-CLOUD-RUN-URL>/media/:path*" }
+    ```
+
 Row Level Security can be verified against a local Supabase instance with
 `supabase start`, `supabase db reset`, and `supabase/tests/rls.sql` (which
 checks per-user isolation on `weekly_checkins` and `checkin_sessions`, direct

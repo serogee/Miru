@@ -1,0 +1,14 @@
+.git
+.github
+.local
+.vscode
+node_modules
+**/node_modules
+client
+docs
+*.log
+.env
+**/.env
+server/.data
+server/dist
+server/tests
