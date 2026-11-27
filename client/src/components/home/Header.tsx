@@ -90,6 +90,13 @@ export function Header() {
                         {label}
                     </a>
                 ))}
+                <Link
+                    className="block text-[14px] px-0 py-[12px]"
+                    to="/login"
+                    onClick={() => setMenuOpen(false)}
+                >
+                    Log in
+                </Link>
             </nav>
         </header>
     );
