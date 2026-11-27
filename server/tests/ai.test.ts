@@ -240,6 +240,18 @@ test('block patterns detect crisis, eating-disorder and misleading diagnosis neg
         isBlockedText('You have depression. This is not a diagnosis.'),
         true,
     );
+    assert.equal(
+        validateUserText('I only slept 5 hours this week, any wind-down tips?')
+            .kind,
+        'ok',
+    );
+    assert.equal(
+        validateChatReply(
+            'Try winding down 15 minutes before bed with a warm drink.',
+        ),
+        'Try winding down 15 minutes before bed with a warm drink.',
+    );
+    assert.equal(isBlockedText('Exercise for 60 minutes every morning.'), true);
 });
 
 test('rate limiter blocks after the limit and uses injected clock', () => {
