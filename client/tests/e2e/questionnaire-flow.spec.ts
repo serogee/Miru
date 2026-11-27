@@ -54,7 +54,14 @@ test('default auto-next saves one answer and help cancels pending navigation', a
     await page.clock.install();
     await page.clock.pauseAt(new Date(Date.now() + 1000));
     await page.getByRole('radio', { name: 'Never', exact: true }).check();
+    await expect(page.locator('[data-autonext-progress="choice"]')).toHaveCount(
+        1,
+    );
+    await expect(page.locator('[data-autonext-progress="next"]')).toHaveCount(
+        1,
+    );
     await help.click();
+    await expect(page.locator('[data-autonext-progress]')).toHaveCount(0);
     await expect(page.getByRole('dialog')).toContainText('drowsy');
     await expect(page.getByRole('dialog').getByRole('button')).toHaveCount(1);
     await page
@@ -110,6 +117,13 @@ test('default auto-next saves one answer and help cancels pending navigation', a
     await expect(
         page.getByText('Question 4 of 28', { exact: true }),
     ).toBeVisible();
+    await page.locator('[data-question-progress]').nth(9).click();
+    await expect(
+        page.getByText('Question 10 of 28', { exact: true }),
+    ).toBeVisible();
+    await expect(
+        page.locator('[data-question-progress]').nth(9),
+    ).toHaveAttribute('aria-current', 'step');
 });
 
 test('a slow answer save can have auto-next disabled and a failed save can retry', async ({
@@ -130,6 +144,7 @@ test('a slow answer save can have auto-next disabled and a failed save can retry
         page.getByRole('button', { name: 'Saving…', exact: true }),
     ).toBeVisible();
     await expect(page.getByRole('radio').first()).toBeDisabled();
+    await expect(page.locator('[data-choice-dimmed="true"]')).toHaveCount(4);
     await page.getByRole('switch', { name: 'Auto-next' }).uncheck();
     release();
     await expect(

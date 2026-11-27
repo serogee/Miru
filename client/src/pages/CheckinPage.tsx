@@ -50,7 +50,23 @@ export function CheckinPage() {
         setNote,
         persist,
     } = draft;
-    const [index, setIndex] = useState(0);
+    const [navState, setNavState] = useState<{
+        index: number;
+        direction: 'none' | 'forward' | 'back';
+    }>({ index: 0, direction: 'none' });
+    const index = navState.index;
+    const direction = navState.direction;
+    function goTo(nextIndex: number, animate = true) {
+        setNavState((current) => ({
+            index: nextIndex,
+            direction:
+                !animate || nextIndex === current.index
+                    ? 'none'
+                    : nextIndex > current.index
+                      ? 'forward'
+                      : 'back',
+        }));
+    }
     const [actionBusy, setBusy] = useState(false);
     const busy = actionBusy || draft.busy;
     const actionLock = useRef(false);
@@ -128,7 +144,7 @@ export function CheckinPage() {
                             (answer) => answer.questionId === question.id,
                         ),
                 );
-                setIndex(firstEmpty < 0 ? 0 : firstEmpty);
+                goTo(firstEmpty < 0 ? 0 : firstEmpty, false);
             })
             .catch((reason: unknown) => {
                 if (active) setError(asError(reason));
@@ -220,7 +236,7 @@ export function CheckinPage() {
                     navigate(
                         `/dashboard?session=${encodeURIComponent(saved.id)}&preview=${encodeURIComponent(value.previewId)}`,
                     );
-            } else setIndex(target);
+            } else goTo(target);
         } catch (reason) {
             if (epoch === draft.generation.current) setError(asError(reason));
         } finally {
@@ -361,13 +377,17 @@ export function CheckinPage() {
         (answer) => answer.questionId === question.id,
     )?.choiceId;
     const complete = answers.length === session.questions.length;
+    const activeAutoAdvance =
+        autoAdvance && draft.pendingAdvance?.questionId === question.id
+            ? draft.pendingAdvance
+            : null;
     const chooseAnswer = (choiceId: string) => {
         submitKey.current = crypto.randomUUID();
         draft.choose(
             question.id,
             choiceId,
             () => {
-                if (index < session.questions.length - 1) setIndex(index + 1);
+                if (index < session.questions.length - 1) goTo(index + 1);
                 else setDialog('finish');
             },
             () => auto.current,
@@ -386,11 +406,12 @@ export function CheckinPage() {
         return (
             <label
                 key={choice.id}
-                className="group relative grid min-h-20 min-w-0 cursor-pointer justify-items-center gap-2 rounded py-2 text-center text-[11px] text-cream has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-cream min-[360px]:text-xs sm:text-sm short-view:min-h-16 short-view:gap-1 short-view:py-1"
+                data-choice-dimmed={busy && !checked ? 'true' : undefined}
+                className={`group relative grid min-h-20 min-w-0 justify-items-center gap-2 rounded py-2 text-center text-[11px] text-cream transition-opacity duration-150 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-cream min-[360px]:text-xs sm:text-sm short-view:min-h-16 short-view:gap-1 short-view:py-1 ${busy ? 'cursor-not-allowed' : 'cursor-pointer'} ${busy && !checked ? 'opacity-45' : ''}`}
             >
                 <input
                     type="radio"
-                    className="absolute inset-0 z-10 size-full cursor-pointer opacity-0"
+                    className="absolute inset-0 z-10 size-full cursor-pointer opacity-0 disabled:cursor-not-allowed"
                     disabled={busy}
                     name={question.id}
                     value={choice.id}
@@ -402,7 +423,7 @@ export function CheckinPage() {
                 <svg
                     aria-hidden="true"
                     viewBox="0 0 36 20"
-                    className="h-7 w-12 overflow-visible sm:h-9 sm:w-16 lg:h-10 lg:w-[72px] short-view:h-7 short-view:w-12"
+                    className={`h-7 w-12 origin-center overflow-visible sm:h-9 sm:w-16 lg:h-10 lg:w-[72px] short-view:h-7 short-view:w-12 ${checked ? 'animate-[miru-slime-pop_220ms_cubic-bezier(0.22,1,0.36,1)]' : ''}`}
                     shapeRendering="crispEdges"
                 >
                     <path
@@ -410,11 +431,12 @@ export function CheckinPage() {
                         fill={checked ? color : '#092f33'}
                         stroke={color}
                         strokeWidth="1.5"
-                        className={checked ? '' : 'group-hover:fill-[#234f4b]'}
+                        className={`transition-colors duration-150 ${checked ? '' : 'group-hover:fill-[#234f4b]'}`}
                     />
                     <path
                         d="M12 9h2v3h-2zm10 0h2v3h-2Z"
                         fill={checked ? '#092f33' : '#f6f3dc'}
+                        className="transition-colors duration-150"
                     />
                 </svg>
                 <span
@@ -430,6 +452,15 @@ export function CheckinPage() {
                         </span>
                     )}
                 </span>
+                {activeAutoAdvance?.choiceId === choice.id && (
+                    <span
+                        key={activeAutoAdvance.token}
+                        aria-hidden="true"
+                        data-autonext-progress="choice"
+                        style={{ backgroundColor: color }}
+                        className="pointer-events-none absolute inset-x-3 bottom-0.5 h-0.5 origin-left rounded-full animate-[miru-autonext-fill_400ms_linear_forwards]"
+                    />
+                )}
             </label>
         );
     };
@@ -601,6 +632,11 @@ export function CheckinPage() {
                                 aria-valuemin={0}
                                 aria-valuemax={session.questions.length}
                                 aria-valuetext={`${answers.length} of ${session.questions.length} answered. Current group: ${category.label}.`}
+                                className="sr-only"
+                            />
+                            <div
+                                role="group"
+                                aria-label="Jump to question"
                                 className="flex gap-2 sm:gap-3"
                             >
                                 {session.categories.map((group) => (
@@ -617,19 +653,45 @@ export function CheckinPage() {
                                                     group.id,
                                             )
                                             .map((item) => {
+                                                const questionIndex =
+                                                    session.questions.findIndex(
+                                                        (candidate) =>
+                                                            candidate.id ===
+                                                            item.id,
+                                                    );
                                                 const answered = answers.some(
                                                     (answer) =>
                                                         answer.questionId ===
                                                         item.id,
                                                 );
                                                 return (
-                                                    <span
+                                                    <button
                                                         key={item.id}
+                                                        type="button"
                                                         data-question-progress={
                                                             item.id
                                                         }
                                                         data-answered={answered}
-                                                        className={`relative h-1.5 min-w-0 flex-1 rounded-full ${tones[group.id] || 'bg-mint'} ${answered || item.id === question.id ? '' : 'opacity-80'} ${item.id === question.id ? 'outline outline-offset-2 outline-cream' : ''} ${answered ? "after:absolute after:inset-px after:rounded-full after:bg-cream/80 after:content-['']" : ''}`}
+                                                        aria-label={`Question ${questionIndex + 1} of ${session.questions.length}: ${group.label}${answered ? ' (answered)' : ''}`}
+                                                        aria-current={
+                                                            item.id ===
+                                                            question.id
+                                                                ? 'step'
+                                                                : undefined
+                                                        }
+                                                        title={`Question ${questionIndex + 1} · ${group.label}`}
+                                                        disabled={actionBusy}
+                                                        onPointerDown={() =>
+                                                            draft.cancelNavigation(
+                                                                true,
+                                                            )
+                                                        }
+                                                        onClick={() =>
+                                                            void move(
+                                                                questionIndex,
+                                                            )
+                                                        }
+                                                        className={`relative h-1.5 min-w-0 flex-1 cursor-pointer rounded-full border-0 p-0 transition-[opacity,outline-color] duration-200 before:absolute before:-inset-y-2.5 before:inset-x-0 before:content-[''] hover:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cream disabled:cursor-not-allowed ${tones[group.id] || 'bg-mint'} ${answered || item.id === question.id ? '' : 'opacity-80'} ${item.id === question.id ? 'outline outline-offset-2 outline-cream' : ''} ${answered ? "after:absolute after:inset-px after:rounded-full after:bg-cream/80 after:content-['']" : ''}`}
                                                     />
                                                 );
                                             })}
@@ -639,9 +701,18 @@ export function CheckinPage() {
                         </div>
                         <div
                             data-question-panel
-                            className="flex min-h-0 flex-1 items-center px-2 py-5 min-[380px]:px-4 sm:px-8 md:px-10 short-view:py-1.5"
+                            className="flex min-h-0 flex-1 items-center overflow-x-clip px-2 py-5 min-[380px]:px-4 sm:px-8 md:px-10 short-view:py-1.5"
                         >
-                            <div className="mx-auto w-full max-w-[880px]">
+                            <div
+                                key={question.id}
+                                className={`mx-auto w-full max-w-[880px] ${
+                                    direction === 'forward'
+                                        ? 'animate-[miru-question-forward_180ms_cubic-bezier(0.22,1,0.36,1)]'
+                                        : direction === 'back'
+                                          ? 'animate-[miru-question-back_180ms_cubic-bezier(0.22,1,0.36,1)]'
+                                          : ''
+                                }`}
+                            >
                                 <p className="mb-3 text-xs text-[#c4d7c7] short-view:hidden">
                                     Think about this past week.
                                 </p>
@@ -697,7 +768,7 @@ export function CheckinPage() {
                                             aria-pressed={
                                                 selected === notSureChoice.id
                                             }
-                                            className={pillButton + ' min-w-11'}
+                                            className={`${pillButton} min-w-11 ${selected === notSureChoice.id ? 'disabled:opacity-85' : ''}`}
                                             disabled={busy}
                                             onClick={() =>
                                                 chooseAnswer(notSureChoice.id)
@@ -707,12 +778,22 @@ export function CheckinPage() {
                                             }
                                         >
                                             <span
-                                                className={
-                                                    pillSurface +
-                                                    ' group-aria-pressed:border-mint group-aria-pressed:bg-mint group-aria-pressed:text-ink'
-                                                }
+                                                className={`${pillSurface} relative overflow-hidden transition-colors duration-150 group-aria-pressed:border-mint group-aria-pressed:bg-mint group-aria-pressed:text-ink ${selected === notSureChoice.id ? 'animate-[miru-slime-pop_200ms_cubic-bezier(0.22,1,0.36,1)]' : ''}`}
                                             >
-                                                Not sure
+                                                <span className="relative z-10">
+                                                    Not sure
+                                                </span>
+                                                {activeAutoAdvance?.choiceId ===
+                                                    notSureChoice.id && (
+                                                    <span
+                                                        key={
+                                                            activeAutoAdvance.token
+                                                        }
+                                                        aria-hidden="true"
+                                                        data-autonext-progress="choice"
+                                                        className="pointer-events-none absolute inset-x-0 bottom-0 h-0.5 origin-left bg-ink/40 animate-[miru-autonext-fill_400ms_linear_forwards]"
+                                                    />
+                                                )}
                                             </span>
                                         </button>
                                     </div>
@@ -733,7 +814,7 @@ export function CheckinPage() {
                                         />
                                         <span
                                             aria-hidden="true"
-                                            className="flex h-5 w-9 shrink-0 items-center rounded-full border border-[#759174] bg-[#123d3e] p-0.5 peer-checked:justify-end peer-checked:bg-mint peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-cream"
+                                            className="flex h-5 w-9 shrink-0 items-center rounded-full border border-[#759174] bg-[#123d3e] p-0.5 transition-colors duration-150 peer-checked:justify-end peer-checked:bg-mint peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-cream"
                                         >
                                             <span className="size-3 rounded-full bg-[#759174]" />
                                         </span>
@@ -791,22 +872,39 @@ export function CheckinPage() {
                                     Previous
                                 </button>
                                 <button
-                                    className={
-                                        primary + ' min-w-24 px-3 sm:min-w-28'
+                                    key={
+                                        lastQuestion &&
+                                        selected &&
+                                        !busy &&
+                                        !activeAutoAdvance &&
+                                        !dialog
+                                            ? `finish-ready-${selected}`
+                                            : 'next-action'
                                     }
+                                    className={`${primary} relative min-w-24 overflow-hidden px-3 sm:min-w-28 ${lastQuestion && selected && !busy && !activeAutoAdvance && !dialog ? 'animate-[miru-finish-ready_360ms_ease-out]' : ''}`}
                                     onPointerDown={() =>
                                         draft.cancelNavigation(true)
                                     }
                                     disabled={actionBusy}
                                     onClick={() => void next()}
                                 >
-                                    {busy
-                                        ? submitting
-                                            ? 'Finishing…'
-                                            : 'Saving…'
-                                        : lastQuestion
-                                          ? 'Finish'
-                                          : 'Next'}
+                                    {activeAutoAdvance && (
+                                        <span
+                                            key={activeAutoAdvance.token}
+                                            aria-hidden="true"
+                                            data-autonext-progress="next"
+                                            className="pointer-events-none absolute inset-0 origin-left bg-ink/15 animate-[miru-autonext-fill_400ms_linear_forwards]"
+                                        />
+                                    )}
+                                    <span className="relative z-10">
+                                        {busy
+                                            ? submitting
+                                                ? 'Finishing…'
+                                                : 'Saving…'
+                                            : lastQuestion
+                                              ? 'Finish'
+                                              : 'Next'}
+                                    </span>
                                 </button>
                             </div>
                         </footer>
@@ -962,7 +1060,7 @@ export function CheckinPage() {
                                             await persist([], '');
                                             setAnswers([]);
                                             setNote('');
-                                            setIndex(0);
+                                            goTo(0, false);
                                             setDialog(null);
                                         } else {
                                             await persist();
