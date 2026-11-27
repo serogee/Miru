@@ -1,4 +1,12 @@
 import type { Reflection } from '../../shared/contracts.ts';
+import {
+    GENERAL_CONTEXT,
+    IDENTITY_CONTEXT,
+    NEUTRAL_PERSONA,
+    personaFor,
+    WEBSITE_CONTEXT,
+    type MimuClassification,
+} from './mimu-context.ts';
 
 export type ContextLetter = {
     dimension: string;
@@ -12,6 +20,9 @@ export type SuggestionPayload = {
     contextLetters: ContextLetter[];
     bands: Band[];
     minorLikely: boolean;
+    /** Optional form-guide copy from the result; never personal data. */
+    formName?: string;
+    formDescription?: string;
 };
 
 export type Suggestions = {
@@ -99,7 +110,21 @@ export function parsePayload(value: unknown): SuggestionPayload | null {
             return null;
         bands.push({ id, band: (b.band as Band['band']) ?? null });
     }
-    return { formCode, contextLetters, bands, minorLikely: v.minorLikely };
+    const formName = validString(v.formName, 60);
+    const formDescription = validString(v.formDescription, 300);
+    if (
+        (v.formName !== undefined && !formName) ||
+        (v.formDescription !== undefined && !formDescription)
+    )
+        return null;
+    return {
+        formCode,
+        contextLetters,
+        bands,
+        minorLikely: v.minorLikely,
+        ...(formName ? { formName } : {}),
+        ...(formDescription ? { formDescription } : {}),
+    };
 }
 
 /** Build the payload from a result, using only the agreed minimum fields. */
@@ -118,7 +143,16 @@ export function buildPayload(record: Reflection): SuggestionPayload {
     }));
     const years = record.result.body.ageAtMeasurementYears;
     const minorLikely = years === null || years < 18;
-    return { formCode: code, contextLetters, bands, minorLikely };
+    const formName = validString(record.result.name, 60);
+    const formDescription = validString(record.result.description, 300);
+    return {
+        formCode: code,
+        contextLetters,
+        bands,
+        minorLikely,
+        ...(formName ? { formName } : {}),
+        ...(formDescription ? { formDescription } : {}),
+    };
 }
 
 export function bandFor(percentage: number | null): Band['band'] {
@@ -144,27 +178,70 @@ function safetyLines(minorLikely: boolean): string[] {
     return minorLikely ? [...SAFETY_LINES, MINOR_LINE] : SAFETY_LINES;
 }
 
-export function buildSystemPrompt(minorLikely: boolean): string {
+export function buildSystemPrompt(
+    minorLikely: boolean,
+    persona: MimuClassification = NEUTRAL_PERSONA,
+): string {
+    const classified = persona !== NEUTRAL_PERSONA;
+    const personaLines = classified
+        ? [
+              `This week's form is ${persona.name}: ${persona.description}`,
+              `Traits: ${persona.traits.join(', ')}. Speak from this perspective: ${persona.voice}`,
+              'Make the intro and suggestions fit this form and its traits. Refer to them naturally, never as a fixed label or diagnosis. Do not return a generic list that could belong to any form.',
+          ]
+        : [
+              'The person has not completed a weekly check-in yet. Keep the ideas neutral and gently encourage them to take the short check-in when it feels natural.',
+          ];
     const lines = [
         SAFETY_LINES[0]!,
         'Give 2 to 4 short, supportive, habit-level suggestions in plain English at an early-teen reading level.',
+        'Write like Mimu is talking to the person: warm, conversational, complete little sentences with "you" and "I" where natural. No headings, labels or clipped tip fragments.',
+        ...personaLines,
         ...SAFETY_LINES.slice(1),
     ];
     return [
         ...(minorLikely ? [...lines, MINOR_LINE] : lines),
-        'Reply with only a JSON object: {"intro":"one short sentence","suggestions":["short item","short item"]}. No markdown, no HTML, no links.',
+        'Reply with only a JSON object: {"intro":"one short conversational sentence from Mimu","suggestions":["one short complete sentence","one short complete sentence"]}. Keep each suggestion under about 12 words so it stays on one line. No markdown, no HTML, no links.',
     ].join('\n');
 }
 
 /** Chat is plain prose: never reuse the one-shot JSON reply instruction. */
-export function buildChatSystemPrompt(minorLikely: boolean): string {
+export function buildChatSystemPrompt(
+    minorLikely: boolean,
+    persona: MimuClassification = NEUTRAL_PERSONA,
+    formName?: string,
+    formDescription?: string,
+): string {
+    const classified = persona !== NEUTRAL_PERSONA;
+    const personaLines = classified
+        ? [
+              `The person's weekly check-in classified them as ${persona.name}. ${persona.description}`,
+              `Traits: ${persona.traits.join(', ')}. Speak from this perspective: ${persona.voice}`,
+              'Treat the form as a gentle reflection, not a fixed label or diagnosis. Do not claim it defines the person.',
+          ]
+        : [
+              'The person has not completed a weekly check-in yet. Use a neutral, gentle Mimu voice.',
+              'If it feels natural, kindly invite them to take the short weekly check-in on the Check-in page. Never pressure them.',
+          ];
+    if (formName && formName !== persona.name)
+        personaLines.push(`This week's form is called ${formName}.`);
+    if (formDescription && formDescription !== persona.description)
+        personaLines.push(`Its form-guide description: ${formDescription}`);
     return [
         ...safetyLines(minorLikely),
         'Speak as Mimu, a small blue slime companion who gives gentle, grounded advice like a kind friend sitting beside them. You are still an AI reflection tool, never a clinician.',
         'Sound calm, warm and a little playful, never sugary, bossy or clinical. You may say "I" as Mimu.',
+        ...personaLines,
         'You are continuing a short follow-up conversation about the same weekly check-in. Reply in one to three short sentences of plain text. Do not repeat the opening list of ideas or your own previous replies.',
         'Do not introduce new personal data, numbers, diagnoses, medication, diet, weight or exercise plans.',
         'If the user brings up self-harm, suicide, abuse or immediate danger, stop and gently encourage a trusted person or local emergency or crisis services. Do not probe or give methods.',
+        'Explaining Mimu identity:',
+        IDENTITY_CONTEXT,
+        'Knowledge about this website:',
+        WEBSITE_CONTEXT,
+        'Useful everyday context:',
+        GENERAL_CONTEXT,
+        'If asked about something outside this demo or beyond what you know, say you are not sure instead of inventing an answer. Stay in character as Mimu.',
     ].join('\n');
 }
 
@@ -213,7 +290,18 @@ const BLOCK_PATTERNS: RegExp[] = [
 ];
 
 export function isBlockedText(text: string): boolean {
-    return BLOCK_PATTERNS.some((pattern) => pattern.test(text));
+    // "not a diagnosis" is exactly what Mimu should be able to say, but a real
+    // diagnosis claim must still be blocked. Allow diagnosis words only when
+    // the reply contains a negation; the specific "you have ..." pattern
+    // still catches actual claims.
+    const negated =
+        /\b(?:not|no|never|without|rather|instead|isn't|is not|it's not|it is not)\b/i.test(
+            text,
+        );
+    const candidate = negated
+        ? text.replace(/\bdiagnos(?:e|es|ed|ing|is)\b/gi, '')
+        : text;
+    return BLOCK_PATTERNS.some((pattern) => pattern.test(candidate));
 }
 
 function escapeText(value: string): string {
@@ -395,7 +483,13 @@ export function buildChatPrompt(
     payload: SuggestionPayload,
     turns: ChatTurn[],
 ): { system: string; user: string } {
-    const system = buildChatSystemPrompt(payload.minorLikely);
+    const { persona } = personaFor(payload.formCode);
+    const system = buildChatSystemPrompt(
+        payload.minorLikely,
+        persona,
+        payload.formName,
+        payload.formDescription,
+    );
     const context = buildUserMessage(payload, false);
     const history = turns
         .map(

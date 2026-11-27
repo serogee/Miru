@@ -173,6 +173,8 @@ test('signed-in tester can send a follow-up from the Chat pill', async ({
         role: 'user',
         text: 'What else could help me rest?',
     });
+    expect(payload.context.formName).toBeTruthy();
+    expect(payload.context.formDescription).toBeTruthy();
     const json = JSON.stringify(payload.context);
     for (const forbidden of [
         'dateOfBirth',

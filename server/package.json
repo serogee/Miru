@@ -6,7 +6,7 @@
         "dev": "tsx watch src/main.ts",
         "build": "tsc --noEmit && esbuild src/main.ts --bundle --platform=node --format=esm --packages=external --outfile=dist/main.js",
         "start": "node dist/main.js",
-        "test": "tsx --test tests/assessment.test.ts tests/server.test.ts tests/session.test.ts tests/guest-history.test.ts tests/ai.test.ts tests/connectors.test.ts",
+        "test": "tsx --test tests/assessment.test.ts tests/server.test.ts tests/session.test.ts tests/guest-history.test.ts tests/ai.test.ts tests/connectors.test.ts tests/mimu-context.test.ts",
         "config:check": "tsx src/config-cli.ts check",
         "config:publish": "tsx src/config-cli.ts publish"
     },

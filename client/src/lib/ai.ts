@@ -44,6 +44,10 @@ export function buildAiPayload(record: Reflection) {
             band: bandFor(d.percentage),
         })),
         minorLikely: years === null || years < 18,
+        // Form-guide copy, not personal data: lets Mimu speak in the
+        // classification's voice. The server maps the code to a persona.
+        formName: record.result.name,
+        formDescription: record.result.description,
     };
 }
 

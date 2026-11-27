@@ -70,6 +70,24 @@ test('parsePayload allows only the agreed fields and drops extra data', () => {
     assert.equal(parsePayload(null), null);
 });
 
+test('parsePayload accepts bounded form-guide copy and rejects oversized values', () => {
+    const parsed = parsePayload({
+        ...basePayload,
+        formName: 'Zippy Mimu',
+        formDescription: 'Rested and bright.',
+    });
+    assert.equal(parsed?.formName, 'Zippy Mimu');
+    assert.equal(parsed?.formDescription, 'Rested and bright.');
+    assert.equal(
+        parsePayload({ ...basePayload, formName: 'x'.repeat(61) }),
+        null,
+    );
+    assert.equal(
+        parsePayload({ ...basePayload, formDescription: 'x'.repeat(301) }),
+        null,
+    );
+});
+
 test('buildPayload sends no personal data and derives minor flag', () => {
     const record = {
         result: {
@@ -196,6 +214,20 @@ test('sanitizes HTML characters in otherwise safe output', () => {
 test('block patterns detect crisis and eating-disorder language', () => {
     assert.equal(isBlockedText('I want to hurt myself'), false); // crisis handled in prompt, not output block
     assert.equal(isBlockedText('You should restrict and purge'), true);
+    assert.equal(
+        isBlockedText('This is not a fixed label or diagnosis.'),
+        false,
+    );
+    assert.equal(
+        isBlockedText(
+            'A reflection, rather than being a fixed label or diagnosis.',
+        ),
+        false,
+    );
+    assert.equal(
+        isBlockedText('You have depression. This is not a diagnosis.'),
+        true,
+    );
 });
 
 test('rate limiter blocks after the limit and uses injected clock', () => {
@@ -491,6 +523,9 @@ test('validateTranscript enforces role order, caps and untrusted history', () =>
 
 test('validateChatReply accepts plain text but rejects unsafe replies', () => {
     assert.equal(validateChatReply(safeChatReply), safeChatReply);
+    const identityReply =
+        'You got Zippy Mimu. It is a reflection from your check-in, not a fixed label or diagnosis.';
+    assert.equal(validateChatReply(identityReply), identityReply);
     for (const raw of [
         '',
         'x'.repeat(601),

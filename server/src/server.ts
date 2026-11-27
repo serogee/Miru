@@ -46,6 +46,7 @@ import {
 } from './store.ts';
 import { ServiceError } from './errors.ts';
 import { createProviderFromEnv } from './connectors/registry.ts';
+import { personaFor } from './mimu-context.ts';
 import {
     BLOCKED_REPLY,
     buildChatPrompt,
@@ -420,7 +421,10 @@ export async function createApp(options: Options) {
             };
         try {
             const raw = await aiProvider({
-                system: buildSystemPrompt(payload.minorLikely),
+                system: buildSystemPrompt(
+                    payload.minorLikely,
+                    personaFor(payload.formCode).persona,
+                ),
                 user: buildUserMessage(payload),
                 maxTokens: 400,
             });
