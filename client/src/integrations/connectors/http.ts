@@ -12,9 +12,11 @@ import {
     SessionSchema,
 } from '../../../../shared/contracts';
 import { ApiFailure, type ApplicationServices } from '../contracts';
+import { getLiveAccessToken } from '../../lib/auth';
 
 export function createHttpServices(
     base = import.meta.env.VITE_API_BASE_URL || '/api/v1',
+    getAccessToken: () => Promise<string | null> = getLiveAccessToken,
 ): ApplicationServices {
     async function send(
         method: string,
@@ -32,12 +34,14 @@ export function createHttpServices(
         signal?.addEventListener('abort', abort, { once: true });
         if (signal?.aborted) controller.abort();
         try {
+            const token = await getAccessToken();
             const response = await fetch(base.replace(/\/$/, '') + path, {
                 method,
                 credentials: 'include',
                 signal: controller.signal,
                 headers: {
                     Accept: 'application/json',
+                    ...(token ? { Authorization: `Bearer ${token}` } : {}),
                     ...(payload === undefined
                         ? {}
                         : { 'Content-Type': 'application/json' }),

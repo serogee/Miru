@@ -46,6 +46,7 @@ const CheckinSchema = z
     .object({
         id: z.string(),
         ownerId: z.string(),
+        liveUserId: z.string().nullable().default(null),
         profileId: z.string(),
         profileRevision: z.number().int(),
         releaseId: z.string(),

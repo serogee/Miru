@@ -196,10 +196,23 @@ export const FormSchema = z
         artwork: ArtworkSchema,
     })
     .strict();
+export const AccountCapabilitiesSchema = z
+    .object({
+        authProviders: z.array(z.enum(['google', 'demo'])),
+        sampleSeeding: z.boolean(),
+        demoImpersonation: z.boolean(),
+    })
+    .strict();
 export const AccountSchema = z
     .object({
         signedIn: z.boolean(),
-        demo: z.literal(true),
+        demo: z.boolean(),
+        mode: z.enum(['demo', 'live']).default('demo'),
+        capabilities: AccountCapabilitiesSchema.default({
+            authProviders: ['demo'],
+            sampleSeeding: true,
+            demoImpersonation: true,
+        }),
         displayName: z.string(),
         profileRevision: z.number().int(),
         preferences: PreferencesSchema,
@@ -209,6 +222,21 @@ export const AccountSchema = z
         needsProfileSetup: z.boolean().default(false),
     })
     .strict();
+export const AiTargetSchema = z.discriminatedUnion('kind', [
+    z
+        .object({
+            kind: z.literal('reflection'),
+            id: z.string().min(1),
+        })
+        .strict(),
+    z
+        .object({
+            kind: z.literal('preview'),
+            checkinId: z.string().min(1),
+            previewId: z.string().min(1),
+        })
+        .strict(),
+]);
 export const ProfileResponseSchema = z
     .object({
         profile: ProfileSchema,
@@ -274,7 +302,9 @@ export type AssessmentResult = z.infer<typeof ResultSchema>;
 export type Reflection = z.infer<typeof ReflectionSchema>;
 export type AnswerRow = z.infer<typeof AnswerRowSchema>;
 export type MimuForm = z.infer<typeof FormSchema>;
+export type AccountCapabilities = z.infer<typeof AccountCapabilitiesSchema>;
 export type Account = z.infer<typeof AccountSchema>;
+export type AiTarget = z.infer<typeof AiTargetSchema>;
 export type ProfileResponse = z.infer<typeof ProfileResponseSchema>;
 export type Preview = z.infer<typeof PreviewSchema>;
 export type AnswersResponse = z.infer<typeof AnswersResponseSchema>;

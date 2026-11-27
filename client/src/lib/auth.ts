@@ -6,7 +6,7 @@ import {
     useState,
     type ReactNode,
 } from 'react';
-import { supabase } from './supabase';
+import { getSupabase, isSupabaseConfigured } from './supabase';
 
 export type AuthUser = {
     id: string;
@@ -27,21 +27,38 @@ function toAuthUser(
     return user ? { id: user.id, email: user.email ?? null } : null;
 }
 
+/** Read the current Supabase access token without initializing Supabase in demo mode. */
+export async function getLiveAccessToken(): Promise<string | null> {
+    if (!isSupabaseConfigured()) return null;
+    try {
+        const { data } = await getSupabase().auth.getSession();
+        return data.session?.access_token ?? null;
+    } catch {
+        return null;
+    }
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
     const [user, setUser] = useState<AuthUser | null>(null);
-    const [loading, setLoading] = useState(true);
+    const [loading, setLoading] = useState(isSupabaseConfigured());
 
     useEffect(() => {
+        if (!isSupabaseConfigured()) {
+            setUser(null);
+            setLoading(false);
+            return;
+        }
         let mounted = true;
+        const client = getSupabase();
         (async () => {
-            const { data } = await supabase.auth.getSession();
+            const { data } = await client.auth.getSession();
             if (mounted) {
                 setUser(toAuthUser(data.session?.user));
                 setLoading(false);
             }
         })();
 
-        const { data: authListener } = supabase.auth.onAuthStateChange(
+        const { data: authListener } = client.auth.onAuthStateChange(
             (_event, session) => {
                 setUser(toAuthUser(session?.user));
                 setLoading(false);
@@ -56,7 +73,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     async function signInWithGoogle() {
         const redirectTo = `${window.location.origin}/login`;
-        const { error } = await supabase.auth.signInWithOAuth({
+        const { error } = await getSupabase().auth.signInWithOAuth({
             provider: 'google',
             options: { redirectTo },
         });
@@ -64,7 +81,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
 
     async function signOut() {
-        const { error } = await supabase.auth.signOut();
+        if (!isSupabaseConfigured()) return;
+        const { error } = await getSupabase().auth.signOut();
         if (error) throw error;
     }
 

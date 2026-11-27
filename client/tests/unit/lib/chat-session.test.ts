@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { Reflection } from '../../../../shared/contracts';
+import type { AiTarget } from '../../../../shared/contracts';
 import type { ChatReply, ChatTurn, sendChatTurn } from '../../../src/lib/ai';
 import { createChatSession } from '../../../src/lib/chat-session';
 
 vi.mock('../../../src/lib/ai', () => ({ sendChatTurn: vi.fn() }));
 
-const record = { id: 'first' } as Reflection;
+const record: AiTarget = { kind: 'reflection', id: 'first' };
 const opener: ChatTurn[] = [{ role: 'assistant', text: 'Gentle ideas.' }];
 function events() {
     return {
@@ -90,7 +90,7 @@ describe('chat session recovery', () => {
         oldState.busy.mockClear();
         const newState = events();
         await session.send(
-            { ...record, id: 'second' },
+            { kind: 'reflection', id: 'second' },
             opener,
             'New question',
             newState,

@@ -24,7 +24,7 @@ import {
     type ReadyResult,
 } from '../lib/ai';
 import { createChatSession } from '../lib/chat-session';
-import type { Reflection } from '../../../shared/contracts';
+import type { AiTarget, Reflection } from '../../../shared/contracts';
 import { CategoryIcon } from '../components/ui/CategoryIcon';
 import {
     Portrait,
@@ -155,12 +155,16 @@ function Statistics({ record }: { record: Reflection }) {
     );
 }
 function AiStatus({
-    record,
+    target,
     signedIn,
 }: {
-    record: Reflection;
+    target: AiTarget;
     signedIn: boolean;
 }) {
+    const targetKey =
+        target.kind === 'preview'
+            ? `preview:${target.checkinId}:${target.previewId}`
+            : `reflection:${target.id}`;
     const [state, setState] = useState<
         | { kind: 'idle' }
         | { kind: 'loading' }
@@ -192,7 +196,7 @@ function AiStatus({
         if (!signedIn) return;
         let active = true;
         setState({ kind: 'loading' });
-        void requestSuggestions(record).then((result) => {
+        void requestSuggestions(target).then((result) => {
             if (!active) return;
             if (result.status === 'error') {
                 setState({ kind: 'error', message: result.message });
@@ -204,7 +208,7 @@ function AiStatus({
             active = false;
             chatSession.cancel();
         };
-    }, [record, signedIn, nonce]);
+    }, [targetKey, signedIn, nonce]);
 
     const userTurnCount = transcript.filter(
         (turn) => turn.role === 'user',
@@ -237,7 +241,7 @@ function AiStatus({
         setDraft('');
         scrollChatToEnd();
         await chatSession.send(
-            record,
+            target,
             transcript,
             message.slice(0, MAX_CHAT_MESSAGE_CHARS),
             {
@@ -481,12 +485,14 @@ function ReflectionTools({
 }
 function ResultInformation({
     record,
+    target,
     signedIn,
     open,
     expanded,
     onChange,
 }: {
     record: Reflection;
+    target: AiTarget;
     signedIn: boolean;
     open: Props['open'];
     expanded: boolean;
@@ -578,7 +584,7 @@ function ResultInformation({
                     className="grid gap-2 [@media(min-width:640px)_and_(max-height:520px)]:gap-1"
                 >
                     <Statistics record={record} />
-                    <AiStatus record={record} signedIn={signedIn} />
+                    <AiStatus target={target} signedIn={signedIn} />
                 </div>
                 <ReflectionTools
                     open={open}
@@ -600,6 +606,10 @@ export function ReflectionOverview({
     open,
 }: Props) {
     const [expanded, setExpanded] = useState(false);
+    const target: AiTarget =
+        preview && sessionId
+            ? { kind: 'preview', checkinId: sessionId, previewId: record.id }
+            : { kind: 'reflection', id: record.id };
     return (
         <div className="mx-auto flex min-h-0 w-full max-w-[1130px] flex-1 flex-col gap-2">
             <header className="shrink-0" data-reflection-heading>
@@ -637,6 +647,7 @@ export function ReflectionOverview({
                 </div>
                 <ResultInformation
                     record={record}
+                    target={target}
                     signedIn={signedIn}
                     open={open}
                     expanded={expanded}

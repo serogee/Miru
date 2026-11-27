@@ -1,125 +1,48 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Reflection } from '../../../../shared/contracts';
+import type { AiTarget } from '../../../../shared/contracts';
 import {
-    buildAiPayload,
+    buildAiTargetBody,
     buildChatBody,
     requestSuggestions,
     sendChatTurn,
     type ChatTurn,
 } from '../../../src/lib/ai';
 
-vi.mock('../../../src/lib/supabase', () => ({
-    supabase: { auth: { getSession: vi.fn() } },
+const getLiveAccessToken = vi.fn<() => Promise<string | null>>();
+vi.mock('../../../src/lib/auth', () => ({
+    getLiveAccessToken: () => getLiveAccessToken(),
 }));
 
-const reflection = {
-    id: 'w1',
-    weekStart: '2026-11-16',
-    weekEnd: '2026-11-22',
-    createdAt: '',
-    updatedAt: '',
-    revision: 1,
-    sample: false,
-    sampleEdited: false,
-    result: {
-        code: 'RPTE',
-        weeklyCode: 'RPTE-MFA',
-        name: 'Test',
-        description: 'Test',
-        disclosure: 'Test',
-        releaseId: 'test',
-        profileRevision: 0,
-        versions: {},
-        dimensions: [
-            {
-                id: 'rest',
-                label: 'Rest',
-                percentage: 30,
-                letter: 'R',
-                answered: 4,
-                total: 4,
-            },
-        ],
-        categories: [],
-        contextDimensions: [
-            {
-                id: 'movement',
-                label: 'Movement',
-                percentage: 60,
-                letter: 'M',
-                answered: 4,
-                total: 4,
-                meaning: 'Manageable',
-                pair: [],
-            },
-        ],
-        contextCode: 'MFA',
-        body: {
-            variant: 'medium',
-            source: 'default',
-            reason: null,
-            bmi: 17.2,
-            ageAtMeasurementDays: null,
-            ageAtMeasurementMonths: null,
-            ageAtMeasurementYears: 15,
-            ageMethod: 'date-of-birth',
-            referenceId: 'test',
-        },
-        artwork: { url: '/x.webp', width: 1, height: 1, alt: 'x' },
-    },
-} as unknown as Reflection;
+const target: AiTarget = {
+    kind: 'preview',
+    checkinId: 'session-1',
+    previewId: 'preview-1',
+};
 
-describe('AI payload', () => {
-    it('contains only the agreed minimum fields and no personal data', () => {
-        const payload = buildAiPayload(reflection);
-        expect(payload.formCode).toBe('RPTE');
-        expect(payload.contextLetters).toEqual([
-            { dimension: 'Movement', letter: 'M', meaning: 'Manageable' },
-        ]);
-        expect(payload.bands).toEqual([{ id: 'rest', band: 'low' }]);
-        expect(payload.minorLikely).toBe(true);
-        expect(payload.formName).toBe('Test');
-        expect(payload.formDescription).toBe('Test');
-        const json = JSON.stringify(payload);
+describe('AI target payload', () => {
+    it('sends only the owned target identifier and no personal or form-copy fields', () => {
+        const body = buildAiTargetBody(target);
+        expect(body).toEqual({ target });
+        const json = JSON.stringify(body);
         for (const forbidden of [
+            'formName',
+            'formDescription',
+            'minorLikely',
             'dateOfBirth',
             'displayName',
             'email',
             'height',
             'weight',
             'bmi',
-            '2010',
-            'ageAtMeasurement',
         ])
             expect(json).not.toContain(forbidden);
-    });
-
-    it('uses a partial label and minor default when result fields are missing', () => {
-        const partial = {
-            ...reflection,
-            result: {
-                ...reflection.result,
-                code: null,
-                weeklyCode: null,
-                contextDimensions: [],
-                dimensions: [],
-                body: {
-                    ...reflection.result.body,
-                    ageAtMeasurementYears: null,
-                },
-            },
-        } as unknown as Reflection;
-        const payload = buildAiPayload(partial);
-        expect(payload.formCode).toBe('Partial');
-        expect(payload.contextLetters).toEqual([]);
-        expect(payload.bands).toEqual([]);
-        expect(payload.minorLikely).toBe(true);
     });
 });
 
 describe('requestSuggestions', () => {
     const originalFetch = globalThis.fetch;
     beforeEach(() => {
+        getLiveAccessToken.mockReset();
         vi.stubGlobal('fetch', vi.fn());
     });
     afterEach(() => {
@@ -127,20 +50,23 @@ describe('requestSuggestions', () => {
         globalThis.fetch = originalFetch;
     });
 
-    it('returns an error when there is no Supabase session', async () => {
-        const { supabase } = await import('../../../src/lib/supabase');
-        vi.spyOn(supabase.auth, 'getSession').mockResolvedValue({
-            data: { session: null },
-        } as never);
-        const result = await requestSuggestions(reflection);
+    it('returns an error when the server rejects unauthenticated callers', async () => {
+        getLiveAccessToken.mockResolvedValue(null);
+        (globalThis.fetch as ReturnType<typeof vi.fn>).mockResolvedValue(
+            new Response('', { status: 401 }),
+        );
+        const result = await requestSuggestions(target);
         expect(result.status).toBe('error');
+        const [, init] = (globalThis.fetch as ReturnType<typeof vi.fn>).mock
+            .calls[0] as [string, RequestInit];
+        expect(init.credentials).toBe('include');
+        expect(
+            (init.headers as Record<string, string>).Authorization,
+        ).toBeUndefined();
     });
 
-    it('sends the token and returns the validated response', async () => {
-        const { supabase } = await import('../../../src/lib/supabase');
-        vi.spyOn(supabase.auth, 'getSession').mockResolvedValue({
-            data: { session: { access_token: 'user-token' } },
-        } as never);
+    it('sends the Bearer token when signed in live and returns the validated response', async () => {
+        getLiveAccessToken.mockResolvedValue('user-token');
         (globalThis.fetch as ReturnType<typeof vi.fn>).mockResolvedValue(
             new Response(
                 JSON.stringify({
@@ -151,7 +77,7 @@ describe('requestSuggestions', () => {
                 { status: 200 },
             ),
         );
-        const result = await requestSuggestions(reflection);
+        const result = await requestSuggestions(target);
         expect(result.status).toBe('ok');
         const [url, init] = (globalThis.fetch as ReturnType<typeof vi.fn>).mock
             .calls[0] as [string, RequestInit];
@@ -159,34 +85,45 @@ describe('requestSuggestions', () => {
         expect((init.headers as Record<string, string>).Authorization).toBe(
             'Bearer user-token',
         );
+        expect(JSON.parse(String(init.body))).toEqual({ target });
+    });
+
+    it('works in demo mode using cookie credentials without a Supabase token', async () => {
+        getLiveAccessToken.mockResolvedValue(null);
+        (globalThis.fetch as ReturnType<typeof vi.fn>).mockResolvedValue(
+            new Response(
+                JSON.stringify({
+                    status: 'ok',
+                    intro: 'Demo ideas',
+                    suggestions: ['Rest a bit.'],
+                }),
+                { status: 200 },
+            ),
+        );
+        const result = await requestSuggestions(target);
+        expect(result.status).toBe('ok');
     });
 
     it('returns a static fallback when the network fails', async () => {
-        const { supabase } = await import('../../../src/lib/supabase');
-        vi.spyOn(supabase.auth, 'getSession').mockResolvedValue({
-            data: { session: { access_token: 'user-token' } },
-        } as never);
+        getLiveAccessToken.mockResolvedValue('user-token');
         (globalThis.fetch as ReturnType<typeof vi.fn>).mockRejectedValue(
             new Error('offline'),
         );
-        const result = await requestSuggestions(reflection);
+        const result = await requestSuggestions(target);
         expect(result.status).toBe('fallback');
         if (result.status === 'fallback')
             expect(result.suggestions.length).toBeGreaterThan(0);
     });
 
     it('returns a fallback when the provider is unavailable', async () => {
-        const { supabase } = await import('../../../src/lib/supabase');
-        vi.spyOn(supabase.auth, 'getSession').mockResolvedValue({
-            data: { session: { access_token: 'user-token' } },
-        } as never);
+        getLiveAccessToken.mockResolvedValue('user-token');
         (globalThis.fetch as ReturnType<typeof vi.fn>).mockResolvedValue(
             new Response(
                 JSON.stringify({ status: 'fallback', reason: 'unavailable' }),
                 { status: 200 },
             ),
         );
-        const result = await requestSuggestions(reflection);
+        const result = await requestSuggestions(target);
         expect(result.status).toBe('fallback');
     });
 });
@@ -205,14 +142,8 @@ describe('chat transport', () => {
             { status: 200, headers: { 'Content-Type': 'text/event-stream' } },
         );
 
-    async function signedIn() {
-        const { supabase } = await import('../../../src/lib/supabase');
-        vi.spyOn(supabase.auth, 'getSession').mockResolvedValue({
-            data: { session: { access_token: 'user-token' } },
-        } as never);
-    }
-
     beforeEach(() => {
+        getLiveAccessToken.mockResolvedValue('user-token');
         vi.stubGlobal('fetch', vi.fn());
     });
     afterEach(() => {
@@ -221,12 +152,15 @@ describe('chat transport', () => {
         globalThis.fetch = originalFetch;
     });
 
-    it('builds the chat body from the same minimum context and transcript', () => {
-        const body = buildChatBody(reflection, transcript);
-        expect(body.context).toEqual(buildAiPayload(reflection));
+    it('builds the chat body from only the owned target and transcript', () => {
+        const body = buildChatBody(target, transcript);
+        expect(body.target).toEqual(target);
         expect(body.turns).toEqual(transcript);
         const json = JSON.stringify(body);
         for (const forbidden of [
+            'formName',
+            'formDescription',
+            'minorLikely',
             'dateOfBirth',
             'displayName',
             'email',
@@ -237,7 +171,6 @@ describe('chat transport', () => {
     });
 
     it('streams deltas and resolves with the assembled reply', async () => {
-        await signedIn();
         (globalThis.fetch as ReturnType<typeof vi.fn>).mockResolvedValue(
             sse([
                 { type: 'delta', text: 'A short ' },
@@ -246,7 +179,7 @@ describe('chat transport', () => {
             ]),
         );
         const deltas: string[] = [];
-        const result = await sendChatTurn(reflection, transcript, (text) =>
+        const result = await sendChatTurn(target, transcript, (text) =>
             deltas.push(text),
         );
         expect(result).toEqual({
@@ -257,16 +190,16 @@ describe('chat transport', () => {
         const [url, init] = (globalThis.fetch as ReturnType<typeof vi.fn>).mock
             .calls[0] as [string, RequestInit];
         expect(url).toBe('/api/v1/ai/chat');
+        expect(init.credentials).toBe('include');
         expect((init.headers as Record<string, string>).Authorization).toBe(
             'Bearer user-token',
         );
         expect(JSON.parse(String(init.body))).toEqual(
-            buildChatBody(reflection, transcript),
+            buildChatBody(target, transcript),
         );
     });
 
     it('returns a fallback reply when the server reports one', async () => {
-        await signedIn();
         (globalThis.fetch as ReturnType<typeof vi.fn>).mockResolvedValue(
             sse([
                 {
@@ -276,7 +209,7 @@ describe('chat transport', () => {
                 { type: 'done', status: 'fallback', reason: 'crisis' },
             ]),
         );
-        const result = await sendChatTurn(reflection, transcript, () => {});
+        const result = await sendChatTurn(target, transcript, () => {});
         expect(result).toEqual({
             status: 'fallback',
             reason: 'crisis',
@@ -285,19 +218,19 @@ describe('chat transport', () => {
     });
 
     it('reports sign-in, rate limit and network errors', async () => {
-        const { supabase } = await import('../../../src/lib/supabase');
-        vi.spyOn(supabase.auth, 'getSession').mockResolvedValue({
-            data: { session: null },
-        } as never);
-        expect(
-            (await sendChatTurn(reflection, transcript, () => {})).status,
-        ).toBe('error');
+        getLiveAccessToken.mockResolvedValue(null);
+        (globalThis.fetch as ReturnType<typeof vi.fn>).mockResolvedValue(
+            new Response('', { status: 401 }),
+        );
+        expect((await sendChatTurn(target, transcript, () => {})).status).toBe(
+            'error',
+        );
 
-        await signedIn();
+        getLiveAccessToken.mockResolvedValue('user-token');
         (globalThis.fetch as ReturnType<typeof vi.fn>).mockResolvedValue(
             new Response('', { status: 429 }),
         );
-        const limited = await sendChatTurn(reflection, transcript, () => {});
+        const limited = await sendChatTurn(target, transcript, () => {});
         expect(limited.status).toBe('error');
         if (limited.status === 'error')
             expect(limited.message).toMatch(/too many/i);
@@ -305,23 +238,21 @@ describe('chat transport', () => {
         (globalThis.fetch as ReturnType<typeof vi.fn>).mockRejectedValue(
             new Error('offline'),
         );
-        expect(
-            (await sendChatTurn(reflection, transcript, () => {})).status,
-        ).toBe('error');
+        expect((await sendChatTurn(target, transcript, () => {})).status).toBe(
+            'error',
+        );
     });
 
     it('treats a stream without a done event as an error', async () => {
-        await signedIn();
         (globalThis.fetch as ReturnType<typeof vi.fn>).mockResolvedValue(
             sse([{ type: 'delta', text: 'partial' }]),
         );
-        expect(
-            (await sendChatTurn(reflection, transcript, () => {})).status,
-        ).toBe('error');
+        expect((await sendChatTurn(target, transcript, () => {})).status).toBe(
+            'error',
+        );
     });
 
     it('passes cancellation through to the chat request', async () => {
-        await signedIn();
         const controller = new AbortController();
         (globalThis.fetch as ReturnType<typeof vi.fn>).mockImplementation(
             (_url: string, init: RequestInit) => {
@@ -333,7 +264,7 @@ describe('chat transport', () => {
             },
         );
         const result = await sendChatTurn(
-            reflection,
+            target,
             transcript,
             () => {},
             controller.signal,

@@ -1,4 +1,4 @@
-import type { Reflection } from '../../../shared/contracts';
+import type { AiTarget } from '../../../shared/contracts';
 import { sendChatTurn, type ChatTurn } from './ai';
 
 type ChatEvents = {
@@ -17,7 +17,7 @@ export function createChatSession(transport = sendChatTurn) {
             active = null;
         },
         async send(
-            record: Reflection,
+            target: AiTarget,
             previous: ChatTurn[],
             message: string,
             events: ChatEvents,
@@ -41,7 +41,7 @@ export function createChatSession(transport = sendChatTurn) {
             try {
                 let text = '';
                 const result = await transport(
-                    record,
+                    target,
                     next,
                     (delta) => {
                         if (!current()) return;

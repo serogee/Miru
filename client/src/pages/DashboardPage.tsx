@@ -12,7 +12,7 @@ import { useSession } from '../lib/session';
 import { supabase } from '../lib/supabase';
 import { clearGuestDraft, saveGuestDraft } from '../lib/draft';
 import { buildExport } from '../lib/export';
-import { mapCheckinToReflection, upsertCheckin } from '../lib/history';
+import { mapCheckinToReflection } from '../lib/history';
 import {
     Dialog,
     DialogActions,
@@ -333,38 +333,17 @@ export function DashboardPage() {
         try {
             const reflection = record;
             if (!reflection) throw new Error('No result to save.');
-            if (demoMode) {
-                const saved = await api.save(
-                    sessionId,
-                    previewId,
-                    replaceSample ? replaceKey.current : saveKey.current,
-                    replaceSample,
-                );
-                if (epoch !== accessEpoch.current) return;
-                setPanel(null);
-                setCollision(null);
-                setParams({ id: saved.id });
-                await fetchAndSetHistory();
-                return;
-            }
-            const answers = await api.getPreviewAnswers(sessionId, previewId);
-            await upsertCheckin(user!.id, {
-                week_start: reflection.weekStart,
-                week_end: reflection.weekEnd,
-                release_version: reflection.result.releaseId,
-                answers: answers.answers,
-                note: answers.note,
-                result: reflection.result,
-                measurement_context: {
-                    variant: reflection.result.body.variant,
-                    ageYears: reflection.result.body.ageAtMeasurementYears,
-                    source: reflection.result.body.source,
-                },
-            });
+            const saved = await api.save(
+                sessionId,
+                previewId,
+                replaceSample ? replaceKey.current : saveKey.current,
+                replaceSample,
+            );
             if (epoch !== accessEpoch.current) return;
             clearGuestDraft();
             setPanel(null);
-            setParams({ id: reflection.id }, { replace: true });
+            setCollision(null);
+            setParams({ id: saved.id }, { replace: !demoMode });
             await fetchAndSetHistory();
         } catch (reason) {
             if (epoch !== accessEpoch.current) return;

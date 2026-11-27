@@ -440,3 +440,150 @@ test('auto-move preferences retain legacy updates and follow owner boundaries', 
     assert.equal(logout.statusCode, 200, logout.body);
     assert.equal(logout.json().preferences.autoAdvance, true);
 });
+
+test('live mode calculates with Supabase profile, stamps preview ownership and writes canonically', async (t) => {
+    const f = await fixture();
+    t.after(f.cleanup);
+    const savedCalls: Array<{ userId: string; code: string | null }> = [];
+    const app = await createApp({
+        root: f.root,
+        mode: 'live',
+        now: () => new Date('2026-11-15T03:00:00Z'),
+        liveStore: {
+            readProfile: async (userId) =>
+                userId === 'user-a'
+                    ? {
+                          ...emptyProfile,
+                          displayName: 'User A',
+                          dateOfBirth: '2010-11-15',
+                          referenceSex: 'female',
+                          height: { unit: 'cm', value: 160 },
+                          weight: { unit: 'kg', value: 50 },
+                          measuredOn: '2026-11-14',
+                          provenance: 'measured',
+                      }
+                    : null,
+            readReflection: async () => null,
+            saveCheckin: async (userId, record) => {
+                savedCalls.push({
+                    userId,
+                    code: record.summary.result.code,
+                });
+                return {
+                    ...record.summary,
+                    id: 'live-row-1',
+                    revision: 1,
+                };
+            },
+        },
+        ai: {
+            verify: async (token) =>
+                token === 'token-a'
+                    ? 'user-a'
+                    : token === 'token-b'
+                      ? 'user-b'
+                      : null,
+        },
+    });
+    t.after(() => app.close());
+
+    // Live account exposes live capabilities and disables demo sign-in.
+    const account = await app.inject('/api/v1/account');
+    assert.equal(account.statusCode, 200);
+    assert.equal(account.json().mode, 'live');
+    assert.equal(account.json().demo, false);
+    assert.equal(account.json().capabilities.demoImpersonation, false);
+    assert.equal(account.json().capabilities.sampleSeeding, false);
+    const cookie = String(account.headers['set-cookie']).split(';')[0]!;
+    const blockedPreviewAuth = await app.inject({
+        method: 'POST',
+        url: '/api/v1/auth/preview',
+        headers: { cookie },
+        payload: { mode: 'first' },
+    });
+    assert.equal(blockedPreviewAuth.statusCode, 403);
+
+    // User A starts and submits a check-in with Bearer token -> real profile BMI-for-age is used.
+    const started = await app.inject({
+        method: 'POST',
+        url: '/api/v1/checkins',
+        headers: { cookie, Authorization: 'Bearer token-a' },
+        payload: {},
+    });
+    assert.equal(started.statusCode, 200, started.body);
+    const session = started.json() as { id: string };
+    const submitted = await app.inject({
+        method: 'POST',
+        url: `/api/v1/checkins/${session.id}/submit`,
+        headers: { cookie, Authorization: 'Bearer token-a' },
+        payload: {
+            answers: answersFor(f.release, 'RLTE'),
+            note: 'Live note',
+            expectedRevision: 0,
+            idempotencyKey: 'live-submit-a-1',
+        },
+    });
+    assert.equal(submitted.statusCode, 200, submitted.body);
+    const preview = submitted.json() as {
+        previewId: string;
+        reflection: {
+            result: {
+                body: { source: string; ageAtMeasurementYears: number | null };
+            };
+        };
+    };
+    assert.equal(preview.reflection.result.body.source, 'bmi-for-age');
+    assert.equal(preview.reflection.result.body.ageAtMeasurementYears, 15);
+
+    // User B (even in the same browser with the same cookie) cannot save User A's preview.
+    const stolenSave = await app.inject({
+        method: 'POST',
+        url: `/api/v1/checkins/${session.id}/save`,
+        headers: { cookie, Authorization: 'Bearer token-b' },
+        payload: {
+            previewId: preview.previewId,
+            idempotencyKey: 'live-save-stolen',
+        },
+    });
+    assert.equal(stolenSave.statusCode, 403);
+    assert.equal(savedCalls.length, 0);
+
+    // User A saves canonically through Miru's server.
+    const saved = await app.inject({
+        method: 'POST',
+        url: `/api/v1/checkins/${session.id}/save`,
+        headers: { cookie, Authorization: 'Bearer token-a' },
+        payload: {
+            previewId: preview.previewId,
+            idempotencyKey: 'live-save-a-1',
+        },
+    });
+    assert.equal(saved.statusCode, 200, saved.body);
+    assert.equal(saved.json().id, 'live-row-1');
+    assert.deepEqual(savedCalls, [{ userId: 'user-a', code: 'RLTE' }]);
+});
+
+test('live mode fails loudly at startup when Supabase server credentials are missing', async (t) => {
+    const f = await fixture();
+    t.after(f.cleanup);
+    const saved = {
+        url: process.env.SUPABASE_URL,
+        anon: process.env.SUPABASE_ANON_KEY,
+        service: process.env.SUPABASE_SERVICE_ROLE_KEY,
+    };
+    delete process.env.SUPABASE_URL;
+    delete process.env.SUPABASE_ANON_KEY;
+    delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+    try {
+        await assert.rejects(
+            () => createApp({ root: f.root, mode: 'live' }),
+            /SUPABASE_SERVICE_ROLE_KEY/,
+        );
+    } finally {
+        if (saved.url !== undefined) process.env.SUPABASE_URL = saved.url;
+        if (saved.anon !== undefined)
+            process.env.SUPABASE_ANON_KEY = saved.anon;
+        if (saved.service !== undefined)
+            process.env.SUPABASE_SERVICE_ROLE_KEY = saved.service;
+    }
+});

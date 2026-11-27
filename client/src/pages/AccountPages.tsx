@@ -45,6 +45,8 @@ const DEMO_LOGIN = import.meta.env.VITE_DEMO_LOGIN === 'true';
 export function LoginPage() {
     const { user, loading, demoMode, signInWithGoogle } = useSession();
     const { api, setAccount, account: currentAccount } = useServices();
+    const demoLoginEnabled =
+        DEMO_LOGIN || Boolean(currentAccount?.capabilities?.demoImpersonation);
     const navigate = useNavigate();
     const [params] = useSearchParams();
     const destination = params.get('returnTo');
@@ -66,7 +68,7 @@ export function LoginPage() {
     }, [loading, user, demoMode, navigate, safeDestination]);
 
     async function handleGoogleSignIn() {
-        if (DEMO_LOGIN) {
+        if (demoLoginEnabled) {
             setDemoOpen(true);
             return;
         }
@@ -161,7 +163,7 @@ export function LoginPage() {
                                         : 'Continue with Google'}
                                 </button>
                                 <p className="mt-4 text-xs leading-relaxed">
-                                    {DEMO_LOGIN
+                                    {demoLoginEnabled
                                         ? 'Demo only. Google sign-in is not connected.'
                                         : 'Google sign-in through Supabase. A unique account is created for each Google account.'}
                                 </p>
@@ -189,7 +191,7 @@ export function LoginPage() {
                     </section>
                 </div>
             </main>
-            {DEMO_LOGIN && demoOpen && (
+            {demoLoginEnabled && demoOpen && (
                 <Dialog
                     title="Google sign-in demo"
                     onClose={() => setDemoOpen(false)}
