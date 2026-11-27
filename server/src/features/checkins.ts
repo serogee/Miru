@@ -7,7 +7,12 @@ import {
     SampleReplacementSchema,
     SubmitInputSchema,
 } from '../../../shared/contracts.ts';
-import { answerRows, calculate, validateAnswers } from '../assessment.ts';
+import {
+    answerRows,
+    calculate,
+    publicForm,
+    validateAnswers,
+} from '../assessment.ts';
 import { sha256 } from '../config.ts';
 import { calendarDay, today, weekRange } from '../dates.ts';
 import { ServiceError } from '../errors.ts';
@@ -22,6 +27,7 @@ import {
     localReflection,
     owner,
     reflectionDto,
+    resolveBrowserOwnerId,
     resolveCheckinForCaller,
     resolveLiveBearer,
     sendExport,
@@ -86,6 +92,22 @@ export function registerCheckinRoutes(
                       liveSettings?.weekStartsOn ??
                           defaultPreferences.weekStartsOn,
                   );
+            if (!liveOriginal) {
+                const duplicate = await ctx.liveStore.findReflectionByWeek?.(
+                    liveCaller.userId,
+                    liveCaller.token,
+                    range.weekStart,
+                );
+                if (duplicate) {
+                    const { id, weekStart, weekEnd } = duplicate;
+                    throw new ServiceError(
+                        'CONFLICT',
+                        'This week already has an entry. You can update it or choose another week.',
+                        undefined,
+                        { id, weekStart, weekEnd },
+                    );
+                }
+            }
             const nowMs = ctx.now().getTime();
             await ctx.liveStore.pruneExpiredCheckins?.(
                 liveCaller.userId,
@@ -338,12 +360,35 @@ export function registerCheckinRoutes(
                 return sessionDto(ctx, persisted);
             }
             const record = await ctx.store.update((state) => {
-                const record = localCheckin(
-                    ctx,
-                    state,
-                    request,
-                    request.params.id,
-                );
+                const record = liveCaller
+                    ? state.checkins[request.params.id]
+                    : localCheckin(ctx, state, request, request.params.id);
+                if (!record)
+                    throw new ServiceError(
+                        'NOT_FOUND',
+                        'That check-in is no longer available.',
+                    );
+                if (liveCaller) {
+                    if (record.expiresAt <= ctx.now().getTime())
+                        throw new ServiceError(
+                            'UNAUTHENTICATED',
+                            'This draft expired. Start another check-in.',
+                        );
+                    if (record.liveUserId !== null) {
+                        if (record.liveUserId !== liveCaller.userId)
+                            throw new ServiceError(
+                                'FORBIDDEN',
+                                'This check-in belongs to another account.',
+                            );
+                    } else if (
+                        record.ownerId !== resolveBrowserOwnerId(ctx, request)
+                    ) {
+                        throw new ServiceError(
+                            'FORBIDDEN',
+                            'This check-in belongs to another session.',
+                        );
+                    }
+                }
                 if (record.revision !== input.expectedRevision)
                     throw new ServiceError(
                         'CONFLICT',
@@ -399,12 +444,35 @@ export function registerCheckinRoutes(
                         'This draft changed. Reload it before submitting.',
                     );
                 validateAnswers(config, input.answers, true);
-                const result = calculate(
+                const originalReflection = current.retakeId
+                    ? await ctx.liveStore.readReflection(
+                          current.retakeId,
+                          liveCaller.userId,
+                          liveCaller.token,
+                      )
+                    : null;
+                const calculated = calculate(
                     config,
                     input.answers,
                     liveProfile || emptyProfile,
                     current.profileRevision,
                 );
+                const result = originalReflection
+                    ? {
+                          ...calculated,
+                          body: originalReflection.result.body,
+                          profileRevision:
+                              originalReflection.result.profileRevision,
+                          artwork:
+                              (calculated.code
+                                  ? publicForm(
+                                        config,
+                                        calculated.code,
+                                        originalReflection.result.body.variant,
+                                    )?.artwork
+                                  : null) ?? calculated.artwork,
+                      }
+                    : calculated;
                 const timestamp = ctx.now().toISOString();
                 const preview: StoredReflection = {
                     ownerId: liveCaller.userId,
@@ -445,23 +513,37 @@ export function registerCheckinRoutes(
             }
 
             const preview = await ctx.store.update((state) => {
-                const record = localCheckin(
-                    ctx,
-                    state,
-                    request,
-                    request.params.id,
-                );
-                if (
-                    liveCaller &&
-                    record.liveUserId !== null &&
-                    record.liveUserId !== liveCaller.userId
-                )
+                const record = liveCaller
+                    ? state.checkins[request.params.id]
+                    : localCheckin(ctx, state, request, request.params.id);
+                if (!record)
                     throw new ServiceError(
-                        'FORBIDDEN',
-                        'This check-in belongs to another account.',
+                        'NOT_FOUND',
+                        'That check-in is no longer available.',
                     );
-                if (liveCaller && record.liveUserId === null)
-                    record.liveUserId = liveCaller.userId;
+                if (liveCaller) {
+                    if (record.expiresAt <= ctx.now().getTime())
+                        throw new ServiceError(
+                            'UNAUTHENTICATED',
+                            'This draft expired. Start another check-in.',
+                        );
+                    if (record.liveUserId !== null) {
+                        if (record.liveUserId !== liveCaller.userId)
+                            throw new ServiceError(
+                                'FORBIDDEN',
+                                'This check-in belongs to another account.',
+                            );
+                    } else if (
+                        record.ownerId !== resolveBrowserOwnerId(ctx, request)
+                    ) {
+                        throw new ServiceError(
+                            'FORBIDDEN',
+                            'This check-in belongs to another session.',
+                        );
+                    } else {
+                        record.liveUserId = liveCaller.userId;
+                    }
+                }
                 const cached = record.submissions[input.idempotencyKey];
                 if (cached) {
                     if (cached.fingerprint !== fingerprint)
@@ -626,6 +708,19 @@ export function registerCheckinRoutes(
                         'NOT_FOUND',
                         'Calculate this check-in before saving it.',
                     );
+                if (!record.retakeId) {
+                    const duplicate =
+                        await ctx.liveStore.findReflectionByWeek?.(
+                            liveCaller.userId,
+                            liveCaller.token,
+                            record.weekStart,
+                        );
+                    if (duplicate)
+                        throw new ServiceError(
+                            'CONFLICT',
+                            'This week already has a saved entry.',
+                        );
+                }
                 if (source === 'local' && record.liveUserId === null) {
                     await ctx.store.update((state) => {
                         const target = state.checkins[request.params.id];

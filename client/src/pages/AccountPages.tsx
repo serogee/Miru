@@ -332,18 +332,24 @@ function AccountLayout({
 function ProfileEditor({
     initial,
     welcome = false,
+    onSaved,
 }: {
     initial: ProfileResponse;
     welcome?: boolean;
+    onSaved?: (next: ProfileResponse) => void;
 }) {
     const { api, setAccount, refreshAccount } = useServices();
     const navigate = useNavigate();
     const [params] = useSearchParams();
     const [profile, setProfile] = useState<Profile>(initial.profile);
+    const [revision, setRevision] = useState(initial.revision);
+    const [ageYears, setAgeYears] = useState(initial.ageYears);
+    const [heightUnit, setHeightUnit] = useState<'cm' | 'ft-in'>(
+        initial.profile.height?.unit || 'cm',
+    );
     const [weightUnit, setWeightUnit] = useState<'kg' | 'lb'>(
         initial.profile.weight?.unit || 'kg',
     );
-    const ageYears = initial.ageYears;
     const [busy, setBusy] = useState(false);
     const [saved, setSaved] = useState(false);
     const [error, setError] = useState<Error | null>(null);
@@ -356,8 +362,11 @@ function ProfileEditor({
         setBusy(true);
         setError(null);
         try {
-            const value = await api.saveProfile(profile, initial.revision);
+            const value = await api.saveProfile(profile, revision);
             setProfile(value.profile);
+            setRevision(value.revision);
+            setAgeYears(value.ageYears);
+            onSaved?.(value);
             await refreshAccount();
             setSaved(true);
             if (welcome) {
@@ -451,13 +460,15 @@ function ProfileEditor({
                         <Select
                             id="height-unit"
                             className={inputStyle}
-                            value={height?.unit || 'cm'}
+                            value={heightUnit}
                             onChange={(event) => {
-                                if (event.target.value === 'ft-in') {
-                                    const total =
-                                        height?.unit === 'cm'
-                                            ? height.value / 2.54
-                                            : 0;
+                                const unit = event.target.value as
+                                    | 'cm'
+                                    | 'ft-in';
+                                setHeightUnit(unit);
+                                if (unit === 'ft-in') {
+                                    if (height?.unit !== 'cm') return;
+                                    const total = height.value / 2.54;
                                     const rounded = Math.round(total * 10) / 10;
                                     change('height', {
                                         unit: 'ft-in',
@@ -488,7 +499,7 @@ function ProfileEditor({
                             <option value="cm">Centimetres</option>
                             <option value="ft-in">Feet and inches</option>
                         </Select>
-                        {height?.unit === 'ft-in' ? (
+                        {heightUnit === 'ft-in' ? (
                             <div className="grid grid-cols-2 gap-2">
                                 <label className="grid gap-1 text-xs">
                                     Feet
@@ -497,15 +508,31 @@ function ProfileEditor({
                                         type="number"
                                         min={0}
                                         step={1}
-                                        value={height.feet}
-                                        onChange={(event) =>
-                                            change('height', {
-                                                ...height,
-                                                feet: Number(
-                                                    event.target.value,
-                                                ),
-                                            })
+                                        value={
+                                            height?.unit === 'ft-in'
+                                                ? height.feet
+                                                : ''
                                         }
+                                        onChange={(event) => {
+                                            const raw = event.target.value;
+                                            const currentInches =
+                                                height?.unit === 'ft-in'
+                                                    ? height.inches
+                                                    : 0;
+                                            if (
+                                                raw === '' &&
+                                                (height?.unit !== 'ft-in' ||
+                                                    currentInches === 0)
+                                            ) {
+                                                change('height', null);
+                                                return;
+                                            }
+                                            change('height', {
+                                                unit: 'ft-in',
+                                                feet: raw ? Number(raw) : 0,
+                                                inches: currentInches,
+                                            });
+                                        }}
                                     />
                                 </label>
                                 <label className="grid gap-1 text-xs">
@@ -516,15 +543,31 @@ function ProfileEditor({
                                         min={0}
                                         max={11.99}
                                         step="any"
-                                        value={height.inches}
-                                        onChange={(event) =>
-                                            change('height', {
-                                                ...height,
-                                                inches: Number(
-                                                    event.target.value,
-                                                ),
-                                            })
+                                        value={
+                                            height?.unit === 'ft-in'
+                                                ? height.inches
+                                                : ''
                                         }
+                                        onChange={(event) => {
+                                            const raw = event.target.value;
+                                            const currentFeet =
+                                                height?.unit === 'ft-in'
+                                                    ? height.feet
+                                                    : 0;
+                                            if (
+                                                raw === '' &&
+                                                (height?.unit !== 'ft-in' ||
+                                                    currentFeet === 0)
+                                            ) {
+                                                change('height', null);
+                                                return;
+                                            }
+                                            change('height', {
+                                                unit: 'ft-in',
+                                                feet: currentFeet,
+                                                inches: raw ? Number(raw) : 0,
+                                            });
+                                        }}
                                     />
                                 </label>
                             </div>
@@ -536,7 +579,11 @@ function ProfileEditor({
                                     type="number"
                                     min={1}
                                     step="any"
-                                    value={height?.value ?? ''}
+                                    value={
+                                        height?.unit === 'cm'
+                                            ? height.value
+                                            : ''
+                                    }
                                     onChange={(event) =>
                                         change(
                                             'height',
@@ -672,9 +719,7 @@ function ProfileEditor({
                                 setError(null);
                                 try {
                                     setAccount(
-                                        await api.skipProfileSetup(
-                                            initial.revision,
-                                        ),
+                                        await api.skipProfileSetup(revision),
                                     );
                                     navigate(
                                         returnDestination(
@@ -717,6 +762,7 @@ function ProfileEditor({
 export function ProfilePage({ welcome = false }: { welcome?: boolean }) {
     const { api, signedIn, isDemo, signOut, setAccount } = useServices();
     const [profile, setProfile] = useState<ProfileResponse | null>(null);
+    const [resetVersion, setResetVersion] = useState(0);
     const [loading, setLoading] = useState(true);
     const [loadError, setLoadError] = useState<Error | null>(null);
     const [clear, setClear] = useState(false);
@@ -774,9 +820,10 @@ export function ProfilePage({ welcome = false }: { welcome?: boolean }) {
                 ) : (
                     profile && (
                         <ProfileEditor
-                            key={profile.profile.displayName}
+                            key={resetVersion}
                             initial={profile}
                             welcome={welcome}
+                            onSaved={setProfile}
                         />
                     )
                 )}
@@ -827,12 +874,14 @@ export function ProfilePage({ welcome = false }: { welcome?: boolean }) {
                                     setAccount(nextAccount);
                                     if (isDemo) await signOut();
                                     setClear(false);
-                                    setProfile({
+                                    setProfile((current) => ({
                                         profile: emptyProfile,
                                         revision: 0,
                                         ageYears: null,
-                                        measurementGuidance: '',
-                                    });
+                                        measurementGuidance:
+                                            current?.measurementGuidance ?? '',
+                                    }));
+                                    setResetVersion((version) => version + 1);
                                 } catch (reason) {
                                     setError(asError(reason));
                                 } finally {

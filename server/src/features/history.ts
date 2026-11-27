@@ -36,6 +36,11 @@ export function registerHistoryRoutes(
                 nextCursor: page.nextCursor,
             };
         }
+        if (ctx.mode === 'live')
+            throw new ServiceError(
+                'UNAUTHENTICATED',
+                'Sign in to view your saved check-ins.',
+            );
         const account = owner(ctx, ctx.store.snapshot(), request, true);
         const state = ctx.store.snapshot();
         const records = Object.values(state.reflections)
@@ -80,6 +85,11 @@ export function registerHistoryRoutes(
                     );
                 return reflectionDto(found);
             }
+            if (ctx.mode === 'live')
+                throw new ServiceError(
+                    'UNAUTHENTICATED',
+                    'Sign in to view your saved check-ins.',
+                );
             return reflectionDto(
                 localReflection(
                     ctx,
@@ -108,6 +118,11 @@ export function registerHistoryRoutes(
                     );
                 return answersDto(ctx, record);
             }
+            if (ctx.mode === 'live')
+                throw new ServiceError(
+                    'UNAUTHENTICATED',
+                    'Sign in to view your saved check-ins.',
+                );
             const record = localReflection(
                 ctx,
                 ctx.store.snapshot(),
@@ -139,6 +154,11 @@ export function registerHistoryRoutes(
                     );
                 return { removed: true };
             }
+            if (ctx.mode === 'live')
+                throw new ServiceError(
+                    'UNAUTHENTICATED',
+                    'Sign in to manage your saved check-ins.',
+                );
             await ctx.store.update((state) => {
                 owner(ctx, state, request, true);
                 const record = localReflection(
@@ -176,6 +196,11 @@ export function registerHistoryRoutes(
                     );
                 return sendExport(record, request.body, reply, false);
             }
+            if (ctx.mode === 'live')
+                throw new ServiceError(
+                    'UNAUTHENTICATED',
+                    'Sign in to export your saved check-ins.',
+                );
             return sendExport(
                 localReflection(
                     ctx,
