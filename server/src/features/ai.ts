@@ -53,10 +53,10 @@ export function registerAiRoutes(app: FastifyInstance, ctx: ServerContext) {
         return isMinorFromProfile(profile, ctx.now());
     };
 
-    const catalogFormFor = async (formCode: string) => {
+    const catalogFormFor = async (formCode: string, releaseId?: string) => {
         const { code } = personaFor(formCode);
         if (!code) return undefined;
-        const config = await ctx.release();
+        const config = await ctx.release(releaseId);
         const form = publicForm(config, code);
         return form
             ? { formName: form.name, formDescription: form.description }
@@ -134,7 +134,7 @@ export function registerAiRoutes(app: FastifyInstance, ctx: ServerContext) {
             preview.summary.result.code ||
             preview.summary.result.weeklyCode ||
             'Partial';
-        const catalog = await catalogFormFor(code);
+        const catalog = await catalogFormFor(code, record.releaseId);
         return {
             reflection: preview.summary,
             formName: catalog?.formName,
