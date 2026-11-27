@@ -8,17 +8,16 @@ export function returnDestination(
     const url = new URL(value, window.location.origin);
     if (url.pathname === '/checkin-test') url.pathname = '/checkin';
     if (url.pathname === '/mimu') url.pathname = '/mimu-forms';
-    if (
-        url.origin !== window.location.origin ||
-        ![
+    const allowedPath =
+        [
             '/checkin',
             '/dashboard',
             '/mimu-forms',
             '/account-settings',
             '/settings',
-        ].includes(url.pathname)
-    )
-        return fallback;
+        ].includes(url.pathname) ||
+        /^\/mimu-forms\/[a-zA-Z0-9-]+$/.test(url.pathname);
+    if (url.origin !== window.location.origin || !allowedPath) return fallback;
     return url.pathname + url.search + url.hash;
 }
 
