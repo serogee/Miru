@@ -93,6 +93,19 @@ test('default auto-next saves one answer and help cancels pending navigation', a
         page.getByText('Question 3 of 28', { exact: true }),
     ).toBeVisible();
     await page.getByRole('button', { name: 'Not sure', exact: true }).click();
+    await expect
+        .poll(
+            async () =>
+                (
+                    await (
+                        await page.request.get('/api/v1/checkins/' + id)
+                    ).json()
+                ).answers.length,
+        )
+        .toBe(3);
+    await expect(
+        page.getByText('Question 3 of 28', { exact: true }),
+    ).toBeVisible();
     await page.getByRole('button', { name: 'Next', exact: true }).click();
     await expect(
         page.getByText('Question 4 of 28', { exact: true }),
