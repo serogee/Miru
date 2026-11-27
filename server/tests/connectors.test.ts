@@ -37,12 +37,18 @@ const context = {
     minorLikely: false,
 };
 
-test('connector registry exposes gemini by default and builds from env', () => {
+test('connector registry exposes gemini and stub and enforces connector defaults', () => {
     assert.ok(connectorIds().includes(DEFAULT_CONNECTOR));
+    assert.ok(connectorIds().includes('stub'));
     assert.equal(DEFAULT_CONNECTOR, 'gemini');
     assert.equal(createProviderFromEnv({}), undefined);
     assert.equal(
         typeof createProviderFromEnv({ AI_API_KEY: 'server-key' }),
+        'function',
+    );
+    // Stub connector initializes with zero AI_API_KEY and zero AI_MODEL.
+    assert.equal(
+        typeof createProviderFromEnv({ AI_CONNECTOR: 'stub' }),
         'function',
     );
     assert.throws(
@@ -53,6 +59,77 @@ test('connector registry exposes gemini by default and builds from env', () => {
             }),
         /Unknown AI_CONNECTOR "nope".*gemini/,
     );
+    // A connector without defaultModel never inherits Gemini's model id.
+    const unregister = registerConnector({
+        id: 'no-default-model',
+        requiresApiKey: true,
+        create: () => async () => 'ok',
+    });
+    try {
+        assert.throws(
+            () =>
+                createProviderFromEnv({
+                    AI_CONNECTOR: 'no-default-model',
+                    AI_API_KEY: 'key',
+                }),
+            /AI_MODEL is required/,
+        );
+    } finally {
+        unregister();
+    }
+});
+
+test('stub connector produces guardrail-passing responses for suggestions and chat with zero keys', async () => {
+    Object.assign(process.env, { AI_CONNECTOR: 'stub' });
+    delete process.env.AI_API_KEY;
+    delete process.env.AI_MODEL;
+    const f = await fixture();
+    const app = await createApp({
+        root: f.root,
+        mode: 'demo',
+    });
+    try {
+        const account = await app.inject({
+            method: 'GET',
+            url: '/api/v1/account',
+        });
+        const cookie = String(account.headers['set-cookie']).split(';')[0]!;
+        await app.inject({
+            method: 'POST',
+            url: '/api/v1/auth/preview',
+            headers: { 'Content-Type': 'application/json', cookie },
+            payload: { mode: 'first' },
+        });
+        const suggestions = await app.inject({
+            method: 'POST',
+            url: '/api/v1/ai/suggestions',
+            headers: { 'Content-Type': 'application/json', cookie },
+            payload: context,
+        });
+        assert.equal(suggestions.statusCode, 200);
+        assert.equal(suggestions.json().status, 'ok');
+        assert.match(suggestions.json().intro, /Zippy Mimu/);
+
+        const chat = await app.inject({
+            method: 'POST',
+            url: '/api/v1/ai/chat',
+            headers: { 'Content-Type': 'application/json', cookie },
+            payload: {
+                context,
+                turns: [
+                    { role: 'assistant', text: 'Here are a few gentle ideas.' },
+                    { role: 'user', text: 'What Mimu are you?' },
+                ],
+            },
+        });
+        assert.equal(chat.statusCode, 200);
+        assert.match(chat.body, /Zippy Mimu/);
+        assert.match(chat.body, /"status":"ok"/);
+    } finally {
+        await app.close();
+        await f.cleanup();
+        restoreEnv();
+    }
 });
 
 test('a registered connector keeps the same guardrails and validators', async () => {

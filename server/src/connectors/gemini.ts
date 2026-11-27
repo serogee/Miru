@@ -58,7 +58,11 @@ export function createGeminiProvider(
     return createGemini({ apiKey, model, timeoutMs });
 }
 
+export const GEMINI_DEFAULT_MODEL = 'gemini-flash-lite-latest';
+
 export const geminiConnector: AIConnector = {
     id: 'gemini',
+    defaultModel: GEMINI_DEFAULT_MODEL,
+    requiresApiKey: true,
     create: (config) => createGemini(config),
 };

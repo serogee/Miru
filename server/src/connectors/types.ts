@@ -16,5 +16,9 @@ export type ConnectorConfig = {
  */
 export type AIConnector = {
     id: string;
+    /** Connector-specific default model; avoids inheriting another vendor's default. */
+    defaultModel?: string;
+    /** Whether AI_API_KEY is required before creating a provider. Defaults to true. */
+    requiresApiKey?: boolean;
     create(config: ConnectorConfig): AIProvider;
 };
