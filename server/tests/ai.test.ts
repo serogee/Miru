@@ -1052,10 +1052,17 @@ test('saved reflection AI preserves historical form copy and stored measurement 
                 measuredOn: null,
                 provenance: 'unknown',
             }),
+            writeProfile: async (_u, _t, p) => p,
+            readSettings: async () => null,
+            writeSettings: async (_u, _t, p) => p,
+            listReflections: async () => ({ items: [], nextCursor: null }),
             readReflection: async (id, userId) =>
                 id === 'refl-old-1' && userId === 'user-1'
                     ? historicalReflection
                     : null,
+            readStoredReflection: async () => null,
+            deleteReflection: async () => false,
+            clearUserData: async () => {},
             saveCheckin: async () => historicalReflection,
         },
         ai: {

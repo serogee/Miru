@@ -434,11 +434,15 @@ export async function createApp(options: Options) {
             return null;
         return session.ownerId;
     };
+    const hasLiveVerifier = Boolean(
+        options.ai?.verify || (supabaseUrl && supabaseAnonKey),
+    );
     const resolveLiveBearer = async (
         request: FastifyRequest,
     ): Promise<{ userId: string; token: string } | null> => {
         const token = extractBearerToken(request);
         if (!token) return null;
+        if (mode === 'demo' && !hasLiveVerifier) return null;
         const userId = await verifyToken(token);
         if (!userId)
             throw new ServiceError(
@@ -769,9 +773,38 @@ export async function createApp(options: Options) {
         }
         return Readable.from(frames());
     });
-    app.get('/api/v1/account', async (request) =>
-        accountDto(store.snapshot(), request),
-    );
+    app.get('/api/v1/account', async (request) => {
+        const liveCaller = await resolveLiveBearer(request);
+        if (liveCaller) {
+            const [profile, settings] = await Promise.all([
+                liveStore.readProfile(liveCaller.userId, liveCaller.token),
+                liveStore.readSettings(liveCaller.userId, liveCaller.token),
+            ]);
+            return AccountSchema.parse({
+                signedIn: true,
+                demo: false,
+                mode,
+                capabilities:
+                    mode === 'demo'
+                        ? {
+                              authProviders: ['demo'],
+                              sampleSeeding: true,
+                              demoImpersonation: true,
+                          }
+                        : {
+                              authProviders: ['google'],
+                              sampleSeeding: false,
+                              demoImpersonation: false,
+                          },
+                displayName: profile?.displayName ?? '',
+                profileRevision: 0,
+                preferences: settings ?? defaultPreferences,
+                setupStatus: profile ? 'completed' : 'not-started',
+                needsProfileSetup: !profile,
+            });
+        }
+        return accountDto(store.snapshot(), request);
+    });
     app.post('/api/v1/auth/preview', async (request) => {
         if (mode === 'live')
             throw new ServiceError(
@@ -839,6 +872,22 @@ export async function createApp(options: Options) {
         return accountDto(store.snapshot(), request);
     });
     app.get('/api/v1/profile', async (request) => {
+        const liveCaller = await resolveLiveBearer(request);
+        if (liveCaller) {
+            const profile =
+                (await liveStore.readProfile(
+                    liveCaller.userId,
+                    liveCaller.token,
+                )) ?? emptyProfile;
+            return ProfileResponseSchema.parse({
+                measurementGuidance: await measurementGuidance(),
+                profile,
+                revision: 0,
+                ageYears: profile.dateOfBirth
+                    ? completedYears(profile.dateOfBirth, today(now()))
+                    : null,
+            });
+        }
         const state = store.snapshot(),
             account = owner(state, request);
         const profile = state.profiles[account.profileId];
@@ -860,6 +909,22 @@ export async function createApp(options: Options) {
             .strict()
             .parse(request.body);
         const profile = validateProfile(input.profile, now());
+        const liveCaller = await resolveLiveBearer(request);
+        if (liveCaller) {
+            const saved = await liveStore.writeProfile(
+                liveCaller.userId,
+                liveCaller.token,
+                profile,
+            );
+            return ProfileResponseSchema.parse({
+                measurementGuidance: await measurementGuidance(),
+                profile: saved,
+                revision: 0,
+                ageYears: saved.dateOfBirth
+                    ? completedYears(saved.dateOfBirth, today(now()))
+                    : null,
+            });
+        }
         await store.update((state) => {
             const account = owner(state, request);
             if (account.profileRevision !== input.expectedRevision)
@@ -891,6 +956,45 @@ export async function createApp(options: Options) {
             .object({ expectedRevision: z.number().int() })
             .strict()
             .parse(request.body);
+        const liveCaller = await resolveLiveBearer(request);
+        if (liveCaller) {
+            const existing = await liveStore.readProfile(
+                liveCaller.userId,
+                liveCaller.token,
+            );
+            if (!existing)
+                await liveStore.writeProfile(
+                    liveCaller.userId,
+                    liveCaller.token,
+                    emptyProfile,
+                );
+            const settings = await liveStore.readSettings(
+                liveCaller.userId,
+                liveCaller.token,
+            );
+            return AccountSchema.parse({
+                signedIn: true,
+                demo: false,
+                mode,
+                capabilities:
+                    mode === 'demo'
+                        ? {
+                              authProviders: ['demo'],
+                              sampleSeeding: true,
+                              demoImpersonation: true,
+                          }
+                        : {
+                              authProviders: ['google'],
+                              sampleSeeding: false,
+                              demoImpersonation: false,
+                          },
+                displayName: existing?.displayName ?? '',
+                profileRevision: 0,
+                preferences: settings ?? defaultPreferences,
+                setupStatus: 'skipped',
+                needsProfileSetup: false,
+            });
+        }
         await store.update((state) => {
             const account = owner(state, request);
             if (account.profileRevision !== input.expectedRevision)
@@ -909,6 +1013,20 @@ export async function createApp(options: Options) {
         const input = PreferencesSchema.omit({ autoAdvance: true })
             .extend({ autoAdvance: z.boolean().optional() })
             .parse(request.body);
+        const liveCaller = await resolveLiveBearer(request);
+        if (liveCaller) {
+            const current =
+                (await liveStore.readSettings(
+                    liveCaller.userId,
+                    liveCaller.token,
+                )) ?? defaultPreferences;
+            const next = PreferencesSchema.parse({ ...current, ...input });
+            return liveStore.writeSettings(
+                liveCaller.userId,
+                liveCaller.token,
+                next,
+            );
+        }
         let preferences = input as z.infer<typeof PreferencesSchema>;
         await store.update((state) => {
             const account = owner(state, request);
@@ -926,12 +1044,31 @@ export async function createApp(options: Options) {
             .strict()
             .parse(request.body || {});
         const liveCaller = await resolveLiveBearer(request);
+        const liveOriginal =
+            liveCaller && input.retakeId
+                ? await liveStore.readStoredReflection(
+                      input.retakeId,
+                      liveCaller.userId,
+                      liveCaller.token,
+                  )
+                : null;
+        if (liveCaller && input.retakeId && !liveOriginal)
+            throw new ServiceError(
+                'NOT_FOUND',
+                'That saved check-in was not found.',
+                404,
+            );
+        const liveSettings = liveCaller
+            ? await liveStore.readSettings(liveCaller.userId, liveCaller.token)
+            : null;
         const active = await release();
         const result = await store.update(async (state) => {
             const account = owner(state, request);
-            const original = input.retakeId
-                ? reflection(state, request, input.retakeId)
-                : null;
+            const original = liveCaller
+                ? liveOriginal
+                : input.retakeId
+                  ? reflection(state, request, input.retakeId)
+                  : null;
             if (
                 input.weekDate &&
                 calendarDay(input.weekDate) > calendarDay(today(now()))
@@ -947,9 +1084,10 @@ export async function createApp(options: Options) {
                   }
                 : weekRange(
                       input.weekDate || today(now()),
-                      account.preferences.weekStartsOn,
+                      liveSettings?.weekStartsOn ??
+                          account.preferences.weekStartsOn,
                   );
-            if (!original) {
+            if (!original && !liveCaller) {
                 const duplicate = Object.values(state.reflections).find(
                     (r) =>
                         r.ownerId === account.id &&
@@ -1409,7 +1547,6 @@ export async function createApp(options: Options) {
         },
     );
     app.get('/api/v1/reflections', async (request) => {
-        const account = owner(store.snapshot(), request, true);
         const query = z
             .object({
                 source: z.enum(['saved', 'examples']).default('saved'),
@@ -1418,6 +1555,19 @@ export async function createApp(options: Options) {
             })
             .strict()
             .parse(request.query);
+        const liveCaller = await resolveLiveBearer(request);
+        if (liveCaller) {
+            const page = await liveStore.listReflections(
+                liveCaller.userId,
+                liveCaller.token,
+                { cursor: query.cursor, limit: query.limit },
+            );
+            return {
+                items: page.items.map((item) => reflectionDto(item)),
+                nextCursor: page.nextCursor,
+            };
+        }
+        const account = owner(store.snapshot(), request, true);
         const state = store.snapshot();
         const records = Object.values(state.reflections)
             .filter((r) => r.ownerId === account.id)
@@ -1445,15 +1595,46 @@ export async function createApp(options: Options) {
     });
     app.get<{ Params: { id: string } }>(
         '/api/v1/reflections/:id',
-        async (request) =>
-            reflectionDto(
+        async (request) => {
+            const liveCaller = await resolveLiveBearer(request);
+            if (liveCaller) {
+                const found = await liveStore.readReflection(
+                    request.params.id,
+                    liveCaller.userId,
+                    liveCaller.token,
+                );
+                if (!found)
+                    throw new ServiceError(
+                        'NOT_FOUND',
+                        'That saved check-in was not found.',
+                        404,
+                    );
+                return reflectionDto(found);
+            }
+            return reflectionDto(
                 reflection(store.snapshot(), request, request.params.id)
                     .summary,
-            ),
+            );
+        },
     );
     app.get<{ Params: { id: string } }>(
         '/api/v1/reflections/:id/answers',
         async (request) => {
+            const liveCaller = await resolveLiveBearer(request);
+            if (liveCaller) {
+                const record = await liveStore.readStoredReflection(
+                    request.params.id,
+                    liveCaller.userId,
+                    liveCaller.token,
+                );
+                if (!record)
+                    throw new ServiceError(
+                        'NOT_FOUND',
+                        'That saved check-in was not found.',
+                        404,
+                    );
+                return answersDto(record);
+            }
             const record = reflection(
                 store.snapshot(),
                 request,
@@ -1469,6 +1650,21 @@ export async function createApp(options: Options) {
                 .object({ expectedRevision: z.number().int() })
                 .strict()
                 .parse(request.body);
+            const liveCaller = await resolveLiveBearer(request);
+            if (liveCaller) {
+                const removed = await liveStore.deleteReflection(
+                    request.params.id,
+                    liveCaller.userId,
+                    liveCaller.token,
+                );
+                if (!removed)
+                    throw new ServiceError(
+                        'NOT_FOUND',
+                        'That saved check-in was not found.',
+                        404,
+                    );
+                return { removed: true };
+            }
             await store.update((state) => {
                 owner(state, request, true);
                 const record = reflection(state, request, request.params.id);
@@ -1487,10 +1683,26 @@ export async function createApp(options: Options) {
     app.post<{ Params: { id: string } }>(
         '/api/v1/reflections/:id/export',
         async (request, reply) => {
+            const liveCaller = await resolveLiveBearer(request);
+            if (liveCaller) {
+                const record = await liveStore.readStoredReflection(
+                    request.params.id,
+                    liveCaller.userId,
+                    liveCaller.token,
+                );
+                if (!record)
+                    throw new ServiceError(
+                        'NOT_FOUND',
+                        'That saved check-in was not found.',
+                        404,
+                    );
+                return sendExport(record, request.body, reply, false);
+            }
             return sendExport(
                 reflection(store.snapshot(), request, request.params.id),
                 request.body,
                 reply,
+                mode === 'demo',
             );
         },
     );
@@ -1511,13 +1723,39 @@ export async function createApp(options: Options) {
                     'That unsaved result is no longer available.',
                     404,
                 );
-            return sendExport(preview, request.body, reply);
+            return sendExport(preview, request.body, reply, mode === 'demo');
         },
     );
     app.post('/api/v1/account/clear', async (request) => {
-        z.object({ confirm: z.literal('clear-demo-data') })
+        z.object({ confirm: z.enum(['clear-demo-data', 'clear-data']) })
             .strict()
             .parse(request.body);
+        const liveCaller = await resolveLiveBearer(request);
+        if (liveCaller) {
+            await liveStore.clearUserData(liveCaller.userId, liveCaller.token);
+            return AccountSchema.parse({
+                signedIn: true,
+                demo: false,
+                mode,
+                capabilities:
+                    mode === 'demo'
+                        ? {
+                              authProviders: ['demo'],
+                              sampleSeeding: true,
+                              demoImpersonation: true,
+                          }
+                        : {
+                              authProviders: ['google'],
+                              sampleSeeding: false,
+                              demoImpersonation: false,
+                          },
+                displayName: '',
+                profileRevision: 0,
+                preferences: defaultPreferences,
+                setupStatus: 'not-started',
+                needsProfileSetup: true,
+            });
+        }
         await store.update((state) => {
             const browser = actor(state, request);
             const id = browser.ownerId;
@@ -1620,6 +1858,7 @@ function sendExport(
     record: StoredReflection,
     body: unknown,
     reply: FastifyReply,
+    demo = true,
 ) {
     const input = z
         .object({
@@ -1632,7 +1871,7 @@ function sendExport(
     if (!input.answers && !input.result)
         throw new ServiceError('VALIDATION', 'Choose something to export.');
     const data = {
-        demo: true,
+        demo,
         sample: record.summary.sample,
         sampleEdited: record.summary.sampleEdited,
         weekStart: record.summary.weekStart,
@@ -1696,7 +1935,7 @@ function exportText(value: {
     result?: ReturnType<typeof exportedResult>;
 }) {
     const lines = [
-        'Miru demo check-in',
+        value.demo ? 'Miru demo check-in' : 'Miru weekly check-in',
         `${value.weekStart} to ${value.weekEnd}`,
         ...(value.sample
             ? [value.sampleEdited ? 'Edited sample week' : 'Sample week']
