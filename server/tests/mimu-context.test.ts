@@ -3,10 +3,13 @@ import assert from 'node:assert/strict';
 import {
     CLASSIFICATIONS,
     GENERAL_CONTEXT,
+    generalContext,
     IDENTITY_CONTEXT,
     NEUTRAL_PERSONA,
+    PARTIAL_PERSONA,
     personaFor,
     WEBSITE_CONTEXT,
+    websiteContext,
 } from '../src/mimu-context.ts';
 import {
     buildChatPrompt,
@@ -46,13 +49,40 @@ test('every classification has a name, description, traits and voice note', () =
     }
 });
 
-test('personaFor reads the form code and handles missing results', () => {
+test('personaFor distinguishes classified, partial and missing results', () => {
     assert.equal(personaFor('RPTE').persona, CLASSIFICATIONS.RPTE);
+    assert.equal(personaFor('RPTE').state, 'classified');
     assert.equal(personaFor('rpte-mfa').code, 'RPTE');
     assert.equal(personaFor('RPTE-MFA').persona.name, 'Zippy Mimu');
-    assert.equal(personaFor('Partial').persona, NEUTRAL_PERSONA);
+    assert.equal(personaFor('Partial').state, 'partial');
+    assert.equal(personaFor('Partial').persona, PARTIAL_PERSONA);
+    assert.equal(personaFor('-MFA').state, 'partial');
     assert.equal(personaFor(null).code, null);
+    assert.equal(personaFor(null).state, 'none');
+    assert.equal(personaFor(null).persona, NEUTRAL_PERSONA);
+    assert.equal(personaFor('ZZZZ').state, 'none');
     assert.equal(personaFor('ZZZZ').persona, NEUTRAL_PERSONA);
+});
+
+test('partial prompts do not tell the person they have not completed a check-in', () => {
+    const suggestionPrompt = buildSystemPrompt(false, PARTIAL_PERSONA);
+    assert.match(suggestionPrompt, /partial/i);
+    assert.match(suggestionPrompt, /Do not tell them they have not taken/i);
+    assert.doesNotMatch(
+        suggestionPrompt,
+        /has not completed a weekly check-in yet/i,
+    );
+
+    const chatPrompt = buildChatSystemPrompt(false, PARTIAL_PERSONA);
+    assert.match(chatPrompt, /partial weekly check-in/i);
+    assert.doesNotMatch(chatPrompt, /has not completed a weekly check-in yet/i);
+});
+
+test('website and general context adapt between demo and live modes', () => {
+    assert.match(websiteContext('demo'), /local development demo/i);
+    assert.doesNotMatch(websiteContext('live'), /local development demo/i);
+    assert.match(generalContext('demo'), /local development demo/i);
+    assert.doesNotMatch(generalContext('live'), /local development demo/i);
 });
 
 test('context describes only what the demo actually does', () => {

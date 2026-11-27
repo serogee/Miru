@@ -137,6 +137,39 @@ describe('AI suggestion card in the result page', () => {
         expect(screen.queryByText(/AI-generated/i)).toBeNull();
     });
 
+    it('renders apostrophes and ampersands as plain text without HTML entities', async () => {
+        vi.doMock('../../../src/lib/ai', () => ({
+            REPORTED_MESSAGE: 'Thanks for letting us know.',
+            sendChatTurn: vi.fn(),
+            requestSuggestions: vi.fn(async () => ({
+                status: 'ok' as const,
+                intro: "Here's a calm & steady plan.",
+                suggestions: [
+                    "Don't rush — rest & relax <today>.",
+                    'Keep water & meals steady.',
+                ],
+            })),
+        }));
+        const { ReflectionOverview } =
+            await import('../../../src/pages/ReflectionOverview');
+        render(
+            createElement(
+                MemoryRouter,
+                null,
+                createElement(ReflectionOverview, props(true)),
+            ),
+        );
+        await waitFor(() =>
+            expect(
+                screen.getByText("Here's a calm & steady plan."),
+            ).toBeTruthy(),
+        );
+        expect(
+            screen.getByText("Don't rush — rest & relax <today>."),
+        ).toBeTruthy();
+        expect(screen.queryByText(/&#39;|&amp;|&lt;/)).toBeNull();
+    });
+
     it('shows the safe fallback when the endpoint reports blocked', async () => {
         vi.doMock('../../../src/lib/ai', () => ({
             REPORTED_MESSAGE: 'Thanks for letting us know.',

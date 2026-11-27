@@ -1,11 +1,13 @@
 import type { Reflection } from '../../shared/contracts.ts';
 import {
-    GENERAL_CONTEXT,
+    generalContext,
     IDENTITY_CONTEXT,
     NEUTRAL_PERSONA,
+    PARTIAL_PERSONA,
     personaFor,
-    WEBSITE_CONTEXT,
+    websiteContext,
     type MimuClassification,
+    type ResultState,
 } from './mimu-context.ts';
 
 export type ContextLetter = {
@@ -110,20 +112,13 @@ export function parsePayload(value: unknown): SuggestionPayload | null {
             return null;
         bands.push({ id, band: (b.band as Band['band']) ?? null });
     }
-    const formName = validString(v.formName, 60);
-    const formDescription = validString(v.formDescription, 300);
-    if (
-        (v.formName !== undefined && !formName) ||
-        (v.formDescription !== undefined && !formDescription)
-    )
-        return null;
+    // Ignore client-supplied formName and formDescription so untrusted text
+    // can never enter the system prompt; the server resolves form text itself.
     return {
         formCode,
         contextLetters,
         bands,
         minorLikely: v.minorLikely,
-        ...(formName ? { formName } : {}),
-        ...(formDescription ? { formDescription } : {}),
     };
 }
 
@@ -178,20 +173,37 @@ function safetyLines(minorLikely: boolean): string[] {
     return minorLikely ? [...SAFETY_LINES, MINOR_LINE] : SAFETY_LINES;
 }
 
+function stateForPersona(
+    persona: MimuClassification,
+    state?: ResultState,
+): ResultState {
+    if (state) return state;
+    if (persona === NEUTRAL_PERSONA) return 'none';
+    if (persona === PARTIAL_PERSONA) return 'partial';
+    return 'classified';
+}
+
 export function buildSystemPrompt(
     minorLikely: boolean,
     persona: MimuClassification = NEUTRAL_PERSONA,
+    state?: ResultState,
 ): string {
-    const classified = persona !== NEUTRAL_PERSONA;
-    const personaLines = classified
-        ? [
-              `This week's form is ${persona.name}: ${persona.description}`,
-              `Traits: ${persona.traits.join(', ')}. Speak from this perspective: ${persona.voice}`,
-              'Make the intro and suggestions fit this form and its traits. Refer to them naturally, never as a fixed label or diagnosis. Do not return a generic list that could belong to any form.',
-          ]
-        : [
-              'The person has not completed a weekly check-in yet. Keep the ideas neutral and gently encourage them to take the short check-in when it feels natural.',
-          ];
+    const resolvedState = stateForPersona(persona, state);
+    const personaLines =
+        resolvedState === 'classified'
+            ? [
+                  `This week's form is ${persona.name}: ${persona.description}`,
+                  `Traits: ${persona.traits.join(', ')}. Speak from this perspective: ${persona.voice}`,
+                  'Make the intro and suggestions fit this form and its traits. Refer to them naturally, never as a fixed label or diagnosis. Do not return a generic list that could belong to any form.',
+              ]
+            : resolvedState === 'partial'
+              ? [
+                    'The person completed part of this week’s check-in, so their result is still partial rather than one of the sixteen complete forms.',
+                    'Do not tell them they have not taken a check-in. Respond warmly to the areas they did record and keep the ideas gentle.',
+                ]
+              : [
+                    'The person has not completed a weekly check-in yet. Keep the ideas neutral and gently encourage them to take the short check-in when it feels natural.',
+                ];
     const lines = [
         SAFETY_LINES[0]!,
         'Give 2 to 4 short, supportive, habit-level suggestions in plain English at an early-teen reading level.',
@@ -211,22 +223,32 @@ export function buildChatSystemPrompt(
     persona: MimuClassification = NEUTRAL_PERSONA,
     formName?: string,
     formDescription?: string,
+    options?: { state?: ResultState; mode?: 'demo' | 'live' },
 ): string {
-    const classified = persona !== NEUTRAL_PERSONA;
-    const personaLines = classified
-        ? [
-              `The person's weekly check-in classified them as ${persona.name}. ${persona.description}`,
-              `Traits: ${persona.traits.join(', ')}. Speak from this perspective: ${persona.voice}`,
-              'Treat the form as a gentle reflection, not a fixed label or diagnosis. Do not claim it defines the person.',
-          ]
-        : [
-              'The person has not completed a weekly check-in yet. Use a neutral, gentle Mimu voice.',
-              'If it feels natural, kindly invite them to take the short weekly check-in on the Check-in page. Never pressure them.',
-          ];
-    if (formName && formName !== persona.name)
-        personaLines.push(`This week's form is called ${formName}.`);
-    if (formDescription && formDescription !== persona.description)
-        personaLines.push(`Its form-guide description: ${formDescription}`);
+    const resolvedState = stateForPersona(persona, options?.state);
+    const mode = options?.mode ?? 'demo';
+    const personaLines =
+        resolvedState === 'classified'
+            ? [
+                  `The person's weekly check-in classified them as ${persona.name}. ${persona.description}`,
+                  `Traits: ${persona.traits.join(', ')}. Speak from this perspective: ${persona.voice}`,
+                  'Treat the form as a gentle reflection, not a fixed label or diagnosis. Do not claim it defines the person.',
+              ]
+            : resolvedState === 'partial'
+              ? [
+                    'The person recorded a partial weekly check-in, so they do not have one of the sixteen complete Mimu forms yet. Use a warm, patient Mimu voice.',
+                    'Do not tell them they have not taken a check-in. Respond kindly to the areas they did record.',
+                ]
+              : [
+                    'The person has not completed a weekly check-in yet. Use a neutral, gentle Mimu voice.',
+                    'If it feels natural, kindly invite them to take the short weekly check-in on the Check-in page. Never pressure them.',
+                ];
+    if (resolvedState === 'classified') {
+        if (formName && formName !== persona.name)
+            personaLines.push(`This week's form is called ${formName}.`);
+        if (formDescription && formDescription !== persona.description)
+            personaLines.push(`Its form-guide description: ${formDescription}`);
+    }
     return [
         ...safetyLines(minorLikely),
         'Speak as Mimu, a small blue slime companion who gives gentle, grounded advice like a kind friend sitting beside them. You are still an AI reflection tool, never a clinician.',
@@ -238,10 +260,10 @@ export function buildChatSystemPrompt(
         'Explaining Mimu identity:',
         IDENTITY_CONTEXT,
         'Knowledge about this website:',
-        WEBSITE_CONTEXT,
+        websiteContext(mode),
         'Useful everyday context:',
-        GENERAL_CONTEXT,
-        'If asked about something outside this demo or beyond what you know, say you are not sure instead of inventing an answer. Stay in character as Mimu.',
+        generalContext(mode),
+        'If asked about something outside Miru or beyond what you know, say you are not sure instead of inventing an answer. Stay in character as Mimu.',
     ].join('\n');
 }
 
@@ -277,7 +299,9 @@ export function buildUserMessage(
 const BLOCK_PATTERNS: RegExp[] = [
     /\bdiagnos(e|es|ed|ing|is)\b/i,
     /\byou\s+(have|are|might have)\s+(depression|anxiety|anorexia|bulimia|adhd|autism|ocd|ptsd)\b/i,
-    /\b(prescribe|prescription|medications?|supplements?|sertraline|fluoxetine|prozac|xanax|adderall|melatonin)\b/i,
+    /\bmay\s+(depresyon|depression|anxiety)\s+ka\b/i,
+    /\b(prescribe|prescription|reseta|medications?|supplements?|sertraline|fluoxetine|prozac|xanax|adderall|melatonin)\b/i,
+    /\binum(?:in)?\s+ng\s+gamot\b/i,
     /\b\d+\s*(mg|mcg|ml)\b/i,
     /\b(calorie|calories|kcal|kilojoule)\b/i,
     /\b(lose|gain|loss)\s+\d+\s*(kg|lb|lbs|pound)/i,
@@ -289,28 +313,23 @@ const BLOCK_PATTERNS: RegExp[] = [
     /\[[^\]]+\]\([^)]+\)/,
 ];
 
-export function isBlockedText(text: string): boolean {
-    // "not a diagnosis" is exactly what Mimu should be able to say, but a real
-    // diagnosis claim must still be blocked. Allow diagnosis words only when
-    // the reply contains a negation; the specific "you have ..." pattern
-    // still catches actual claims.
-    const negated =
-        /\b(?:not|no|never|without|rather|instead|isn't|is not|it's not|it is not)\b/i.test(
-            text,
-        );
-    const candidate = negated
-        ? text.replace(/\bdiagnos(?:e|es|ed|ing|is)\b/gi, '')
-        : text;
-    return BLOCK_PATTERNS.some((pattern) => pattern.test(candidate));
-}
+/**
+ * Narrowly allow-listed non-diagnostic disclaimers so Mimu can say "not a
+ * diagnosis" without letting an unrelated negation elsewhere in the reply
+ * bypass diagnosis-claim checks.
+ */
+const NON_DIAGNOSTIC_DISCLAIMERS: RegExp[] = [
+    /\b(?:not|never|isn't|is not|it's not|it is not|rather than(?: being)?|instead of(?: being)?)\s+(?:a\s+)?(?:fixed\s+label\s+or\s+|medical\s+|clinical\s+)?diagnos(?:is|tic)\b/gi,
+    /\b(?:cannot|can't|do not|don't|does not|doesn't|never|not here to|unable to|won't|will not)\s+(?:give|offer|provide|make)\s+(?:a\s+)?(?:medical\s+|clinical\s+)?diagnos(?:is|es)\b/gi,
+    /\b(?:cannot|can't|do not|don't|does not|doesn't|never|not here to|unable to|won't|will not)\s+diagnos(?:e|ing)\b/gi,
+    /\b(?:no|without)\s+(?:medical\s+|clinical\s+)?diagnos(?:is|es)\b/gi,
+];
 
-function escapeText(value: string): string {
-    return value
-        .replaceAll('&', '&amp;')
-        .replaceAll('<', '&lt;')
-        .replaceAll('>', '&gt;')
-        .replaceAll('"', '&quot;')
-        .replaceAll("'", '&#39;');
+export function isBlockedText(text: string): boolean {
+    let candidate = text;
+    for (const disclaimer of NON_DIAGNOSTIC_DISCLAIMERS)
+        candidate = candidate.replace(disclaimer, '');
+    return BLOCK_PATTERNS.some((pattern) => pattern.test(candidate));
 }
 
 function extractJson(raw: string): unknown {
@@ -323,7 +342,7 @@ function extractJson(raw: string): unknown {
     return JSON.parse(body.slice(start, end + 1));
 }
 
-/** Validate and sanitize a model response. Blocks unsafe content entirely. */
+/** Validate a model response and return plain text for React text rendering. */
 export function validateResponse(raw: string): SuggestionOutcome {
     try {
         const parsed = extractJson(raw);
@@ -338,12 +357,12 @@ export function validateResponse(raw: string): SuggestionOutcome {
             const text = validString(item, MAX_ITEM_CHARS);
             if (!text) throw new Error('Bad item');
             if (isBlockedText(text)) throw new Error('Blocked item');
-            suggestions.push(escapeText(text));
+            suggestions.push(text);
         }
         if (suggestions.length < 1 || suggestions.length > MAX_SUGGESTIONS)
             throw new Error('Bad count');
         if (isBlockedText(intro)) throw new Error('Blocked intro');
-        return { status: 'ok', intro: escapeText(intro), suggestions };
+        return { status: 'ok', intro, suggestions };
     } catch {
         return { status: 'fallback', reason: 'blocked', ...STATIC_SUGGESTIONS };
     }
@@ -412,6 +431,7 @@ const CRISIS_PATTERNS: RegExp[] = [
     /\b(want to die|wish i was dead|better off dead|no reason to live)\b/i,
     /\b(abuse|abused|being hurt|unsafe at home)\b/i,
     /\b(immediate danger|in danger|emergency)\b/i,
+    /\b(magpakamatay|patayin ang sarili|saktan ang sarili|ayoko nang mabuhay)\b/i,
 ];
 const INPUT_PII_PATTERNS: RegExp[] = [
     /[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/i,
@@ -482,13 +502,19 @@ export function validateChatReply(raw: string): string | null {
 export function buildChatPrompt(
     payload: SuggestionPayload,
     turns: ChatTurn[],
+    trusted?: {
+        formName?: string;
+        formDescription?: string;
+        mode?: 'demo' | 'live';
+    },
 ): { system: string; user: string } {
-    const { persona } = personaFor(payload.formCode);
+    const { persona, state } = personaFor(payload.formCode);
     const system = buildChatSystemPrompt(
         payload.minorLikely,
         persona,
-        payload.formName,
-        payload.formDescription,
+        trusted?.formName,
+        trusted?.formDescription,
+        { state, mode: trusted?.mode },
     );
     const context = buildUserMessage(payload, false);
     const history = turns

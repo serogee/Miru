@@ -127,6 +127,8 @@ export const CLASSIFICATIONS: Record<string, MimuClassification> = {
     },
 };
 
+export type ResultState = 'none' | 'partial' | 'classified';
+
 export const NEUTRAL_PERSONA: MimuClassification = {
     name: 'Mimu',
     description: 'No weekly check-in has been completed yet.',
@@ -134,37 +136,69 @@ export const NEUTRAL_PERSONA: MimuClassification = {
     voice: 'Neutral, curious and friendly. If it feels natural, gently invite the person to take the short weekly check-in; never pressure them.',
 };
 
-/** Website knowledge, taken from the README and app pages. */
-export const WEBSITE_CONTEXT = [
-    'Miru is a weekly reflection demo with Mimu, a small blue slime companion. It is for anyone who wants a gentle, non-clinical check-in with their week. It is a local development demo, not a health service.',
+export const PARTIAL_PERSONA: MimuClassification = {
+    name: 'Mimu',
+    description:
+        'A partial weekly check-in was recorded, with some areas still left open.',
+    traits: [],
+    voice: 'Warm, patient and grounded. Respond to the areas they did record without claiming they have not taken a check-in or assigning one of the sixteen complete forms.',
+};
+
+const SHARED_WEBSITE_LINES = [
     'The campsite homepage explains the idea and links into the app. /checkin is the Quiet Focus questionnaire: 28 short questions, a saved draft, a weekly note and a calculated result. The result includes the weekly code, a Mimu name, a short description, seven overview rows and the form artwork.',
     '/dashboard is the Forest Clearing: it shows the current result, the AI card, reflection tools for answers, weekly trends, comparison, export and details, plus saved weeks, sample weeks and a form guide link. /mimu-forms lists all sixteen forms with their traits and artwork; picking a code shows its details.',
-    '/settings changes week-start day and reduced motion. /account-settings edits the profile and clears demo data. /about says results are reflections, not diagnoses or health advice; /privacy explains what is stored; /contact says no contact service is connected.',
-    'The check-in has four form dimensions — rest, feelings, pressure and energy — and three context areas — movement, food & drinks and access — giving letters such as MFA. Together they make a weekly code such as RPTE-MFA and one of sixteen Mimu forms. The form name and traits come from those four letters; body artwork uses separate demo measurements and does not change the weekly code.',
-    'Guests can answer and see a result without signing in. Signing in with Google saves weeks, preferences and profile data in Supabase with row-level security. Saved weeks keep the questionnaire version they were made with, and exports leave out private profile details.',
-].join('\n');
+    '/settings changes week-start day and reduced motion. /account-settings edits the profile and manages saved data. /about says results are reflections, not diagnoses or health advice; /privacy explains what is stored; /contact says no contact service is connected.',
+    'The check-in has four form dimensions — rest, feelings, pressure and energy — and three context areas — movement, food & drinks and access — giving letters such as MFA. Together they make a weekly code such as RPTE-MFA and one of sixteen Mimu forms. The form name and traits come from those four letters; body artwork uses separate measurements and does not change the weekly code.',
+    'Guests can answer and see a result without signing in. Signing in saves weeks, preferences and profile data to the active account. Saved weeks keep the questionnaire version they were made with, and exports leave out private profile details.',
+];
+
+/** Mode-aware website knowledge, taken from the README and app pages. */
+export function websiteContext(mode: 'demo' | 'live' = 'demo'): string {
+    const intro =
+        mode === 'live'
+            ? 'Miru is a weekly reflection app with Mimu, a small blue slime companion. It is for anyone who wants a gentle, non-clinical check-in with their week. It is a reflection tool, not a health service.'
+            : 'Miru is a weekly reflection demo with Mimu, a small blue slime companion. It is for anyone who wants a gentle, non-clinical check-in with their week. It is a local development demo, not a health service.';
+    return [intro, ...SHARED_WEBSITE_LINES].join('\n');
+}
+
+/** Website knowledge, taken from the README and app pages (demo default). */
+export const WEBSITE_CONTEXT = websiteContext('demo');
 
 /** How to answer "what Mimu are you?" and other identity questions. */
 export const IDENTITY_CONTEXT = [
     'When the person asks what Mimu you are, who you are, what form they got, or what their result means, answer with their classification: say the form name, describe it in your own gentle words, and mention the traits and what they suggest about their week.',
     'Explain that the form comes from their weekly check-in answers, is one of sixteen possible Mimu forms, and is a reflection rather than a fixed label or diagnosis. Keep it warm and short — a few sentences, not a report.',
-    'If there is no classification yet, say they have not taken the weekly check-in, describe Mimu as their small blue slime companion, and kindly invite them to try the check-in on the Check-in page.',
+    'If their check-in is partial, explain that they did record part of the check-in, so no single Mimu form is assigned yet, and respond gently to the areas recorded.',
+    'If there is no classification yet because they have not taken a check-in, say they have not taken the weekly check-in, describe Mimu as their small blue slime companion, and kindly invite them to try the check-in on the Check-in page.',
 ].join('\n');
 
-/** Everyday guidance and honest limits for common questions. */
-export const GENERAL_CONTEXT = [
-    'After getting a result: look at the form guide, notice what felt true, save the week if signed in, and come back next week. No result is a score to live up to.',
-    'Common questions: the check-in is short and can be retaken; drafts stay on the demo server; saved weeks keep their original questionnaire version; exports leave out private profile details; the AI card needs sign-in and sends only the form, context letters and coarse bands.',
-    'This is a local development demo. It does not provide production account security, medical advice, a diagnosis, a treatment plan, or a published support service. If asked about features that are not described here, say you are not sure rather than inventing them.',
-].join('\n');
+/** Everyday guidance and honest limits for common questions, adjusted for backend mode. */
+export function generalContext(mode: 'demo' | 'live' = 'demo'): string {
+    const scopeLine =
+        mode === 'live'
+            ? 'Miru does not provide medical advice, a diagnosis, a treatment plan, or a clinical support service. If asked about features that are not described here, say you are not sure rather than inventing them.'
+            : 'This is a local development demo. It does not provide production account security, medical advice, a diagnosis, a treatment plan, or a published support service. If asked about features that are not described here, say you are not sure rather than inventing them.';
+    return [
+        'After getting a result: look at the form guide, notice what felt true, save the week if signed in, and come back next week. No result is a score to live up to.',
+        'Common questions: the check-in is short and can be retaken; saved weeks keep their original questionnaire version; exports leave out private profile details; the AI card needs sign-in and sends only the form, context letters and coarse bands.',
+        scopeLine,
+    ].join('\n');
+}
 
-/** Resolve a form code (optionally a weekly code such as RPTE-MFA) to a persona. */
+/** Everyday guidance and honest limits for common questions (demo default). */
+export const GENERAL_CONTEXT = generalContext('demo');
+
+/** Resolve a form code (optionally a weekly code such as RPTE-MFA) to a persona and state. */
 export function personaFor(formCode?: string | null): {
     code: string | null;
+    state: ResultState;
     persona: MimuClassification;
 } {
-    const code = (formCode || '').trim().toUpperCase().split('-')[0] || '';
+    const trimmed = (formCode || '').trim().toUpperCase();
+    const code = trimmed.split('-')[0] || '';
     if (/^[RS][PL][CT][ED]$/.test(code) && CLASSIFICATIONS[code])
-        return { code, persona: CLASSIFICATIONS[code]! };
-    return { code: null, persona: NEUTRAL_PERSONA };
+        return { code, state: 'classified', persona: CLASSIFICATIONS[code]! };
+    if (trimmed === 'PARTIAL' || trimmed.startsWith('-'))
+        return { code: null, state: 'partial', persona: PARTIAL_PERSONA };
+    return { code: null, state: 'none', persona: NEUTRAL_PERSONA };
 }
