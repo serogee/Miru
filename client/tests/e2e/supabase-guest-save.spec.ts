@@ -87,11 +87,21 @@ test('guest result survives Google redirect, saves and loads history only throug
         page.getByRole('button', { name: 'Log in to save' }),
     ).toBeVisible();
 
-    // 2. Pressing Save while signed out sends the guest to login.
+    // 2. Pressing Save while signed out preserves the guest draft and sends
+    // the guest to login.
     await page.getByRole('button', { name: 'Log in to save' }).click();
     await expect(page).toHaveURL(/\/login\?returnTo=/);
+    const storedDraft = await page.evaluate(() =>
+        localStorage.getItem('miru-draft'),
+    );
+    expect(storedDraft).not.toBeNull();
+    expect(JSON.parse(storedDraft!)).toMatchObject({
+        sessionId: session.id,
+        previewId: preview.previewId,
+    });
 
-    // 3. Mocked sign-in: seed a Supabase auth session and mock Miru's live
+    // 3. Mocked sign-in: seed a Supabase auth session and simulate an OAuth
+    // return to bare /login (without ?returnTo=) while mocking Miru's live
     // reflections & save endpoints so zero direct Supabase DB calls happen.
     await seedSession(page);
     let saveAuthHeader = '';
@@ -138,8 +148,8 @@ test('guest result survives Google redirect, saves and loads history only throug
             body: JSON.stringify(saved),
         });
     });
-    await page.reload();
-    await expect(page).not.toHaveURL(/\/login/);
+    await page.goto('/login');
+    await expect(page).toHaveURL(/\/dashboard\?session=.*preview=/);
 
     // 4. The guest draft is restored; the unsaved result is back.
     await expect(page.locator('[data-stat-row]')).toHaveCount(7);

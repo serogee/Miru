@@ -14,12 +14,12 @@ import {
 import { Loading, Notice } from '../components/ui/primitives';
 
 function WelcomeRoute() {
-    const { account, signedIn, authLoading } = useServices();
+    const { account, signedIn, authLoading, accountLoading } = useServices();
     const location = useLocation();
     const target = returnDestination(
         new URLSearchParams(location.search).get('returnTo'),
     );
-    if (authLoading)
+    if (authLoading || accountLoading)
         return (
             <main id="main" className="mx-auto max-w-xl p-8">
                 <Loading message="Checking your profile…" />
