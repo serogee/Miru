@@ -71,7 +71,7 @@ export function CheckinPage() {
     const [preferenceError, setPreferenceError] = useState<Error | null>(null);
     const [preferenceBusy, setPreferenceBusy] = useState(false);
     const [dialog, updateDialog] = useState<
-        'reset' | 'exit' | 'week' | 'note' | 'help' | null
+        'reset' | 'exit' | 'week' | 'note' | 'help' | 'finish' | null
     >(null);
     function setDialog(value: typeof dialog) {
         if (value) draft.cancelNavigation();
@@ -348,6 +348,7 @@ export function CheckinPage() {
             choiceId,
             () => {
                 if (index < session.questions.length - 1) setIndex(index + 1);
+                else setDialog('finish');
             },
             () => auto.current,
         );
@@ -735,6 +736,9 @@ export function CheckinPage() {
                                     type="button"
                                     className={pillButton + ' shrink-0'}
                                     disabled={busy}
+                                    onPointerDown={() =>
+                                        draft.cancelNavigation()
+                                    }
                                     onClick={() => setDialog('note')}
                                 >
                                     <span className={pillSurface}>
@@ -853,6 +857,44 @@ export function CheckinPage() {
                             onClick={() => setDialog(null)}
                         >
                             Keep note
+                        </button>
+                    </DialogActions>
+                </Dialog>
+            ) : dialog === 'finish' ? (
+                <Dialog
+                    title="Ready to finish your check-in?"
+                    compact
+                    onClose={() => {
+                        if (busy) return;
+                        setError(null);
+                        setDialog(null);
+                    }}
+                >
+                    <p className="text-sm leading-relaxed">
+                        {complete
+                            ? "You've answered every question. Proceed to see your weekly reflection, or stay here to review your answers or add a weekly note."
+                            : `You've reached the last question. ${session.questions.length - answers.length === 1 ? '1 skipped question' : `${session.questions.length - answers.length} skipped questions`} will be recorded as Not sure if you proceed, or you can stay here to review or add a weekly note.`}
+                    </p>
+                    {error && <Notice error={error} />}
+                    <DialogActions>
+                        <button
+                            type="button"
+                            className={secondary}
+                            disabled={busy}
+                            onClick={() => {
+                                setError(null);
+                                setDialog(null);
+                            }}
+                        >
+                            Stay and review
+                        </button>
+                        <button
+                            type="button"
+                            className={primary}
+                            disabled={busy}
+                            onClick={() => void move(index, true)}
+                        >
+                            {busy ? 'Finishing…' : 'Finish check-in'}
                         </button>
                     </DialogActions>
                 </Dialog>
