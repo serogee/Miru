@@ -56,8 +56,12 @@ export function DashboardPage() {
     const [cursor, setCursor] = useState<string | null>(null);
     const [panel, setPanel] = useState<Panel>(null);
     const [loginReason, setLoginReason] = useState('history');
-    const [busy, setBusy] = useState(false),
-        [error, setError] = useState<Error | null>(null);
+    const [historyLoading, setHistoryLoading] = useState(false);
+    const [earlierLoading, setEarlierLoading] = useState(false);
+    const [actionBusy, setActionBusy] = useState(false);
+    const [historyError, setHistoryError] = useState<Error | null>(null);
+    const [loadError, setLoadError] = useState<Error | null>(null);
+    const [actionError, setActionError] = useState<Error | null>(null);
     const [collision, setCollision] = useState<Reflection | null>(null);
     const saveKey = useRef(crypto.randomUUID()),
         replaceKey = useRef(crypto.randomUUID());
@@ -68,7 +72,6 @@ export function DashboardPage() {
             accessEpoch.current++;
         };
     }, [signedIn]);
-    const justLoggedOut = false;
     useEffect(() => {
         saveKey.current = crypto.randomUUID();
     }, [previewId]);
@@ -85,24 +88,28 @@ export function DashboardPage() {
             setItems([]);
             setCursor(null);
             setPanel(null);
-            setError(null);
+            setHistoryError(null);
+            setActionError(null);
             setCollision(null);
-            setBusy(false);
+            setHistoryLoading(false);
+            setEarlierLoading(false);
+            setActionBusy(false);
             return;
         }
         (async () => {
             const epoch = accessEpoch.current;
-            setBusy(true);
-            setError(null);
+            setHistoryLoading(true);
+            setHistoryError(null);
             try {
                 const page = await fetchHistoryPage(12);
                 if (epoch !== accessEpoch.current) return;
                 setItems(page);
                 setCursor(historyCursor.current);
             } catch (reason) {
-                if (epoch === accessEpoch.current) setError(asError(reason));
+                if (epoch === accessEpoch.current)
+                    setHistoryError(asError(reason));
             } finally {
-                if (epoch === accessEpoch.current) setBusy(false);
+                if (epoch === accessEpoch.current) setHistoryLoading(false);
             }
         })();
     }, [signedIn, account?.signedIn]);
@@ -118,37 +125,36 @@ export function DashboardPage() {
             return;
         }
         const epoch = accessEpoch.current;
-        setError(null);
+        setLoadError(null);
         try {
             const reflection = await api.getReflection(selectedId);
             if (epoch !== accessEpoch.current) return;
             setSelectedReflection(reflection);
         } catch (reason) {
-            if (epoch === accessEpoch.current) setError(asError(reason));
+            if (epoch === accessEpoch.current) setLoadError(asError(reason));
         }
     }
     useEffect(() => {
         void loadSelectedReflection();
     }, [signedIn, selectedId]);
-    useEffect(() => {
+    async function loadPreviewReflection() {
         if (!isPreview || !sessionId || !previewId) {
             setPreviewReflection(null);
             return;
         }
-        (async () => {
-            try {
-                const { reflection } = await api.getPreview(
-                    sessionId,
-                    previewId,
-                );
-                setPreviewReflection(reflection);
-            } catch (reason) {
-                setError(asError(reason));
-            }
-        })();
+        setLoadError(null);
+        try {
+            const { reflection } = await api.getPreview(sessionId, previewId);
+            setPreviewReflection(reflection);
+        } catch (reason) {
+            setLoadError(asError(reason));
+        }
+    }
+    useEffect(() => {
+        void loadPreviewReflection();
     }, [isPreview, sessionId, previewId, api]);
     const record =
-        justLoggedOut || (!signedIn && !isPreview && !previewReflection)
+        !signedIn && !isPreview && !previewReflection
             ? null
             : isPreview
               ? previewReflection
@@ -174,8 +180,8 @@ export function DashboardPage() {
     async function earlier() {
         if (!signedIn || !cursor) return;
         const epoch = accessEpoch.current;
-        setBusy(true);
-        setError(null);
+        setEarlierLoading(true);
+        setActionError(null);
         try {
             const page = await fetchHistoryPage(12, cursor);
             if (epoch !== accessEpoch.current) return;
@@ -185,9 +191,9 @@ export function DashboardPage() {
             ]);
             setCursor(historyCursor.current);
         } catch (reason) {
-            if (epoch === accessEpoch.current) setError(asError(reason));
+            if (epoch === accessEpoch.current) setActionError(asError(reason));
         } finally {
-            if (epoch === accessEpoch.current) setBusy(false);
+            if (epoch === accessEpoch.current) setEarlierLoading(false);
         }
     }
     async function findWeek(weekStart: string): Promise<Reflection | null> {
@@ -219,7 +225,7 @@ export function DashboardPage() {
                     sessionId,
                     previewId,
                 );
-                const reflection = selectedReflection;
+                const reflection = previewReflection;
                 if (reflection) {
                     saveGuestDraft({
                         sessionId,
@@ -227,7 +233,12 @@ export function DashboardPage() {
                         weekStart: reflection.weekStart,
                         weekEnd: reflection.weekEnd,
                         releaseVersion: reflection.result.releaseId,
-                        answers: answers.answers,
+                        answers: answers.answers.map(
+                            ({ questionId, choiceId }) => ({
+                                questionId,
+                                choiceId,
+                            }),
+                        ),
                         note: answers.note,
                         result: reflection.result,
                     });
@@ -240,8 +251,8 @@ export function DashboardPage() {
             return;
         }
         const epoch = accessEpoch.current;
-        setBusy(true);
-        setError(null);
+        setActionBusy(true);
+        setActionError(null);
         try {
             const reflection = record;
             if (!reflection) throw new Error('No result to save.');
@@ -275,28 +286,28 @@ export function DashboardPage() {
                     }
                 } catch (lookupError) {
                     if (epoch === accessEpoch.current)
-                        setError(asError(lookupError));
+                        setActionError(asError(lookupError));
                     return;
                 }
             }
-            setError(asError(reason));
+            setActionError(asError(reason));
         } finally {
-            if (epoch === accessEpoch.current) setBusy(false);
+            if (epoch === accessEpoch.current) setActionBusy(false);
         }
     }
     async function fetchAndSetHistory() {
         const epoch = accessEpoch.current;
-        setBusy(true);
-        setError(null);
+        setHistoryLoading(true);
+        setHistoryError(null);
         try {
             const page = await fetchHistoryPage(12);
             if (epoch !== accessEpoch.current) return;
             setItems(page);
             setCursor(historyCursor.current);
         } catch (reason) {
-            if (epoch === accessEpoch.current) setError(asError(reason));
+            if (epoch === accessEpoch.current) setHistoryError(asError(reason));
         } finally {
-            if (epoch === accessEpoch.current) setBusy(false);
+            if (epoch === accessEpoch.current) setHistoryLoading(false);
         }
     }
     const loginPrompt = (reason: string) => (
@@ -312,9 +323,9 @@ export function DashboardPage() {
                 .
             </h2>
             <p className="mt-3 text-sm leading-relaxed">
-                Your current result is available as a guest. A test account lets
-                you save weeks and try the full dashboard with editable sample
-                history.
+                {isDemo
+                    ? 'Your current result is available as a guest. A test account lets you save weeks and try the full dashboard with editable sample history.'
+                    : 'Your current result is available as a guest. Log in with Google to save your weeks and view history, trends, and comparisons.'}
             </p>
             <div
                 className={panel === 'login' ? 'mt-5 flex justify-end' : 'mt-5'}
@@ -328,17 +339,13 @@ export function DashboardPage() {
     const historyContent = (
         <>
             <h2 className="font-display text-2xl">Past weeks</h2>
-            {busy ? (
+            {historyLoading ? (
                 <Loading message="Loading weeks…" />
-            ) : error ? (
-                <Notice error={error} onRetry={fetchAndSetHistory} />
+            ) : historyError ? (
+                <Notice error={historyError} onRetry={fetchAndSetHistory} />
             ) : (
                 <>
-                    <p className="my-4 text-xs leading-relaxed">
-                        Sample weeks belong to this test account. You can update
-                        or delete them.
-                    </p>
-                    <ol className="grid gap-2">
+                    <ol className="mt-4 grid gap-2">
                         {items.map((item) => (
                             <li key={item.id}>
                                 <button
@@ -347,7 +354,8 @@ export function DashboardPage() {
                                     onClick={() => {
                                         setParams({ id: item.id });
                                         setPanel(null);
-                                        setError(null);
+                                        setLoadError(null);
+                                        setActionError(null);
                                     }}
                                 >
                                     <span className="flex items-center gap-2">
@@ -387,19 +395,14 @@ export function DashboardPage() {
                     {cursor && (
                         <button
                             className={quiet + ' mt-3 w-full'}
-                            disabled={busy}
+                            disabled={earlierLoading}
                             onClick={() => void earlier()}
                         >
-                            {busy ? 'Loading…' : 'Load earlier weeks'}
+                            {earlierLoading ? 'Loading…' : 'Load earlier weeks'}
                         </button>
                     )}
                 </>
             )}
-            <p className="mt-8 text-xs leading-relaxed text-[#c4d7c7]">
-                A collection of weeks,
-                <br />
-                not a measure of you.
-            </p>
         </>
     );
     const headings: Record<Exclude<Panel, null>, string> = {
@@ -484,11 +487,15 @@ export function DashboardPage() {
                                 onRetry={() => void refreshAccount()}
                             />
                         </div>
-                    ) : error ? (
+                    ) : loadError ? (
                         <div className="m-auto max-w-md">
                             <Notice
-                                error={error}
-                                onRetry={() => void loadSelectedReflection()}
+                                error={loadError}
+                                onRetry={() =>
+                                    void (isPreview
+                                        ? loadPreviewReflection()
+                                        : loadSelectedReflection())
+                                }
                             />
                             <p className="mt-3 text-sm">
                                 If an older saved link has changed, open your
@@ -496,13 +503,16 @@ export function DashboardPage() {
                             </p>
                             <button
                                 className={secondary + ' mt-4'}
-                                onClick={() => setParams({})}
+                                onClick={() => {
+                                    setLoadError(null);
+                                    setParams({});
+                                }}
                             >
                                 Open my history
                             </button>
                         </div>
                     ) : selectedReflection === null &&
-                      !error &&
+                      !loadError &&
                       signedIn &&
                       !isPreview &&
                       selectedId ? (
@@ -513,7 +523,7 @@ export function DashboardPage() {
                             preview={isPreview}
                             signedIn={signedIn}
                             sessionId={sessionId}
-                            busy={busy}
+                            busy={actionBusy}
                             buildChanged={params.get('buildChanged') === '1'}
                             save={() => save()}
                             open={open}
@@ -539,7 +549,9 @@ export function DashboardPage() {
                                 </Link>
                                 {!signedIn && (
                                     <Link className={secondary} to={loginUrl}>
-                                        Log in to a test account
+                                        {isDemo
+                                            ? 'Log in to a test account'
+                                            : 'Log in with Google'}
                                     </Link>
                                 )}
                             </div>
@@ -547,12 +559,12 @@ export function DashboardPage() {
                     )}
                 </main>
             </div>
-            {error && !panel && (
+            {actionError && !panel && (
                 <Dialog
                     title="This action could not finish"
-                    onClose={() => setError(null)}
+                    onClose={() => setActionError(null)}
                 >
-                    <Notice error={error} />
+                    <Notice error={actionError} />
                 </Dialog>
             )}
             {panel && (
@@ -560,10 +572,12 @@ export function DashboardPage() {
                     title={headings[panel]}
                     onClose={() => {
                         setPanel(null);
-                        setError(null);
+                        setActionError(null);
                     }}
                 >
-                    {error && panel !== 'delete' && <Notice error={error} />}
+                    {actionError && panel !== 'delete' && (
+                        <Notice error={actionError} />
+                    )}
                     {panel === 'login' ? (
                         loginPrompt(loginReason)
                     ) : panel === 'history' ? (
@@ -598,7 +612,7 @@ export function DashboardPage() {
                                 {collision.sample ? (
                                     <button
                                         className={primary}
-                                        disabled={busy}
+                                        disabled={actionBusy}
                                         onClick={() =>
                                             void save({
                                                 id: collision.id,
@@ -607,7 +621,7 @@ export function DashboardPage() {
                                             })
                                         }
                                     >
-                                        {busy
+                                        {actionBusy
                                             ? 'Saving…'
                                             : 'Replace sample with my check-in'}
                                     </button>
@@ -660,10 +674,16 @@ export function DashboardPage() {
                             current={record}
                             hasEarlier={!!cursor}
                             loadEarlier={earlier}
-                            busy={busy}
+                            busy={earlierLoading}
                         />
                     ) : record && panel === 'compare' && signedIn ? (
-                        <ComparePanel current={record} items={items} />
+                        <ComparePanel
+                            current={record}
+                            items={items}
+                            hasEarlier={!!cursor}
+                            loadEarlier={earlier}
+                            busy={earlierLoading}
+                        />
                     ) : record && panel === 'delete' && signedIn ? (
                         <>
                             <p className="text-sm leading-relaxed">
@@ -680,15 +700,15 @@ export function DashboardPage() {
                                     It will stay deleted when you log in again.
                                 </p>
                             )}
-                            {error && <Notice error={error} />}
+                            {actionError && <Notice error={actionError} />}
                             <DialogActions>
                                 <button
                                     className={primary}
-                                    disabled={busy}
+                                    disabled={actionBusy}
                                     onClick={async () => {
                                         const epoch = accessEpoch.current;
-                                        setBusy(true);
-                                        setError(null);
+                                        setActionBusy(true);
+                                        setActionError(null);
                                         try {
                                             await api.removeReflection(
                                                 record.id,
@@ -701,14 +721,16 @@ export function DashboardPage() {
                                             await fetchAndSetHistory();
                                         } catch (reason) {
                                             if (epoch === accessEpoch.current)
-                                                setError(asError(reason));
+                                                setActionError(asError(reason));
                                         } finally {
                                             if (epoch === accessEpoch.current)
-                                                setBusy(false);
+                                                setActionBusy(false);
                                         }
                                     }}
                                 >
-                                    {busy ? 'Deleting…' : 'Delete this week'}
+                                    {actionBusy
+                                        ? 'Deleting…'
+                                        : 'Delete this week'}
                                 </button>
                                 <button
                                     className={secondary}

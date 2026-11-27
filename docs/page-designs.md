@@ -155,8 +155,10 @@ outline remains distinct. Modal action groups and submit buttons align right.
 
 Auto-next defaults on. Its compact switch shares the row below the choices with
 question help and Not sure. A 400ms delay permits corrections, and only a
-successful save advances. Enabling Auto-next affects future selections. The
-final answer stays for explicit Finish. Safe-area padding protects the phone
+successful save advances. Enabling Auto-next affects future selections. On the
+final answer, Auto-next opens a compact confirmation dialog asking whether to
+proceed or stay to review; when Auto-next is off, the final answer stays for
+explicit Finish. Safe-area padding protects the phone
 footer.
 
 Mobile and coarse-pointer dropdowns share a custom anchored listbox; desktop
