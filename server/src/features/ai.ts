@@ -11,6 +11,8 @@ import {
     CHAT_FALLBACK_REPLY,
     CHAT_MAX_TOKENS,
     CRISIS_REPLY,
+    isBlockedText,
+    MAX_CHAT_REPLY_CHARS,
     splitIntoChunks,
     STATIC_SUGGESTIONS,
     validateChatReply,
@@ -195,8 +197,17 @@ export function registerAiRoutes(app: FastifyInstance, ctx: ServerContext) {
                 user: buildUserMessage(payload),
                 maxTokens: 400,
             });
-            return validateResponse(raw);
-        } catch {
+            const outcome = validateResponse(raw);
+            if (outcome.status === 'fallback')
+                console.warn(
+                    'Miru AI suggestions fallback: validation rejected response',
+                );
+            return outcome;
+        } catch (error) {
+            console.warn(
+                'Miru AI suggestions error:',
+                error instanceof Error ? error.message : 'unknown',
+            );
             return {
                 status: 'fallback',
                 reason: 'error',
@@ -285,6 +296,19 @@ export function registerAiRoutes(app: FastifyInstance, ctx: ServerContext) {
                     responseMimeType: 'text/plain',
                 });
                 const text = validateChatReply(raw);
+                if (!text) {
+                    const trimmed = raw.trim();
+                    const why = !trimmed
+                        ? 'empty'
+                        : trimmed.length > MAX_CHAT_REPLY_CHARS
+                          ? 'too_long'
+                          : isBlockedText(trimmed)
+                            ? 'blocked_pattern'
+                            : 'invalid_format';
+                    console.warn(
+                        `Miru AI chat fallback: reply rejected (${why})`,
+                    );
+                }
                 return text
                     ? { status: 'ok', text }
                     : {
@@ -292,7 +316,11 @@ export function registerAiRoutes(app: FastifyInstance, ctx: ServerContext) {
                           reason: 'error',
                           text: CHAT_FALLBACK_REPLY,
                       };
-            } catch {
+            } catch (error) {
+                console.warn(
+                    'Miru AI chat error:',
+                    error instanceof Error ? error.message : 'unknown',
+                );
                 return {
                     status: 'fallback',
                     reason: 'error',
