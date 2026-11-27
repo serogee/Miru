@@ -1,5 +1,27 @@
 # Implementation verification
 
+## Automatic SQL migrations and Render single-service hosting, 2026-11-27
+
+Added a transactional Postgres SQL migration runner (`server/src/db/migrate.ts`,
+`npm run db:migrate`) that runs automatically on startup in `live` mode when
+`DATABASE_URL` is configured: acquires a session advisory lock, tracks applied
+versions in private `miru_internal.schema_migrations`, adopts an existing
+`schema.sql` baseline when `public.profiles` is already present, executes each
+unapplied file from `supabase/migrations/` in its own transaction, rejects
+downgrades against a newer database, and closes its `pg` connection before
+serving traffic.
+
+Added single-service Render deployment support (`render.yaml`,
+`server/src/features/static.ts`, `PORT`/`0.0.0.0` binding, and `trustProxy` in
+`server/src/main.ts` and `server/src/server.ts`) so one Render Web Service can
+serve the built Vite client (`client/dist/` with SPA fallback) alongside
+`/api/v1/*`, `/media/*`, and `/health`.
+
+Verified via `format:check`, `boundaries:check`, `s:config:check`, `s:build`,
+`c:build`, unit tests (including `server/tests/migrate.test.ts` and static/SPA
+route tests), and three-browser GitHub Actions CI. Interactive VS Code Save and
+live Render/Supabase deployment verification remain outside automated CI.
+
 ## Architecture cleanup, server split, and security hardening, 2026-11-27
 
 Implemented across four sequential pull requests on `main`:

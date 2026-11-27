@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createApp } from '../src/server.ts';
 import { fixture, answersFor } from './test-fixture.ts';
@@ -862,4 +862,53 @@ test('live mode fails loudly at startup when Supabase server credentials are mis
         if (saved.service !== undefined)
             process.env.SUPABASE_SERVICE_ROLE_KEY = saved.service;
     }
+});
+
+test('single-service static handler serves built client assets, SPA routes, and keeps API 404s intact', async (t) => {
+    const f = await fixture();
+    t.after(f.cleanup);
+    const distDir = join(f.root, 'client-dist');
+    await mkdir(join(distDir, 'assets'), { recursive: true });
+    await writeFile(
+        join(distDir, 'index.html'),
+        '<!doctype html><div id="root">miru</div>',
+    );
+    await writeFile(
+        join(distDir, 'assets/app-abc123.js'),
+        'console.log("ok");',
+    );
+    await writeFile(join(f.root, 'secret.txt'), 'do-not-serve');
+
+    const app = await createApp({
+        root: f.root,
+        clientDistDir: distDir,
+        trustProxy: true,
+    });
+    t.after(() => app.close());
+
+    const rootRes = await app.inject('/');
+    assert.equal(rootRes.statusCode, 200);
+    assert.match(rootRes.headers['content-type']!, /text\/html/);
+    assert.equal(rootRes.headers['cache-control'], 'no-cache');
+    assert.match(rootRes.body, /miru/);
+
+    const spaRoute = await app.inject('/dashboard?id=abc');
+    assert.equal(spaRoute.statusCode, 200);
+    assert.match(spaRoute.headers['content-type']!, /text\/html/);
+
+    const assetRes = await app.inject('/assets/app-abc123.js');
+    assert.equal(assetRes.statusCode, 200);
+    assert.match(assetRes.headers['content-type']!, /javascript/);
+    assert.match(assetRes.headers['cache-control']!, /immutable/);
+
+    // Missing static assets and traversal attempts return 404, not index.html.
+    const missingAsset = await app.inject('/assets/missing.js');
+    assert.equal(missingAsset.statusCode, 404);
+    const traversal = await app.inject('/..%2Fsecret.txt');
+    assert.equal(traversal.statusCode, 404);
+
+    // Unmatched API routes still return JSON 404.
+    const api404 = await app.inject('/api/v1/does-not-exist');
+    assert.equal(api404.statusCode, 404);
+    assert.equal(api404.json().error.code, 'NOT_FOUND');
 });
