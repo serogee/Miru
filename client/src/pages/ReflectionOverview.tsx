@@ -438,7 +438,7 @@ function AiStatus({
                     ) : state.kind === 'ready' ? (
                         chatOpen ? (
                             <div
-                                className="mt-1.5 flex min-h-44 max-h-[42dvh] flex-1 flex-col overflow-hidden text-[11px] sm:min-h-0 sm:max-h-none"
+                                className="mt-1 flex min-h-44 max-h-[42dvh] flex-1 flex-col text-[11px] sm:min-h-0 sm:max-h-none"
                                 data-ai-chat
                             >
                                 <div
@@ -526,7 +526,7 @@ function AiStatus({
                                 ) : (
                                     <form
                                         onSubmit={sendMessage}
-                                        className="mt-1.5 flex shrink-0 items-center gap-1.5"
+                                        className="mt-1 flex shrink-0 items-center gap-1.5 pb-0.5"
                                     >
                                         <input
                                             value={draft}
@@ -536,7 +536,7 @@ function AiStatus({
                                             maxLength={MAX_CHAT_MESSAGE_CHARS}
                                             aria-label="Message the AI"
                                             placeholder="Ask a gentle follow-up…"
-                                            className="min-w-0 flex-1 rounded-full border border-[#b6c59b] bg-white px-2.5 py-1 text-[11px] outline-none focus:border-[#346757]"
+                                            className="min-w-0 flex-1 rounded-full border border-[#b6c59b] bg-white px-2.5 py-0.5 text-[11px] outline-none focus:border-[#346757]"
                                         />
                                         <button
                                             type="submit"
