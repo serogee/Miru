@@ -16,7 +16,10 @@ import {
     presentResult,
     resultRig,
 } from '../../../../shared/presentation';
-import type { AssessmentResult } from '../../../../shared/contracts';
+import {
+    BodyProportionSchema,
+    type AssessmentResult,
+} from '../../../../shared/contracts';
 
 const builds: BuildVariant[] = ['slender', 'medium', 'fuller'];
 const poses: MimuPose[] = ['form', 'wave', 'sit', 'stand'];
@@ -76,6 +79,10 @@ describe('Mimu pixel doll rig', () => {
             expect(bottom).toBeLessThanOrEqual(93);
         }
         expect(bounds(renderMimu({ code: null })).bottom).toBe(90);
+    });
+
+    it('offers the same body proportions that preferences accept', () => {
+        expect(BODY_PROPORTIONS).toEqual(BodyProportionSchema.options);
     });
 
     it('maps weekly codes to forms and animates only moving forms', () => {

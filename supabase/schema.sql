@@ -22,6 +22,8 @@ create table user_settings (
   reduced_motion boolean not null default false,
   suggestions boolean not null default false,
   auto_advance boolean not null default true,
+  body_proportion text not null default 'original'
+    check (body_proportion in ('original', 'chibi', 'lanky', 'stubby', 'sprout')),
   created_at timestamptz default now(),
   updated_at timestamptz default now(),
   unique (user_id)
