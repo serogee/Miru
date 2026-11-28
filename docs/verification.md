@@ -1,5 +1,25 @@
 # Implementation verification
 
+## Mimu body shape preference, 2026-11-28
+
+Added a `bodyProportion` preference (`original`, `chibi`, `lanky`, `stubby`,
+`sprout`, default `original`) and a "Mimu body shape" picker on `/settings`
+that previews each shape. `MimuDoll` draws every Mimu with the account's chosen
+proportion; weekly forms, builds and saved results do not change. Live accounts
+store the choice in `user_settings.body_proportion` through the additive
+migration `20261128000000_add_body_proportion.sql`, which the server applies on
+startup; `supabase/schema.sql` mirrors it. Older preference updates that omit
+the field keep the stored choice, and unknown shapes are rejected.
+
+Verified via `format:check`, `boundaries:check`, `s:config:check`, `s:build`,
+`c:build`, server tests, client unit tests (the rig and the preference accept
+the same proportions), the migration and `schema.sql` applied to PGlite with
+matching `user_settings` columns, a rerun of the migration, and its check
+constraint, a contact sheet of all five proportions, Chromium end-to-end tests
+(including saving a shape and seeing a form redraw), and three-browser GitHub
+Actions CI. Deploy the Cloud Run server before the client reaches production so
+the column exists before clients send the new field.
+
 ## Retired Mimu sprite images, 2026-11-28
 
 Removed the generated Mimu sprites (`server/media/v1`, `server/media/v2` and
