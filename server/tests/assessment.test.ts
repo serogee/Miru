@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile, readdir, writeFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { emptyProfile } from '../../shared/contracts.ts';
-import { presentResult } from '../../shared/presentation.ts';
+import { displayCopy, presentResult } from '../../shared/presentation.ts';
 import {
     calculate,
     validateProfile,
@@ -59,7 +59,7 @@ test('all 128 weekly codes keep context independent from 16 forms and artwork', 
             });
             const result = calculate(config, answers, emptyProfile);
             assert.equal(result.code, form.code);
-            assert.deepEqual(result.artwork, original.artwork);
+            assert.deepEqual(result.rig, original.rig);
             assert.deepEqual(result.body, original.body);
             assert.equal(result.contextDimensions.length, 3);
             assert.match(result.contextCode!, /^[MH][FI][AB]$/);
@@ -93,7 +93,7 @@ test('distinct context letters preserve scores, boundaries and prior release byt
     assert.equal(after.contextCode, 'MFA');
     assert.deepEqual(after.dimensions, before.dimensions);
     assert.deepEqual(after.body, before.body);
-    assert.deepEqual(after.artwork, before.artwork);
+    assert.deepEqual(after.rig, before.rig);
     assert.deepEqual(
         after.contextDimensions.map((d) => d.percentage),
         before.contextDimensions.map((d) => d.percentage),
@@ -143,9 +143,7 @@ test('distinct context letters preserve scores, boundaries and prior release byt
 
 test('context bands use raw boundaries, inverse items, configurable coverage and unknown markers', async () => {
     const config = await readRelease(
-        serverRoot,
         join(serverRoot, 'config/drafts/miru-weekly-demo-2'),
-        false,
         false,
     );
     for (const id of ['movement-03', 'food-drinks-03']) {
@@ -197,14 +195,11 @@ test('all 16 independent binary combinations select their catalog forms', async 
         assert.equal(result.code, form.code);
         assert.equal(result.name, form.name);
         assert.equal(result.body.source, 'default');
-        assert.match(
-            result.artwork!.url,
-            new RegExp(form.code.toLowerCase() + '-medium'),
-        );
+        assert.equal(result.artwork, undefined);
         assert.deepEqual(result.rig, {
             code: form.code,
             build: 'medium',
-            alt: result.artwork!.alt,
+            alt: displayCopy(form.artwork.medium.alt),
         });
     }
 });
@@ -216,12 +211,16 @@ test('results and forms describe their Mimu rig, including saved weeks without o
         build: 'medium',
         alt: publicForm(config, 'SLTD')!.rig!.alt,
     });
-    for (const variant of ['slender', 'medium', 'fuller'] as const)
-        assert.deepEqual(publicForm(config, 'RPCE', variant)!.rig, {
+    const rpce = config.forms.forms.find((form) => form.code === 'RPCE')!;
+    for (const variant of ['slender', 'medium', 'fuller'] as const) {
+        const form = publicForm(config, 'RPCE', variant)!;
+        assert.equal(form.artwork, undefined);
+        assert.deepEqual(form.rig, {
             code: 'RPCE',
             build: variant,
-            alt: publicForm(config, 'RPCE', variant)!.artwork!.alt,
+            alt: displayCopy(rpce.artwork[variant].alt),
         });
+    }
     const unresolved = calculate(
         config,
         answersFor(config).map((a) =>
@@ -233,15 +232,24 @@ test('results and forms describe their Mimu rig, including saved weeks without o
     );
     assert.equal(unresolved.rig!.code, null);
     assert.equal(unresolved.rig!.alt, config.forms.unassigned.alt);
-    const { rig: _rig, ...legacy } = {
-        ...result,
+    const { rig: _rig, ...current } = result;
+    const legacy = {
+        ...current,
         code: 'RPCD',
         body: { ...result.body, variant: 'fuller' as const },
+        artwork: {
+            url: '/media/v2/rpcd-fuller.png',
+            width: 1024,
+            height: 1536,
+            alt: 'Cozy Mimu sits — fuller build.',
+        },
     };
-    assert.deepEqual(presentResult(legacy).rig, {
+    const presented = presentResult(legacy);
+    assert.equal(presented.artwork, undefined);
+    assert.deepEqual(presented.rig, {
         code: 'RPCD',
         build: 'fuller',
-        alt: legacy.artwork!.alt,
+        alt: 'Cozy Mimu sits - fuller build.',
     });
 });
 
@@ -459,7 +467,7 @@ test('body bands include both boundaries and JSON edits change only the appearan
         'fuller',
     );
 });
-test('publication is immutable and catches changed documents and changed artwork', async (t) => {
+test('publication is immutable and catches changed documents', async (t) => {
     const f = await fixture();
     t.after(f.cleanup);
     await assert.rejects(
@@ -474,8 +482,7 @@ test('publication is immutable and catches changed documents and changed artwork
         /Published document changed/,
     );
     await writeFile(file, before);
-    await writeFile(join(f.root, 'media/v1/rpce-medium.png'), Buffer.alloc(30));
-    await assert.rejects(() => loadRelease(f.root), /Artwork dimensions/);
+    await loadRelease(f.root);
 });
 
 test('question help release preserves calculations and legacy content', async () => {
@@ -493,7 +500,7 @@ test('question help release preserves calculations and legacy content', async ()
         assert.deepEqual(after.dimensions, before.dimensions);
         assert.deepEqual(after.contextDimensions, before.contextDimensions);
         assert.deepEqual(after.body, before.body);
-        assert.deepEqual(after.artwork, before.artwork);
+        assert.deepEqual(after.rig, before.rig);
     }
     assert.deepEqual(current.manifest.assets, old.manifest.assets);
     for (const [key, entry] of Object.entries(old.manifest.documents)) {
@@ -547,7 +554,7 @@ test('choice sub info is versioned with the day ranges', async () => {
         assert.deepEqual(after.dimensions, before.dimensions);
         assert.deepEqual(after.contextDimensions, before.contextDimensions);
         assert.deepEqual(after.body, before.body);
-        assert.deepEqual(after.artwork, before.artwork);
+        assert.deepEqual(after.rig, before.rig);
     }
     assert.deepEqual(current.manifest.assets, previous.manifest.assets);
     for (const [key, entry] of Object.entries(previous.manifest.documents)) {
@@ -556,38 +563,24 @@ test('choice sub info is versioned with the day ranges', async () => {
     }
 });
 
-test('the active catalog uses all v2 recolors and preserves legacy artwork and scoring', async () => {
+test('every published release still loads and draws its forms with the rig', async () => {
     const previous = await loadRelease(serverRoot, 'miru-weekly-demo-6');
     const current = await loadRelease(serverRoot);
     assert.equal(current.manifest.releaseId, 'miru-weekly-demo-7');
-    assert.equal(current.forms.artVersion, 'mimu-builds-2');
-    assert.deepEqual(current.forms.unassigned, previous.forms.unassigned);
-    const expectedFiles: string[] = [];
+    for (let n = 1; n <= 7; n++) {
+        const release = await loadRelease(serverRoot, `miru-weekly-demo-${n}`);
+        for (const form of release.forms.forms)
+            for (const variant of ['slender', 'medium', 'fuller'] as const) {
+                const shown = publicForm(release, form.code, variant)!;
+                assert.equal(shown.artwork, undefined);
+                assert.deepEqual(shown.rig, {
+                    code: form.code,
+                    build: variant,
+                    alt: displayCopy(form.artwork[variant].alt),
+                });
+            }
+    }
     for (const form of current.forms.forms) {
-        const original = previous.forms.forms.find(
-            (value) => value.code === form.code,
-        )!;
-        for (const variant of ['slender', 'medium', 'fuller'] as const) {
-            const file = `${form.code.toLowerCase()}-${variant}.png`;
-            expectedFiles.push(file);
-            assert.equal(form.artwork[variant].file, `v2/${file}`);
-            assert.equal(
-                publicForm(current, form.code, variant)!.artwork!.url,
-                `/media/v2/${file}`,
-            );
-            assert.equal(
-                publicForm(previous, form.code, variant)!.artwork!.url,
-                `/media/v1/${file}`,
-            );
-            assert.equal(
-                form.artwork[variant].width,
-                original.artwork[variant].width,
-            );
-            assert.equal(
-                form.artwork[variant].height,
-                original.artwork[variant].height,
-            );
-        }
         const answers = answersFor(previous, form.code);
         const before = calculate(previous, answers, emptyProfile);
         const after = calculate(current, answers, emptyProfile);
@@ -595,13 +588,9 @@ test('the active catalog uses all v2 recolors and preserves legacy artwork and s
         assert.deepEqual(after.contextDimensions, before.contextDimensions);
         assert.deepEqual(after.body, before.body);
         assert.equal(after.weeklyCode, before.weeklyCode);
-        assert.match(after.artwork!.url, /^\/media\/v2\//);
+        assert.equal(after.rig!.code, before.rig!.code);
+        assert.equal(after.rig!.build, before.rig!.build);
     }
-    assert.equal(expectedFiles.length, 48);
-    assert.deepEqual(
-        (await readdir(join(serverRoot, 'media/v2'))).sort(),
-        expectedFiles.sort(),
-    );
     for (const [key, entry] of Object.entries(previous.manifest.documents)) {
         if (key !== 'forms')
             assert.equal(current.manifest.documents[key].sha256, entry.sha256);

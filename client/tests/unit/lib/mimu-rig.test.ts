@@ -130,7 +130,7 @@ describe('Mimu rig descriptors', () => {
         });
     });
 
-    it('adds the rig when a saved week is presented', () => {
+    it('adds the rig and drops the legacy sprite when a saved week is presented', () => {
         const presented = presentResult({
             ...legacy,
             description: '',
@@ -140,7 +140,7 @@ describe('Mimu rig descriptors', () => {
             contextDimensions: [],
         } as AssessmentResult);
         expect(presented.rig?.code).toBe('RPCD');
-        expect(presented.artwork?.url).toBe('/media/v2/rpcd-fuller.png');
+        expect(presented.artwork).toBeUndefined();
     });
 
     it('uses the catalog rig or falls back to the medium build', () => {

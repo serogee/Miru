@@ -12,7 +12,7 @@ try {
                   resolve(root, draftArg || 'config/drafts/miru-weekly-demo-1'),
               )
             : draftArg
-              ? await readRelease(root, resolve(root, draftArg), false)
+              ? await readRelease(resolve(root, draftArg), false)
               : await loadRelease(root);
     console.log(
         `${command === 'publish' ? 'Published' : 'Validated'} ${release.manifest.releaseId}: ${release.questions.questions.length} questions, ${release.forms.forms.length * 3} appearances.`,

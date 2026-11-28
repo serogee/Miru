@@ -1,8 +1,0 @@
-{
-    "code": "rpce",
-    "variant": "slender",
-    "recordType": "Reconstructed prompt summary; the exact first prompt remains in the generating chat.",
-    "reference": "media/v1/rpce-medium.png",
-    "source": "C:\\Users\\serosero\\.codex\\generated_images\\01a1ddb6-af72-78f3-b25b-6839d2b06554\\exec-233ae83c-056c-46f5-aa39-d1de19a9a844.png",
-    "prompt": "Edit the supplied Sunny RPCE Mimu into a slender build. Preserve exact head, face, pose, total height and ground baseline, blue pixel art and alpha halo. Narrow only torso, upper arms and legs about 25%. Keep all landmarks and add no text, props, or extra limbs. Transparent 1024x1536 portrait."
-}
