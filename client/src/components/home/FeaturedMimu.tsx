@@ -1,6 +1,6 @@
 import { containerPresentation, buttonPresentation } from './presentation';
 import { Link } from 'react-router';
-import { homeAssets } from './assets';
+import { MimuDoll } from '../mimu/MimuDoll';
 import { Icon, type IconName } from './Icons';
 
 interface FeaturedForm {
@@ -8,7 +8,6 @@ interface FeaturedForm {
     code: string;
     kind: string;
     icon: IconName;
-    image: string;
     alt: string;
     description: string;
 }
@@ -19,8 +18,7 @@ const forms: FeaturedForm[] = [
         code: 'RPCE',
         kind: 'sunny',
         icon: 'sun',
-        image: homeAssets.sunnyMimu,
-        alt: 'Sunny Mimu stands tall with bright open eyes, a cheerful smile and an easy welcoming gesture',
+        alt: 'Sunny Mimu stands with its arms open wide, bright eyes and a cheerful smile',
         description:
             'Well-rested and ready to wander. A little sunshine, with room to breathe.',
     },
@@ -29,8 +27,7 @@ const forms: FeaturedForm[] = [
         code: 'SPCD',
         kind: 'sleepy',
         icon: 'moon',
-        image: homeAssets.sleepyMimu,
-        alt: 'Sleepy Mimu dozes with closed eyes and a tiny yawn, its hands resting in its lap',
+        alt: 'Sleepy Mimu sits with closed eyes and a tiny yawn, its hands resting on its knees',
         description:
             'Heavy eyelids and a light heart. Happily drifting into the slow lane.',
     },
@@ -39,8 +36,7 @@ const forms: FeaturedForm[] = [
         code: 'SLTD',
         kind: 'stormy',
         icon: 'cloud',
-        image: homeAssets.stormyMimu,
-        alt: 'Stormy Mimu slumps with heavy eyelids and a tired flat mouth, one hand resting at its temple',
+        alt: 'Stormy Mimu stands with heavy eyelids and a tired mouth, one hand pressed to its forehead',
         description:
             'A crowded mind and a battery blinking low. It’s been a heavy week on sleepy shoulders.',
     },
@@ -49,8 +45,7 @@ const forms: FeaturedForm[] = [
         code: 'RLTE',
         kind: 'ember',
         icon: 'bolt',
-        image: homeAssets.emberMimu,
-        alt: 'Ember Mimu stands awake and firmly planted with open eyes, a small frown and tense raised shoulders',
+        alt: 'Ember Mimu stands firmly planted with open eyes, a small frown and fists at its sides',
         description:
             'Rested and carrying a few clouds. There’s still a spark in you, even when the week feels heavy.',
     },
@@ -104,13 +99,13 @@ export function FeaturedMimu() {
                                 />
                             </div>
                             <div className={styles.spriteStage}>
-                                <img
+                                <MimuDoll
                                     className={styles.featuredMimu}
-                                    src={form.image}
-                                    alt={form.alt}
-                                    loading="lazy"
-                                    width="1024"
-                                    height="1536"
+                                    rig={{
+                                        code: form.code,
+                                        build: 'medium',
+                                        alt: form.alt,
+                                    }}
                                 />
                                 <span
                                     className={styles.spriteGround}
