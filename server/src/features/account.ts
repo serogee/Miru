@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import {
     emptyProfile,
+    BodyProportionSchema,
     PreferencesSchema,
     ProfileResponseSchema,
     ProfileSchema,
@@ -241,8 +242,15 @@ export function registerAccountRoutes(
     });
 
     app.put('/api/v1/preferences', async (request) => {
-        const input = PreferencesSchema.omit({ autoAdvance: true })
-            .extend({ autoAdvance: z.boolean().optional() })
+        // Older clients may leave out the newer preferences.
+        const input = PreferencesSchema.omit({
+            autoAdvance: true,
+            bodyProportion: true,
+        })
+            .extend({
+                autoAdvance: z.boolean().optional(),
+                bodyProportion: BodyProportionSchema.optional(),
+            })
             .parse(request.body);
         const liveCaller = await resolveLiveBearer(ctx, request);
         if (liveCaller) {

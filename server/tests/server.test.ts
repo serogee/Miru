@@ -440,6 +440,41 @@ test('auto-move preferences retain legacy updates and follow owner boundaries', 
     assert.equal(logout.json().preferences.autoAdvance, true);
 });
 
+test('the Mimu body proportion preference persists, keeps legacy updates and rejects unknown shapes', async (t) => {
+    const f = await fixture();
+    t.after(f.cleanup);
+    const app = await createApp({ root: f.root });
+    t.after(() => app.close());
+    const first = await app.inject('/api/v1/account');
+    const cookie = first.headers['set-cookie']!.toString().split(';')[0];
+    const put = (payload: object) =>
+        app.inject({
+            method: 'PUT',
+            url: '/api/v1/preferences',
+            headers: { cookie },
+            payload,
+        });
+    assert.equal(first.json().preferences.bodyProportion, 'original');
+    const chosen = { ...first.json().preferences, bodyProportion: 'chibi' };
+    assert.equal((await put(chosen)).json().bodyProportion, 'chibi');
+    const { bodyProportion, ...legacy } = chosen;
+    assert.equal(bodyProportion, 'chibi');
+    assert.equal((await put(legacy)).json().bodyProportion, 'chibi');
+    const account = await app.inject({
+        url: '/api/v1/account',
+        headers: { cookie },
+    });
+    assert.equal(account.json().preferences.bodyProportion, 'chibi');
+    const unknown = await put({ ...chosen, bodyProportion: 'giant' });
+    assert.equal(unknown.statusCode, 400);
+    assert.equal(
+        (
+            await app.inject({ url: '/api/v1/account', headers: { cookie } })
+        ).json().preferences.bodyProportion,
+        'chibi',
+    );
+});
+
 test('live mode calculates with Supabase profile, persists drafts in liveStore across restarts and writes canonically', async (t) => {
     const f = await fixture();
     t.after(f.cleanup);
@@ -677,6 +712,7 @@ test('live mode calculates with Supabase profile, persists drafts in liveStore a
     assert.equal(updatedPrefs.statusCode, 200);
     assert.equal(updatedPrefs.json().weekStartsOn, 0);
     assert.equal(updatedPrefs.json().reducedMotion, true);
+    assert.equal(updatedPrefs.json().bodyProportion, 'original');
 
     // User A starts, edits draft, and submits -> stored in liveStore (checkin_sessions), not state.json.
     const started = await app.inject({
