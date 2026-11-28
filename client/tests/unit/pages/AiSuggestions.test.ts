@@ -82,7 +82,6 @@ function mockServices(overrides: {
 }) {
     const services = {
         api: {
-            assetUrl: (p: string) => p,
             requestSuggestions:
                 overrides.requestSuggestions ??
                 vi.fn(async () => fakeSuggestions),

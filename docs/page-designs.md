@@ -108,12 +108,10 @@ The shared native scrollbar has a faded two-pixel pill that widens to eight pixe
 on hover where custom scrollbar painting is supported. Firefox retains its native
 thin scrollbar; forced-color modes retain system scrollbars.
 
-The 16 existing portraits are medium builds. Thirty-two separate variants were
-created with one built-in image-generation call per code/build. Targeted cleanup
-removed background artifacts found during visual review. Prompts are recorded
-in `server/media/prompts/`, and generated source files were retained. All
-48 appearances were reviewed together at display size, with separate files and
-hashes.
+Every Mimu is drawn on a 64×96 grid by the shared pixel doll rig
+(`shared/mimu-rig/`), which replaced the generated sprite images and their
+prompts. Run `npm run mimu:sheet -- --proportions` to review every form, build
+and body proportion together on one contact sheet.
 
 ## Questionnaire choice and navigation decisions
 

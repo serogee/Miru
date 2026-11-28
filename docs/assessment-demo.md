@@ -33,11 +33,12 @@ The active draft and immutable release are `miru-weekly-demo-7`. Earlier
 releases remain available for existing snapshots, drafts and retakes. Release 4
 adds question help. Release 5 updates the context letters and meanings. Release
 6 adds optional `subInfo` text to the choices with day ranges. Scoring, thresholds,
-BMI rules and artwork carry over from release 5. Release 7 switches all 48
-assigned appearances to `media/v2/` with artwork version `mimu-builds-2`.
-Questions, scoring and body rules carry over from release 6. The unassigned
-portrait and earlier releases retain their original `media/v1/` artwork, so
-saved results and pinned drafts keep the appearances they were created with.
+BMI rules and artwork carry over from release 5. Release 7 sets artwork version
+`mimu-builds-2`. Questions, scoring and body rules carry over from release 6.
+Every Mimu is now drawn by the shared pixel doll rig (`shared/mimu-rig/`) from
+the result's form code and build, so saved results and pinned drafts from every
+release still draw. The `artwork` entries in published forms documents keep
+their alt text and stay unchanged; their sprite files were removed.
 
 | Document             | Owns                                                                                  |
 | -------------------- | ------------------------------------------------------------------------------------- |
@@ -62,10 +63,10 @@ npm run s:config:check
 ```
 
 Publication checks IDs, references, weighted dimensions, complete binary bands,
-all 16 codes/48 appearances, reference coverage, PNG dimensions and paths. It
-hashes documents and media, validates a staged release, then atomically installs
-it and updates `config/active.json`. Existing release IDs cannot be overwritten.
-Runtime verifies hashes. Retain old releases/media while saved results or drafts
+all 16 codes/48 appearances and reference coverage. It hashes documents,
+validates a staged release, then atomically installs it and updates
+`config/active.json`. Existing release IDs cannot be overwritten. Runtime
+verifies document hashes. Retain old releases while saved results or drafts
 refer to them. There is no admin editor or executable formula language.
 
 Validated immutable releases are cached in the running service. Requests read
@@ -248,7 +249,7 @@ Vite proxy.
 | `POST /account/clear`                                            | Remove account data                                |
 | `POST /ai/suggestions`, `POST /ai/chat`                          | Server-owned target AI suggestions and SSE chat    |
 | `GET /forms`, `GET /forms/:code`                                 | Public catalog                                     |
-| `GET /media/*`, `GET /health`                                    | Allowlisted media and health                       |
+| `GET /health`                                                    | Health                                             |
 
 `MIRU_BACKEND_MODE` (`demo` | `live`), `AI_CONNECTOR` (`stub` | `gemini`),
 `DEMO_PORT`, `DEMO_ROOT`, and `DEMO_DATA_FILE` configure local runtime behavior.
@@ -283,4 +284,4 @@ unmounts, including when the user subsequently signs out.
 
 MIRU_TEST_API_PORT and MIRU_TEST_CLIENT_PORT isolate browser tests from the public
 demo API and preview. Test persistence is isolated by API port.
-MIRU_API_TARGET configures Vite's API/media proxy without changing its default.
+MIRU_API_TARGET configures Vite's API proxy without changing its default.

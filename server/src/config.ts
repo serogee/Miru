@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { readFile, writeFile, mkdir, rename, cp, stat } from 'node:fs/promises';
-import { resolve, join } from 'node:path';
+import { join } from 'node:path';
 import {
     QuestionsFileSchema,
     FormRulesSchema,
@@ -141,17 +141,9 @@ export function validateRelease(release: Release): void {
             );
     }
 }
-export function allAssets(release: Release) {
-    return [
-        release.forms.unassigned,
-        ...release.forms.forms.flatMap((form) => Object.values(form.artwork)),
-    ];
-}
 export async function readRelease(
-    root: string,
     directory: string,
     verifyHashes = true,
-    verifyAssets = true,
 ): Promise<Release> {
     const manifest = ManifestSchema.parse(
         JSON.parse(await readFile(join(directory, 'manifest.json'), 'utf8')),
@@ -170,34 +162,6 @@ export async function readRelease(
     }
     const release = { manifest, ...documents } as Release;
     validateRelease(release);
-    if (verifyAssets) {
-        for (const asset of allAssets(release)) {
-            const file = resolve(root, 'media', asset.file);
-            if (
-                !file.startsWith(
-                    resolve(root, 'media') +
-                        '/'.replace(
-                            '/',
-                            process.platform === 'win32' ? '\\' : '/',
-                        ),
-                )
-            )
-                throw new Error(
-                    'Artwork must stay inside the media directory.',
-                );
-            const bytes = await readFile(file);
-            if (
-                bytes.toString('ascii', 1, 4) !== 'PNG' ||
-                bytes.readUInt32BE(16) !== asset.width ||
-                bytes.readUInt32BE(20) !== asset.height
-            )
-                throw new Error(
-                    `Artwork dimensions do not match: ${asset.file}`,
-                );
-            if (verifyHashes && sha256(bytes) !== manifest.assets[asset.file])
-                throw new Error(`Published artwork changed: ${asset.file}`);
-        }
-    }
     return release;
 }
 export async function activeReleaseId(root: string): Promise<string> {
@@ -215,14 +179,14 @@ export async function loadRelease(root: string, id?: string): Promise<Release> {
     const releaseId = id || (await activeReleaseId(root));
     if (!/^[a-z0-9][a-z0-9.-]*$/.test(releaseId))
         throw new Error('Invalid release ID.');
-    return readRelease(root, join(root, 'config/releases', releaseId));
+    return readRelease(join(root, 'config/releases', releaseId));
 }
 export async function publishRelease(
     root: string,
     draft: string,
     activate = true,
 ): Promise<Release> {
-    const release = await readRelease(root, draft, false, true);
+    const release = await readRelease(draft, false);
     const destination = join(
         root,
         'config/releases',
@@ -237,11 +201,8 @@ export async function publishRelease(
     const manifest: Manifest = structuredClone(release.manifest);
     for (const entry of Object.values(manifest.documents))
         entry.sha256 = sha256(await readFile(join(draft, entry.file)));
+    // Mimu are drawn by the pixel doll rig, so releases publish no artwork.
     manifest.assets = {};
-    for (const asset of allAssets(release))
-        manifest.assets[asset.file] = sha256(
-            await readFile(join(root, 'media', asset.file)),
-        );
     await mkdir(join(root, 'config/releases'), { recursive: true });
     const temporary = `${destination}.${randomUUID()}.tmp`;
     await cp(draft, temporary, { recursive: true });
@@ -249,7 +210,7 @@ export async function publishRelease(
         join(temporary, 'manifest.json'),
         JSON.stringify(manifest, null, 4) + '\n',
     );
-    await readRelease(root, temporary);
+    await readRelease(temporary);
     await rename(temporary, destination);
     if (activate) {
         const pointer = join(root, 'config', `active.${randomUUID()}.tmp`);

@@ -33,18 +33,14 @@ export function formRig(form: MimuForm): MimuRig {
     );
 }
 
+/** Presents a result. Legacy sprite references are left out of responses. */
 export function presentResult(result: AssessmentResult): AssessmentResult {
+    const { artwork: _legacy, ...current } = result;
     return {
-        ...result,
+        ...current,
         name: displayCopy(result.name),
         description: displayCopy(result.description),
         disclosure: displayCopy(result.disclosure),
-        ...(result.artwork && {
-            artwork: {
-                ...result.artwork,
-                alt: displayCopy(result.artwork.alt),
-            },
-        }),
         rig: resultRig(result),
         body: {
             ...result.body,
