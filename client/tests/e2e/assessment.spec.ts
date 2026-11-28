@@ -450,7 +450,7 @@ test('week selection keeps the previous draft and deletion requires a choice', a
         page.getByRole('button', { name: 'About this example', exact: true }),
     ).toBeVisible();
 });
-test('profile units, menu sign-out and artwork retry controls work', async ({
+test('profile units, menu sign-out and locally drawn Mimu artwork work', async ({
     page,
 }) => {
     test.slow();
@@ -493,61 +493,39 @@ test('profile units, menu sign-out and artwork retry controls work', async ({
                     .signedIn,
         )
         .toBe(false);
-    const failArtwork = () =>
-        page.route('**/media/**', (route) =>
-            route.fulfill({
-                status: 503,
-                contentType: 'text/plain',
-                body: 'Artwork temporarily unavailable',
-            }),
-        );
     await previewLogin(page, 'returning');
-    await failArtwork();
+    const mediaRequests: string[] = [];
+    page.on('request', (request) => {
+        if (new URL(request.url()).pathname.startsWith('/media/'))
+            mediaRequests.push(request.url());
+    });
     await page.goto('/dashboard');
-    await expect(
-        page
+    for (const name of [/Sleepy Mimu/, /Sunny Mimu/]) {
+        await page
+            .getByRole('button', {
+                name: new RegExp(name.source + '.*Sample week'),
+            })
+            .click();
+        const mimu = page
             .locator('main')
-            .getByRole('button', { name: 'Retry artwork', exact: true }),
-    ).toBeVisible();
-    await page.unroute('**/media/**');
-    await page
-        .getByRole('button', { name: /Sleepy Mimu.*Sample week/ })
-        .click();
-    await expect
-        .poll(() =>
-            page
-                .locator('main')
-                .getByRole('img', { name: /Sleepy Mimu/ })
-                .filter({ visible: true })
-                .evaluate((node) => (node as HTMLImageElement).naturalWidth),
-        )
-        .toBeGreaterThan(0);
+            .getByRole('img', { name })
+            .filter({ visible: true })
+            .first();
+        await expect(mimu).toBeVisible();
+        await expect
+            .poll(() =>
+                mimu.evaluate((node) =>
+                    node instanceof HTMLCanvasElement
+                        ? node.width
+                        : (node as HTMLImageElement).naturalWidth,
+                ),
+            )
+            .toBe(64);
+    }
     await expect(
-        page
-            .locator('main')
-            .getByRole('button', { name: 'Retry artwork', exact: true }),
+        page.getByRole('button', { name: 'Retry artwork', exact: true }),
     ).toHaveCount(0);
-    await failArtwork();
-    await page.getByRole('button', { name: /Sunny Mimu.*Sample week/ }).click();
-    await expect(
-        page
-            .locator('main')
-            .getByRole('button', { name: 'Retry artwork', exact: true }),
-    ).toBeVisible();
-    await page.unroute('**/media/**');
-    await page
-        .locator('main')
-        .getByRole('button', { name: 'Retry artwork', exact: true })
-        .click();
-    const artwork = page
-        .locator('main')
-        .getByRole('img', { name: /Sunny Mimu/ })
-        .filter({ visible: true });
-    await expect
-        .poll(() =>
-            artwork.evaluate((node) => (node as HTMLImageElement).naturalWidth),
-        )
-        .toBeGreaterThan(0);
+    expect(mediaRequests).toEqual([]);
 });
 
 test.beforeEach(async ({ page }) => {

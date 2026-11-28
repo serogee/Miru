@@ -91,6 +91,7 @@ function mockServices(overrides: {
     };
     vi.doMock('../../../src/app/Services', () => ({
         useServices: () => services,
+        useOptionalPreferences: () => null,
     }));
 }
 
