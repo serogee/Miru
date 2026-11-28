@@ -8,6 +8,7 @@ import {
 } from 'react';
 import { Link } from 'react-router';
 import {
+    ChevronDown,
     ChevronUp,
     ClipboardList,
     Download,
@@ -90,7 +91,17 @@ function Identity({ record, open }: { record: Reflection; open: () => void }) {
     );
 }
 
-function Statistics({ record }: { record: Reflection }) {
+function Statistics({
+    record,
+    open,
+    canCollapse,
+    onToggle,
+}: {
+    record: Reflection;
+    open: boolean;
+    canCollapse: boolean;
+    onToggle: () => void;
+}) {
     const groups = [
         { label: 'Form', values: record.result.dimensions },
         {
@@ -103,63 +114,111 @@ function Statistics({ record }: { record: Reflection }) {
     return (
         <section
             aria-label="Overview statistics"
-            className="rounded-[7px] border border-[#b6c59b] bg-cream p-3 text-ink sm:p-4 lg:p-5 [@media(max-height:650px)]:p-3 [@media(min-width:640px)_and_(max-height:520px)]:p-2"
+            className={`shrink-0 rounded-[7px] border border-[#b6c59b] bg-cream text-ink ${
+                open
+                    ? 'p-3 sm:p-4 lg:p-5 [@media(max-height:650px)]:p-3 [@media(min-width:640px)_and_(max-height:520px)]:px-2 [@media(min-width:640px)_and_(max-height:520px)]:py-1.5'
+                    : 'px-3 py-2 [@media(min-width:640px)_and_(max-height:520px)]:py-1'
+            }`}
         >
-            <h2 className="sr-only">Overview statistics</h2>
-            <div className="grid grid-cols-2 gap-3 sm:gap-5">
-                {groups.map((group) => (
-                    <section
-                        key={group.label}
-                        aria-label={group.label + ' statistics'}
-                    >
-                        <h3 className="mb-1 border-b border-[#bac6a4] pb-1 text-[10px] font-semibold uppercase tracking-wider">
-                            {group.label}
-                        </h3>
-                        <dl className="grid">
-                            {group.values.map((d) => (
-                                <div
-                                    key={d.id}
-                                    data-stat-row
-                                    className="grid min-h-6 grid-cols-[16px_1fr_auto] items-center gap-1 text-[11px] sm:text-xs [@media(max-height:650px)]:min-h-[22px]"
-                                >
-                                    <CategoryIcon
-                                        id={d.id}
-                                        className="size-4"
-                                    />
-                                    <dt className="leading-tight">
-                                        {d.label}
-                                        <span
-                                            aria-hidden="true"
-                                            className="mt-1 block h-0.5 rounded bg-[#cbd5b6]"
-                                        >
-                                            <span
-                                                className="block h-full rounded bg-[#346757]"
-                                                style={{
-                                                    width: `${d.percentage ?? 0}%`,
-                                                }}
-                                            />
-                                        </span>
-                                    </dt>
-                                    <dd className="text-right tabular-nums">
-                                        {d.percentage === null
-                                            ? '?'
-                                            : `${Math.round(d.percentage)}%`}
-                                    </dd>
-                                </div>
-                            ))}
-                        </dl>
-                    </section>
-                ))}
+            <div className="flex items-center justify-between gap-2">
+                <h2
+                    className={`font-display leading-tight ${
+                        open
+                            ? 'text-sm [@media(min-width:640px)_and_(max-height:520px)]:text-xs'
+                            : 'text-base [@media(min-width:640px)_and_(max-height:520px)]:text-sm'
+                    }`}
+                >
+                    Form &amp; context
+                </h2>
+                <button
+                    type="button"
+                    data-panel-toggle="form"
+                    aria-expanded={open}
+                    aria-label={
+                        open
+                            ? 'Collapse form and context'
+                            : 'Expand form and context'
+                    }
+                    title={
+                        open && !canCollapse
+                            ? 'Keep at least one panel open'
+                            : undefined
+                    }
+                    disabled={open && !canCollapse}
+                    onClick={onToggle}
+                    className="inline-flex cursor-pointer items-center gap-0.5 rounded-full border border-[#526553] px-1.5 text-[9px] font-semibold leading-[14px] hover:bg-[#e6edd8] disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                    <ChevronDown
+                        className={`size-2.5 transition-transform duration-150 ${open ? 'rotate-180' : ''}`}
+                        aria-hidden="true"
+                    />
+                    {open ? 'Hide' : 'Show'}
+                </button>
             </div>
+            {open && (
+                <div className="mt-2 grid grid-cols-2 gap-3 sm:gap-5 [@media(min-width:640px)_and_(max-height:520px)]:mt-1">
+                    {groups.map((group) => (
+                        <section
+                            key={group.label}
+                            aria-label={group.label + ' statistics'}
+                        >
+                            <h3 className="mb-1 border-b border-[#bac6a4] pb-1 text-[10px] font-semibold uppercase tracking-wider [@media(min-width:640px)_and_(max-height:520px)]:mb-0.5 [@media(min-width:640px)_and_(max-height:520px)]:pb-0.5 [@media(min-width:640px)_and_(max-height:520px)]:text-[9px]">
+                                {group.label}
+                            </h3>
+                            <dl className="grid">
+                                {group.values.map((d) => (
+                                    <div
+                                        key={d.id}
+                                        data-stat-row
+                                        className="grid min-h-6 grid-cols-[16px_1fr_auto] items-center gap-1 text-[11px] sm:text-xs [@media(max-height:650px)]:min-h-[22px] [@media(min-width:640px)_and_(max-height:520px)]:min-h-[18px] [@media(min-width:640px)_and_(max-height:520px)]:text-[10px]"
+                                    >
+                                        <CategoryIcon
+                                            id={d.id}
+                                            className="size-4 [@media(min-width:640px)_and_(max-height:520px)]:size-3.5"
+                                        />
+                                        <dt className="leading-tight">
+                                            {d.label}
+                                            <span
+                                                aria-hidden="true"
+                                                className="mt-1 block h-0.5 rounded bg-[#cbd5b6] [@media(min-width:640px)_and_(max-height:520px)]:mt-0.5"
+                                            >
+                                                <span
+                                                    className="block h-full rounded bg-[#346757]"
+                                                    style={{
+                                                        width: `${d.percentage ?? 0}%`,
+                                                    }}
+                                                />
+                                            </span>
+                                        </dt>
+                                        <dd className="text-right tabular-nums">
+                                            {d.percentage === null
+                                                ? '?'
+                                                : `${Math.round(d.percentage)}%`}
+                                        </dd>
+                                    </div>
+                                ))}
+                            </dl>
+                        </section>
+                    ))}
+                </div>
+            )}
         </section>
     );
 }
 function AiStatus({
     target,
     signedIn,
+    open,
+    canCollapse,
+    onToggle,
+    onOpenChat,
 }: {
     target: AiTarget;
     signedIn: boolean;
+    open: boolean;
+    canCollapse: boolean;
+    onToggle: () => void;
+    onOpenChat: () => void;
 }) {
     const { api } = useServices();
     const targetKey =
@@ -181,9 +240,7 @@ function AiStatus({
     const [chatBusy, setChatBusy] = useState(false);
     const [chatError, setChatError] = useState<string | null>(null);
     const [reportedTurns, setReportedTurns] = useState<number[]>([]);
-    const [chatHeight, setChatHeight] = useState<number | null>(null);
     const chatScroll = useRef<HTMLDivElement>(null);
-    const readyContent = useRef<HTMLDivElement>(null);
     const [chatSession] = useState(() => createChatSession(api.sendChatTurn));
 
     useEffect(() => {
@@ -194,7 +251,6 @@ function AiStatus({
         setChatBusy(false);
         setChatError(null);
         setReportedTurns([]);
-        setChatHeight(null);
         if (!signedIn) {
             cache.current.clear();
             return;
@@ -231,14 +287,14 @@ function AiStatus({
         };
     }, [api, targetKey, signedIn, nonce]);
 
+    useEffect(() => {
+        const node = chatScroll.current;
+        if (node) node.scrollTop = node.scrollHeight;
+    }, [transcript, chatBusy, chatOpen]);
+
     const userTurnCount = transcript.filter(
         (turn) => turn.role === 'user',
     ).length;
-
-    function scrollChatToEnd() {
-        const node = chatScroll.current;
-        if (node) node.scrollTop = node.scrollHeight;
-    }
 
     function openChat() {
         if (state.kind !== 'ready') return;
@@ -247,8 +303,7 @@ function AiStatus({
         const opener = [state.value.intro, ...state.value.suggestions].join(
             '\n',
         );
-        // Reuse the exact closed-state height: the card must never grow.
-        setChatHeight(readyContent.current?.offsetHeight ?? null);
+        onOpenChat();
         setTranscript([{ role: 'assistant', text: opener }]);
         setChatError(null);
         setChatOpen(true);
@@ -260,7 +315,6 @@ function AiStatus({
         if (chatBusy || !message || userTurnCount >= MAX_CHAT_USER_TURNS)
             return;
         setDraft('');
-        scrollChatToEnd();
         await chatSession.send(
             target,
             transcript,
@@ -273,20 +327,24 @@ function AiStatus({
                     setDraft((current) => current || failed),
             },
         );
-        scrollChatToEnd();
     }
 
     return (
         <section
             aria-label="AI features"
-            className="rounded-[7px] border border-[#b6c59b] bg-cream px-3 py-2 text-ink [@media(min-width:640px)_and_(max-height:520px)]:py-px"
+            className={`rounded-[7px] border border-[#b6c59b] bg-cream px-3 py-2 text-ink [@media(min-width:640px)_and_(max-height:520px)]:py-1 ${
+                open
+                    ? 'flex min-h-0 flex-1 flex-col overflow-hidden'
+                    : 'shrink-0'
+            }`}
         >
-            <div className="flex items-baseline justify-between gap-2">
-                <h2 className="font-display text-base [@media(min-width:640px)_and_(max-height:520px)]:text-sm">
+            <div className="flex shrink-0 items-center justify-between gap-2">
+                <h2 className="font-display text-base leading-tight [@media(min-width:640px)_and_(max-height:520px)]:text-sm">
                     AI description &amp; recommendation
                 </h2>
                 <div className="flex items-center gap-1.5">
-                    {state.kind === 'ready' &&
+                    {open &&
+                        state.kind === 'ready' &&
                         (chatOpen ? (
                             <button
                                 type="button"
@@ -296,7 +354,7 @@ function AiStatus({
                                     setChatOpen(false);
                                 }}
                                 aria-label="Close chat"
-                                className="rounded-full border border-[#526553] px-1.5 text-[9px] font-semibold leading-[14px]"
+                                className="cursor-pointer rounded-full border border-[#526553] px-1.5 text-[9px] font-semibold leading-[14px] hover:bg-[#e6edd8]"
                             >
                                 Close
                             </button>
@@ -305,7 +363,7 @@ function AiStatus({
                                 type="button"
                                 data-ai-chat-pill
                                 onClick={openChat}
-                                className="inline-flex items-center gap-0.5 rounded-full border border-[#526553] px-1.5 text-[9px] font-semibold leading-[14px] hover:bg-[#e6edd8]"
+                                className="inline-flex cursor-pointer items-center gap-0.5 rounded-full border border-[#526553] px-1.5 text-[9px] font-semibold leading-[14px] hover:bg-[#e6edd8]"
                             >
                                 <MessageCircle
                                     className="size-2.5"
@@ -314,164 +372,221 @@ function AiStatus({
                                 Chat
                             </button>
                         ))}
-                </div>
-            </div>
-            <p className="mt-0.5 text-[10px] leading-snug text-[#476650] [@media(min-width:640px)_and_(max-height:520px)]:mt-0 [@media(min-width:640px)_and_(max-height:520px)]:text-[9px]">
-                Reflection tool, not a diagnosis. AI, not a clinician.
-            </p>
-            {!signedIn ? (
-                <p className="mt-1 text-[11px]">
-                    Log in to get suggestions for this result.
-                </p>
-            ) : state.kind === 'loading' ? (
-                <p role="status" className="mt-1 text-[11px]">
-                    Finding a few gentle ideas…
-                </p>
-            ) : state.kind === 'error' ? (
-                <div className="mt-1 text-[11px]">
-                    <p>{state.message}</p>
-                    <button
-                        className="underline"
-                        onClick={() => setNonce((n) => n + 1)}
-                    >
-                        Try again
-                    </button>
-                </div>
-            ) : state.kind === 'reported' ? (
-                <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px]">
-                    <p>{REPORTED_MESSAGE}</p>
                     <button
                         type="button"
-                        className="underline"
-                        onClick={() =>
-                            setState({ kind: 'ready', value: state.previous })
+                        data-panel-toggle="ai"
+                        aria-expanded={open}
+                        aria-label={
+                            open ? 'Collapse AI panel' : 'Expand AI panel'
                         }
+                        title={
+                            open && !canCollapse
+                                ? 'Keep at least one panel open'
+                                : undefined
+                        }
+                        disabled={open && !canCollapse}
+                        onClick={onToggle}
+                        className="inline-flex cursor-pointer items-center gap-0.5 rounded-full border border-[#526553] px-1.5 text-[9px] font-semibold leading-[14px] hover:bg-[#e6edd8] disabled:cursor-not-allowed disabled:opacity-40"
                     >
-                        Show ideas again
+                        <ChevronDown
+                            className={`size-2.5 transition-transform duration-150 ${open ? 'rotate-180' : ''}`}
+                            aria-hidden="true"
+                        />
+                        {open ? 'Hide' : 'Show'}
                     </button>
                 </div>
-            ) : state.kind === 'ready' ? (
-                chatOpen ? (
-                    <div
-                        className="mt-1 flex flex-col overflow-hidden text-[11px]"
-                        style={chatHeight ? { height: chatHeight } : undefined}
-                        data-ai-chat
-                    >
-                        <div
-                            ref={chatScroll}
-                            role="log"
-                            aria-label="AI chat messages"
-                            data-ai-transcript
-                            className="min-h-0 flex-1 overflow-y-auto rounded border border-[#cbd5b6] bg-white/40 p-1.5"
-                        >
-                            {transcript.map((turn, index) => (
-                                <div key={index} className="mb-1 last:mb-0">
-                                    <p>
-                                        <span className="font-semibold">
-                                            {turn.role === 'user'
-                                                ? 'You'
-                                                : 'Mimu'}
-                                            :{' '}
-                                        </span>
-                                        {turn.text}
-                                    </p>
-                                    {turn.role === 'assistant' &&
-                                        (reportedTurns.includes(index) ? (
-                                            <p className="text-[10px] text-[#526553]">
-                                                {REPORTED_MESSAGE}
-                                            </p>
-                                        ) : (
-                                            <button
-                                                type="button"
-                                                className="mt-0.5 text-[10px] underline"
-                                                onClick={() =>
-                                                    setReportedTurns([
-                                                        ...reportedTurns,
-                                                        index,
-                                                    ])
-                                                }
-                                            >
-                                                Report reply
-                                            </button>
-                                        ))}
-                                </div>
-                            ))}
-                            {chatBusy && (
-                                <p role="status" className="text-[#526553]">
-                                    Thinking…
-                                </p>
-                            )}
-                        </div>
-                        {chatError && (
-                            <p role="alert" className="mt-1 text-[#8a3b3b]">
-                                {chatError}
-                            </p>
-                        )}
-                        {userTurnCount >= MAX_CHAT_USER_TURNS ? (
-                            <p className="mt-1 text-[10px] text-[#526553]">
-                                Conversation limit reached for this result.
-                            </p>
-                        ) : (
-                            <form
-                                onSubmit={sendMessage}
-                                className="mt-1 flex gap-1"
+            </div>
+            {open && (
+                <>
+                    <p className="mt-0.5 shrink-0 text-[10px] leading-snug text-[#476650] [@media(min-width:640px)_and_(max-height:520px)]:mt-0 [@media(min-width:640px)_and_(max-height:520px)]:text-[9px]">
+                        Reflection tool, not a diagnosis. AI, not a clinician.
+                    </p>
+                    {!signedIn ? (
+                        <p className="mt-1 text-[11px]">
+                            Log in to get suggestions for this result.
+                        </p>
+                    ) : state.kind === 'loading' ? (
+                        <p role="status" className="mt-1 text-[11px]">
+                            Finding a few gentle ideas…
+                        </p>
+                    ) : state.kind === 'error' ? (
+                        <div className="mt-1 text-[11px]">
+                            <p>{state.message}</p>
+                            <button
+                                className="underline"
+                                onClick={() => setNonce((n) => n + 1)}
                             >
-                                <input
-                                    value={draft}
-                                    onChange={(event) =>
-                                        setDraft(event.target.value)
-                                    }
-                                    maxLength={MAX_CHAT_MESSAGE_CHARS}
-                                    aria-label="Message the AI"
-                                    placeholder="Ask a gentle follow-up…"
-                                    className="min-w-0 flex-1 rounded-full border border-[#b6c59b] bg-white px-2 py-0.5 text-[11px] outline-none focus:border-[#346757]"
-                                />
-                                <button
-                                    type="submit"
-                                    disabled={chatBusy || !draft.trim()}
-                                    aria-label="Send message"
-                                    className="grid size-6 shrink-0 place-items-center rounded-full bg-[#346757] text-cream disabled:opacity-50"
-                                >
-                                    <Send
-                                        className="size-3"
-                                        aria-hidden="true"
-                                    />
-                                </button>
-                            </form>
-                        )}
-                    </div>
-                ) : (
-                    <div
-                        className="mt-1 text-[11px] [@media(min-width:640px)_and_(max-height:520px)]:mt-0.5 [@media(min-width:640px)_and_(max-height:520px)]:max-h-[44px] [@media(min-width:640px)_and_(max-height:520px)]:overflow-y-auto [@media(min-width:640px)_and_(max-height:520px)]:text-[10px] [@media(min-width:640px)_and_(max-height:520px)]:leading-tight"
-                        data-ai-suggestions
-                        ref={readyContent}
-                    >
-                        <p>{state.value.intro}</p>
-                        <div className="mt-1 grid gap-0.5">
-                            {state.value.suggestions.map((item, index) => (
-                                <p key={index}>{item}</p>
-                            ))}
+                                Try again
+                            </button>
                         </div>
-                        {state.value.status === 'fallback' && (
-                            <p className="mt-1 text-[10px] text-[#526553]">
-                                Live suggestions are unavailable right now.
-                                These are general ideas.
-                            </p>
-                        )}
-                        <button
-                            className="mt-1 underline"
-                            onClick={() =>
-                                setState({
-                                    kind: 'reported',
-                                    previous: state.value,
-                                })
-                            }
-                        >
-                            Report this response
-                        </button>
-                    </div>
-                )
-            ) : null}
+                    ) : state.kind === 'reported' ? (
+                        <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px]">
+                            <p>{REPORTED_MESSAGE}</p>
+                            <button
+                                type="button"
+                                className="underline"
+                                onClick={() =>
+                                    setState({
+                                        kind: 'ready',
+                                        value: state.previous,
+                                    })
+                                }
+                            >
+                                Show ideas again
+                            </button>
+                        </div>
+                    ) : state.kind === 'ready' ? (
+                        chatOpen ? (
+                            <div
+                                className="mt-1 flex min-h-44 max-h-[42dvh] flex-1 flex-col text-[11px] sm:min-h-0 sm:max-h-none"
+                                data-ai-chat
+                            >
+                                <div
+                                    ref={chatScroll}
+                                    role="log"
+                                    aria-label="AI chat messages"
+                                    data-ai-transcript
+                                    className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto rounded-md border border-[#cbd5b6] bg-[#eef2df]/65 p-2"
+                                >
+                                    {transcript.map((turn, index) => {
+                                        const isUser = turn.role === 'user';
+                                        return (
+                                            <div
+                                                key={index}
+                                                data-chat-bubble={turn.role}
+                                                className={`flex flex-col ${isUser ? 'items-end' : 'items-start'}`}
+                                            >
+                                                <span
+                                                    className={`mb-0.5 px-1 text-[10px] font-semibold ${isUser ? 'text-[#346757]' : 'text-[#476650]'}`}
+                                                >
+                                                    {isUser ? 'You' : 'Mimu'}
+                                                </span>
+                                                <div
+                                                    className={`max-w-[88%] whitespace-pre-line break-words px-2.5 py-1.5 text-[11px] leading-relaxed ${
+                                                        isUser
+                                                            ? 'rounded-2xl rounded-tr-sm bg-[#215149] text-cream shadow-[0_1px_2px_rgba(21,61,60,0.12)]'
+                                                            : 'rounded-2xl rounded-tl-sm border border-[#cbd5b6] bg-white text-ink shadow-[0_1px_2px_rgba(21,61,60,0.06)]'
+                                                    }`}
+                                                >
+                                                    {turn.text}
+                                                </div>
+                                                {!isUser &&
+                                                    (reportedTurns.includes(
+                                                        index,
+                                                    ) ? (
+                                                        <p className="mt-0.5 px-1 text-[10px] text-[#526553]">
+                                                            {REPORTED_MESSAGE}
+                                                        </p>
+                                                    ) : (
+                                                        <button
+                                                            type="button"
+                                                            className="mt-0.5 px-1 text-[10px] text-[#476650] underline hover:text-ink"
+                                                            onClick={() =>
+                                                                setReportedTurns(
+                                                                    [
+                                                                        ...reportedTurns,
+                                                                        index,
+                                                                    ],
+                                                                )
+                                                            }
+                                                        >
+                                                            Report reply
+                                                        </button>
+                                                    ))}
+                                            </div>
+                                        );
+                                    })}
+                                    {chatBusy && (
+                                        <div className="flex flex-col items-start">
+                                            <span className="mb-0.5 px-1 text-[10px] font-semibold text-[#476650]">
+                                                Mimu
+                                            </span>
+                                            <p
+                                                role="status"
+                                                className="rounded-2xl rounded-tl-sm border border-[#cbd5b6] bg-white/80 px-2.5 py-1.5 text-[11px] text-[#526553]"
+                                            >
+                                                Thinking…
+                                            </p>
+                                        </div>
+                                    )}
+                                </div>
+                                {chatError && (
+                                    <p
+                                        role="alert"
+                                        className="mt-1 shrink-0 text-[#8a3b3b]"
+                                    >
+                                        {chatError}
+                                    </p>
+                                )}
+                                {userTurnCount >= MAX_CHAT_USER_TURNS ? (
+                                    <p className="mt-1 shrink-0 text-[10px] text-[#526553]">
+                                        Conversation limit reached for this
+                                        result.
+                                    </p>
+                                ) : (
+                                    <form
+                                        onSubmit={sendMessage}
+                                        className="mt-1 flex shrink-0 items-center gap-1.5 pb-0.5"
+                                    >
+                                        <input
+                                            value={draft}
+                                            onChange={(event) =>
+                                                setDraft(event.target.value)
+                                            }
+                                            maxLength={MAX_CHAT_MESSAGE_CHARS}
+                                            aria-label="Message the AI"
+                                            placeholder="Ask a gentle follow-up…"
+                                            className="min-w-0 flex-1 rounded-full border border-[#b6c59b] bg-white px-2.5 py-0.5 text-[11px] outline-none focus:border-[#346757]"
+                                        />
+                                        <button
+                                            type="submit"
+                                            disabled={chatBusy || !draft.trim()}
+                                            aria-label="Send message"
+                                            className="grid size-6 shrink-0 place-items-center rounded-full bg-[#346757] text-cream disabled:opacity-50"
+                                        >
+                                            <Send
+                                                className="size-3"
+                                                aria-hidden="true"
+                                            />
+                                        </button>
+                                    </form>
+                                )}
+                            </div>
+                        ) : (
+                            <div
+                                className="mt-1 min-h-0 flex-1 overflow-y-auto text-[11px] [@media(min-width:640px)_and_(max-height:520px)]:mt-0.5 [@media(min-width:640px)_and_(max-height:520px)]:text-[10px] [@media(min-width:640px)_and_(max-height:520px)]:leading-tight"
+                                data-ai-suggestions
+                            >
+                                <p>{state.value.intro}</p>
+                                <div className="mt-1 grid gap-0.5">
+                                    {state.value.suggestions.map(
+                                        (item, index) => (
+                                            <p key={index}>{item}</p>
+                                        ),
+                                    )}
+                                </div>
+                                {state.value.status === 'fallback' && (
+                                    <p className="mt-1 text-[10px] text-[#526553]">
+                                        Live suggestions are unavailable right
+                                        now. These are general ideas.
+                                    </p>
+                                )}
+                                <button
+                                    className="mt-1 underline"
+                                    onClick={() =>
+                                        setState({
+                                            kind: 'reported',
+                                            previous: state.value,
+                                        })
+                                    }
+                                >
+                                    Report this response
+                                </button>
+                            </div>
+                        )
+                    ) : null}
+                </>
+            )}
         </section>
     );
 }
@@ -539,6 +654,14 @@ function ResultInformation({
     const toggle = useRef<HTMLButtonElement>(null);
     const startY = useRef<number | null>(null);
     const dragged = useRef(false);
+    const [formOpen, setFormOpen] = useState(true);
+    const [aiOpen, setAiOpen] = useState(true);
+    function toggleForm() {
+        setFormOpen((open) => (open && !aiOpen ? true : !open));
+    }
+    function toggleAi() {
+        setAiOpen((open) => (open && !formOpen ? true : !open));
+    }
     function change(value: boolean) {
         onChange(value);
         if (!value) toggle.current?.focus({ preventScroll: true });
@@ -555,7 +678,7 @@ function ResultInformation({
         <section
             data-result-panel
             aria-label="Result information"
-            className="absolute inset-x-0 bottom-0 z-10 flex max-h-[min(76dvh,100%)] flex-col overflow-hidden rounded-t-xl border border-[#6e8975] bg-forest sm:static sm:z-auto sm:block sm:max-h-none sm:overflow-visible sm:rounded-none sm:border-0 sm:bg-transparent"
+            className="absolute inset-x-0 bottom-0 z-10 flex max-h-[min(76dvh,100%)] flex-col overflow-hidden rounded-t-xl border border-[#6e8975] bg-forest sm:static sm:z-auto sm:flex sm:h-full sm:min-h-0 sm:max-h-none sm:flex-col sm:overflow-hidden sm:rounded-none sm:border-0 sm:bg-transparent"
             onKeyDown={(event) => {
                 if (event.key === 'Escape' && expanded) {
                     event.preventDefault();
@@ -614,18 +737,32 @@ function ResultInformation({
             </button>
             <div
                 id={contentId}
-                className={`${expanded ? 'grid' : 'hidden'} min-h-0 gap-2 overflow-y-auto p-3 sm:grid sm:overflow-visible sm:p-0`}
+                className={`${expanded ? 'flex' : 'hidden'} min-h-0 flex-col gap-2 overflow-y-auto p-3 sm:flex sm:min-h-0 sm:flex-1 sm:flex-col sm:overflow-hidden sm:p-0`}
             >
                 <div
                     data-results-stack
-                    className="grid gap-2 [@media(min-width:640px)_and_(max-height:520px)]:gap-1"
+                    className="flex min-h-0 flex-1 flex-col gap-2 [@media(min-width:640px)_and_(max-height:520px)]:gap-1"
                 >
-                    <Statistics record={record} />
-                    <AiStatus target={target} signedIn={signedIn} />
+                    <Statistics
+                        record={record}
+                        open={formOpen}
+                        canCollapse={aiOpen}
+                        onToggle={toggleForm}
+                    />
+                    <AiStatus
+                        target={target}
+                        signedIn={signedIn}
+                        open={aiOpen}
+                        canCollapse={formOpen}
+                        onToggle={toggleAi}
+                        onOpenChat={() => {
+                            if (window.innerHeight <= 520) setFormOpen(false);
+                        }}
+                    />
                 </div>
                 <ReflectionTools
                     open={open}
-                    className="grid grid-cols-2 gap-2 sm:hidden"
+                    className="grid shrink-0 grid-cols-2 gap-2 sm:hidden"
                 />
             </div>
         </section>
@@ -666,7 +803,7 @@ export function ReflectionOverview({
                 </p>
                 <Identity record={record} open={() => open('details')} />
             </header>
-            <div className="relative grid min-h-0 flex-1 items-center gap-2 sm:grid-cols-[1fr_1.1fr] sm:gap-4 [@media(min-width:640px)_and_(max-height:520px)]:grid-cols-[.8fr_1.2fr] [@media(min-width:640px)_and_(max-height:520px)]:gap-2">
+            <div className="relative grid min-h-0 flex-1 items-stretch gap-2 sm:grid-cols-[1fr_1.1fr] sm:gap-4 [@media(min-width:640px)_and_(max-height:520px)]:grid-cols-[.8fr_1.2fr] [@media(min-width:640px)_and_(max-height:520px)]:gap-2">
                 <div
                     data-clearing-scene
                     className="relative h-full min-h-0 [--ground-line:64px] sm:[--ground-line:8%] [@media(min-width:640px)_and_(max-height:520px)]:[--ground-line:48px]"
