@@ -9,13 +9,11 @@ export default defineConfig({
     server: {
         proxy: {
             '/api': apiTarget,
-            '/media': apiTarget,
         },
     },
     preview: {
         proxy: {
             '/api': apiTarget,
-            '/media': apiTarget,
         },
     },
 });
