@@ -102,7 +102,7 @@ path.
 | `/welcome`                         | Optional profile after the first actual sign-in                                  |
 | `/checkin`                         | Server questionnaire, draft and result calculation                               |
 | `/dashboard`                       | Guest results; signed-in history, weekly trends, comparison and editable samples |
-| `/settings`                        | Week start and motion preferences                                                |
+| `/settings`                        | Week start, motion and Mimu body shape preferences                               |
 | `/account-settings`                | Profile editing and local demo data removal                                      |
 | `/mimu-forms`, `/mimu-forms/:code` | Sixteen forms and traits; medium artwork shown                                   |
 | `/checkin-test`, `/mimu`           | Compatibility redirects for existing homepage links                              |

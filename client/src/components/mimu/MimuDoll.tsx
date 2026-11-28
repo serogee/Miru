@@ -61,6 +61,7 @@ export type MimuDollProps = {
     /** Animates blinking, waving and the slime when motion is allowed. */
     animated?: boolean;
     pose?: MimuPose;
+    /** Defaults to the account's chosen body proportion. */
     proportion?: BodyProportion;
 };
 
@@ -70,7 +71,7 @@ export function MimuDoll({
     className = '',
     animated = false,
     pose = 'form',
-    proportion = 'original',
+    proportion,
 }: MimuDollProps) {
     const preferences = useOptionalPreferences();
     const systemReduced = useSyncExternalStore(
@@ -81,7 +82,7 @@ export function MimuDoll({
     const drawing: MimuDrawing = {
         code: rig.code,
         build: rig.build,
-        proportion,
+        proportion: proportion ?? preferences?.bodyProportion ?? 'original',
         pose,
     };
     const moving =

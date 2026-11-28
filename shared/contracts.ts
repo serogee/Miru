@@ -84,12 +84,21 @@ export const emptyProfile: Profile = {
     measuredOn: null,
     provenance: 'unknown',
 };
+/** Body proportions the pixel doll rig can draw; `original` is the default. */
+export const BodyProportionSchema = z.enum([
+    'original',
+    'chibi',
+    'lanky',
+    'stubby',
+    'sprout',
+]);
 export const PreferencesSchema = z
     .object({
         weekStartsOn: z.number().int().min(0).max(6),
         reducedMotion: z.boolean(),
         suggestions: z.boolean(),
         autoAdvance: z.boolean().default(true),
+        bodyProportion: BodyProportionSchema.default('original'),
     })
     .strict();
 export const AnswerSchema = z
