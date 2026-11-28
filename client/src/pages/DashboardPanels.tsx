@@ -18,6 +18,7 @@ import {
 } from '../components/ui/primitives';
 import { CategoryIcon } from '../components/ui/CategoryIcon';
 import { weekProvenance } from './WeeklyTrends';
+import { resultRig } from '../../../shared/presentation';
 
 export function weeklyCodeLabel(result: AssessmentResult) {
     return (
@@ -53,7 +54,7 @@ export function ResultDetails({ record }: { record: Reflection }) {
         <div className="grid gap-6 text-sm leading-relaxed">
             <div className="grid grid-cols-[90px_1fr] items-center gap-4 sm:grid-cols-[140px_1fr]">
                 <Portrait
-                    artwork={result.artwork}
+                    rig={resultRig(result)}
                     className="h-32 w-full sm:h-44"
                 />
                 <div>
@@ -332,7 +333,7 @@ export function ComparePanel({
                         className="min-w-0 rounded border border-[#8fa57e] p-4"
                     >
                         <Portrait
-                            artwork={item.result.artwork}
+                            rig={resultRig(item.result)}
                             className="mx-auto h-44 w-full"
                         />
                         <p className="mt-2 text-xs">

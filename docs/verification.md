@@ -1,5 +1,24 @@
 # Implementation verification
 
+## Mimu pixel doll rig, 2026-11-28
+
+Added the shared pixel doll rig (`shared/mimu-rig/`), a pure renderer that
+draws every Mimu form, build, body proportion and pose on a 64×96 grid with no
+DOM or network access. Results and forms now carry a `rig` descriptor
+(`code`, `build`, `alt`) that the server fills on read, so saved weeks from
+every release draw from their own code and build. Portraits, the homepage
+featured Mimu, the dashboard, the clearing, the form catalog and form pages
+draw locally through `MimuDoll`, which animates blinking, waving and the
+unassigned slime only when motion is allowed. `artwork` stays on stored
+results for now and becomes optional in the contracts.
+
+Verified via `format:check`, `boundaries:check` (which now keeps the rig free
+of DOM, Node and Supabase imports), `s:config:check`, `s:build`, `c:build`,
+unit tests (1,020 rig renders across forms, builds, proportions and poses),
+Chromium end-to-end tests, a 4× contact sheet of every still
+(`npm run mimu:sheet -- --proportions`), and three-browser GitHub Actions CI.
+Interactive VS Code Save remains outside automated CI.
+
 ## Homepage featured Mimu forms on v2 artwork, 2026-11-27
 
 Replaced the four homepage "Meet Mimu" portraits

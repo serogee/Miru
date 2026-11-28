@@ -49,10 +49,14 @@ for (const viewport of [
                 const background = document.querySelector<HTMLImageElement>(
                     '[data-camp-background]',
                 )!;
-                const portrait = document.querySelector<HTMLImageElement>(
-                    '[data-clearing-scene] img',
+                // A still Mimu is an img and an animated one is a canvas.
+                const portrait = document.querySelector<HTMLElement>(
+                    '[data-clearing-scene] :is(img, canvas)',
                 )!;
-                await Promise.all([background.decode(), portrait.decode()]);
+                await Promise.all([
+                    background.decode(),
+                    portrait instanceof HTMLImageElement && portrait.decode(),
+                ]);
                 const field = background.getBoundingClientRect();
                 const frame = document
                     .querySelector('[data-dashboard-frame]')!
@@ -148,7 +152,9 @@ for (const viewport of [
                         exact: true,
                     }),
                 ).toBeVisible();
-                const portrait = page.locator('[data-clearing-scene] img');
+                const portrait = page.locator(
+                    '[data-clearing-scene] :is(img, canvas)',
+                );
                 await expect(portrait).toBeInViewport({ ratio: 1 });
                 expect((await portrait.boundingBox())!.height).toBeGreaterThan(
                     150,
@@ -260,7 +266,7 @@ for (const viewport of [
                     geometry.actionsTop,
                 );
                 const portrait = (await page
-                    .locator('[data-clearing-scene] img')
+                    .locator('[data-clearing-scene] :is(img, canvas)')
                     .boundingBox())!;
                 const tools = page.getByRole('navigation', {
                     name: 'Reflection tools',
@@ -454,7 +460,7 @@ for (const viewport of [
                 await page.keyboard.press('Escape');
                 await expect(handle).toBeFocused();
                 await expect(
-                    page.locator('[data-clearing-scene] img'),
+                    page.locator('[data-clearing-scene] :is(img, canvas)'),
                 ).toBeInViewport({ ratio: 1 });
             }
         });

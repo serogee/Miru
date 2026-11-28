@@ -34,6 +34,7 @@ import {
     weekLabel,
 } from '../components/ui/primitives';
 import { weeklyCodeLabel } from './DashboardPanels';
+import { resultRig } from '../../../shared/presentation';
 
 type Tool = 'answers' | 'trends' | 'compare' | 'export' | 'details' | 'delete';
 type Props = {
@@ -814,8 +815,8 @@ export function ReflectionOverview({
                         className="absolute bottom-[calc(var(--ground-line)+4px)] left-1/2 h-3 w-[34%] max-w-[105px] -translate-x-1/2 rounded-[50%] bg-[#05272c]/50 blur-[4px]"
                     />
                     <Portrait
-                        artwork={record.result.artwork}
-                        priority
+                        rig={resultRig(record.result)}
+                        animated
                         className="absolute bottom-[var(--ground-line)] left-1/2 h-[min(58%,280px)] w-[min(64%,255px)] -translate-x-1/2 object-bottom sm:h-[min(72%,370px)]"
                     />
                 </div>

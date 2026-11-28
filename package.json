@@ -31,6 +31,7 @@
         "ds:config:check": "npm --prefix server run config:check",
         "ds:config:publish": "npm --prefix server run config:publish",
         "boundaries:check": "node scripts/check-boundaries.mjs",
+        "mimu:sheet": "npm --prefix server run mimu:sheet --",
         "format:changed": "node scripts/format-changed.mjs",
         "format:check": "node scripts/format-changed.mjs --check"
     },
