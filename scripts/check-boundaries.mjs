@@ -3,6 +3,8 @@
 //    retired client/src/lib/* helpers directly.
 // 2. Pure server modules (assessment, dates, mimu-context) must never import
 //    Fastify, Supabase, or filesystem modules.
+// 3. The shared Mimu rig must stay free of platform imports and browser
+//    globals.
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -85,11 +87,34 @@ for (const file of pureServerFiles) {
     }
 }
 
+// 3. Mimu rig boundary: the shared rig runs in the browser and in Node, so it
+//    must not import platform modules or use browser globals.
+const rigFiles = walk(join(root, 'shared/mimu-rig'));
+const forbiddenRigSpecs = [/^fastify$/, /^node:/, /^@supabase\//];
+const browserGlobals =
+    /\b(?:document|window|HTMLCanvasElement|CanvasRenderingContext2D|OffscreenCanvas)\b/;
+for (const file of rigFiles) {
+    for (const spec of importsOf(file)) {
+        if (forbiddenRigSpecs.some((re) => re.test(spec))) {
+            violations.push(
+                `${relative(root, file)} must not import "${spec}"`,
+            );
+        }
+    }
+    const lines = readFileSync(file, 'utf8').split('\n');
+    lines.forEach((line, index) => {
+        if (browserGlobals.test(line))
+            violations.push(
+                `${relative(root, file)}:${index + 1} must not use browser globals`,
+            );
+    });
+}
+
 if (violations.length) {
     console.error('Import boundary violations found:');
     for (const v of violations) console.error(`  - ${v}`);
     process.exit(1);
 }
 console.log(
-    `Import boundaries verified (${clientUiFiles.length} client UI files, ${pureServerFiles.length} pure server files).`,
+    `Import boundaries verified (${clientUiFiles.length} client UI files, ${pureServerFiles.length} pure server files, ${rigFiles.length} rig files).`,
 );
