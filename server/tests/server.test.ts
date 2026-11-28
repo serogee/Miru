@@ -15,9 +15,8 @@ import type {
     StoredReflection,
 } from '../src/store.ts';
 import { writeCanonicalCheckin } from '../src/store/supabase.ts';
-import { allAssets, sha256 } from '../src/config.ts';
 
-test('the form guide and media route serve every recolored appearance', async (t) => {
+test('the form guide describes every form with its rig and serves no sprites', async (t) => {
     const f = await fixture('miru-weekly-demo-7');
     t.after(f.cleanup);
     const app = await createApp({ root: f.root });
@@ -26,31 +25,21 @@ test('the form guide and media route serve every recolored appearance', async (t
     assert.equal(catalog.statusCode, 200);
     const forms = catalog.json().forms as {
         code: string;
-        artwork: { url: string };
+        artwork?: unknown;
+        rig: { code: string; build: string; alt: string };
     }[];
     assert.equal(forms.length, 16);
     for (const form of forms) {
-        assert.equal(
-            form.artwork.url,
-            `/media/v2/${form.code.toLowerCase()}-medium.png`,
-        );
+        assert.equal(form.artwork, undefined);
+        assert.equal(form.rig.code, form.code);
+        assert.equal(form.rig.build, 'medium');
+        assert.ok(form.rig.alt.length > 0);
         const detail = await app.inject(`/api/v1/forms/${form.code}`);
         assert.equal(detail.statusCode, 200);
-        assert.equal(detail.json().artwork.url, form.artwork.url);
+        assert.deepEqual(detail.json().rig, form.rig);
     }
-    const recolors = allAssets(f.release).filter((asset) =>
-        asset.file.startsWith('v2/'),
-    );
-    assert.equal(recolors.length, 48);
-    for (const asset of recolors) {
-        const response = await app.inject(`/media/${asset.file}`);
-        assert.equal(response.statusCode, 200, asset.file);
-        assert.match(response.headers['content-type']!, /^image\/png/);
-        assert.equal(
-            sha256(response.rawPayload),
-            f.release.manifest.assets[asset.file],
-        );
-    }
+    const sprite = await app.inject('/media/v2/rpce-medium.png');
+    assert.equal(sprite.statusCode, 404);
 });
 
 test('HTTP flow computes, saves, exports, retakes, and restores history without leaking DOB', async (t) => {

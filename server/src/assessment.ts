@@ -173,14 +173,6 @@ export function determineBody(
     body.reason = null;
     return body;
 }
-function artwork(asset: Release['forms']['unassigned']) {
-    return {
-        url: `/media/${asset.file}`,
-        width: asset.width,
-        height: asset.height,
-        alt: asset.alt,
-    };
-}
 export function publicForm(
     release: Release,
     code: string,
@@ -197,7 +189,6 @@ export function publicForm(
                   label: displayCopy(t.label),
                   value: displayCopy(t.value),
               })),
-              artwork: artwork(form.artwork[variant]),
               rig: {
                   code: form.code,
                   build: variant,
@@ -327,7 +318,6 @@ export function calculate(
             };
         }),
         body,
-        artwork: form?.artwork || artwork(release.forms.unassigned),
         rig: form?.rig || {
             code: null,
             build: body.variant,

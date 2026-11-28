@@ -468,7 +468,6 @@ export function registerCheckinRoutes(
                           body: originalReflection.result.body,
                           profileRevision:
                               originalReflection.result.profileRevision,
-                          artwork: originalForm?.artwork ?? calculated.artwork,
                           rig:
                               originalForm?.rig ??
                               (calculated.rig && {

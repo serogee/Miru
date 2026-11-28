@@ -1,7 +1,0 @@
-{
-    "code": "rpcd",
-    "variant": "slender",
-    "reference": "cozy-rpcd.png",
-    "tool": "built-in image_gen",
-    "prompt": "Use case: precise-object-edit. Asset: Cozy Mimu RPCD slender-build portrait for Miru. Edit the supplied blue pixel-art slime character. Change ONLY torso, upper arms and legs to a noticeably slender build, about 25 percent narrower torso. Keep the head, curled head drip, eye and mouth expression, shoulder tension, exact limb pose, two arms and two separate legs, blue palette, pixel-art rendering, highlights, transparent background and subtle blue halo. Preserve original character height, head size, ground baseline, centered framing and 1024x1536 portrait canvas. Do not scale or squeeze the whole image. One character only, no text, no new props, no extra limbs. Preserve expression and identity exactly."
-}

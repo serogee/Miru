@@ -42,6 +42,7 @@ export function createClientStaticHandler(
     return async (request, reply) => {
         if (request.method !== 'GET' && request.method !== 'HEAD') return false;
         const rawPath = request.url.split('?')[0] || '/';
+        // Retired sprite URLs under /media/ get a 404, not the app shell.
         if (rawPath.startsWith('/api/') || rawPath.startsWith('/media/')) {
             return false;
         }

@@ -1,7 +1,0 @@
-{
-    "code": "spcd",
-    "variant": "fuller",
-    "prompt": "Edit this exact existing Mimu portrait into its fuller build variant. Preserve the exact head silhouette, facial expression, eye shape, pose, total height, ground baseline, blue pixel-art style and transparent alpha halo. Change only the torso, upper arms and legs to be about 25% wider and rounder. Maintain the same hand positions and seated or standing pose. No extra limbs, text, props or opaque background. 1024x1536 portrait canvas. It must remain recognizably the same character and code; do not squash or stretch the head or the whole image.",
-    "source": "C:\\Users\\serosero\\.codex\\generated_images\\01a1ddb6-af72-78f3-b25b-6839d2b06554\\exec-d9472762-73b2-4a1a-83da-5397dadd4d07.png",
-    "reference": "C:\\Users\\serosero\\Downloads\\Miru\\server\\media\\v1\\spcd-medium.png"
-}
