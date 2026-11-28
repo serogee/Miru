@@ -1,16 +1,47 @@
-import type { AssessmentResult, Reflection, AnswerRow } from './contracts';
+import type {
+    AssessmentResult,
+    Reflection,
+    AnswerRow,
+    MimuForm,
+    MimuRig,
+} from './contracts';
 
 export function displayCopy(value: string) {
     return value.replaceAll('\u00b7', '|').replace(/[\u2013\u2014]/g, '-');
 }
 
-export function presentResult(result: AssessmentResult): AssessmentResult {
+/**
+ * Returns how to draw a result's Mimu. The form and build always come from
+ * the result itself, so weeks saved before the rig existed are drawn too.
+ */
+export function resultRig(result: AssessmentResult): MimuRig {
     return {
-        ...result,
+        code: result.code,
+        build: result.body.variant,
+        alt: displayCopy(result.rig?.alt ?? result.artwork?.alt ?? result.name),
+    };
+}
+
+/** Returns how to draw a catalog form's Mimu, defaulting to the medium build. */
+export function formRig(form: MimuForm): MimuRig {
+    return (
+        form.rig ?? {
+            code: form.code,
+            build: 'medium',
+            alt: form.artwork?.alt ?? form.name,
+        }
+    );
+}
+
+/** Presents a result. Legacy sprite references are left out of responses. */
+export function presentResult(result: AssessmentResult): AssessmentResult {
+    const { artwork: _legacy, ...current } = result;
+    return {
+        ...current,
         name: displayCopy(result.name),
         description: displayCopy(result.description),
         disclosure: displayCopy(result.disclosure),
-        artwork: { ...result.artwork, alt: displayCopy(result.artwork.alt) },
+        rig: resultRig(result),
         body: {
             ...result.body,
             reason: result.body.reason ? displayCopy(result.body.reason) : null,

@@ -136,6 +136,10 @@ export function useServices() {
     if (!value) throw new Error('Application services are unavailable.');
     return value;
 }
+/** Returns the signed-in account's preferences, or null outside the app shell. */
+export function useOptionalPreferences() {
+    return useContext(Context)?.account?.preferences ?? null;
+}
 export function asError(value: unknown): Error {
     return value instanceof Error
         ? value

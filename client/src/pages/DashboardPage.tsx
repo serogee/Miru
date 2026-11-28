@@ -29,6 +29,7 @@ import { ReflectionOverview } from './ReflectionOverview';
 import { WeeklyTrends, weekProvenance } from './WeeklyTrends';
 import trees from '../assets/images/home/distant-trees.webp';
 import clearing from '../assets/images/home/clearing-base-wide.webp';
+import { resultRig } from '../../../shared/presentation';
 
 type Panel =
     | 'answers'
@@ -360,8 +361,7 @@ export function DashboardPage() {
                                 >
                                     <span className="flex items-center gap-2">
                                         <Portrait
-                                            artwork={item.result.artwork}
-                                            interactive={false}
+                                            rig={resultRig(item.result)}
                                             className="h-14 w-12 shrink-0"
                                         />
                                         <span className="min-w-0">

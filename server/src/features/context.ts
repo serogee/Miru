@@ -44,7 +44,6 @@ export type ServerContext = {
     store: DemoRepository;
     liveStore: LiveStore;
     release: (id?: string) => Promise<Release>;
-    media: Map<string, string>;
     sampleRecipes: SampleRecipes;
     aiProvider?: AIProvider;
     verifyToken: (token: string) => Promise<string | null>;

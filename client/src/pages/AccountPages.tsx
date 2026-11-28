@@ -14,6 +14,7 @@ import {
     type Profile,
     type ProfileResponse,
 } from '../../../shared/contracts';
+import { MimuDoll } from '../components/mimu/MimuDoll';
 import { asError, useServices } from '../app/Services';
 import { resumeAfterProfile, returnDestination } from '../app/navigation';
 import { clearGuestDraft, restoreGuestDraft } from '../lib/draft';
@@ -912,6 +913,16 @@ export function ProfilePage({ welcome = false }: { welcome?: boolean }) {
         </AccountLayout>
     );
 }
+const bodyProportions: {
+    value: Preferences['bodyProportion'];
+    label: string;
+}[] = [
+    { value: 'original', label: 'Original' },
+    { value: 'chibi', label: 'Chibi' },
+    { value: 'lanky', label: 'Lanky' },
+    { value: 'stubby', label: 'Stubby' },
+    { value: 'sprout', label: 'Sprout' },
+];
 function PreferencesEditor({ initial }: { initial: Preferences }) {
     const { api, account, setAccount } = useServices();
     const [draft, setDraft] = useState(initial);
@@ -1002,6 +1013,46 @@ function PreferencesEditor({ initial }: { initial: Preferences }) {
                     />
                     Reduce interface motion
                 </label>
+                <fieldset className="grid gap-2 text-sm">
+                    <legend className="mb-2">Mimu body shape</legend>
+                    <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
+                        {bodyProportions.map(({ value, label }) => (
+                            <label
+                                key={value}
+                                className="grid cursor-pointer justify-items-center gap-1 rounded border border-[#8fa57e] p-2 text-xs has-[:checked]:border-[#153d3c] has-[:checked]:bg-[#153d3c]/10 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-[#153d3c]"
+                            >
+                                <input
+                                    type="radio"
+                                    name="body-proportion"
+                                    className="sr-only"
+                                    value={value}
+                                    checked={draft.bodyProportion === value}
+                                    onChange={() => {
+                                        setSaved(false);
+                                        setDraft({
+                                            ...draft,
+                                            bodyProportion: value,
+                                        });
+                                    }}
+                                />
+                                <MimuDoll
+                                    rig={{
+                                        code: 'RPCE',
+                                        build: 'medium',
+                                        alt: '',
+                                    }}
+                                    proportion={value}
+                                    className="h-16 w-12"
+                                />
+                                {label}
+                            </label>
+                        ))}
+                    </div>
+                    <span className="text-xs">
+                        Changes how every Mimu is drawn for you. Your weekly
+                        form and build stay the same.
+                    </span>
+                </fieldset>
                 <p className="text-xs leading-relaxed">
                     Your system’s reduced-motion preference is always respected.
                     Signed-in accounts can view AI wellbeing suggestions and

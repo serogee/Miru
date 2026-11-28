@@ -120,5 +120,4 @@ export interface ApplicationServices {
         onDelta: (text: string) => void,
         signal?: AbortSignal,
     ): Promise<ChatReply>;
-    assetUrl(path: string): string;
 }

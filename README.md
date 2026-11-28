@@ -83,7 +83,7 @@ on its PID).
 Advanced/manual commands still work: install with `npm ci`, `npm ci --prefix
 server`, `npm ci --prefix client`, then run `npm run s:dev` and `npm run
 c:dev` in separate terminals. The API listens on `127.0.0.1:5187`; Vite proxies
-`/api/v1` and `/media` to it. Root `s:*` commands operate on `server/`;
+`/api/v1` to it. Root `s:*` commands operate on `server/`;
 `c:*` commands operate on `client/`. For a production-mode local preview, run
 `s:build`, `s:start`, `c:build`, and `c:preview`. Deployment is not configured.
 The previous `ds:*` command names remain available as compatibility aliases.
@@ -102,7 +102,7 @@ path.
 | `/welcome`                         | Optional profile after the first actual sign-in                                  |
 | `/checkin`                         | Server questionnaire, draft and result calculation                               |
 | `/dashboard`                       | Guest results; signed-in history, weekly trends, comparison and editable samples |
-| `/settings`                        | Week start and motion preferences                                                |
+| `/settings`                        | Week start, motion and Mimu body shape preferences                               |
 | `/account-settings`                | Profile editing and local demo data removal                                      |
 | `/mimu-forms`, `/mimu-forms/:code` | Sixteen forms and traits; medium artwork shown                                   |
 | `/checkin-test`, `/mimu`           | Compatibility redirects for existing homepage links                              |
@@ -110,15 +110,15 @@ path.
 | Other paths                        | Recovery page                                                                    |
 
 Direct links and refresh work through Vite. A future host must serve the client
-entry point for app routes and proxy API/media paths to the service.
+entry point for app routes and proxy API paths to the service.
 
 ## Data
 
 Miru's server owns questions, scoring, BMI-for-age rules, versioned releases,
-selected artwork, check-in calculation, canonical saves, and AI safety
-guardrails. The browser requests display data and individual artwork through
-`/api/v1` and `/media` rather than downloading private rules, WHO tables, or all
-48 appearances, and never queries Supabase PostgREST directly.
+check-in calculation, canonical saves, and AI safety guardrails. The browser
+requests display data through `/api/v1` rather than downloading private rules or
+WHO tables, draws every Mimu locally with the shared pixel doll rig, and never
+queries Supabase PostgREST directly.
 
 In live mode, Supabase Auth provides Google sign-in and Postgres Row Level
 Security enforces per-user isolation across `profiles`, `user_settings`,
@@ -217,8 +217,8 @@ AI_BASE_URL=                         # optional, for local/Ollama-style endpoint
 ### Deploy on Render (single Web Service)
 
 `render.yaml` defines a single Render Node 24 Web Service that builds both the
-API and the Vite client and serves `client/dist/` alongside `/api/v1/*`,
-`/media/*`, and `/health`:
+API and the Vite client and serves `client/dist/` alongside `/api/v1/*` and
+`/health`:
 
 - **Build command**: `npm ci && npm ci --prefix server && npm ci --prefix client && npm run s:build && npm run c:build`
 - **Start command**: `npm run s:start`
@@ -229,19 +229,21 @@ API and the Vite client and serves `client/dist/` alongside `/api/v1/*`,
 
 ### Deploy on Google Cloud Run (API) + Vercel (Frontend)
 
-- **Backend (`Dockerfile`)**: Multi-stage Node 24 container serving `/api/v1/*`,
-  `/media/*`, and `/health`. On Cloud Run (`K_SERVICE` + `PORT=8080`), the
+- **Backend (`Dockerfile`)**: Multi-stage Node 24 container serving `/api/v1/*`
+  and `/health`. On Cloud Run (`K_SERVICE` + `PORT=8080`), the
   server automatically binds `0.0.0.0:8080`, enables Fastify `trustProxy`, and
   runs pending migrations from `DATABASE_URL` on boot. Use `--max-instances=1`
   so guest check-in previews during Google OAuth redirects and in-memory AI rate
   limits remain on one instance.
 - **Frontend (`vercel.json`)**: Builds `client/dist` from the repository root
   (so `client/` shares `shared/` and root `zod`) with immutable `/assets/*`
-  caching and SPA routing. After Cloud Run creates your service URL, add two
-  same-origin rewrites ahead of the catch-all in `vercel.json`:
+  caching and SPA routing. After Cloud Run creates your service URL, add
+  a same-origin rewrite ahead of the catch-all in `vercel.json`:
     ```json
-    { "source": "/api/v1/:path*", "destination": "https://<YOUR-CLOUD-RUN-URL>/api/v1/:path*" },
-    { "source": "/media/:path*", "destination": "https://<YOUR-CLOUD-RUN-URL>/media/:path*" }
+    {
+        "source": "/api/v1/:path*",
+        "destination": "https://<YOUR-CLOUD-RUN-URL>/api/v1/:path*"
+    }
     ```
 
 Row Level Security can be verified against a local Supabase instance with

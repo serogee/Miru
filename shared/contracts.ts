@@ -33,6 +33,15 @@ export const ArtworkSchema = z
         alt: z.string(),
     })
     .strict();
+export const BuildVariantSchema = z.enum(['slender', 'medium', 'fuller']);
+/** What the client needs to draw a Mimu with the pixel doll rig. */
+export const RigSchema = z
+    .object({
+        code: z.string().nullable(),
+        build: BuildVariantSchema,
+        alt: z.string(),
+    })
+    .strict();
 export const ProfileSchema = z
     .object({
         displayName: z.string().trim().max(60),
@@ -75,12 +84,21 @@ export const emptyProfile: Profile = {
     measuredOn: null,
     provenance: 'unknown',
 };
+/** Body proportions the pixel doll rig can draw; `original` is the default. */
+export const BodyProportionSchema = z.enum([
+    'original',
+    'chibi',
+    'lanky',
+    'stubby',
+    'sprout',
+]);
 export const PreferencesSchema = z
     .object({
         weekStartsOn: z.number().int().min(0).max(6),
         reducedMotion: z.boolean(),
         suggestions: z.boolean(),
         autoAdvance: z.boolean().default(true),
+        bodyProportion: BodyProportionSchema.default('original'),
     })
     .strict();
 export const AnswerSchema = z
@@ -112,7 +130,7 @@ export const DimensionSchema = z
     .strict();
 export const BodySchema = z
     .object({
-        variant: z.enum(['slender', 'medium', 'fuller']),
+        variant: BuildVariantSchema,
         source: z.enum(['bmi-for-age', 'default']),
         reason: z.string().nullable(),
         bmi: z.number().nullable(),
@@ -139,7 +157,9 @@ export const ResultSchema = z
         contextCode: z.string().nullable().default(null),
         weeklyCode: z.string().nullable().default(null),
         body: BodySchema,
-        artwork: ArtworkSchema,
+        /** Legacy sprite reference kept so older saved weeks still parse. */
+        artwork: ArtworkSchema.optional(),
+        rig: RigSchema.optional(),
         releaseId: z.string(),
         versions: z.record(z.string(), z.string()),
         profileRevision: z.number().int(),
@@ -193,7 +213,9 @@ export const FormSchema = z
         traits: z.array(
             z.object({ label: z.string(), value: z.string() }).strict(),
         ),
-        artwork: ArtworkSchema,
+        /** Legacy sprite reference kept so older saved weeks still parse. */
+        artwork: ArtworkSchema.optional(),
+        rig: RigSchema.optional(),
     })
     .strict();
 export const AccountCapabilitiesSchema = z
@@ -302,6 +324,7 @@ export type AssessmentResult = z.infer<typeof ResultSchema>;
 export type Reflection = z.infer<typeof ReflectionSchema>;
 export type AnswerRow = z.infer<typeof AnswerRowSchema>;
 export type MimuForm = z.infer<typeof FormSchema>;
+export type MimuRig = z.infer<typeof RigSchema>;
 export type AccountCapabilities = z.infer<typeof AccountCapabilitiesSchema>;
 export type Account = z.infer<typeof AccountSchema>;
 export type AiTarget = z.infer<typeof AiTargetSchema>;

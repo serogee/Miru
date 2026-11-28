@@ -119,16 +119,12 @@ export async function createApp(options: Options) {
         ));
 
     const releases = new Map<string, Release>();
-    const media = new Map<string, string>();
     const release = async (id?: string) => {
         if (!id && !options.configuration) id = await activeReleaseId(root);
         if (id && releases.has(id)) return releases.get(id)!;
         const loaded = await (options.configuration?.load(id) ||
             loadRelease(root, id));
         releases.set(loaded.manifest.releaseId, loaded);
-        Object.entries(loaded.manifest.assets).forEach(([file, hash]) =>
-            media.set(file, hash),
-        );
         return loaded;
     };
     await release();
@@ -141,7 +137,6 @@ export async function createApp(options: Options) {
         store,
         liveStore,
         release,
-        media,
         sampleRecipes,
         aiProvider,
         verifyToken,

@@ -20,10 +20,6 @@
             "destination": "https://miru-api-105468875280.asia-east1.run.app/api/v1/:path*"
         },
         {
-            "source": "/media/:path*",
-            "destination": "https://miru-api-105468875280.asia-east1.run.app/media/:path*"
-        },
-        {
             "source": "/(.*)",
             "destination": "/index.html"
         }

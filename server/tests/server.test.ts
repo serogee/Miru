@@ -15,9 +15,8 @@ import type {
     StoredReflection,
 } from '../src/store.ts';
 import { writeCanonicalCheckin } from '../src/store/supabase.ts';
-import { allAssets, sha256 } from '../src/config.ts';
 
-test('the form guide and media route serve every recolored appearance', async (t) => {
+test('the form guide describes every form with its rig and serves no sprites', async (t) => {
     const f = await fixture('miru-weekly-demo-7');
     t.after(f.cleanup);
     const app = await createApp({ root: f.root });
@@ -26,31 +25,21 @@ test('the form guide and media route serve every recolored appearance', async (t
     assert.equal(catalog.statusCode, 200);
     const forms = catalog.json().forms as {
         code: string;
-        artwork: { url: string };
+        artwork?: unknown;
+        rig: { code: string; build: string; alt: string };
     }[];
     assert.equal(forms.length, 16);
     for (const form of forms) {
-        assert.equal(
-            form.artwork.url,
-            `/media/v2/${form.code.toLowerCase()}-medium.png`,
-        );
+        assert.equal(form.artwork, undefined);
+        assert.equal(form.rig.code, form.code);
+        assert.equal(form.rig.build, 'medium');
+        assert.ok(form.rig.alt.length > 0);
         const detail = await app.inject(`/api/v1/forms/${form.code}`);
         assert.equal(detail.statusCode, 200);
-        assert.equal(detail.json().artwork.url, form.artwork.url);
+        assert.deepEqual(detail.json().rig, form.rig);
     }
-    const recolors = allAssets(f.release).filter((asset) =>
-        asset.file.startsWith('v2/'),
-    );
-    assert.equal(recolors.length, 48);
-    for (const asset of recolors) {
-        const response = await app.inject(`/media/${asset.file}`);
-        assert.equal(response.statusCode, 200, asset.file);
-        assert.match(response.headers['content-type']!, /^image\/png/);
-        assert.equal(
-            sha256(response.rawPayload),
-            f.release.manifest.assets[asset.file],
-        );
-    }
+    const sprite = await app.inject('/media/v2/rpce-medium.png');
+    assert.equal(sprite.statusCode, 404);
 });
 
 test('HTTP flow computes, saves, exports, retakes, and restores history without leaking DOB', async (t) => {
@@ -451,6 +440,41 @@ test('auto-move preferences retain legacy updates and follow owner boundaries', 
     assert.equal(logout.json().preferences.autoAdvance, true);
 });
 
+test('the Mimu body proportion preference persists, keeps legacy updates and rejects unknown shapes', async (t) => {
+    const f = await fixture();
+    t.after(f.cleanup);
+    const app = await createApp({ root: f.root });
+    t.after(() => app.close());
+    const first = await app.inject('/api/v1/account');
+    const cookie = first.headers['set-cookie']!.toString().split(';')[0];
+    const put = (payload: object) =>
+        app.inject({
+            method: 'PUT',
+            url: '/api/v1/preferences',
+            headers: { cookie },
+            payload,
+        });
+    assert.equal(first.json().preferences.bodyProportion, 'original');
+    const chosen = { ...first.json().preferences, bodyProportion: 'chibi' };
+    assert.equal((await put(chosen)).json().bodyProportion, 'chibi');
+    const { bodyProportion, ...legacy } = chosen;
+    assert.equal(bodyProportion, 'chibi');
+    assert.equal((await put(legacy)).json().bodyProportion, 'chibi');
+    const account = await app.inject({
+        url: '/api/v1/account',
+        headers: { cookie },
+    });
+    assert.equal(account.json().preferences.bodyProportion, 'chibi');
+    const unknown = await put({ ...chosen, bodyProportion: 'giant' });
+    assert.equal(unknown.statusCode, 400);
+    assert.equal(
+        (
+            await app.inject({ url: '/api/v1/account', headers: { cookie } })
+        ).json().preferences.bodyProportion,
+        'chibi',
+    );
+});
+
 test('live mode calculates with Supabase profile, persists drafts in liveStore across restarts and writes canonically', async (t) => {
     const f = await fixture();
     t.after(f.cleanup);
@@ -688,6 +712,7 @@ test('live mode calculates with Supabase profile, persists drafts in liveStore a
     assert.equal(updatedPrefs.statusCode, 200);
     assert.equal(updatedPrefs.json().weekStartsOn, 0);
     assert.equal(updatedPrefs.json().reducedMotion, true);
+    assert.equal(updatedPrefs.json().bodyProportion, 'original');
 
     // User A starts, edits draft, and submits -> stored in liveStore (checkin_sessions), not state.json.
     const started = await app.inject({

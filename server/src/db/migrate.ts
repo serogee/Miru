@@ -27,6 +27,10 @@ export const MIGRATIONS: readonly MigrationDefinition[] = [
         version: '20261127010000',
         filename: '20261127010000_create_checkin_sessions.sql',
     },
+    {
+        version: '20261128000000',
+        filename: '20261128000000_add_body_proportion.sql',
+    },
 ] as const;
 
 export const BASELINE_VERSION = MIGRATIONS[0]!.version;

@@ -1,5 +1,60 @@
 # Implementation verification
 
+## Mimu body shape preference, 2026-11-28
+
+Added a `bodyProportion` preference (`original`, `chibi`, `lanky`, `stubby`,
+`sprout`, default `original`) and a "Mimu body shape" picker on `/settings`
+that previews each shape. `MimuDoll` draws every Mimu with the account's chosen
+proportion; weekly forms, builds and saved results do not change. Live accounts
+store the choice in `user_settings.body_proportion` through the additive
+migration `20261128000000_add_body_proportion.sql`, which the server applies on
+startup; `supabase/schema.sql` mirrors it. Older preference updates that omit
+the field keep the stored choice, and unknown shapes are rejected.
+
+Verified via `format:check`, `boundaries:check`, `s:config:check`, `s:build`,
+`c:build`, server tests, client unit tests (the rig and the preference accept
+the same proportions), the migration and `schema.sql` applied to PGlite with
+matching `user_settings` columns, a rerun of the migration, and its check
+constraint, a contact sheet of all five proportions, Chromium end-to-end tests
+(including saving a shape and seeing a form redraw), and three-browser GitHub
+Actions CI. Deploy the Cloud Run server before the client reaches production so
+the column exists before clients send the new field.
+
+## Retired Mimu sprite images, 2026-11-28
+
+Removed the generated Mimu sprites (`server/media/v1`, `server/media/v2` and
+their prompts) and the four homepage card images, now that the pixel doll rig
+draws every Mimu. The API no longer serves `/media/*`, and the Vite proxy,
+Vercel rewrite and Docker image no longer carry media. Release loading and
+publishing check documents only. New results and public forms carry a `rig`
+and no `artwork`, and responses leave out the legacy sprite reference of older
+saved weeks. Published releases stay byte-for-byte unchanged and still load.
+
+Verified via `format:check`, `boundaries:check`, `s:config:check`, `s:build`,
+`c:build`, server tests (every published release loads and draws its forms with
+the rig, and `/media/*` returns 404), client unit tests, Chromium end-to-end
+tests, and three-browser GitHub Actions CI. The Cloud Run image must be
+redeployed to drop the media route in production.
+
+## Mimu pixel doll rig, 2026-11-28
+
+Added the shared pixel doll rig (`shared/mimu-rig/`), a pure renderer that
+draws every Mimu form, build, body proportion and pose on a 64×96 grid with no
+DOM or network access. Results and forms now carry a `rig` descriptor
+(`code`, `build`, `alt`) that the server fills on read, so saved weeks from
+every release draw from their own code and build. Portraits, the homepage
+featured Mimu, the dashboard, the clearing, the form catalog and form pages
+draw locally through `MimuDoll`, which animates blinking, waving and the
+unassigned slime only when motion is allowed. `artwork` stays on stored
+results for now and becomes optional in the contracts.
+
+Verified via `format:check`, `boundaries:check` (which now keeps the rig free
+of DOM, Node and Supabase imports), `s:config:check`, `s:build`, `c:build`,
+unit tests (1,020 rig renders across forms, builds, proportions and poses),
+Chromium end-to-end tests, a 4× contact sheet of every still
+(`npm run mimu:sheet -- --proportions`), and three-browser GitHub Actions CI.
+Interactive VS Code Save remains outside automated CI.
+
 ## Homepage featured Mimu forms on v2 artwork, 2026-11-27
 
 Replaced the four homepage "Meet Mimu" portraits
