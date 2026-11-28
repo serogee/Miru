@@ -267,8 +267,12 @@ Schema 1 remains supported with null help and category guidance in the dialog.
 Existing drafts and retakes stay pinned. Calculation documents and artwork hashes
 are unchanged. Trends retain their questionnaire-version boundary.
 
-Preferences include autoAdvance, defaulting true for new and legacy owners.
-Older updates that omit it preserve the stored choice. First login retains guest
+Preferences include autoAdvance, defaulting true for new and legacy owners, and
+bodyProportion (`original`, `chibi`, `lanky`, `stubby` or `sprout`), defaulting
+to `original`. Older updates that omit either preserve the stored choice. The
+body proportion changes only how the pixel doll rig draws Mimu for that owner;
+it never changes the weekly form, build or saved results. Live accounts store it
+in `user_settings.body_proportion`, added by migration `20261128000000`. First login retains guest
 preferences; returning owners use their own preferences; logout starts a fresh guest.
 Draft writes are serialized against the latest revision. Manual navigation waits
 behind an active write and cancels pending automatic navigation when pressed,
