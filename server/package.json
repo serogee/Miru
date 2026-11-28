@@ -9,7 +9,8 @@
         "db:migrate": "tsx src/db/migrate-cli.ts",
         "test": "tsx --test tests/assessment.test.ts tests/server.test.ts tests/session.test.ts tests/guest-history.test.ts tests/ai.test.ts tests/connectors.test.ts tests/mimu-context.test.ts tests/migrate.test.ts",
         "config:check": "tsx src/config-cli.ts check",
-        "config:publish": "tsx src/config-cli.ts publish"
+        "config:publish": "tsx src/config-cli.ts publish",
+        "mimu:sheet": "tsx ../scripts/render-mimu-sheet.ts"
     },
     "dependencies": {
         "fastify": "^5.0.0",
