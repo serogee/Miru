@@ -433,7 +433,5 @@ export function createHttpServices(
             ).blob(),
         requestSuggestions,
         sendChatTurn,
-        assetUrl: (path) =>
-            new URL(path, new URL(base, window.location.origin)).toString(),
     };
 }
