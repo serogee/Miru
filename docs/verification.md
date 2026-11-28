@@ -1,5 +1,21 @@
 # Implementation verification
 
+## Retired Mimu sprite images, 2026-11-28
+
+Removed the generated Mimu sprites (`server/media/v1`, `server/media/v2` and
+their prompts) and the four homepage card images, now that the pixel doll rig
+draws every Mimu. The API no longer serves `/media/*`, and the Vite proxy,
+Vercel rewrite and Docker image no longer carry media. Release loading and
+publishing check documents only. New results and public forms carry a `rig`
+and no `artwork`, and responses leave out the legacy sprite reference of older
+saved weeks. Published releases stay byte-for-byte unchanged and still load.
+
+Verified via `format:check`, `boundaries:check`, `s:config:check`, `s:build`,
+`c:build`, server tests (every published release loads and draws its forms with
+the rig, and `/media/*` returns 404), client unit tests, Chromium end-to-end
+tests, and three-browser GitHub Actions CI. The Cloud Run image must be
+redeployed to drop the media route in production.
+
 ## Mimu pixel doll rig, 2026-11-28
 
 Added the shared pixel doll rig (`shared/mimu-rig/`), a pure renderer that
