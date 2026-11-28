@@ -1,5 +1,5 @@
 # Multi-stage Cloud Run container for Miru's Fastify API server.
-# Pairs with Vercel serving client/dist/ (proxying /api/v1/* and /media/* here).
+# Pairs with Vercel serving client/dist/ (proxying /api/v1/* here).
 
 FROM node:24-slim AS builder
 WORKDIR /app
@@ -25,7 +25,6 @@ RUN npm ci --omit=dev && npm ci --prefix server --omit=dev
 
 COPY --from=builder /app/server/dist ./server/dist
 COPY server/config ./server/config
-COPY server/media ./server/media
 COPY supabase/migrations ./supabase/migrations
 
 RUN mkdir -p /app/server/.data && chown -R node:node /app/server/.data
