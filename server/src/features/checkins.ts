@@ -457,20 +457,24 @@ export function registerCheckinRoutes(
                     liveProfile || emptyProfile,
                     current.profileRevision,
                 );
+                const originalVariant = originalReflection?.result.body.variant;
+                const originalForm =
+                    originalVariant && calculated.code
+                        ? publicForm(config, calculated.code, originalVariant)
+                        : null;
                 const result = originalReflection
                     ? {
                           ...calculated,
                           body: originalReflection.result.body,
                           profileRevision:
                               originalReflection.result.profileRevision,
-                          artwork:
-                              (calculated.code
-                                  ? publicForm(
-                                        config,
-                                        calculated.code,
-                                        originalReflection.result.body.variant,
-                                    )?.artwork
-                                  : null) ?? calculated.artwork,
+                          artwork: originalForm?.artwork ?? calculated.artwork,
+                          rig:
+                              originalForm?.rig ??
+                              (calculated.rig && {
+                                  ...calculated.rig,
+                                  build: originalReflection.result.body.variant,
+                              }),
                       }
                     : calculated;
                 const timestamp = ctx.now().toISOString();
