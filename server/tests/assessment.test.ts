@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile, readdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { emptyProfile } from '../../shared/contracts.ts';
+import { presentResult } from '../../shared/presentation.ts';
 import {
     calculate,
     validateProfile,
@@ -197,11 +198,53 @@ test('all 16 independent binary combinations select their catalog forms', async 
         assert.equal(result.name, form.name);
         assert.equal(result.body.source, 'default');
         assert.match(
-            result.artwork.url,
+            result.artwork!.url,
             new RegExp(form.code.toLowerCase() + '-medium'),
         );
+        assert.deepEqual(result.rig, {
+            code: form.code,
+            build: 'medium',
+            alt: result.artwork!.alt,
+        });
     }
 });
+test('results and forms describe their Mimu rig, including saved weeks without one', async () => {
+    const config = await loadRelease(serverRoot);
+    const result = calculate(config, answersFor(config, 'SLTD'), emptyProfile);
+    assert.deepEqual(result.rig, {
+        code: 'SLTD',
+        build: 'medium',
+        alt: publicForm(config, 'SLTD')!.rig!.alt,
+    });
+    for (const variant of ['slender', 'medium', 'fuller'] as const)
+        assert.deepEqual(publicForm(config, 'RPCE', variant)!.rig, {
+            code: 'RPCE',
+            build: variant,
+            alt: publicForm(config, 'RPCE', variant)!.artwork!.alt,
+        });
+    const unresolved = calculate(
+        config,
+        answersFor(config).map((a) =>
+            a.questionId.startsWith('rest-')
+                ? { ...a, choiceId: 'not-sure' }
+                : a,
+        ),
+        emptyProfile,
+    );
+    assert.equal(unresolved.rig!.code, null);
+    assert.equal(unresolved.rig!.alt, config.forms.unassigned.alt);
+    const { rig: _rig, ...legacy } = {
+        ...result,
+        code: 'RPCD',
+        body: { ...result.body, variant: 'fuller' as const },
+    };
+    assert.deepEqual(presentResult(legacy).rig, {
+        code: 'RPCD',
+        build: 'fuller',
+        alt: legacy.artwork!.alt,
+    });
+});
+
 test('nonlinear percentages and unequal weights calculate a weighted mean', async () => {
     const config = await draftRelease();
     const group = config.questions.questions.filter(
@@ -529,11 +572,11 @@ test('the active catalog uses all v2 recolors and preserves legacy artwork and s
             expectedFiles.push(file);
             assert.equal(form.artwork[variant].file, `v2/${file}`);
             assert.equal(
-                publicForm(current, form.code, variant)!.artwork.url,
+                publicForm(current, form.code, variant)!.artwork!.url,
                 `/media/v2/${file}`,
             );
             assert.equal(
-                publicForm(previous, form.code, variant)!.artwork.url,
+                publicForm(previous, form.code, variant)!.artwork!.url,
                 `/media/v1/${file}`,
             );
             assert.equal(
@@ -552,7 +595,7 @@ test('the active catalog uses all v2 recolors and preserves legacy artwork and s
         assert.deepEqual(after.contextDimensions, before.contextDimensions);
         assert.deepEqual(after.body, before.body);
         assert.equal(after.weeklyCode, before.weeklyCode);
-        assert.match(after.artwork.url, /^\/media\/v2\//);
+        assert.match(after.artwork!.url, /^\/media\/v2\//);
     }
     assert.equal(expectedFiles.length, 48);
     assert.deepEqual(

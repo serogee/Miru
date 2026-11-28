@@ -198,6 +198,11 @@ export function publicForm(
                   value: displayCopy(t.value),
               })),
               artwork: artwork(form.artwork[variant]),
+              rig: {
+                  code: form.code,
+                  build: variant,
+                  alt: displayCopy(form.artwork[variant].alt),
+              },
           }
         : null;
 }
@@ -323,6 +328,11 @@ export function calculate(
         }),
         body,
         artwork: form?.artwork || artwork(release.forms.unassigned),
+        rig: form?.rig || {
+            code: null,
+            build: body.variant,
+            alt: displayCopy(release.forms.unassigned.alt),
+        },
         releaseId: release.manifest.releaseId,
         versions: {
             questionnaire: release.questions.version,

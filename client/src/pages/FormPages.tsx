@@ -14,6 +14,7 @@ import {
     secondary,
     SeatedMimu,
 } from '../components/ui/primitives';
+import { formRig } from '../../../shared/presentation';
 
 export function FormsPage() {
     const { api } = useServices();
@@ -52,8 +53,7 @@ export function FormsPage() {
                             f && (
                                 <Portrait
                                     key={code}
-                                    artwork={f.artwork}
-                                    priority
+                                    rig={formRig(f)}
                                     className="h-full w-1/3"
                                 />
                             )
@@ -117,7 +117,7 @@ export function FormsPage() {
                                         {f.code}
                                     </span>
                                     <Portrait
-                                        artwork={f.artwork}
+                                        rig={formRig(f)}
                                         className="my-2 h-44 w-full transition-transform group-hover:-translate-y-1 motion-reduce:transform-none"
                                     />
                                     <h3 className="font-display text-2xl">
@@ -193,8 +193,8 @@ export function FormDetailPage() {
                                 className="absolute inset-x-[12%] bottom-[4%] h-10 rounded-[50%] bg-[#173e3b]"
                             />
                             <Portrait
-                                artwork={form.value.artwork}
-                                priority
+                                rig={formRig(form.value)}
+                                animated
                                 className="relative mx-auto h-[min(56dvh,500px)] w-full max-w-sm"
                             />
                         </div>

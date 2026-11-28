@@ -1,8 +1,9 @@
 import { Menu, X } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router';
-import type { AssessmentResult } from '../../../../shared/contracts';
+import type { MimuRig } from '../../../../shared/contracts';
 import { useServices } from '../../app/Services';
+import { MimuDoll } from '../mimu/MimuDoll';
 import { ApiFailure } from '../../integrations/contracts';
 import logo from '../../assets/icons/mimu-logo-reflection.svg';
 import seated from '../../assets/characters/mimu/mimu-camp-seated.png';
@@ -263,54 +264,13 @@ export function Loading({
     );
 }
 type PortraitProps = {
-    artwork: AssessmentResult['artwork'];
+    rig: MimuRig;
     className?: string;
-    priority?: boolean;
-    interactive?: boolean;
+    /** Animates the main Mimu on a page. Lists and grids stay still. */
+    animated?: boolean;
 };
-export function Portrait(props: PortraitProps) {
-    return <PortraitImage key={props.artwork.url} {...props} />;
-}
-function PortraitImage({
-    artwork,
-    className = '',
-    priority = false,
-    interactive = true,
-}: PortraitProps) {
-    const { api } = useServices();
-    const [failed, setFailed] = useState(false);
-    const [attempt, setAttempt] = useState(0);
-    return failed ? (
-        <div
-            className={`grid place-items-center gap-2 p-2 text-center text-xs ${className}`}
-        >
-            <span>Artwork could not load.</span>
-            {interactive && (
-                <button
-                    className={quiet}
-                    onClick={() => {
-                        setFailed(false);
-                        setAttempt((n) => n + 1);
-                    }}
-                >
-                    Retry artwork
-                </button>
-            )}
-        </div>
-    ) : (
-        <img
-            src={
-                api.assetUrl(artwork.url) + (attempt ? `?retry=${attempt}` : '')
-            }
-            alt={artwork.alt}
-            width={artwork.width}
-            height={artwork.height}
-            loading={priority ? 'eager' : 'lazy'}
-            fetchPriority={priority ? 'high' : 'auto'}
-            onError={() => setFailed(true)}
-            className={`object-contain [image-rendering:pixelated] ${className}`}
-        />
-    );
+export function Portrait({ rig, className = '', animated }: PortraitProps) {
+    return <MimuDoll rig={rig} className={className} animated={animated} />;
 }
 export function SeatedMimu({ className = '' }: { className?: string }) {
     return (
