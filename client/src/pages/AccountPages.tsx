@@ -254,25 +254,31 @@ export function LoginPage() {
 }
 function SettingsNav() {
     const tabClass = ({ isActive }: { isActive: boolean }) =>
-        'relative inline-flex min-h-11 items-center gap-2 rounded-t-xl border border-b-0 px-4 py-2.5 text-xs transition-colors ' +
+        'relative inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-t-xl border border-b-0 px-2.5 py-2.5 text-xs transition-colors sm:gap-2 sm:px-4 ' +
         (isActive
             ? '-mb-px z-10 border-[#b6c59b] bg-cream font-semibold text-ink'
             : 'border-[#496b60] bg-[#0d373b] font-medium text-[#c4d7c7] hover:bg-[#123c3f] hover:text-cream');
 
     return (
         <nav aria-label="Settings pages" className="flex items-end gap-1.5">
-            <div className="flex items-end gap-1">
+            <div className="flex min-w-0 items-end gap-1">
                 <NavLink className={tabClass} to="/account-settings">
-                    <UserRound className="size-4 shrink-0" aria-hidden="true" />
+                    <UserRound
+                        className="size-3.5 shrink-0 sm:size-4"
+                        aria-hidden="true"
+                    />
                     <span>Account settings</span>
                 </NavLink>
                 <NavLink className={tabClass} to="/settings">
-                    <Settings className="size-4 shrink-0" aria-hidden="true" />
+                    <Settings
+                        className="size-3.5 shrink-0 sm:size-4"
+                        aria-hidden="true"
+                    />
                     <span>Preferences</span>
                 </NavLink>
             </div>
             <Link
-                className="ml-auto inline-flex min-h-11 items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium text-[#c4d7c7] transition-colors hover:bg-[#123c3f] hover:text-mint"
+                className="ml-auto inline-flex min-h-11 shrink-0 items-center gap-2 rounded-lg px-2 py-2 text-xs font-medium text-[#c4d7c7] transition-colors hover:bg-[#123c3f] hover:text-mint sm:px-2.5"
                 to="/dashboard"
                 aria-label="Back to my clearing"
                 title="Back to my clearing"
@@ -599,48 +605,50 @@ function PreferencesEditor({ initial }: { initial: Preferences }) {
                     </label>
                 </div>
 
-                <fieldset className="px-5 py-5 sm:px-7">
-                    <legend className="text-sm font-semibold">
-                        Mimu body shape
-                    </legend>
-                    <p className="mt-1 text-xs leading-relaxed text-[#4b6359]">
-                        Changes how every Mimu is drawn for you. Your weekly
-                        form and build stay the same.
-                    </p>
-                    <div className="mt-3 grid grid-cols-3 gap-2.5 sm:grid-cols-5">
-                        {bodyProportions.map(({ value, label }) => (
-                            <label
-                                key={value}
-                                className="grid cursor-pointer justify-items-center gap-1.5 rounded-lg border border-[#b6c59b] bg-[#faf9ed] p-2.5 text-xs font-medium transition-colors hover:border-[#73866a] has-[:checked]:border-ink has-[:checked]:bg-[#dce8c8]/80 has-[:checked]:ring-1 has-[:checked]:ring-ink has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ink"
-                            >
-                                <input
-                                    type="radio"
-                                    name="body-proportion"
-                                    className="sr-only"
-                                    value={value}
-                                    checked={draft.bodyProportion === value}
-                                    onChange={() => {
-                                        setSaved(false);
-                                        setDraft({
-                                            ...draft,
-                                            bodyProportion: value,
-                                        });
-                                    }}
-                                />
-                                <MimuDoll
-                                    rig={{
-                                        code: 'RPCE',
-                                        build: 'medium',
-                                        alt: '',
-                                    }}
-                                    proportion={value}
-                                    className="h-16 w-12"
-                                />
-                                {label}
-                            </label>
-                        ))}
-                    </div>
-                </fieldset>
+                <div className="px-5 py-5 sm:px-7">
+                    <fieldset>
+                        <legend className="text-sm font-semibold">
+                            Mimu body shape
+                        </legend>
+                        <p className="mt-1 text-xs leading-relaxed text-[#4b6359]">
+                            Changes how every Mimu is drawn for you. Your weekly
+                            form and build stay the same.
+                        </p>
+                        <div className="mt-3 grid grid-cols-3 gap-2.5 sm:grid-cols-5">
+                            {bodyProportions.map(({ value, label }) => (
+                                <label
+                                    key={value}
+                                    className="grid cursor-pointer justify-items-center gap-1.5 rounded-lg border border-[#b6c59b] bg-[#faf9ed] p-2.5 text-xs font-medium transition-colors hover:border-[#73866a] has-[:checked]:border-ink has-[:checked]:bg-[#dce8c8]/80 has-[:checked]:ring-1 has-[:checked]:ring-ink has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ink"
+                                >
+                                    <input
+                                        type="radio"
+                                        name="body-proportion"
+                                        className="sr-only"
+                                        value={value}
+                                        checked={draft.bodyProportion === value}
+                                        onChange={() => {
+                                            setSaved(false);
+                                            setDraft({
+                                                ...draft,
+                                                bodyProportion: value,
+                                            });
+                                        }}
+                                    />
+                                    <MimuDoll
+                                        rig={{
+                                            code: 'RPCE',
+                                            build: 'medium',
+                                            alt: '',
+                                        }}
+                                        proportion={value}
+                                        className="h-16 w-12"
+                                    />
+                                    {label}
+                                </label>
+                            ))}
+                        </div>
+                    </fieldset>
+                </div>
 
                 <div className="bg-[#ebe9d0]/60 px-5 py-4 sm:px-7">
                     <p className="text-xs leading-relaxed text-[#4b6359]">
