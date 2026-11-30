@@ -10,6 +10,7 @@ import {
     buildUserMessage,
     CHAT_FALLBACK_REPLY,
     CHAT_MAX_TOKENS,
+    CHAT_UNAVAILABLE_REPLY,
     CRISIS_REPLY,
     isBlockedText,
     MAX_CHAT_REPLY_CHARS,
@@ -20,6 +21,7 @@ import {
     validateTranscript,
     validateUserText,
     type ChatOutcome,
+    type SuggestionOutcome,
 } from '../ai.ts';
 import { publicForm } from '../assessment.ts';
 import { resolveSignedInCaller, type ResolvedCaller } from '../auth/resolve.ts';
@@ -143,6 +145,9 @@ export function registerAiRoutes(app: FastifyInstance, ctx: ServerContext) {
         };
     };
 
+    const suggestionCache = new Map<string, SuggestionOutcome>();
+    const inFlightSuggestions = new Map<string, Promise<SuggestionOutcome>>();
+
     app.post('/api/v1/ai/suggestions', async (request) => {
         const caller = await resolveSignedInCaller(request, {
             mode: ctx.mode,
@@ -153,14 +158,6 @@ export function registerAiRoutes(app: FastifyInstance, ctx: ServerContext) {
             throw new ServiceError(
                 'UNAUTHENTICATED',
                 'Sign in to get suggestions.',
-            );
-        if (
-            !ctx.rateLimiters.allowUser(caller.userId) ||
-            !ctx.rateLimiters.allowIp(request.ip)
-        )
-            throw new ServiceError(
-                'RATE_LIMITED',
-                'Too many suggestions. Try again later.',
             );
         const parsed = z
             .object({ target: AiTargetSchema })
@@ -176,44 +173,75 @@ export function registerAiRoutes(app: FastifyInstance, ctx: ServerContext) {
             request,
             parsed.data.target,
         );
+        const cacheKey =
+            parsed.data.target.kind === 'reflection'
+                ? `${caller.userId}:reflection:${parsed.data.target.id}:r${resolvedTarget.reflection.revision}`
+                : `${caller.userId}:preview:${parsed.data.target.checkinId}:${parsed.data.target.previewId}`;
+        const cached = suggestionCache.get(cacheKey);
+        if (cached) return cached;
+        const pending = inFlightSuggestions.get(cacheKey);
+        if (pending) return pending;
+
+        if (
+            !ctx.rateLimiters.allowUser(caller.userId) ||
+            !ctx.rateLimiters.allowIp(request.ip)
+        )
+            throw new ServiceError(
+                'RATE_LIMITED',
+                'Too many suggestions. Try again later.',
+            );
         if (!ctx.aiProvider)
             return {
                 status: 'fallback',
                 reason: 'unavailable',
                 ...STATIC_SUGGESTIONS,
             };
-        try {
-            const payload = {
-                ...buildPayload(resolvedTarget.reflection),
-                minorLikely: resolvedTarget.minorLikely,
-            };
-            const resolved = personaFor(payload.formCode);
-            const raw = await ctx.aiProvider({
-                system: buildSystemPrompt(
-                    resolvedTarget.minorLikely,
-                    resolved.persona,
-                    resolved.state,
-                ),
-                user: buildUserMessage(payload),
-                maxTokens: 400,
-            });
-            const outcome = validateResponse(raw);
-            if (outcome.status === 'fallback')
+
+        const task = (async (): Promise<SuggestionOutcome> => {
+            try {
+                const payload = {
+                    ...buildPayload(resolvedTarget.reflection),
+                    minorLikely: resolvedTarget.minorLikely,
+                };
+                const resolved = personaFor(payload.formCode);
+                const raw = await ctx.aiProvider!({
+                    system: buildSystemPrompt(
+                        resolvedTarget.minorLikely,
+                        resolved.persona,
+                        resolved.state,
+                    ),
+                    user: buildUserMessage(payload),
+                    maxTokens: 550,
+                });
+                const outcome = validateResponse(raw);
+                if (outcome.status === 'fallback') {
+                    console.warn(
+                        'Miru AI suggestions fallback: validation rejected response',
+                    );
+                } else {
+                    if (suggestionCache.size >= 500) {
+                        const oldest = suggestionCache.keys().next().value;
+                        if (oldest) suggestionCache.delete(oldest);
+                    }
+                    suggestionCache.set(cacheKey, outcome);
+                }
+                return outcome;
+            } catch (error) {
                 console.warn(
-                    'Miru AI suggestions fallback: validation rejected response',
+                    'Miru AI suggestions error:',
+                    error instanceof Error ? error.message : 'unknown',
                 );
-            return outcome;
-        } catch (error) {
-            console.warn(
-                'Miru AI suggestions error:',
-                error instanceof Error ? error.message : 'unknown',
-            );
-            return {
-                status: 'fallback',
-                reason: 'error',
-                ...STATIC_SUGGESTIONS,
-            };
-        }
+                return {
+                    status: 'fallback',
+                    reason: 'error',
+                    ...STATIC_SUGGESTIONS,
+                };
+            } finally {
+                inFlightSuggestions.delete(cacheKey);
+            }
+        })();
+        inFlightSuggestions.set(cacheKey, task);
+        return task;
     });
 
     app.post('/api/v1/ai/chat', async (request, reply) => {
@@ -267,7 +295,7 @@ export function registerAiRoutes(app: FastifyInstance, ctx: ServerContext) {
                 return {
                     status: 'fallback',
                     reason: 'unavailable',
-                    text: CHAT_FALLBACK_REPLY,
+                    text: CHAT_UNAVAILABLE_REPLY,
                 };
             try {
                 const safeTurns = turns.map((turn, index) => {

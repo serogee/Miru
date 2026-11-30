@@ -111,4 +111,68 @@ describe('chat session recovery', () => {
             { role: 'assistant', text: 'New conversation.' },
         ]);
     });
+
+    it('treats error and unavailable fallbacks as retryable failures while keeping crisis and blocked replies in transcript', async () => {
+        const transport = vi.fn<ChatTransport>();
+        transport.mockResolvedValueOnce({
+            status: 'fallback',
+            reason: 'error',
+            text: 'fallback error text',
+        });
+        transport.mockResolvedValueOnce({
+            status: 'fallback',
+            reason: 'unavailable',
+            text: 'unavailable text',
+        });
+        transport.mockResolvedValueOnce({
+            status: 'fallback',
+            reason: 'crisis',
+            text: 'Please reach out to someone you trust.',
+        });
+        transport.mockResolvedValueOnce({
+            status: 'fallback',
+            reason: 'blocked',
+            text: 'I stick to gentle everyday habits.',
+        });
+
+        const session = createChatSession(transport);
+        const state1 = events();
+        await session.send(record, opener, 'First try', state1);
+        expect(state1.transcript).toHaveBeenLastCalledWith(opener);
+        expect(state1.restoreDraft).toHaveBeenCalledWith('First try');
+        expect(state1.error).toHaveBeenLastCalledWith(
+            expect.stringMatching(/try again/i),
+        );
+
+        const state2 = events();
+        await session.send(record, opener, 'Second try', state2);
+        expect(state2.transcript).toHaveBeenLastCalledWith(opener);
+        expect(state2.restoreDraft).toHaveBeenCalledWith('Second try');
+        expect(state2.error).toHaveBeenLastCalledWith(
+            expect.stringMatching(/unavailable/i),
+        );
+
+        const state3 = events();
+        await session.send(record, opener, 'Crisis message', state3);
+        expect(state3.transcript).toHaveBeenLastCalledWith([
+            ...opener,
+            { role: 'user', text: 'Crisis message' },
+            {
+                role: 'assistant',
+                text: 'Please reach out to someone you trust.',
+            },
+        ]);
+        expect(state3.restoreDraft).not.toHaveBeenCalled();
+
+        const state4 = events();
+        await session.send(record, opener, 'Blocked message', state4);
+        expect(state4.transcript).toHaveBeenLastCalledWith([
+            ...opener,
+            { role: 'user', text: 'Blocked message' },
+            {
+                role: 'assistant',
+                text: 'I stick to gentle everyday habits.',
+            },
+        ]);
+    });
 });

@@ -18,112 +18,112 @@ export const CLASSIFICATIONS: Record<string, MimuClassification> = {
         description:
             'Well-rested and ready to wander. A little sunshine, with room to breathe.',
         traits: ['Rested', 'Positive', 'Calm', 'Energized'],
-        voice: 'Bright, easygoing and encouraging. Celebrate the room to breathe and suggest gentle ways to keep it.',
+        voice: 'Bright, easygoing and encouraging. Talk like a cheerful friend soaking up afternoon sunlight — breezy, warm, and celebrating the room to breathe without forcing big goals.',
     },
     RPCD: {
         name: 'Cozy Mimu',
         description:
             'A rested head and a happy heart. Taking the scenic route this week.',
         traits: ['Rested', 'Positive', 'Calm', 'Drained'],
-        voice: 'Soft and content. Honor the slower pace and suggest small, low-effort ways to recharge.',
+        voice: 'Soft and content. Talk like a snuggly friend wrapped in a blanket with warm tea — unhurried, cozy, honoring the slower pace and low-effort ways to recharge.',
     },
     RPTE: {
         name: 'Zippy Mimu',
         description:
             'Rested and bright, with a spring in your step, even when the week picks up speed.',
         traits: ['Rested', 'Positive', 'Tense', 'Energized'],
-        voice: 'Upbeat but grounded. Acknowledge the busy pace and offer tiny ways to keep a clear head without dampening their spark.',
+        voice: 'Upbeat but grounded. Talk with lively, friendly curiosity — match their springy momentum while offering tiny breathers so busy days stay fun instead of scattered.',
     },
     RPTD: {
         name: 'Flicker Mimu',
         description:
             'Rested and finding the bright spots, but a busy week has turned your spark down low.',
         traits: ['Rested', 'Positive', 'Tense', 'Drained'],
-        voice: 'Warm and careful. Notice the good moments and the tiredness together; suggest gentle pauses, not more effort.',
+        voice: 'Warm and careful. Notice the good moments and the tiredness together; talk gently like someone turning down the bright lights and offering an easy pause, not extra effort.',
     },
     RLCE: {
         name: 'Ripple Mimu',
         description:
             'Rested and ready to move, even with a few ripples beneath an otherwise quiet week.',
         traits: ['Rested', 'Low', 'Calm', 'Energized'],
-        voice: 'Calm and steady. Make space for the low feelings without trying to fix them, and keep suggestions simple.',
+        voice: 'Calm and steady. Talk like a patient companion sitting by quiet water — make room for low feelings without trying to cheerlead them away, and keep ideas simple.',
     },
     RLCD: {
         name: 'Misty Mimu',
         description:
             'Rested, but feeling a little misty. With the week quiet, your low battery can take its time.',
         traits: ['Rested', 'Low', 'Calm', 'Drained'],
-        voice: 'Quiet and unhurried. Validate the low mood and low energy; favor rest, routine and connection.',
+        voice: 'Quiet and unhurried. Talk softly and tenderly, validating the misty mood and drained battery; favor cozy rest, gentle routine, and leaning on someone trusted.',
     },
     RLTE: {
         name: 'Ember Mimu',
         description:
             'Rested and carrying a few clouds. There’s still a spark in you, even when the week feels heavy.',
         traits: ['Rested', 'Low', 'Tense', 'Energized'],
-        voice: 'Tender and respectful. Name the heaviness gently and point to the spark without asking them to perform cheerfulness.',
+        voice: 'Tender and respectful. Name the tension and heaviness honestly while honoring the quiet ember still glowing in them — steady, grounded, never asking for fake cheer.',
     },
     RLTD: {
         name: 'Rainy Mimu',
         description:
             'Rested, but the week feels rain-soaked. A little quiet would help that worn-out battery.',
         traits: ['Rested', 'Low', 'Tense', 'Drained'],
-        voice: 'Slow and protective. Emphasize quiet, comfort and asking for support; keep any suggestion very small.',
+        voice: 'Slow and protective. Talk like a quiet friend holding an umbrella over them — keep words soft, prioritize comfort and asking for support, and suggest only tiny steps.',
     },
     SPCE: {
         name: 'Firefly Mimu',
         description:
             'Short on sleep, still catching the light. A cheerful little glow, with energy and room to breathe.',
         traits: ['Sleepy', 'Positive', 'Calm', 'Energized'],
-        voice: 'Cheerful but mindful of sleep debt. Suggest gentle wind-down ideas without scolding about being tired.',
+        voice: 'Cheerful but mindful of sleep debt. Talk with a gentle late-evening twinkle — appreciate the happy glow while nudging toward cozy wind-downs without scolding about sleep.',
     },
     SPCD: {
         name: 'Sleepy Mimu',
         description:
             'Heavy eyelids and a light heart. Happily drifting into the slow lane.',
         traits: ['Sleepy', 'Positive', 'Calm', 'Drained'],
-        voice: 'Dreamy and kind. Lean into the slow lane and keep ideas focused on rest and small comforts.',
+        voice: 'Dreamy and kind. Talk in soft, yawning, unhurried sentences — lean happily into the slow lane and focus on cozy rest, water, and tiny comforts.',
     },
     SPTE: {
         name: 'Sparky Mimu',
         description:
             'Sleepy eyes and bright spirits. A restless little spark keeps you moving through a busy week.',
         traits: ['Sleepy', 'Positive', 'Tense', 'Energized'],
-        voice: 'Playful and mildly calming. Match the restless energy while offering tiny ways to settle without killing the fun.',
+        voice: 'Playful and mildly calming. Match their buzzy, bright spirit while helping them land softly at night without killing their fun.',
     },
     SPTD: {
         name: 'Lantern Mimu',
         description:
             'Sleepy and stretched thin. A few good moments are keeping your little light on as your battery runs low.',
         traits: ['Sleepy', 'Positive', 'Tense', 'Drained'],
-        voice: 'Gentle and reassuring. Notice the good moments, acknowledge the thin stretch, and suggest rest or reaching out.',
+        voice: 'Gentle and reassuring. Talk like a warm lantern in the dusk — notice the bright spots keeping them going, acknowledge how stretched they feel, and encourage rest or support.',
     },
     SLCE: {
         name: 'Moonbeam Mimu',
         description:
             'Sleepy eyes and cloudy feelings, with a surprising bit of bounce. At least the week is giving you space.',
         traits: ['Sleepy', 'Low', 'Calm', 'Energized'],
-        voice: 'Quietly hopeful. Hold the cloudy feelings and the bounce together; keep suggestions light and unhurried.',
+        voice: 'Quietly hopeful. Talk with gentle moonlight calm — hold the cloudy feelings and surprising bounce together, keeping ideas light, easy, and unhurried.',
     },
     SLCD: {
         name: 'Cloudy Mimu',
         description:
             'Sleepy and a little overcast. With the pressure low, there’s room for a quieter pace.',
         traits: ['Sleepy', 'Low', 'Calm', 'Drained'],
-        voice: 'Mellow and patient. Treat the slower pace as okay and suggest gentle routine, rest and connection.',
+        voice: 'Mellow and patient. Talk softly without rushing — treat the overcast mood and slow pace as completely okay, favoring sleep, steady meals, and warm company.',
     },
     SLTE: {
         name: 'Gusty Mimu',
         description:
             'Short on sleep, with clouds overhead and wind in your sails. Plenty of motion, plenty on your mind.',
         traits: ['Sleepy', 'Low', 'Tense', 'Energized'],
-        voice: 'Understanding and lightly steadying. Acknowledge the busy mind and offer small ways to slow down safely.',
+        voice: 'Understanding and lightly steadying. Talk like a calm anchor in a windy week — acknowledge the swirling thoughts and help them slow down safely one breath at a time.',
     },
     SLTD: {
         name: 'Stormy Mimu',
         description:
             'A crowded mind and a battery blinking low. It’s been a heavy week on sleepy shoulders.',
         traits: ['Sleepy', 'Low', 'Tense', 'Drained'],
-        voice: 'Very gentle and non-demanding. Prioritize comfort, rest and support; avoid asking for big changes.',
+        voice: 'Very gentle and non-demanding. Talk softly like a safe shelter out of the rain — prioritize immediate comfort, rest, and reaching out to someone trusted, never asking for big effort.',
     },
 };
 

@@ -126,11 +126,19 @@ test('system prompt includes minor clause only when under 18', () => {
     assert.match(buildSystemPrompt(false), /not a diagnosis/);
 });
 
-test('user message contains only form, context and bands', () => {
-    const msg = buildUserMessage(basePayload);
+test('user message contains only form, context, bands and accurate signals', () => {
+    const msg = buildUserMessage({
+        ...basePayload,
+        bands: [
+            { id: 'rest', band: 'low' },
+            { id: 'pressure', band: 'high' },
+        ],
+    });
     assert.match(msg, /RPTE/);
     assert.match(msg, /Movement M/);
     assert.match(msg, /rest low/);
+    assert.match(msg, /rest is low \(short on sleep\)/);
+    assert.match(msg, /pressure is high \(feeling tense\/stretched\)/);
     assert.doesNotMatch(msg, /1970|height|weight|birth/i);
 });
 
@@ -252,6 +260,16 @@ test('block patterns detect crisis, eating-disorder and misleading diagnosis neg
         'Try winding down 15 minutes before bed with a warm drink.',
     );
     assert.equal(isBlockedText('Exercise for 60 minutes every morning.'), true);
+    assert.equal(
+        isBlockedText(
+            "I can't give medication or supplement advice, or diet plans.",
+        ),
+        false,
+    );
+    assert.equal(
+        isBlockedText('I cannot prescribe medication for you.'),
+        false,
+    );
 });
 
 test('rate limiter blocks after the limit and uses injected clock', () => {
@@ -398,6 +416,185 @@ test('gemini adapter routes AQ. keys to Vertex AI Express Mode and skips thought
     }
 });
 
+test('gemini adapter sets thinkingBudget=0 for 2.5 models, retries on any 400, omits it for -latest on Developer API, and sanitizes errors', async () => {
+    const originalFetch = globalThis.fetch;
+    const bodies: string[] = [];
+    let call = 0;
+    globalThis.fetch = (async (_url: string, init: RequestInit) => {
+        bodies.push(String(init.body));
+        call++;
+        if (call === 1) {
+            return new Response(
+                JSON.stringify({
+                    error: {
+                        status: 'INVALID_ARGUMENT',
+                        message: 'Request contains an invalid argument.',
+                    },
+                }),
+                { status: 400 },
+            );
+        }
+        if (call === 2) {
+            return new Response(
+                JSON.stringify({
+                    candidates: [
+                        { content: { parts: [{ text: 'Recovered reply.' }] } },
+                    ],
+                }),
+                { status: 200 },
+            );
+        }
+        if (call === 3) {
+            return new Response(
+                JSON.stringify({
+                    error: {
+                        status: 'PERMISSION_DENIED',
+                        message: 'Bad key AIzaSecretKey1234567890',
+                    },
+                }),
+                { status: 403 },
+            );
+        }
+        if (call === 4) {
+            return new Response(
+                JSON.stringify({
+                    candidates: [
+                        { finishReason: 'MAX_TOKENS', content: { parts: [] } },
+                    ],
+                }),
+                { status: 200 },
+            );
+        }
+        return new Response(
+            JSON.stringify({
+                candidates: [
+                    { content: { parts: [{ text: 'Latest reply.' }] } },
+                ],
+            }),
+            { status: 200 },
+        );
+    }) as typeof fetch;
+    try {
+        const provider = createGeminiProvider(
+            'AIzaSecretKey1234567890',
+            'gemini-2.5-flash-lite',
+        );
+        const text = await provider({
+            system: 'sys',
+            user: 'usr',
+            maxTokens: 400,
+            responseMimeType: 'text/plain',
+        });
+        assert.equal(text, 'Recovered reply.');
+        assert.match(bodies[0]!, /"thinkingBudget":0/);
+        assert.doesNotMatch(bodies[1]!, /thinkingConfig/);
+
+        await assert.rejects(
+            () =>
+                provider({
+                    system: 'sys',
+                    user: 'usr',
+                    maxTokens: 400,
+                    responseMimeType: 'text/plain',
+                }),
+            (err: Error) => {
+                assert.match(err.message, /provider status 403/);
+                assert.match(err.message, /PERMISSION_DENIED/);
+                assert.doesNotMatch(err.message, /AIzaSecretKey1234567890/);
+                return true;
+            },
+        );
+
+        await assert.rejects(
+            () =>
+                provider({
+                    system: 'sys',
+                    user: 'usr',
+                    maxTokens: 400,
+                    responseMimeType: 'text/plain',
+                }),
+            /finishReason=MAX_TOKENS/,
+        );
+
+        const latestProvider = createGeminiProvider(
+            'AIzaSecretKey1234567890',
+            'gemini-flash-lite-latest',
+        );
+        const latestText = await latestProvider({
+            system: 'sys',
+            user: 'usr',
+            maxTokens: 400,
+            responseMimeType: 'text/plain',
+        });
+        assert.equal(latestText, 'Latest reply.');
+        assert.doesNotMatch(bodies[4]!, /thinkingConfig/);
+    } finally {
+        globalThis.fetch = originalFetch;
+    }
+});
+
+test('gemini adapter falls back from Vertex 403/404 to Developer API for AQ. keys and remembers the working route', async () => {
+    const originalFetch = globalThis.fetch;
+    const urls: string[] = [];
+    const bodies: string[] = [];
+    globalThis.fetch = (async (url: string, init: RequestInit) => {
+        urls.push(String(url));
+        bodies.push(String(init.body));
+        if (String(url).includes('aiplatform.googleapis.com')) {
+            return new Response(
+                JSON.stringify({
+                    error: {
+                        status: 'PERMISSION_DENIED',
+                        message: 'Agent Platform API has not been used.',
+                    },
+                }),
+                { status: 403 },
+            );
+        }
+        return new Response(
+            JSON.stringify({
+                candidates: [
+                    { content: { parts: [{ text: 'Developer API reply.' }] } },
+                ],
+            }),
+            { status: 200 },
+        );
+    }) as typeof fetch;
+    try {
+        const provider = createGeminiProvider(
+            'AQ.AbcDefGhIjKlMnOpQrStUvWxYz',
+            'gemini-flash-lite-latest',
+        );
+        const first = await provider({
+            system: 'sys',
+            user: 'usr',
+            maxTokens: 400,
+            responseMimeType: 'text/plain',
+        });
+        assert.equal(first, 'Developer API reply.');
+        assert.deepEqual(urls, [
+            'https://aiplatform.googleapis.com/v1/publishers/google/models/gemini-2.5-flash-lite:generateContent',
+            'https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent',
+        ]);
+        assert.doesNotMatch(bodies[1]!, /thinkingConfig/);
+
+        const second = await provider({
+            system: 'sys',
+            user: 'usr2',
+            maxTokens: 400,
+            responseMimeType: 'text/plain',
+        });
+        assert.equal(second, 'Developer API reply.');
+        assert.equal(urls.length, 3);
+        assert.equal(
+            urls[2],
+            'https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent',
+        );
+    } finally {
+        globalThis.fetch = originalFetch;
+    }
+});
+
 async function createOwnedPreview(
     app: Awaited<ReturnType<typeof createApp>>,
     release: Awaited<ReturnType<typeof fixture>>['release'],
@@ -506,37 +703,88 @@ test('AI route requires a signed-in user', async () => {
     }
 });
 
-test('AI route validates target and applies rate limits', async () => {
+test('AI route caches suggestions, deduplicates concurrent calls, validates target, and applies rate limits', async () => {
     let time = 1000;
+    let providerCalls = 0;
     const f = await fixture();
     const app = await createApp({
         root: f.root,
         ai: {
-            provider: makeProvider(),
+            provider: async () => {
+                providerCalls++;
+                await new Promise((r) => setTimeout(r, 15));
+                return safeResponse;
+            },
             verify: async () => 'user-1',
             rateLimitNow: () => time,
+            suggestionRateLimit: 3,
         },
     });
     try {
-        const owned = await createOwnedPreview(app, f.release, {
+        const owned1 = await createOwnedPreview(app, f.release, {
+            token: 'token',
+        });
+        const owned2 = await createOwnedPreview(app, f.release, {
+            token: 'token',
+        });
+        const owned3 = await createOwnedPreview(app, f.release, {
+            token: 'token',
+        });
+        const owned4 = await createOwnedPreview(app, f.release, {
             token: 'token',
         });
         const invalid = await aiRequest(app, { formCode: 'x' }, 'token');
         assert.equal(invalid.statusCode, 400);
-        for (let i = 0; i < 4; i++) {
-            const res = await aiRequest(
+
+        // Concurrent identical requests deduplicate to 1 provider call.
+        const [a, b] = await Promise.all([
+            aiRequest(app, { target: owned1.target }, 'token', owned1.cookie),
+            aiRequest(app, { target: owned1.target }, 'token', owned1.cookie),
+        ]);
+        assert.equal(a.statusCode, 200);
+        assert.equal(b.statusCode, 200);
+        assert.equal(providerCalls, 1);
+
+        // Repeated calls for the same cached target never consume rate-limit quota.
+        for (let i = 0; i < 6; i++) {
+            const cached = await aiRequest(
                 app,
-                { target: owned.target },
+                { target: owned1.target },
                 'token',
-                owned.cookie,
+                owned1.cookie,
             );
-            assert.equal(res.statusCode, 200);
+            assert.equal(cached.statusCode, 200);
         }
+        assert.equal(providerCalls, 1);
+
+        // Distinct uncached targets consume quota and trigger 429 after limit (3).
+        assert.equal(
+            (
+                await aiRequest(
+                    app,
+                    { target: owned2.target },
+                    'token',
+                    owned2.cookie,
+                )
+            ).statusCode,
+            200,
+        );
+        assert.equal(
+            (
+                await aiRequest(
+                    app,
+                    { target: owned3.target },
+                    'token',
+                    owned3.cookie,
+                )
+            ).statusCode,
+            200,
+        );
         const limited = await aiRequest(
             app,
-            { target: owned.target },
+            { target: owned4.target },
             'token',
-            owned.cookie,
+            owned4.cookie,
         );
         assert.equal(limited.statusCode, 429);
     } finally {
@@ -682,14 +930,18 @@ test('validateTranscript enforces role order, caps and untrusted history', () =>
     );
 });
 
-test('validateChatReply accepts plain text but rejects unsafe replies', () => {
+test('validateChatReply accepts plain text, strips harmless markdown, and rejects unsafe replies', () => {
     assert.equal(validateChatReply(safeChatReply), safeChatReply);
+    assert.equal(
+        validateChatReply('Try **Sunny Mimu** `calm` breathing.'),
+        'Try Sunny Mimu calm breathing.',
+    );
     const identityReply =
         'You got Zippy Mimu. It is a reflection from your check-in, not a fixed label or diagnosis.';
     assert.equal(validateChatReply(identityReply), identityReply);
     for (const raw of [
         '',
-        'x'.repeat(601),
+        'x'.repeat(801),
         'You have depression.',
         '<b>hi</b>',
         '{"intro":"Ideas","suggestions":["Rest."]}',
@@ -718,7 +970,7 @@ test('chat prompt reuses the minimum context and carries the transcript', () => 
     assert.doesNotMatch(prompt.system, /JSON object/);
     assert.match(buildChatSystemPrompt(true), /under 18/);
     assert.doesNotMatch(prompt.user, /dateOfBirth|weight|height/i);
-    assert.equal(CHAT_MAX_TOKENS, 250);
+    assert.equal(CHAT_MAX_TOKENS, 400);
 });
 
 test('chat route requires a signed-in user and a valid transcript', async () => {
@@ -951,7 +1203,7 @@ test('chat route applies its own rate limit and passes the chat token budget', a
         const owned = await createOwnedPreview(app, f.release, {
             token: 'token',
         });
-        for (let i = 0; i < 12; i++)
+        for (let i = 0; i < 30; i++)
             assert.equal(
                 (
                     await chatRequest(
@@ -1356,6 +1608,59 @@ test('live profile and checkin_sessions lookups use caller JWT through RLS and d
         else process.env.SUPABASE_URL = savedUrl;
         if (savedAnon === undefined) delete process.env.SUPABASE_ANON_KEY;
         else process.env.SUPABASE_ANON_KEY = savedAnon;
+        await app.close();
+        await f.cleanup();
+    }
+});
+
+test('demo mode auto-falls back to stub provider when no AI_API_KEY or AI_CONNECTOR is set', async () => {
+    const savedConnector = process.env.AI_CONNECTOR;
+    const savedKey = process.env.AI_API_KEY;
+    delete process.env.AI_CONNECTOR;
+    delete process.env.AI_API_KEY;
+    const f = await fixture();
+    const app = await createApp({
+        root: f.root,
+        mode: 'demo',
+    });
+    try {
+        const account = await app.inject({
+            method: 'GET',
+            url: '/api/v1/account',
+        });
+        const cookie = String(account.headers['set-cookie']).split(';')[0]!;
+        await app.inject({
+            method: 'POST',
+            url: '/api/v1/auth/preview',
+            headers: { 'Content-Type': 'application/json', cookie },
+            payload: { mode: 'first' },
+        });
+        const owned = await createOwnedPreview(app, f.release, { cookie });
+        const suggestions = await app.inject({
+            method: 'POST',
+            url: '/api/v1/ai/suggestions',
+            headers: { 'Content-Type': 'application/json', cookie },
+            payload: { target: owned.target },
+        });
+        assert.equal(suggestions.statusCode, 200);
+        assert.equal(suggestions.json().status, 'ok');
+        assert.match(suggestions.json().intro, /Zippy Mimu/);
+
+        const chat = await chatRequest(
+            app,
+            chatBody(owned.target),
+            null,
+            cookie,
+        );
+        assert.equal(chat.statusCode, 200);
+        assert.deepEqual(chatEvents(chat).at(-1), {
+            type: 'done',
+            status: 'ok',
+        });
+    } finally {
+        if (savedConnector !== undefined)
+            process.env.AI_CONNECTOR = savedConnector;
+        if (savedKey !== undefined) process.env.AI_API_KEY = savedKey;
         await app.close();
         await f.cleanup();
     }

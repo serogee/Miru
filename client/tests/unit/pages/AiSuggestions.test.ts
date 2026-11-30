@@ -97,6 +97,7 @@ function mockServices(overrides: {
 describe('AI suggestion card in the result page', () => {
     beforeEach(() => {
         vi.resetModules();
+        window.sessionStorage.clear();
     });
     afterEach(() => {
         cleanup();
@@ -249,7 +250,7 @@ describe('AI suggestion card in the result page', () => {
                 screen.getByText(fakeSuggestions.suggestions[0]!),
             ).toBeTruthy(),
         );
-        fireEvent.click(screen.getByRole('button', { name: 'Chat' }));
+        fireEvent.click(screen.getByRole('button', { name: /Chat/i }));
         expect(screen.getByLabelText('AI chat messages')).toBeTruthy();
         expect(
             screen.getByText(/A few gentle ideas for your week/),
@@ -301,7 +302,7 @@ describe('AI suggestion card in the result page', () => {
                 screen.getByText(fakeSuggestions.suggestions[0]!),
             ).toBeTruthy(),
         );
-        fireEvent.click(screen.getByRole('button', { name: 'Chat' }));
+        fireEvent.click(screen.getByRole('button', { name: /Chat/i }));
         fireEvent.change(screen.getByLabelText('Message the AI'), {
             target: { value: 'I feel unsafe' },
         });
@@ -384,6 +385,60 @@ describe('AI suggestion card in the result page', () => {
         expect(requestSuggestions).toHaveBeenCalledTimes(2);
     });
 
+    it('persists suggestions across remounts in sessionStorage and clears on sign-out', async () => {
+        const requestSuggestions = vi.fn(async () => fakeSuggestions);
+        mockServices({ requestSuggestions });
+        const { ReflectionOverview } =
+            await import('../../../src/pages/ReflectionOverview');
+        const first = render(
+            createElement(
+                MemoryRouter,
+                null,
+                createElement(ReflectionOverview, {
+                    ...(props(true) as Record<string, unknown>),
+                    preview: false,
+                    record: reflection,
+                } as never),
+            ),
+        );
+        await waitFor(() =>
+            expect(
+                screen.getByText(fakeSuggestions.suggestions[0]!),
+            ).toBeTruthy(),
+        );
+        expect(requestSuggestions).toHaveBeenCalledTimes(1);
+        first.unmount();
+
+        const second = render(
+            createElement(
+                MemoryRouter,
+                null,
+                createElement(ReflectionOverview, {
+                    ...(props(true) as Record<string, unknown>),
+                    preview: false,
+                    record: reflection,
+                } as never),
+            ),
+        );
+        expect(screen.getByText(fakeSuggestions.suggestions[0]!)).toBeTruthy();
+        expect(requestSuggestions).toHaveBeenCalledTimes(1);
+
+        second.rerender(
+            createElement(
+                MemoryRouter,
+                null,
+                createElement(ReflectionOverview, {
+                    ...(props(false) as Record<string, unknown>),
+                    preview: false,
+                    record: reflection,
+                } as never),
+            ),
+        );
+        expect(
+            window.sessionStorage.getItem('miru:ai-suggestions:v1'),
+        ).toBeNull();
+    });
+
     it('collapses either Form & context or the AI panel while preventing collapsing both, and renders chat bubbles', async () => {
         const sendChatTurn = vi.fn(
             async (
@@ -426,7 +481,7 @@ describe('AI suggestion card in the result page', () => {
         expect(collapseAi.disabled).toBe(true);
 
         // Open chat and verify assistant + user chat bubbles.
-        fireEvent.click(screen.getByRole('button', { name: 'Chat' }));
+        fireEvent.click(screen.getByRole('button', { name: /Chat/i }));
         fireEvent.change(screen.getByLabelText('Message the AI'), {
             target: { value: 'Any sleep tip?' },
         });
@@ -457,5 +512,90 @@ describe('AI suggestion card in the result page', () => {
                 }) as HTMLButtonElement
             ).disabled,
         ).toBe(true);
+    });
+
+    it('auto-collapses Form & context on chat open, restores on close, and supports suggestion cards, quick chips, and error retry', async () => {
+        const sendChatTurn = vi
+            .fn()
+            .mockImplementationOnce(
+                async (
+                    _target: unknown,
+                    _transcript: ChatTurn[],
+                    onDelta: (text: string) => void,
+                ) => {
+                    onDelta('Outside breaks can reset your focus.');
+                    return {
+                        status: 'ok',
+                        text: 'Outside breaks can reset your focus.',
+                    };
+                },
+            )
+            .mockResolvedValueOnce({
+                status: 'fallback',
+                reason: 'error',
+                text: 'fallback',
+            })
+            .mockImplementationOnce(
+                async (
+                    _target: unknown,
+                    _transcript: ChatTurn[],
+                    onDelta: (text: string) => void,
+                ) => {
+                    onDelta('Dimming lights helps too.');
+                    return {
+                        status: 'ok',
+                        text: 'Dimming lights helps too.',
+                    };
+                },
+            );
+        mockServices({ sendChatTurn });
+        const { ReflectionOverview } =
+            await import('../../../src/pages/ReflectionOverview');
+        const { container } = render(
+            createElement(
+                MemoryRouter,
+                null,
+                createElement(ReflectionOverview, props(true)),
+            ),
+        );
+        await waitFor(() =>
+            expect(
+                screen.getByText(fakeSuggestions.suggestions[0]!),
+            ).toBeTruthy(),
+        );
+        expect(container.querySelectorAll('[data-stat-row]').length).toBe(1);
+
+        // Clicking a suggestion card opens chat, auto-collapses Form & context, and sends a follow-up.
+        fireEvent.click(
+            screen.getByRole('button', {
+                name: new RegExp(fakeSuggestions.suggestions[0]!),
+            }),
+        );
+        expect(container.querySelectorAll('[data-stat-row]').length).toBe(0);
+        await waitFor(() =>
+            expect(
+                screen.getByText('Outside breaks can reset your focus.'),
+            ).toBeTruthy(),
+        );
+        expect(sendChatTurn.mock.calls[0]![1].at(-1)).toEqual({
+            role: 'user',
+            text: `Can you tell me more about: ${fakeSuggestions.suggestions[0]}`,
+        });
+
+        // Closing chat restores Form & context.
+        fireEvent.click(screen.getByRole('button', { name: 'Close chat' }));
+        expect(container.querySelectorAll('[data-stat-row]').length).toBe(1);
+
+        // Re-opening chat via Chat button shows quick follow-up chips; clicking one triggers retryable error then succeeds.
+        fireEvent.click(screen.getByRole('button', { name: /Chat/i }));
+        expect(container.querySelectorAll('[data-stat-row]').length).toBe(0);
+        fireEvent.click(
+            screen.getByRole('button', { name: 'Help me unwind tonight' }),
+        );
+        await waitFor(() => expect(screen.getByRole('alert')).toBeTruthy());
+        fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+        await waitFor(() =>
+            expect(screen.getByText('Dimming lights helps too.')).toBeTruthy(),
+        );
     });
 });
