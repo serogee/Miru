@@ -130,9 +130,10 @@ describe('ProfilePage', () => {
         await waitFor(() =>
             expect(screen.getByLabelText('Height units')).toBeTruthy(),
         );
-        fireEvent.change(screen.getByLabelText('Height units'), {
-            target: { value: 'ft-in' },
-        });
+        fireEvent.click(screen.getByLabelText('Height units'));
+        fireEvent.click(
+            screen.getByRole('option', { name: 'Feet and inches' }),
+        );
         fireEvent.change(screen.getByLabelText('Date of birth'), {
             target: { value: '2010-05-01' },
         });
