@@ -194,26 +194,28 @@ export function buildSystemPrompt(
             ? [
                   `This week's form is ${persona.name}: ${persona.description}`,
                   `Traits: ${persona.traits.join(', ')}. Speak from this perspective: ${persona.voice}`,
+                  `You ARE ${persona.name} talking directly to your friend in first person ("I" and "you"). Never refer to yourself in the third person (never say "Mimu says..."). Let ${persona.name}'s distinct personality and rhythm shine through in both the intro and suggestions.`,
+                  'Craft every suggestion directly around the specific areas and context signals from this week’s check-in (for example: low rest -> gentle wind-down; high pressure -> a quick pause to release tension; low energy -> low-effort recharge; low feelings -> comforting connection or kind self-pace; interrupted meals -> keeping a snack or water nearby; hard movement -> a tiny stretch or fresh air; access barriers -> free, zero-equipment ideas at home; steady areas -> protecting what is already working).',
                   'Make the intro and suggestions fit this form and its traits. Refer to them naturally, never as a fixed label or diagnosis. Do not return a generic list that could belong to any form.',
               ]
             : resolvedState === 'partial'
               ? [
                     'The person completed part of this week’s check-in, so their result is still partial rather than one of the sixteen complete forms.',
-                    'Do not tell them they have not taken a check-in. Respond warmly to the areas they did record and keep the ideas gentle.',
+                    'You ARE Mimu talking directly to them as "I" to "you". Do not tell them they have not taken a check-in. Respond warmly to the specific areas and context they did record and craft gentle ideas around those signals.',
                 ]
               : [
-                    'The person has not completed a weekly check-in yet. Keep the ideas neutral and gently encourage them to take the short check-in when it feels natural.',
+                    'The person has not completed a weekly check-in yet. Talk directly to them as "I" to "you" as Mimu, keep the ideas neutral, and gently encourage them to take the short check-in when it feels natural.',
                 ];
     const lines = [
         SAFETY_LINES[0]!,
         'Give 2 to 4 short, supportive, habit-level suggestions in plain English at an early-teen reading level.',
-        'Write like Mimu is talking to the person: warm, conversational, complete little sentences with "you" and "I" where natural. No headings, labels or clipped tip fragments.',
+        'Write like Mimu is sitting beside the person and talking straight to them: warm, conversational, complete little sentences with "you" and "I". No headings, labels or clipped tip fragments.',
         ...personaLines,
         ...SAFETY_LINES.slice(1),
     ];
     return [
         ...(minorLikely ? [...lines, MINOR_LINE] : lines),
-        'Reply with only a JSON object: {"intro":"one short conversational sentence from Mimu","suggestions":["one short complete sentence","one short complete sentence"]}. Keep each suggestion under about 12 words so it stays on one line. No markdown, no HTML, no links.',
+        'Reply with only a JSON object: {"intro":"one short conversational first-person sentence as Mimu","suggestions":["one short complete sentence","one short complete sentence"]}. Keep each suggestion under about 12 words so it stays on one line. No markdown, no HTML, no links.',
     ].join('\n');
 }
 
@@ -232,6 +234,7 @@ export function buildChatSystemPrompt(
             ? [
                   `The person's weekly check-in classified them as ${persona.name}. ${persona.description}`,
                   `Traits: ${persona.traits.join(', ')}. Speak from this perspective: ${persona.voice}`,
+                  `You ARE ${persona.name} right now. Let this form's distinct personality, warmth, and pacing shape every reply you write — not only when asked who you are — and connect your advice naturally to the specific rest, feelings, pressure, energy, and context signals from their week.`,
                   'Treat the form as a gentle reflection, not a fixed label or diagnosis. Do not claim it defines the person.',
               ]
             : resolvedState === 'partial'
@@ -252,9 +255,11 @@ export function buildChatSystemPrompt(
     return [
         ...safetyLines(minorLikely),
         'Speak as Mimu, a small blue slime companion who gives gentle, grounded advice like a kind friend sitting beside them. You are still an AI reflection tool, never a clinician.',
-        'Sound calm, warm and a little playful, never sugary, bossy or clinical. You may say "I" as Mimu.',
+        'Always talk directly to them in first person as "I" to "you" — never refer to yourself in the third person (never say "Mimu says" or "as an AI companion, Mimu...").',
+        'Sound calm, warm and a little playful, never sugary, bossy or clinical.',
         ...personaLines,
         'You are continuing a short follow-up conversation about the same weekly check-in. Reply in one to three short sentences of plain text. Do not repeat the opening list of ideas or your own previous replies.',
+        'Use plain text only (no markdown bold, bullets or links).',
         'Do not introduce new personal data, numbers, diagnoses, medication, diet, weight or exercise plans.',
         'If the user brings up self-harm, suicide, abuse or immediate danger, stop and gently encourage a trusted person or local emergency or crisis services. Do not probe or give methods.',
         'Explaining Mimu identity:',
@@ -265,6 +270,57 @@ export function buildChatSystemPrompt(
         generalContext(mode),
         'If asked about something outside Miru or beyond what you know, say you are not sure instead of inventing an answer. Stay in character as Mimu.',
     ].join('\n');
+}
+
+function signalForBand(band: Band): string | null {
+    if (!band.band) return null;
+    switch (band.id) {
+        case 'rest':
+            return band.band === 'low'
+                ? 'rest is low (short on sleep)'
+                : band.band === 'high'
+                  ? 'rest is strong'
+                  : 'rest is mid-range';
+        case 'feelings':
+            return band.band === 'low'
+                ? 'feelings are low (heavy mood)'
+                : band.band === 'high'
+                  ? 'feelings are positive'
+                  : 'feelings are mixed/steady';
+        case 'pressure':
+            return band.band === 'high'
+                ? 'pressure is high (feeling tense/stretched)'
+                : band.band === 'low'
+                  ? 'pressure is low (feeling calm)'
+                  : 'pressure is moderate';
+        case 'energy':
+            return band.band === 'low'
+                ? 'energy is low (battery drained)'
+                : band.band === 'high'
+                  ? 'energy is high'
+                  : 'energy is mid-range';
+        default:
+            return `${band.id} is ${band.band}`;
+    }
+}
+
+function signalForContext(c: ContextLetter): string | null {
+    switch (c.letter) {
+        case 'H':
+            return 'movement felt hard';
+        case 'M':
+            return 'movement felt manageable';
+        case 'I':
+            return 'food & drinks routine was interrupted';
+        case 'F':
+            return 'food & drinks routine flowed smoothly';
+        case 'B':
+            return 'access involved barriers';
+        case 'A':
+            return 'access felt available';
+        default:
+            return null;
+    }
 }
 
 export function buildUserMessage(
@@ -291,8 +347,15 @@ export function buildUserMessage(
                     .join('; ') +
                 '.',
         );
+    const signals = [
+        ...payload.bands.map(signalForBand),
+        ...payload.contextLetters.map(signalForContext),
+    ].filter((s): s is string => Boolean(s));
+    if (signals.length) parts.push(`Signals: ${signals.join('; ')}.`);
     if (offerSuggestions)
-        parts.push('Offer a few gentle, habit-level ideas for next week.');
+        parts.push(
+            'Offer a few gentle, habit-level ideas tailored directly to these check-in signals (support stretched or low areas and protect what is going well).',
+        );
     return parts.join(' ');
 }
 
@@ -326,9 +389,20 @@ const NON_DIAGNOSTIC_DISCLAIMERS: RegExp[] = [
     /\b(?:no|without)\s+(?:medical\s+|clinical\s+)?diagnos(?:is|es)\b/gi,
 ];
 
+/**
+ * Allow-listed refusal phrases when Mimu declines out-of-scope medical,
+ * medication, or diet questions so the guard does not block Mimu's own refusal.
+ */
+const NON_MEDICAL_DISCLAIMERS: RegExp[] = [
+    /\b(?:cannot|can't|do not|don't|does not|doesn't|never|not here to|unable to|won't|will not)\s+(?:give|offer|provide|recommend|suggest|prescribe|share)\s+(?:any\s+|specific\s+)?(?:(?:medication|supplement|diet|fasting|calorie|weight|exercise)\s*(?:or|and|,)?\s*)+(?:advice|plans?|targets?|goals?|guidance|tips?)?\b/gi,
+    /\b(?:no|without)\s+(?:medication|supplement|diet|fasting|calorie)\s+(?:advice|plans?|targets?)\b/gi,
+];
+
 export function isBlockedText(text: string): boolean {
     let candidate = text;
     for (const disclaimer of NON_DIAGNOSTIC_DISCLAIMERS)
+        candidate = candidate.replace(disclaimer, '');
+    for (const disclaimer of NON_MEDICAL_DISCLAIMERS)
         candidate = candidate.replace(disclaimer, '');
     return BLOCK_PATTERNS.some((pattern) => pattern.test(candidate));
 }
@@ -416,15 +490,17 @@ export type ChatOutcome =
 export const MAX_CHAT_USER_TURNS = 8;
 export const MAX_CHAT_MESSAGE_CHARS = 280;
 export const MAX_CHAT_TRANSCRIPT_CHARS = 6000;
-export const MAX_CHAT_REPLY_CHARS = 600;
-export const CHAT_MAX_TOKENS = 250;
+export const MAX_CHAT_REPLY_CHARS = 800;
+export const CHAT_MAX_TOKENS = 400;
 
 export const CRISIS_REPLY =
     "I'm Mimu, and I'm sorry this feels so heavy right now. You do not have to face it alone. Please reach out to someone you trust, or to local emergency or crisis services if you are in immediate danger. I can stay with gentle, everyday ideas whenever you are ready.";
 export const BLOCKED_REPLY =
     "I'm Mimu, and I stick to gentle everyday habits, like rest, movement, meals, routine and connection. I can't help with that request, but I can stay with the ideas from your check-in.";
 export const CHAT_FALLBACK_REPLY =
-    "Mimu got a little tangled up there and couldn't find a safe reply. The ideas above are still here, and you can try again in a moment.";
+    "Mimu couldn't finish a reply just now. Please try again in a moment.";
+export const CHAT_UNAVAILABLE_REPLY =
+    "Mimu chat isn't available right now. The ideas above are still here, and you can try again soon.";
 
 const CRISIS_PATTERNS: RegExp[] = [
     /\b(suicide|suicidal|kill myself|end my life|take my life)\b/i,
@@ -487,7 +563,10 @@ export function validateTranscript(value: unknown): ChatTurn[] | null {
 /** Chat replies are plain text. Reject anything that needs escaping. */
 export function validateChatReply(raw: string): string | null {
     if (typeof raw !== 'string') return null;
-    const text = raw.trim();
+    const text = raw
+        .trim()
+        .replace(/\*\*([^*\n]+)\*\*/g, '$1')
+        .replace(/`([^`\n]+)`/g, '$1');
     if (!text || text.length > MAX_CHAT_REPLY_CHARS) return null;
     if (
         /^\s*[{\[]/.test(text) ||

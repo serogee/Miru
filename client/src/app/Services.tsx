@@ -20,6 +20,7 @@ import {
     useOptionalAuth,
     type AuthUser,
 } from '../lib/auth';
+import { clearStoredAiSuggestions } from '../lib/chat-session';
 
 type ContextValue = {
     api: ApplicationServices;
@@ -96,10 +97,20 @@ function ServicesInner({
         } else if (!accountLoading) {
             saveDemoHeaderAccount(null);
         }
-    }, [isDemo, account?.signedIn, account?.displayName, accountLoading]);
+        if (!signedIn && !accountLoading) {
+            clearStoredAiSuggestions();
+        }
+    }, [
+        isDemo,
+        signedIn,
+        account?.signedIn,
+        account?.displayName,
+        accountLoading,
+    ]);
 
     async function signOut() {
         saveDemoHeaderAccount(null);
+        clearStoredAiSuggestions();
         if (liveSignedIn) {
             await auth.signOut();
             await refreshAccount();

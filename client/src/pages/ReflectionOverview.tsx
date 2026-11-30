@@ -8,14 +8,19 @@ import {
 } from 'react';
 import { Link } from 'react-router';
 import {
+    ArrowLeft,
+    ArrowUpRight,
     ChevronDown,
     ChevronUp,
     ClipboardList,
     Download,
+    Flag,
     GitCompareArrows,
     Info,
     MessageCircle,
+    RotateCcw,
     Send,
+    Sparkles,
     TrendingUp,
 } from 'lucide-react';
 import {
@@ -24,8 +29,14 @@ import {
     type ReadyResult,
 } from '../integrations/contracts';
 import { useServices } from '../app/Services';
-import { createChatSession } from '../lib/chat-session';
+import {
+    clearStoredAiSuggestions,
+    createChatSession,
+    loadStoredAiSuggestions,
+    persistStoredAiSuggestions,
+} from '../lib/chat-session';
 import type { AiTarget, Reflection } from '../../../shared/contracts';
+import { MimuMiniAvatar } from '../components/mimu/MimuMiniAvatar';
 import { CategoryIcon } from '../components/ui/CategoryIcon';
 import {
     Portrait,
@@ -50,6 +61,11 @@ type Props = {
 
 const MAX_CHAT_USER_TURNS = 8;
 const MAX_CHAT_MESSAGE_CHARS = 280;
+const QUICK_FOLLOW_UPS = [
+    'What does my Mimu mean?',
+    'Help me unwind tonight',
+    'One tiny habit to try',
+] as const;
 
 function Identity({ record, open }: { record: Reflection; open: () => void }) {
     return (
@@ -208,24 +224,28 @@ function Statistics({
 }
 function AiStatus({
     target,
+    revision,
     signedIn,
     open,
     canCollapse,
     onToggle,
     onOpenChat,
+    onCloseChat,
 }: {
     target: AiTarget;
+    revision: number;
     signedIn: boolean;
     open: boolean;
     canCollapse: boolean;
     onToggle: () => void;
     onOpenChat: () => void;
+    onCloseChat: () => void;
 }) {
     const { api } = useServices();
     const targetKey =
         target.kind === 'preview'
             ? `preview:${target.checkinId}:${target.previewId}`
-            : `reflection:${target.id}`;
+            : `reflection:${target.id}:r${revision}`;
     const [state, setState] = useState<
         | { kind: 'idle' }
         | { kind: 'loading' }
@@ -234,8 +254,13 @@ function AiStatus({
         | { kind: 'error'; message: string }
     >({ kind: 'idle' });
     const [nonce, setNonce] = useState(0);
-    const cache = useRef(new Map<string, ReadyResult>());
+    const cache = useRef<Map<string, ReadyResult> | null>(null);
+    if (cache.current === null) cache.current = loadStoredAiSuggestions();
     const [chatOpen, setChatOpen] = useState(false);
+    const chatOpenRef = useRef(false);
+    chatOpenRef.current = chatOpen;
+    const onCloseChatRef = useRef(onCloseChat);
+    onCloseChatRef.current = onCloseChat;
     const [transcript, setTranscript] = useState<ChatTurn[]>([]);
     const [draft, setDraft] = useState('');
     const [chatBusy, setChatBusy] = useState(false);
@@ -246,6 +271,7 @@ function AiStatus({
 
     useEffect(() => {
         chatSession.cancel();
+        if (chatOpenRef.current) onCloseChatRef.current();
         setChatOpen(false);
         setTranscript([]);
         setDraft('');
@@ -253,10 +279,11 @@ function AiStatus({
         setChatError(null);
         setReportedTurns([]);
         if (!signedIn) {
-            cache.current.clear();
+            cache.current!.clear();
+            clearStoredAiSuggestions();
             return;
         }
-        const cached = nonce === 0 ? cache.current.get(targetKey) : undefined;
+        const cached = nonce === 0 ? cache.current!.get(targetKey) : undefined;
         if (cached) {
             setState({ kind: 'ready', value: cached });
             return;
@@ -272,11 +299,12 @@ function AiStatus({
                     setState({ kind: 'error', message: result.message });
                 } else {
                     if (result.status === 'ok') {
-                        if (cache.current.size >= 50) {
-                            const oldest = cache.current.keys().next().value;
-                            if (oldest) cache.current.delete(oldest);
+                        if (cache.current!.size >= 50) {
+                            const oldest = cache.current!.keys().next().value;
+                            if (oldest) cache.current!.delete(oldest);
                         }
-                        cache.current.set(targetKey, result);
+                        cache.current!.set(targetKey, result);
+                        persistStoredAiSuggestions(cache.current!);
                     }
                     setState({ kind: 'ready', value: result });
                 }
@@ -297,80 +325,106 @@ function AiStatus({
         (turn) => turn.role === 'user',
     ).length;
 
-    function openChat() {
+    async function submitChatTurn(
+        baseTranscript: ChatTurn[],
+        rawMessage: string,
+    ) {
+        const message = rawMessage.trim().slice(0, MAX_CHAT_MESSAGE_CHARS);
+        const turnsSoFar = baseTranscript.filter(
+            (turn) => turn.role === 'user',
+        ).length;
+        if (chatBusy || !message || turnsSoFar >= MAX_CHAT_USER_TURNS) return;
+        setDraft('');
+        await chatSession.send(target, baseTranscript, message, {
+            transcript: setTranscript,
+            busy: setChatBusy,
+            error: setChatError,
+            restoreDraft: (failed) => setDraft((current) => current || failed),
+        });
+    }
+
+    function openChat(initialPrompt?: string) {
         if (state.kind !== 'ready') return;
         chatSession.cancel();
         setChatBusy(false);
         const opener = [state.value.intro, ...state.value.suggestions].join(
             '\n',
         );
+        const initialTranscript: ChatTurn[] = [
+            { role: 'assistant', text: opener },
+        ];
         onOpenChat();
-        setTranscript([{ role: 'assistant', text: opener }]);
+        setTranscript(initialTranscript);
         setChatError(null);
         setChatOpen(true);
+        if (initialPrompt)
+            void submitChatTurn(initialTranscript, initialPrompt);
+    }
+
+    function closeChat() {
+        chatSession.cancel();
+        setChatBusy(false);
+        setChatOpen(false);
+        onCloseChat();
     }
 
     async function sendMessage(event: FormEvent) {
         event.preventDefault();
-        const message = draft.trim();
-        if (chatBusy || !message || userTurnCount >= MAX_CHAT_USER_TURNS)
-            return;
-        setDraft('');
-        await chatSession.send(
-            target,
-            transcript,
-            message.slice(0, MAX_CHAT_MESSAGE_CHARS),
-            {
-                transcript: setTranscript,
-                busy: setChatBusy,
-                error: setChatError,
-                restoreDraft: (failed) =>
-                    setDraft((current) => current || failed),
-            },
-        );
+        await submitChatTurn(transcript, draft);
     }
 
     return (
         <section
             aria-label="AI features"
-            className={`rounded-[7px] border border-[#b6c59b] bg-cream px-3 py-2 text-ink [@media(min-width:640px)_and_(max-height:520px)]:py-1 ${
+            className={`rounded-[10px] border border-[#b6c59b] bg-cream px-3 py-2.5 text-ink shadow-[0_6px_18px_rgba(5,31,34,0.16)] [@media(min-width:640px)_and_(max-height:520px)]:px-2.5 [@media(min-width:640px)_and_(max-height:520px)]:py-1.5 ${
                 open
                     ? 'flex min-h-0 flex-1 flex-col overflow-hidden'
                     : 'shrink-0'
             }`}
         >
             <div className="flex shrink-0 items-center justify-between gap-2">
-                <h2 className="font-display text-base leading-tight [@media(min-width:640px)_and_(max-height:520px)]:text-sm">
-                    AI description &amp; recommendation
-                </h2>
-                <div className="flex items-center gap-1.5">
+                <div className="flex min-w-0 items-center gap-2">
+                    <span className="grid size-6 shrink-0 place-items-center rounded-full border border-[#b6c59b] bg-[#e8f0db] [@media(min-width:640px)_and_(max-height:520px)]:size-5">
+                        <MimuMiniAvatar className="size-4 [@media(min-width:640px)_and_(max-height:520px)]:size-3.5" />
+                    </span>
+                    <h2 className="truncate font-display text-base leading-tight [@media(min-width:640px)_and_(max-height:520px)]:text-sm">
+                        {chatOpen ? 'Chat with Mimu' : 'Mimu’s weekly ideas'}
+                    </h2>
+                </div>
+                <div className="flex shrink-0 items-center gap-1.5">
                     {open &&
                         state.kind === 'ready' &&
                         (chatOpen ? (
                             <button
                                 type="button"
-                                onClick={() => {
-                                    chatSession.cancel();
-                                    setChatBusy(false);
-                                    setChatOpen(false);
-                                }}
+                                onClick={closeChat}
                                 aria-label="Close chat"
-                                className="cursor-pointer rounded-full border border-[#526553] px-1.5 text-[9px] font-semibold leading-[14px] hover:bg-[#e6edd8]"
+                                className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-[#526553] bg-[#faf9ee] px-2 py-0.5 text-[10px] font-semibold leading-4 text-ink transition-colors hover:bg-[#e6edd8]"
                             >
-                                Close
+                                <ArrowLeft
+                                    className="size-2.5"
+                                    aria-hidden="true"
+                                />
+                                Ideas
                             </button>
                         ) : (
                             <button
                                 type="button"
                                 data-ai-chat-pill
-                                onClick={openChat}
-                                className="inline-flex cursor-pointer items-center gap-0.5 rounded-full border border-[#526553] px-1.5 text-[9px] font-semibold leading-[14px] hover:bg-[#e6edd8]"
+                                onClick={() => openChat()}
+                                className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-[#215149] px-2.5 py-0.5 text-[10px] font-semibold leading-4 text-cream shadow-xs transition-colors hover:bg-[#194039]"
                             >
                                 <MessageCircle
                                     className="size-2.5"
                                     aria-hidden="true"
                                 />
-                                Chat
+                                <span>
+                                    Chat
+                                    <span className="hidden sm:inline">
+                                        {' '}
+                                        with Mimu
+                                    </span>
+                                </span>
                             </button>
                         ))}
                     <button
@@ -399,33 +453,44 @@ function AiStatus({
             </div>
             {open && (
                 <>
-                    <p className="mt-0.5 shrink-0 text-[10px] leading-snug text-[#476650] [@media(min-width:640px)_and_(max-height:520px)]:mt-0 [@media(min-width:640px)_and_(max-height:520px)]:text-[9px]">
+                    <p className="mt-1 shrink-0 text-[10px] leading-snug text-[#476650] [@media(min-width:640px)_and_(max-height:520px)]:mt-0.5 [@media(min-width:640px)_and_(max-height:520px)]:text-[9px]">
                         Reflection tool, not a diagnosis. AI, not a clinician.
                     </p>
                     {!signedIn ? (
-                        <p className="mt-1 text-[11px]">
-                            Log in to get suggestions for this result.
-                        </p>
+                        <div className="mt-2 rounded-lg border border-[#cbd5b6] bg-[#faf9ee] p-3 text-xs text-ink">
+                            <p>Log in to get suggestions for this result.</p>
+                        </div>
                     ) : state.kind === 'loading' ? (
-                        <p role="status" className="mt-1 text-[11px]">
-                            Finding a few gentle ideas…
-                        </p>
+                        <div role="status" className="mt-2 grid gap-2">
+                            <p className="text-[11px] font-medium text-[#346757]">
+                                Finding a few gentle ideas…
+                            </p>
+                            <div aria-hidden="true" className="grid gap-1.5">
+                                <div className="h-7 animate-pulse rounded-md bg-[#e4ebd4]" />
+                                <div className="h-7 animate-pulse rounded-md bg-[#e4ebd4]" />
+                            </div>
+                        </div>
                     ) : state.kind === 'error' ? (
-                        <div className="mt-1 text-[11px]">
+                        <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#cfa18f] bg-[#fff4e8] px-3 py-2 text-[11px] text-[#703d2d]">
                             <p>{state.message}</p>
                             <button
-                                className="underline"
+                                type="button"
+                                className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-[#a96751] px-2 py-0.5 text-[10px] font-semibold hover:bg-[#fde8d4]"
                                 onClick={() => setNonce((n) => n + 1)}
                             >
+                                <RotateCcw
+                                    className="size-2.5"
+                                    aria-hidden="true"
+                                />
                                 Try again
                             </button>
                         </div>
                     ) : state.kind === 'reported' ? (
-                        <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px]">
+                        <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#cbd5b6] bg-[#faf9ee] px-3 py-2 text-[11px]">
                             <p>{REPORTED_MESSAGE}</p>
                             <button
                                 type="button"
-                                className="underline"
+                                className="cursor-pointer font-medium text-[#346757] underline"
                                 onClick={() =>
                                     setState({
                                         kind: 'ready',
@@ -439,7 +504,7 @@ function AiStatus({
                     ) : state.kind === 'ready' ? (
                         chatOpen ? (
                             <div
-                                className="mt-1 flex min-h-44 max-h-[42dvh] flex-1 flex-col text-[11px] sm:min-h-0 sm:max-h-none"
+                                className="mt-1.5 flex min-h-48 max-h-[54dvh] flex-1 flex-col text-[11px] sm:min-h-0 sm:max-h-none [@media(min-width:640px)_and_(max-height:520px)]:mt-1"
                                 data-ai-chat
                             >
                                 <div
@@ -447,41 +512,95 @@ function AiStatus({
                                     role="log"
                                     aria-label="AI chat messages"
                                     data-ai-transcript
-                                    className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto rounded-md border border-[#cbd5b6] bg-[#eef2df]/65 p-2"
+                                    className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto rounded-lg border border-[#cbd5b6] bg-[#eef2df]/75 p-2.5 sm:p-3 [@media(min-width:640px)_and_(max-height:520px)]:gap-1.5 [@media(min-width:640px)_and_(max-height:520px)]:p-2"
                                 >
                                     {transcript.map((turn, index) => {
                                         const isUser = turn.role === 'user';
+                                        const lines =
+                                            !isUser && index === 0
+                                                ? turn.text
+                                                      .split('\n')
+                                                      .map((line) =>
+                                                          line.trim(),
+                                                      )
+                                                      .filter(Boolean)
+                                                : null;
                                         return (
                                             <div
                                                 key={index}
                                                 data-chat-bubble={turn.role}
                                                 className={`flex flex-col ${isUser ? 'items-end' : 'items-start'}`}
                                             >
-                                                <span
-                                                    className={`mb-0.5 px-1 text-[10px] font-semibold ${isUser ? 'text-[#346757]' : 'text-[#476650]'}`}
-                                                >
-                                                    {isUser ? 'You' : 'Mimu'}
-                                                </span>
                                                 <div
-                                                    className={`max-w-[88%] whitespace-pre-line break-words px-2.5 py-1.5 text-[11px] leading-relaxed ${
-                                                        isUser
-                                                            ? 'rounded-2xl rounded-tr-sm bg-[#215149] text-cream shadow-[0_1px_2px_rgba(21,61,60,0.12)]'
-                                                            : 'rounded-2xl rounded-tl-sm border border-[#cbd5b6] bg-white text-ink shadow-[0_1px_2px_rgba(21,61,60,0.06)]'
-                                                    }`}
+                                                    className={`flex max-w-[92%] items-end gap-1.5 ${isUser ? 'flex-row-reverse' : 'flex-row'}`}
                                                 >
-                                                    {turn.text}
+                                                    {!isUser && (
+                                                        <span
+                                                            aria-hidden="true"
+                                                            className="mb-0.5 grid size-5 shrink-0 place-items-center rounded-full border border-[#b6c59b] bg-[#e8f0db]"
+                                                        >
+                                                            <MimuMiniAvatar className="size-3.5" />
+                                                        </span>
+                                                    )}
+                                                    <div
+                                                        className={`whitespace-pre-line break-words px-3 py-2 text-xs leading-relaxed [@media(min-width:640px)_and_(max-height:520px)]:px-2.5 [@media(min-width:640px)_and_(max-height:520px)]:py-1.5 [@media(min-width:640px)_and_(max-height:520px)]:text-[11px] ${
+                                                            isUser
+                                                                ? 'rounded-2xl rounded-tr-sm bg-[#215149] text-cream shadow-[0_1px_3px_rgba(21,61,60,0.16)]'
+                                                                : 'rounded-2xl rounded-tl-sm border border-[#cbd5b6] bg-white text-ink shadow-[0_1px_2px_rgba(21,61,60,0.06)]'
+                                                        }`}
+                                                    >
+                                                        {lines &&
+                                                        lines.length > 1 ? (
+                                                            <div>
+                                                                <p className="font-medium text-ink">
+                                                                    {lines[0]}
+                                                                </p>
+                                                                <ul className="mt-1.5 grid gap-1 text-[11px] text-[#284f44]">
+                                                                    {lines
+                                                                        .slice(
+                                                                            1,
+                                                                        )
+                                                                        .map(
+                                                                            (
+                                                                                line,
+                                                                                lineIndex,
+                                                                            ) => (
+                                                                                <li
+                                                                                    key={
+                                                                                        lineIndex
+                                                                                    }
+                                                                                    className="flex items-start gap-1.5"
+                                                                                >
+                                                                                    <span
+                                                                                        aria-hidden="true"
+                                                                                        className="mt-1.5 size-1 shrink-0 rounded-full bg-[#476650]"
+                                                                                    />
+                                                                                    <span>
+                                                                                        {
+                                                                                            line
+                                                                                        }
+                                                                                    </span>
+                                                                                </li>
+                                                                            ),
+                                                                        )}
+                                                                </ul>
+                                                            </div>
+                                                        ) : (
+                                                            turn.text
+                                                        )}
+                                                    </div>
                                                 </div>
                                                 {!isUser &&
                                                     (reportedTurns.includes(
                                                         index,
                                                     ) ? (
-                                                        <p className="mt-0.5 px-1 text-[10px] text-[#526553]">
+                                                        <p className="mt-0.5 pl-7 text-[10px] text-[#526553]">
                                                             {REPORTED_MESSAGE}
                                                         </p>
                                                     ) : (
                                                         <button
                                                             type="button"
-                                                            className="mt-0.5 px-1 text-[10px] text-[#476650] underline hover:text-ink"
+                                                            className="mt-0.5 inline-flex cursor-pointer items-center gap-1 pl-7 text-[10px] text-[#526553] opacity-75 transition-opacity hover:text-ink hover:opacity-100"
                                                             onClick={() =>
                                                                 setReportedTurns(
                                                                     [
@@ -491,6 +610,10 @@ function AiStatus({
                                                                 )
                                                             }
                                                         >
+                                                            <Flag
+                                                                className="size-2.5"
+                                                                aria-hidden="true"
+                                                            />
                                                             Report reply
                                                         </button>
                                                     ))}
@@ -498,36 +621,93 @@ function AiStatus({
                                         );
                                     })}
                                     {chatBusy && (
-                                        <div className="flex flex-col items-start">
-                                            <span className="mb-0.5 px-1 text-[10px] font-semibold text-[#476650]">
-                                                Mimu
+                                        <div className="flex items-end gap-1.5">
+                                            <span
+                                                aria-hidden="true"
+                                                className="mb-0.5 grid size-5 shrink-0 place-items-center rounded-full border border-[#b6c59b] bg-[#e8f0db]"
+                                            >
+                                                <MimuMiniAvatar className="size-3.5" />
                                             </span>
                                             <p
                                                 role="status"
-                                                className="rounded-2xl rounded-tl-sm border border-[#cbd5b6] bg-white/80 px-2.5 py-1.5 text-[11px] text-[#526553]"
+                                                className="inline-flex items-center gap-1 rounded-2xl rounded-tl-sm border border-[#cbd5b6] bg-white px-3 py-2.5 text-[11px] text-[#526553] shadow-[0_1px_2px_rgba(21,61,60,0.06)]"
                                             >
-                                                Thinking…
+                                                <span className="sr-only">
+                                                    Thinking…
+                                                </span>
+                                                <span
+                                                    aria-hidden="true"
+                                                    className="size-1.5 rounded-full bg-[#346757] [animation:miru-dot-bounce_1.1s_infinite_ease-in-out]"
+                                                />
+                                                <span
+                                                    aria-hidden="true"
+                                                    className="size-1.5 rounded-full bg-[#346757] [animation:miru-dot-bounce_1.1s_0.16s_infinite_ease-in-out]"
+                                                />
+                                                <span
+                                                    aria-hidden="true"
+                                                    className="size-1.5 rounded-full bg-[#346757] [animation:miru-dot-bounce_1.1s_0.32s_infinite_ease-in-out]"
+                                                />
                                             </p>
                                         </div>
                                     )}
                                 </div>
-                                {chatError && (
-                                    <p
-                                        role="alert"
-                                        className="mt-1 shrink-0 text-[#8a3b3b]"
+                                {userTurnCount === 0 && !chatBusy && (
+                                    <div
+                                        aria-label="Quick follow-up ideas"
+                                        className="mt-1.5 flex shrink-0 flex-wrap gap-1.5 [@media(min-width:640px)_and_(max-height:520px)]:hidden"
                                     >
-                                        {chatError}
-                                    </p>
+                                        {QUICK_FOLLOW_UPS.map((chip) => (
+                                            <button
+                                                key={chip}
+                                                type="button"
+                                                onClick={() =>
+                                                    void submitChatTurn(
+                                                        transcript,
+                                                        chip,
+                                                    )
+                                                }
+                                                className="cursor-pointer rounded-full border border-[#b6c59b] bg-[#faf9ee] px-2.5 py-1 text-[10px] font-medium text-[#215149] transition-colors hover:border-[#346757] hover:bg-[#e8f0db]"
+                                            >
+                                                {chip}
+                                            </button>
+                                        ))}
+                                    </div>
+                                )}
+                                {chatError && (
+                                    <div
+                                        role="alert"
+                                        className="mt-1.5 flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-md border border-[#cfa18f] bg-[#fff4e8] px-2.5 py-1.5 text-[11px] text-[#703d2d]"
+                                    >
+                                        <span>{chatError}</span>
+                                        {draft.trim() && !chatBusy && (
+                                            <button
+                                                type="button"
+                                                onClick={() =>
+                                                    void submitChatTurn(
+                                                        transcript,
+                                                        draft,
+                                                    )
+                                                }
+                                                className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-[#a96751] px-2 py-0.5 text-[10px] font-semibold hover:bg-[#fde8d4]"
+                                            >
+                                                <RotateCcw
+                                                    className="size-2.5"
+                                                    aria-hidden="true"
+                                                />
+                                                Try again
+                                            </button>
+                                        )}
+                                    </div>
                                 )}
                                 {userTurnCount >= MAX_CHAT_USER_TURNS ? (
-                                    <p className="mt-1 shrink-0 text-[10px] text-[#526553]">
+                                    <p className="mt-1.5 shrink-0 rounded-md border border-[#cbd5b6] bg-[#faf9ee] px-2.5 py-1.5 text-center text-[10px] text-[#526553]">
                                         Conversation limit reached for this
                                         result.
                                     </p>
                                 ) : (
                                     <form
                                         onSubmit={sendMessage}
-                                        className="mt-1 flex shrink-0 items-center gap-1.5 pb-0.5"
+                                        className="mt-1.5 flex shrink-0 items-center gap-1.5 pb-0.5 [@media(min-width:640px)_and_(max-height:520px)]:mt-1"
                                     >
                                         <input
                                             value={draft}
@@ -536,17 +716,26 @@ function AiStatus({
                                             }
                                             maxLength={MAX_CHAT_MESSAGE_CHARS}
                                             aria-label="Message the AI"
-                                            placeholder="Ask a gentle follow-up…"
-                                            className="min-w-0 flex-1 rounded-full border border-[#b6c59b] bg-white px-2.5 py-0.5 text-[11px] outline-none focus:border-[#346757]"
+                                            placeholder="Ask Mimu a gentle follow-up…"
+                                            className="min-w-0 flex-1 rounded-full border border-[#b6c59b] bg-white px-3 py-1.5 text-xs text-ink outline-none transition-colors placeholder:text-[#6b806d] focus:border-[#346757] [@media(min-width:640px)_and_(max-height:520px)]:py-0.5 [@media(min-width:640px)_and_(max-height:520px)]:text-[11px]"
                                         />
+                                        {userTurnCount > 0 && (
+                                            <span
+                                                aria-label="Messages sent"
+                                                className="shrink-0 text-[10px] tabular-nums text-[#526553]"
+                                            >
+                                                {userTurnCount}/
+                                                {MAX_CHAT_USER_TURNS}
+                                            </span>
+                                        )}
                                         <button
                                             type="submit"
                                             disabled={chatBusy || !draft.trim()}
                                             aria-label="Send message"
-                                            className="grid size-6 shrink-0 place-items-center rounded-full bg-[#346757] text-cream disabled:opacity-50"
+                                            className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-full bg-[#215149] text-cream transition-colors hover:bg-[#194039] disabled:cursor-not-allowed disabled:opacity-45 [@media(min-width:640px)_and_(max-height:520px)]:size-6"
                                         >
                                             <Send
-                                                className="size-3"
+                                                className="size-3.5 [@media(min-width:640px)_and_(max-height:520px)]:size-3"
                                                 aria-hidden="true"
                                             />
                                         </button>
@@ -555,34 +744,80 @@ function AiStatus({
                             </div>
                         ) : (
                             <div
-                                className="mt-1 min-h-0 flex-1 overflow-y-auto text-[11px] [@media(min-width:640px)_and_(max-height:520px)]:mt-0.5 [@media(min-width:640px)_and_(max-height:520px)]:text-[10px] [@media(min-width:640px)_and_(max-height:520px)]:leading-tight"
+                                className="mt-1.5 flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto text-xs [@media(min-width:640px)_and_(max-height:520px)]:mt-1 [@media(min-width:640px)_and_(max-height:520px)]:gap-1 [@media(min-width:640px)_and_(max-height:520px)]:text-[10px] [@media(min-width:640px)_and_(max-height:520px)]:leading-tight"
                                 data-ai-suggestions
                             >
-                                <p>{state.value.intro}</p>
-                                <div className="mt-1 grid gap-0.5">
+                                <p className="font-medium leading-relaxed text-[#21473d]">
+                                    {state.value.intro}
+                                </p>
+                                <div className="grid gap-1.5 [@media(min-width:640px)_and_(max-height:520px)]:gap-1">
                                     {state.value.suggestions.map(
                                         (item, index) => (
-                                            <p key={index}>{item}</p>
+                                            <button
+                                                key={index}
+                                                type="button"
+                                                onClick={() =>
+                                                    openChat(
+                                                        `Can you tell me more about: ${item}`,
+                                                    )
+                                                }
+                                                className="group flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg border border-[#cbd5b6] bg-[#faf9ee] px-2.5 py-2 text-left text-[11px] leading-snug text-ink transition-colors hover:border-[#346757] hover:bg-[#eef4e2] [@media(min-width:640px)_and_(max-height:520px)]:px-2 [@media(min-width:640px)_and_(max-height:520px)]:py-1 [@media(min-width:640px)_and_(max-height:520px)]:text-[10px]"
+                                            >
+                                                <span className="flex min-w-0 items-start gap-2">
+                                                    <Sparkles
+                                                        className="mt-0.5 size-3 shrink-0 text-[#476650] transition-colors group-hover:text-[#215149]"
+                                                        aria-hidden="true"
+                                                    />
+                                                    <span className="min-w-0">
+                                                        {item}
+                                                    </span>
+                                                </span>
+                                                <span className="inline-flex shrink-0 items-center gap-0.5 text-[10px] font-semibold text-[#346757] opacity-80 group-hover:opacity-100">
+                                                    Ask
+                                                    <ArrowUpRight
+                                                        className="size-3"
+                                                        aria-hidden="true"
+                                                    />
+                                                </span>
+                                            </button>
                                         ),
                                     )}
                                 </div>
                                 {state.value.status === 'fallback' && (
-                                    <p className="mt-1 text-[10px] text-[#526553]">
-                                        Live suggestions are unavailable right
-                                        now. These are general ideas.
-                                    </p>
+                                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[#d6dec4] bg-[#eef2df]/75 px-2.5 py-1.5 text-[10px] text-[#526553]">
+                                        <p>
+                                            Live suggestions are unavailable
+                                            right now. These are general ideas.
+                                        </p>
+                                        <button
+                                            type="button"
+                                            className="cursor-pointer font-semibold text-[#215149] underline"
+                                            onClick={() =>
+                                                setNonce((n) => n + 1)
+                                            }
+                                        >
+                                            Try again
+                                        </button>
+                                    </div>
                                 )}
-                                <button
-                                    className="mt-1 underline"
-                                    onClick={() =>
-                                        setState({
-                                            kind: 'reported',
-                                            previous: state.value,
-                                        })
-                                    }
-                                >
-                                    Report this response
-                                </button>
+                                <div className="mt-auto flex items-center justify-end pt-0.5">
+                                    <button
+                                        type="button"
+                                        className="inline-flex cursor-pointer items-center gap-1 text-[10px] text-[#526553] opacity-80 transition-opacity hover:text-ink hover:opacity-100"
+                                        onClick={() =>
+                                            setState({
+                                                kind: 'reported',
+                                                previous: state.value,
+                                            })
+                                        }
+                                    >
+                                        <Flag
+                                            className="size-2.5"
+                                            aria-hidden="true"
+                                        />
+                                        Report this response
+                                    </button>
+                                </div>
                             </div>
                         )
                     ) : null}
@@ -657,7 +892,9 @@ function ResultInformation({
     const dragged = useRef(false);
     const [formOpen, setFormOpen] = useState(true);
     const [aiOpen, setAiOpen] = useState(true);
+    const formBeforeChat = useRef<boolean | null>(null);
     function toggleForm() {
+        formBeforeChat.current = null;
         setFormOpen((open) => (open && !aiOpen ? true : !open));
     }
     function toggleAi() {
@@ -752,12 +989,21 @@ function ResultInformation({
                     />
                     <AiStatus
                         target={target}
+                        revision={record.revision}
                         signedIn={signedIn}
                         open={aiOpen}
                         canCollapse={formOpen}
                         onToggle={toggleAi}
                         onOpenChat={() => {
-                            if (window.innerHeight <= 520) setFormOpen(false);
+                            if (formBeforeChat.current === null)
+                                formBeforeChat.current = formOpen;
+                            setFormOpen(false);
+                        }}
+                        onCloseChat={() => {
+                            if (formBeforeChat.current !== null) {
+                                setFormOpen(formBeforeChat.current);
+                                formBeforeChat.current = null;
+                            }
                         }}
                     />
                 </div>

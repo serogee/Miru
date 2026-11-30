@@ -295,3 +295,16 @@
         box-shadow: 0 0 0 8px rgba(198, 230, 168, 0);
     }
 }
+
+@keyframes miru-dot-bounce {
+    0%,
+    80%,
+    100% {
+        transform: translateY(0);
+        opacity: 0.45;
+    }
+    40% {
+        transform: translateY(-3px);
+        opacity: 1;
+    }
+}

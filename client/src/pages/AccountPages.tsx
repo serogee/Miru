@@ -12,6 +12,7 @@ import { asError, useServices } from '../app/Services';
 import { resumeAfterProfile, returnDestination } from '../app/navigation';
 import { clearGuestDraft, restoreGuestDraft } from '../lib/draft';
 import { clearOAuthReturnTo, consumeOAuthReturnTo } from '../lib/auth';
+import { clearStoredAiSuggestions } from '../lib/chat-session';
 import { ProfileSettingsCard } from './ProfileSettingsCard';
 import {
     Dialog,
@@ -414,6 +415,7 @@ export function ProfilePage() {
                                 setBusy(true);
                                 try {
                                     const nextAccount = await api.clearData();
+                                    clearStoredAiSuggestions();
                                     setAccount(nextAccount);
                                     if (isDemo) await signOut();
                                     setClear(false);

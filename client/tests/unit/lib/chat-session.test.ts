@@ -1,11 +1,19 @@
-import { describe, expect, it, vi } from 'vitest';
+// @vitest-environment jsdom
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AiTarget } from '../../../../shared/contracts';
 import type {
     ApplicationServices,
     ChatReply,
     ChatTurn,
+    ReadyResult,
 } from '../../../src/integrations/contracts';
-import { createChatSession } from '../../../src/lib/chat-session';
+import {
+    clearStoredAiSuggestions,
+    createChatSession,
+    loadStoredAiSuggestions,
+    persistStoredAiSuggestions,
+    SUGGESTION_CACHE_KEY,
+} from '../../../src/lib/chat-session';
 
 type ChatTransport = ApplicationServices['sendChatTurn'];
 
@@ -110,5 +118,101 @@ describe('chat session recovery', () => {
             { role: 'user', text: 'New question' },
             { role: 'assistant', text: 'New conversation.' },
         ]);
+    });
+
+    it('treats error and unavailable fallbacks as retryable failures while keeping crisis and blocked replies in transcript', async () => {
+        const transport = vi.fn<ChatTransport>();
+        transport.mockResolvedValueOnce({
+            status: 'fallback',
+            reason: 'error',
+            text: 'fallback error text',
+        });
+        transport.mockResolvedValueOnce({
+            status: 'fallback',
+            reason: 'unavailable',
+            text: 'unavailable text',
+        });
+        transport.mockResolvedValueOnce({
+            status: 'fallback',
+            reason: 'crisis',
+            text: 'Please reach out to someone you trust.',
+        });
+        transport.mockResolvedValueOnce({
+            status: 'fallback',
+            reason: 'blocked',
+            text: 'I stick to gentle everyday habits.',
+        });
+
+        const session = createChatSession(transport);
+        const state1 = events();
+        await session.send(record, opener, 'First try', state1);
+        expect(state1.transcript).toHaveBeenLastCalledWith(opener);
+        expect(state1.restoreDraft).toHaveBeenCalledWith('First try');
+        expect(state1.error).toHaveBeenLastCalledWith(
+            expect.stringMatching(/try again/i),
+        );
+
+        const state2 = events();
+        await session.send(record, opener, 'Second try', state2);
+        expect(state2.transcript).toHaveBeenLastCalledWith(opener);
+        expect(state2.restoreDraft).toHaveBeenCalledWith('Second try');
+        expect(state2.error).toHaveBeenLastCalledWith(
+            expect.stringMatching(/unavailable/i),
+        );
+
+        const state3 = events();
+        await session.send(record, opener, 'Crisis message', state3);
+        expect(state3.transcript).toHaveBeenLastCalledWith([
+            ...opener,
+            { role: 'user', text: 'Crisis message' },
+            {
+                role: 'assistant',
+                text: 'Please reach out to someone you trust.',
+            },
+        ]);
+        expect(state3.restoreDraft).not.toHaveBeenCalled();
+
+        const state4 = events();
+        await session.send(record, opener, 'Blocked message', state4);
+        expect(state4.transcript).toHaveBeenLastCalledWith([
+            ...opener,
+            { role: 'user', text: 'Blocked message' },
+            {
+                role: 'assistant',
+                text: 'I stick to gentle everyday habits.',
+            },
+        ]);
+    });
+});
+
+describe('stored AI suggestion cache', () => {
+    beforeEach(() => {
+        window.sessionStorage.clear();
+    });
+
+    it('persists only saved reflection entries, loads valid items, and clears storage', () => {
+        const savedResult: ReadyResult = {
+            status: 'ok',
+            intro: 'Take a slow breath.',
+            suggestions: ['Step outside for two minutes.'],
+        };
+        const previewResult: ReadyResult = {
+            status: 'ok',
+            intro: 'Preview idea.',
+            suggestions: ['Stretch your shoulders.'],
+        };
+        const map = new Map<string, ReadyResult>([
+            ['reflection:ref-1:r1', savedResult],
+            ['preview:sess-1:prev-1', previewResult],
+        ]);
+        persistStoredAiSuggestions(map);
+
+        const loaded = loadStoredAiSuggestions();
+        expect([...loaded.keys()]).toEqual(['reflection:ref-1:r1']);
+        expect(loaded.get('reflection:ref-1:r1')).toEqual(savedResult);
+
+        clearStoredAiSuggestions();
+        expect(window.sessionStorage.getItem(SUGGESTION_CACHE_KEY)).toBeNull();
+        expect(loadStoredAiSuggestions().size).toBe(0);
     });
 });

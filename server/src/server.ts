@@ -11,6 +11,7 @@ import {
 } from './auth/resolve.ts';
 import { activeReleaseId, loadRelease } from './config.ts';
 import { createProviderFromEnv } from './connectors/registry.ts';
+import { createStubProvider } from './connectors/stub.ts';
 import { ServiceError } from './errors.ts';
 import { registerAccountRoutes } from './features/account.ts';
 import { registerAiRoutes } from './features/ai.ts';
@@ -33,6 +34,8 @@ type AiOptions = {
     /** Optional override for live profile lookup in tests. */
     resolveMinorLikely?: (caller: ResolvedCaller) => Promise<boolean>;
     rateLimitNow?: () => number;
+    suggestionRateLimit?: number;
+    chatRateLimit?: number;
 };
 
 type Options = {
@@ -82,8 +85,21 @@ export async function createApp(options: Options) {
         (process.env.MIRU_BACKEND_MODE === 'live' ? 'live' : 'demo');
     const now = options.now || (() => new Date());
 
-    const aiProvider: AIProvider | undefined =
-        options.ai?.provider || createProviderFromEnv();
+    const hasInjectedProvider = Boolean(options.ai && 'provider' in options.ai);
+    let aiProvider: AIProvider | undefined = hasInjectedProvider
+        ? options.ai?.provider
+        : createProviderFromEnv();
+    if (
+        !hasInjectedProvider &&
+        !aiProvider &&
+        mode === 'demo' &&
+        !process.env.AI_CONNECTOR
+    ) {
+        aiProvider = createStubProvider();
+        console.info(
+            'Miru AI: using local stub connector (set AI_API_KEY in server/.env for live Gemini).',
+        );
+    }
     const supabaseUrl = process.env.SUPABASE_URL;
     const supabaseAnonKey = process.env.SUPABASE_ANON_KEY;
     const supabaseServiceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -143,10 +159,18 @@ export async function createApp(options: Options) {
         hasLiveVerifier,
         resolveMinorLikelyOverride: options.ai?.resolveMinorLikely,
         rateLimiters: {
-            allowUser: createRateLimiter(5, 60 * 60 * 1000, rateNow),
-            allowIp: createRateLimiter(30, 60 * 60 * 1000, rateNow),
-            allowChatUser: createRateLimiter(12, 60 * 60 * 1000, rateNow),
-            allowChatIp: createRateLimiter(60, 60 * 60 * 1000, rateNow),
+            allowUser: createRateLimiter(
+                options.ai?.suggestionRateLimit ?? 25,
+                60 * 60 * 1000,
+                rateNow,
+            ),
+            allowIp: createRateLimiter(120, 60 * 60 * 1000, rateNow),
+            allowChatUser: createRateLimiter(
+                options.ai?.chatRateLimit ?? 30,
+                60 * 60 * 1000,
+                rateNow,
+            ),
+            allowChatIp: createRateLimiter(150, 60 * 60 * 1000, rateNow),
         },
         requestBrowser: new WeakMap<FastifyRequest, string>(),
     };

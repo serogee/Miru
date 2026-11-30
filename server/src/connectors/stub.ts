@@ -6,30 +6,48 @@ function extractCode(userPrompt: string): string | null {
     return match ? match[1]! : null;
 }
 
-function stubSuggestions(code: string | null): string {
+function stubSuggestions(userPrompt: string): string {
+    const code = extractCode(userPrompt);
     const { code: resolved, state, persona } = personaFor(code);
+    const lowRest = /\brest low\b/i.test(userPrompt);
+    const highPressure = /\bpressure high\b/i.test(userPrompt);
+    const lowEnergy = /\benergy low\b/i.test(userPrompt);
+    const interruptedFood = /Food & drinks I\b/i.test(userPrompt);
+    const hardMovement = /Movement H\b/i.test(userPrompt);
+
+    const picked: string[] = [];
+    if (lowRest)
+        picked.push('Give yourself a calm, screen-free pause before sleep.');
+    if (highPressure)
+        picked.push('Step away for three slow breaths when things feel tight.');
+    if (lowEnergy)
+        picked.push('Keep tonight low-effort so your battery can refill.');
+    if (interruptedFood)
+        picked.push('Keep a glass of water and an easy snack nearby.');
+    if (hardMovement)
+        picked.push('Try a gentle two-minute stretch or step outside.');
+    if (picked.length < 3)
+        picked.push('Check in with a friend or someone you trust this week.');
+    if (picked.length < 3)
+        picked.push('Keep a gentle wind-down cue you enjoy before bed.');
+    if (picked.length < 3)
+        picked.push('Protect one quiet pocket of time just for yourself.');
+    const suggestions = picked.slice(0, 3);
+
     if (state === 'classified' && resolved && CLASSIFICATIONS[resolved]) {
         return JSON.stringify({
-            intro: `As ${persona.name}, here are a few gentle ideas for your week.`,
-            suggestions: [
-                'Keep a calm, steady wind-down before sleep tonight.',
-                'Step outside for a brief breath of fresh air when you can.',
-                'Check in with a friend or someone you trust this week.',
-            ],
+            intro: `I’m ${persona.name}, and I picked a few ideas just for your week.`,
+            suggestions,
         });
     }
     if (state === 'partial') {
         return JSON.stringify({
-            intro: 'Thanks for sharing part of your week — here are a few gentle ideas.',
-            suggestions: [
-                'Give yourself a quiet pause before bed tonight.',
-                'Keep regular meals and a glass of water nearby.',
-                'Reach out to someone you trust if the week feels heavy.',
-            ],
+            intro: 'Thanks for sharing part of your week with me — here are a few gentle ideas.',
+            suggestions,
         });
     }
     return JSON.stringify({
-        intro: 'Here are a few gentle ideas whenever you want to check in.',
+        intro: 'I’m right here whenever you feel ready to check in.',
         suggestions: [
             'Take a quiet moment to unwind before sleep.',
             'Step outside for a short, unhurried break.',
@@ -44,16 +62,42 @@ function stubChatReply(userPrompt: string): string {
     const lastUserMatch = [...userPrompt.matchAll(/^User:\s*(.+)$/gm)].at(-1);
     const question = (lastUserMatch?.[1] ?? '').toLowerCase();
     const asksIdentity =
-        /\b(who are you|what mimu|what form|my result|my form|what am i)\b/i.test(
+        /\b(who are you|what mimu|what form|my result|my form|what am i|mean)\b/i.test(
             question,
         );
+    const asksSleep =
+        /\b(sleep|rest|bed|wind[- ]?down|tired|night|nap)\b/i.test(question);
+    const asksStress =
+        /\b(stress|tense|overwhelm|heavy|anxious|worry|calm)\b/i.test(question);
+    const asksMove = /\b(walk|move|stretch|outside|air|body)\b/i.test(question);
+    const asksFood = /\b(eat|meal|food|water|drink|hydrat)\b/i.test(question);
+    const asksMore = /\btell me more about\b/i.test(question);
+
     if (state === 'classified' && resolved && CLASSIFICATIONS[resolved]) {
         if (asksIdentity) {
             return `I am ${persona.name} (${resolved}), reflecting ${persona.traits.join(', ').toLowerCase()} for your week. It is one of sixteen Mimu reflections from your check-in, not a fixed label or diagnosis.`;
         }
+        if (asksSleep) {
+            return `As ${persona.name}, I would keep bedtime gentle and unhurried. Try dimming lights or putting your phone down a little earlier so your mind gets a quiet cue to rest.`;
+        }
+        if (asksStress) {
+            return `As ${persona.name}, let us keep things small right now. A few slow breaths, a quiet pause away from screens, or texting someone you trust can lighten the load.`;
+        }
+        if (asksMove) {
+            return `As ${persona.name}, even a few minutes of unhurried stretching or stepping outside for fresh air counts. Go at whatever pace feels kind today.`;
+        }
+        if (asksFood) {
+            return `As ${persona.name}, keeping a glass of water nearby and aiming for steady, ordinary meal times can quietly support your energy this week.`;
+        }
+        if (asksMore) {
+            return `As ${persona.name}, picking one tiny, low-effort habit that fits your day works best. Keep it gentle and notice how your week feels without forcing big changes.`;
+        }
         return `As ${persona.name}, I would keep things gentle this week. Try one small, steady habit like a calm wind-down or a short breath outside, and go at your own pace.`;
     }
     if (state === 'partial') {
+        if (asksSleep) {
+            return 'Even with a partial check-in, a calm 10-minute wind-down before bed is a gentle place to start. Keep tonight unhurried.';
+        }
         return 'Your check-in is partial this week, so there is no single Mimu form yet. A gentle pause, steady meals, or talking with someone you trust can still be a kind place to start.';
     }
     return 'I am Mimu, your small blue slime companion. Whenever you feel ready, you can try the short weekly check-in on the Check-in page for ideas shaped around your week.';
@@ -65,7 +109,7 @@ export function createStubProvider(
 ): AIProvider {
     return async ({ user, responseMimeType }) => {
         if (responseMimeType === 'text/plain') return stubChatReply(user);
-        return stubSuggestions(extractCode(user));
+        return stubSuggestions(user);
     };
 }
 
