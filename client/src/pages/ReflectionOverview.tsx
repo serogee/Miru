@@ -75,6 +75,7 @@ function loadStoredSuggestions(): Map<string, ReadyResult> {
             const [key, value] = entry;
             if (
                 typeof key === 'string' &&
+                key.startsWith('reflection:') &&
                 value &&
                 typeof value === 'object' &&
                 value.status === 'ok' &&
@@ -92,9 +93,13 @@ function loadStoredSuggestions(): Map<string, ReadyResult> {
 
 function persistStoredSuggestions(map: Map<string, ReadyResult>) {
     try {
+        const persisted = [...map.entries()].filter(([key]) =>
+            key.startsWith('reflection:'),
+        );
+        if (!persisted.length) return;
         window.sessionStorage.setItem(
             SUGGESTION_CACHE_KEY,
-            JSON.stringify([...map.entries()]),
+            JSON.stringify(persisted),
         );
     } catch {
         // Ignore storage quota / privacy mode errors.

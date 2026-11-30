@@ -385,11 +385,28 @@ describe('AI suggestion card in the result page', () => {
         expect(requestSuggestions).toHaveBeenCalledTimes(2);
     });
 
-    it('persists suggestions across remounts in sessionStorage and clears on sign-out', async () => {
+    it('persists saved reflection suggestions across remounts in sessionStorage, skips previews, and clears on sign-out', async () => {
         const requestSuggestions = vi.fn(async () => fakeSuggestions);
         mockServices({ requestSuggestions });
         const { ReflectionOverview } =
             await import('../../../src/pages/ReflectionOverview');
+        const previewView = render(
+            createElement(
+                MemoryRouter,
+                null,
+                createElement(ReflectionOverview, props(true)),
+            ),
+        );
+        await waitFor(() =>
+            expect(
+                screen.getByText(fakeSuggestions.suggestions[0]!),
+            ).toBeTruthy(),
+        );
+        expect(
+            window.sessionStorage.getItem('miru:ai-suggestions:v1'),
+        ).toBeNull();
+        previewView.unmount();
+
         const first = render(
             createElement(
                 MemoryRouter,
@@ -406,7 +423,7 @@ describe('AI suggestion card in the result page', () => {
                 screen.getByText(fakeSuggestions.suggestions[0]!),
             ).toBeTruthy(),
         );
-        expect(requestSuggestions).toHaveBeenCalledTimes(1);
+        expect(requestSuggestions).toHaveBeenCalledTimes(2);
         first.unmount();
 
         const second = render(
@@ -421,7 +438,7 @@ describe('AI suggestion card in the result page', () => {
             ),
         );
         expect(screen.getByText(fakeSuggestions.suggestions[0]!)).toBeTruthy();
-        expect(requestSuggestions).toHaveBeenCalledTimes(1);
+        expect(requestSuggestions).toHaveBeenCalledTimes(2);
 
         second.rerender(
             createElement(
