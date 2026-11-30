@@ -19,6 +19,7 @@ import { asError, useServices } from '../app/Services';
 import { resumeAfterProfile, returnDestination } from '../app/navigation';
 import { clearGuestDraft, restoreGuestDraft } from '../lib/draft';
 import { clearOAuthReturnTo, consumeOAuthReturnTo } from '../lib/auth';
+import { ProfileSettingsCard } from './ProfileSettingsCard';
 import {
     Dialog,
     DialogActions,
@@ -258,32 +259,32 @@ export function LoginPage() {
     );
 }
 function SettingsNav() {
+    const tabClass = ({ isActive }: { isActive: boolean }) =>
+        'relative inline-flex min-h-11 items-center gap-2 rounded-t-xl border border-b-0 px-4 py-2.5 text-xs transition-colors ' +
+        (isActive
+            ? '-mb-px z-10 border-[#b6c59b] bg-cream font-semibold text-ink'
+            : 'border-[#496b60] bg-[#0d373b] font-medium text-[#c4d7c7] hover:bg-[#123c3f] hover:text-cream');
+
     return (
-        <nav
-            aria-label="Settings pages"
-            className="flex flex-wrap gap-2 border-b border-[#496b60] pb-4 md:sticky md:top-8 md:flex-col md:items-start md:self-start md:border-b-0 md:pb-0"
-        >
-            <NavLink
-                className={({ isActive }) =>
-                    quiet + (isActive ? ' text-mint underline' : '')
-                }
-                to="/settings"
+        <nav aria-label="Settings pages" className="flex items-end gap-1.5">
+            <div className="flex items-end gap-1">
+                <NavLink className={tabClass} to="/account-settings">
+                    <UserRound className="size-4 shrink-0" aria-hidden="true" />
+                    <span>Account settings</span>
+                </NavLink>
+                <NavLink className={tabClass} to="/settings">
+                    <Settings className="size-4 shrink-0" aria-hidden="true" />
+                    <span>Preferences</span>
+                </NavLink>
+            </div>
+            <Link
+                className="ml-auto inline-flex min-h-11 items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium text-[#c4d7c7] transition-colors hover:bg-[#123c3f] hover:text-mint"
+                to="/dashboard"
+                aria-label="Back to my clearing"
+                title="Back to my clearing"
             >
-                <Settings className="size-4" aria-hidden="true" />
-                Preferences
-            </NavLink>
-            <NavLink
-                className={({ isActive }) =>
-                    quiet + (isActive ? ' text-mint underline' : '')
-                }
-                to="/account-settings"
-            >
-                <UserRound className="size-4" aria-hidden="true" />
-                Account settings
-            </NavLink>
-            <Link className={quiet} to="/dashboard">
-                <ArrowLeft className="size-4" aria-hidden="true" />
-                Back to my clearing
+                <ArrowLeft className="size-4 shrink-0" aria-hidden="true" />
+                <span className="hidden sm:inline">Back to my clearing</span>
             </Link>
         </nav>
     );
@@ -325,7 +326,7 @@ function AccountLayout({
         </>
     ) : (
         <Page heading={heading} caption={caption}>
-            <div className="mt-8 grid gap-7 md:grid-cols-[180px_minmax(0,1fr)]">
+            <div className="mt-8 max-w-[760px]">
                 <SettingsNav />
                 <div>{children}</div>
             </div>
@@ -801,9 +802,9 @@ export function ProfilePage({ welcome = false }: { welcome?: boolean }) {
                     : 'Your profile and saved data.'
             }
         >
-            <div className="mt-8">
+            <div className={welcome ? 'mt-8' : ''}>
                 {!signedIn ? (
-                    <section className={paper + ' max-w-[720px]'}>
+                    <section className="rounded-b-xl rounded-tr-xl border border-[#b6c59b] bg-cream p-5 text-ink sm:p-7">
                         <h2 className="font-display text-2xl">
                             Your profile starts after sign-in.
                         </h2>
@@ -820,35 +821,49 @@ export function ProfilePage({ welcome = false }: { welcome?: boolean }) {
                         </Link>
                     </section>
                 ) : loading ? (
-                    <Loading />
+                    <section className="rounded-b-xl rounded-tr-xl border border-[#b6c59b] bg-cream text-ink">
+                        <Loading />
+                    </section>
                 ) : loadError ? (
-                    <Notice error={loadError} />
+                    <section className="rounded-b-xl rounded-tr-xl border border-[#b6c59b] bg-cream p-5 text-ink sm:p-7">
+                        <Notice error={loadError} />
+                    </section>
                 ) : (
-                    profile && (
+                    profile &&
+                    (welcome ? (
                         <ProfileEditor
                             key={resetVersion}
                             initial={profile}
-                            welcome={welcome}
+                            welcome
                             onSaved={setProfile}
                         />
-                    )
+                    ) : (
+                        <ProfileSettingsCard
+                            key={resetVersion}
+                            initial={profile}
+                            onSaved={setProfile}
+                        />
+                    ))
                 )}
             </div>
             {!welcome && (
-                <section className={paper + ' mt-8 max-w-[720px]'}>
-                    <h2 className="font-display text-2xl">
-                        {isDemo ? 'Demo data' : 'Your data'}
-                    </h2>
-                    <p className="mt-3 text-sm leading-relaxed">
-                        {isDemo
-                            ? 'You are using a local demo account.'
-                            : signedIn
-                              ? 'Your profile and saved weeks are stored with your account.'
-                              : 'You are browsing as a guest.'}{' '}
-                        Clear your profile, settings and saved check-ins.
-                    </p>
+                <section className="mt-6 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[#496b60] bg-[#0d373b] p-5 text-cream sm:px-7">
+                    <div className="max-w-lg">
+                        <h2 className="font-display text-2xl">
+                            {isDemo ? 'Demo data' : 'Your data'}
+                        </h2>
+                        <p className="mt-2 text-xs leading-relaxed text-[#c4d7c7]">
+                            {isDemo
+                                ? 'You are using a local demo account.'
+                                : signedIn
+                                  ? 'Your profile and saved weeks are stored with your account.'
+                                  : 'You are browsing as a guest.'}{' '}
+                            Clear your profile, settings and saved check-ins.
+                        </p>
+                    </div>
                     <button
-                        className={secondary + ' mt-5'}
+                        type="button"
+                        className="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-md border border-[#e3a38c]/65 px-4 py-2 text-xs font-medium text-[#f5c7b8] transition-colors hover:bg-[#e3a38c]/15 disabled:cursor-not-allowed disabled:opacity-45"
                         disabled={!signedIn}
                         onClick={() => setClear(true)}
                     >
@@ -931,7 +946,7 @@ function PreferencesEditor({ initial }: { initial: Preferences }) {
     const [error, setError] = useState<Error | null>(null);
     return (
         <form
-            className={paper + ' max-w-[650px]'}
+            className="overflow-hidden rounded-b-xl rounded-tl-xl rounded-tr-xl border border-[#b6c59b] bg-cream text-ink shadow-sm"
             onSubmit={async (event) => {
                 event.preventDefault();
                 setBusy(true);
@@ -949,77 +964,130 @@ function PreferencesEditor({ initial }: { initial: Preferences }) {
                 }
             }}
         >
-            <fieldset className="grid gap-6" disabled={busy}>
-                <label className="grid gap-2 text-sm">
-                    Start my week on
-                    <Select
-                        className={inputStyle}
-                        value={draft.weekStartsOn}
-                        onChange={(event) => {
-                            setSaved(false);
-                            setDraft({
-                                ...draft,
-                                weekStartsOn: Number(event.target.value),
-                            });
-                        }}
-                    >
-                        {[
-                            'Sunday',
-                            'Monday',
-                            'Tuesday',
-                            'Wednesday',
-                            'Thursday',
-                            'Friday',
-                            'Saturday',
-                        ].map((day, i) => (
-                            <option key={day} value={i}>
-                                {day}
-                            </option>
-                        ))}
-                    </Select>
-                    <span className="text-xs">
-                        Applies to new check-ins. Existing weeks keep their
-                        dates. Time zone: Asia/Manila.
-                    </span>
-                </label>
-                <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm">
-                    <input
-                        type="checkbox"
-                        role="switch"
-                        className="size-5 accent-[#153d3c]"
-                        checked={draft.autoAdvance}
-                        onChange={(event) => {
-                            setSaved(false);
-                            setDraft({
-                                ...draft,
-                                autoAdvance: event.target.checked,
-                            });
-                        }}
-                    />
-                    Move to the next question after choosing
-                </label>
-                <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm">
-                    <input
-                        className="size-5 accent-[#153d3c]"
-                        type="checkbox"
-                        checked={draft.reducedMotion}
-                        onChange={(event) => {
-                            setSaved(false);
-                            setDraft({
-                                ...draft,
-                                reducedMotion: event.target.checked,
-                            });
-                        }}
-                    />
-                    Reduce interface motion
-                </label>
-                <fieldset className="grid gap-2 text-sm">
-                    <legend className="mb-2">Mimu body shape</legend>
-                    <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
+            <fieldset className="divide-y divide-[#b6c59b]/60" disabled={busy}>
+                <div className="flex flex-wrap items-center justify-between gap-4 px-5 py-5 sm:px-7">
+                    <div className="max-w-sm">
+                        <label
+                            htmlFor="pref-week-start"
+                            className="block text-sm font-semibold"
+                        >
+                            Start my week on
+                        </label>
+                        <p className="mt-1 text-xs leading-relaxed text-[#4b6359]">
+                            Applies to new check-ins. Existing weeks keep their
+                            dates. Time zone: Asia/Manila.
+                        </p>
+                    </div>
+                    <div className="w-full sm:w-48">
+                        <Select
+                            id="pref-week-start"
+                            className={inputStyle}
+                            value={draft.weekStartsOn}
+                            onChange={(event) => {
+                                setSaved(false);
+                                setDraft({
+                                    ...draft,
+                                    weekStartsOn: Number(event.target.value),
+                                });
+                            }}
+                        >
+                            {[
+                                'Sunday',
+                                'Monday',
+                                'Tuesday',
+                                'Wednesday',
+                                'Thursday',
+                                'Friday',
+                                'Saturday',
+                            ].map((day, i) => (
+                                <option key={day} value={i}>
+                                    {day}
+                                </option>
+                            ))}
+                        </Select>
+                    </div>
+                </div>
+
+                <div className="divide-y divide-[#b6c59b]/40 px-5 sm:px-7">
+                    <label className="relative flex min-h-16 cursor-pointer items-center justify-between gap-4 py-4">
+                        <span className="min-w-0">
+                            <span className="block text-sm font-semibold">
+                                Move to the next question after choosing
+                            </span>
+                            <span className="mt-0.5 block text-xs text-[#4b6359]">
+                                Automatically advances during your weekly
+                                check-in after picking a choice.
+                            </span>
+                        </span>
+                        <input
+                            type="checkbox"
+                            role="switch"
+                            className="peer absolute inset-0 z-10 size-full cursor-pointer opacity-0"
+                            checked={draft.autoAdvance}
+                            onChange={(event) => {
+                                setSaved(false);
+                                setDraft({
+                                    ...draft,
+                                    autoAdvance: event.target.checked,
+                                });
+                            }}
+                        />
+                        <span
+                            aria-hidden="true"
+                            className="flex h-6 w-11 shrink-0 items-center rounded-full bg-[#c7d1b6] p-0.5 transition-colors peer-checked:justify-end peer-checked:bg-ink peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ink"
+                        >
+                            <span
+                                className={`size-5 rounded-full shadow-sm transition-colors ${draft.autoAdvance ? 'bg-mint' : 'bg-[#faf9ed]'}`}
+                            />
+                        </span>
+                    </label>
+
+                    <label className="relative flex min-h-16 cursor-pointer items-center justify-between gap-4 py-4">
+                        <span className="min-w-0">
+                            <span className="block text-sm font-semibold">
+                                Reduce interface motion
+                            </span>
+                            <span className="mt-0.5 block text-xs text-[#4b6359]">
+                                Your system’s reduced-motion preference is
+                                always respected.
+                            </span>
+                        </span>
+                        <input
+                            type="checkbox"
+                            className="peer absolute inset-0 z-10 size-full cursor-pointer opacity-0"
+                            checked={draft.reducedMotion}
+                            onChange={(event) => {
+                                setSaved(false);
+                                setDraft({
+                                    ...draft,
+                                    reducedMotion: event.target.checked,
+                                });
+                            }}
+                        />
+                        <span
+                            aria-hidden="true"
+                            className="flex h-6 w-11 shrink-0 items-center rounded-full bg-[#c7d1b6] p-0.5 transition-colors peer-checked:justify-end peer-checked:bg-ink peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ink"
+                        >
+                            <span
+                                className={`size-5 rounded-full shadow-sm transition-colors ${draft.reducedMotion ? 'bg-mint' : 'bg-[#faf9ed]'}`}
+                            />
+                        </span>
+                    </label>
+                </div>
+
+                <fieldset className="px-5 py-5 sm:px-7">
+                    <legend className="text-sm font-semibold">
+                        Mimu body shape
+                    </legend>
+                    <p className="mt-1 text-xs leading-relaxed text-[#4b6359]">
+                        Changes how every Mimu is drawn for you. Your weekly
+                        form and build stay the same.
+                    </p>
+                    <div className="mt-3 grid grid-cols-3 gap-2.5 sm:grid-cols-5">
                         {bodyProportions.map(({ value, label }) => (
                             <label
                                 key={value}
-                                className="grid cursor-pointer justify-items-center gap-1 rounded border border-[#8fa57e] p-2 text-xs has-[:checked]:border-[#153d3c] has-[:checked]:bg-[#153d3c]/10 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-[#153d3c]"
+                                className="grid cursor-pointer justify-items-center gap-1.5 rounded-lg border border-[#b6c59b] bg-[#faf9ed] p-2.5 text-xs font-medium transition-colors hover:border-[#73866a] has-[:checked]:border-ink has-[:checked]:bg-[#dce8c8]/80 has-[:checked]:ring-1 has-[:checked]:ring-ink has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ink"
                             >
                                 <input
                                     type="radio"
@@ -1048,24 +1116,21 @@ function PreferencesEditor({ initial }: { initial: Preferences }) {
                             </label>
                         ))}
                     </div>
-                    <span className="text-xs">
-                        Changes how every Mimu is drawn for you. Your weekly
-                        form and build stay the same.
-                    </span>
                 </fieldset>
-                <p className="text-xs leading-relaxed">
-                    Your system’s reduced-motion preference is always respected.
-                    Signed-in accounts can view AI wellbeing suggestions and
-                    chat on the dashboard.
-                </p>
-                {error && <Notice error={error} />}
-                {saved && <Notice>Preferences saved.</Notice>}
-                <button
-                    className={primary + ' justify-self-start'}
-                    type="submit"
-                >
-                    {busy ? 'Saving…' : 'Save preferences'}
-                </button>
+
+                <div className="bg-[#ebe9d0]/60 px-5 py-4 sm:px-7">
+                    <p className="text-xs leading-relaxed text-[#4b6359]">
+                        Signed-in accounts can view AI wellbeing suggestions and
+                        chat on the dashboard.
+                    </p>
+                    {error && <Notice error={error} />}
+                    {saved && <Notice>Preferences saved.</Notice>}
+                    <div className="mt-3 flex justify-end">
+                        <button className={primary} type="submit">
+                            {busy ? 'Saving…' : 'Save preferences'}
+                        </button>
+                    </div>
+                </div>
             </fieldset>
         </form>
     );
@@ -1077,11 +1142,13 @@ export function SettingsPage() {
             heading="Your preferences"
             caption="A few choices for your weekly space."
         >
-            <div className="mt-8">
+            <div>
                 {authLoading ? (
-                    <Loading />
+                    <section className="rounded-b-xl rounded-tl-xl rounded-tr-xl border border-[#b6c59b] bg-cream text-ink">
+                        <Loading />
+                    </section>
                 ) : !signedIn ? (
-                    <section className={paper + ' max-w-[720px]'}>
+                    <section className="rounded-b-xl rounded-tl-xl rounded-tr-xl border border-[#b6c59b] bg-cream p-5 text-ink sm:p-7">
                         <h2 className="font-display text-2xl">
                             Preferences start after sign-in.
                         </h2>
@@ -1099,7 +1166,9 @@ export function SettingsPage() {
                 ) : account ? (
                     <PreferencesEditor initial={account.preferences} />
                 ) : (
-                    <Loading />
+                    <section className="rounded-b-xl rounded-tl-xl rounded-tr-xl border border-[#b6c59b] bg-cream text-ink">
+                        <Loading />
+                    </section>
                 )}
             </div>
         </AccountLayout>
