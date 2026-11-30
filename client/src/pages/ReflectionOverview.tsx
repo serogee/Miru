@@ -111,12 +111,10 @@ function Identity({ record, open }: { record: Reflection; open: () => void }) {
 function Statistics({
     record,
     open,
-    canCollapse,
     onToggle,
 }: {
     record: Reflection;
     open: boolean;
-    canCollapse: boolean;
     onToggle: () => void;
 }) {
     const groups = [
@@ -137,16 +135,7 @@ function Statistics({
                     : 'px-3 py-2 [@media(min-width:640px)_and_(max-height:520px)]:py-1'
             }`}
         >
-            <div className="flex items-center justify-between gap-2">
-                <h2
-                    className={`font-display leading-tight ${
-                        open
-                            ? 'text-sm [@media(min-width:640px)_and_(max-height:520px)]:text-xs'
-                            : 'text-base [@media(min-width:640px)_and_(max-height:520px)]:text-sm'
-                    }`}
-                >
-                    Form &amp; context
-                </h2>
+            <h2 className="m-0">
                 <button
                     type="button"
                     data-panel-toggle="form"
@@ -156,22 +145,20 @@ function Statistics({
                             ? 'Collapse form and context'
                             : 'Expand form and context'
                     }
-                    title={
-                        open && !canCollapse
-                            ? 'Keep at least one panel open'
-                            : undefined
-                    }
-                    disabled={open && !canCollapse}
                     onClick={onToggle}
-                    className="inline-flex cursor-pointer items-center gap-0.5 rounded-full border border-[#526553] px-1.5 text-[9px] font-semibold leading-[14px] hover:bg-[#e6edd8] disabled:cursor-not-allowed disabled:opacity-40"
+                    className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded-md text-left font-display leading-tight transition-colors hover:text-[#1d4d40] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
+                        open
+                            ? 'text-sm [@media(min-width:640px)_and_(max-height:520px)]:text-xs'
+                            : 'text-base [@media(min-width:640px)_and_(max-height:520px)]:text-sm'
+                    }`}
                 >
+                    <span>Form &amp; context</span>
                     <ChevronDown
-                        className={`size-2.5 transition-transform duration-150 ${open ? 'rotate-180' : ''}`}
+                        className={`size-4 shrink-0 text-[#476650] transition-transform duration-150 ${open ? 'rotate-180' : ''}`}
                         aria-hidden="true"
                     />
-                    {open ? 'Hide' : 'Show'}
                 </button>
-            </div>
+            </h2>
             {open && (
                 <div className="mt-2 grid grid-cols-2 gap-3 sm:gap-5 [@media(min-width:640px)_and_(max-height:520px)]:mt-1">
                     {groups.map((group) => (
@@ -227,7 +214,6 @@ function AiStatus({
     revision,
     signedIn,
     open,
-    canCollapse,
     onToggle,
     onOpenChat,
     onCloseChat,
@@ -236,7 +222,6 @@ function AiStatus({
     revision: number;
     signedIn: boolean;
     open: boolean;
-    canCollapse: boolean;
     onToggle: () => void;
     onOpenChat: () => void;
     onCloseChat: () => void;
@@ -382,15 +367,28 @@ function AiStatus({
                     : 'shrink-0'
             }`}
         >
-            <div className="flex shrink-0 items-center justify-between gap-2">
-                <div className="flex min-w-0 items-center gap-2">
-                    <span className="grid size-6 shrink-0 place-items-center rounded-full border border-[#b6c59b] bg-[#e8f0db] [@media(min-width:640px)_and_(max-height:520px)]:size-5">
-                        <MimuMiniAvatar className="size-4 [@media(min-width:640px)_and_(max-height:520px)]:size-3.5" />
-                    </span>
-                    <h2 className="truncate font-display text-base leading-tight [@media(min-width:640px)_and_(max-height:520px)]:text-sm">
-                        {chatOpen ? 'Chat with Mimu' : 'Mimu’s weekly ideas'}
-                    </h2>
-                </div>
+            <div className="relative flex shrink-0 items-center justify-between gap-2 rounded-md">
+                <h2 className="m-0 min-w-0 flex-1">
+                    <button
+                        type="button"
+                        data-panel-toggle="ai"
+                        aria-expanded={open}
+                        aria-label={
+                            open ? 'Collapse AI panel' : 'Expand AI panel'
+                        }
+                        onClick={onToggle}
+                        className="flex w-full min-w-0 cursor-pointer items-center gap-2 rounded-md text-left transition-colors hover:text-[#1d4d40] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink after:absolute after:inset-0 after:content-['']"
+                    >
+                        <span className="grid size-6 shrink-0 place-items-center rounded-full border border-[#b6c59b] bg-[#e8f0db] [@media(min-width:640px)_and_(max-height:520px)]:size-5">
+                            <MimuMiniAvatar className="size-4 [@media(min-width:640px)_and_(max-height:520px)]:size-3.5" />
+                        </span>
+                        <span className="truncate font-display text-sm leading-tight min-[380px]:text-base [@media(min-width:640px)_and_(max-height:520px)]:text-sm">
+                            {chatOpen
+                                ? 'Chat with Mimu'
+                                : 'Mimu’s weekly ideas'}
+                        </span>
+                    </button>
+                </h2>
                 <div className="flex shrink-0 items-center gap-1.5">
                     {open &&
                         state.kind === 'ready' &&
@@ -399,7 +397,7 @@ function AiStatus({
                                 type="button"
                                 onClick={closeChat}
                                 aria-label="Close chat"
-                                className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-[#526553] bg-[#faf9ee] px-2 py-0.5 text-[10px] font-semibold leading-4 text-ink transition-colors hover:bg-[#e6edd8]"
+                                className="relative z-10 inline-flex min-h-7 cursor-pointer items-center gap-1 rounded-full border border-[#526553] bg-[#faf9ee] px-2.5 py-1 text-[11px] font-semibold leading-4 text-ink transition-colors hover:bg-[#e6edd8] sm:min-h-6 sm:px-2 sm:py-0.5 sm:text-[10px]"
                             >
                                 <ArrowLeft
                                     className="size-2.5"
@@ -412,7 +410,7 @@ function AiStatus({
                                 type="button"
                                 data-ai-chat-pill
                                 onClick={() => openChat()}
-                                className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-[#215149] px-2.5 py-0.5 text-[10px] font-semibold leading-4 text-cream shadow-xs transition-colors hover:bg-[#194039]"
+                                className="relative z-10 inline-flex min-h-7 cursor-pointer items-center gap-1 rounded-full bg-[#215149] px-2.5 py-1 text-[11px] font-semibold leading-4 text-cream shadow-xs transition-colors hover:bg-[#194039] sm:min-h-6 sm:py-0.5 sm:text-[10px]"
                             >
                                 <MessageCircle
                                     className="size-2.5"
@@ -427,28 +425,10 @@ function AiStatus({
                                 </span>
                             </button>
                         ))}
-                    <button
-                        type="button"
-                        data-panel-toggle="ai"
-                        aria-expanded={open}
-                        aria-label={
-                            open ? 'Collapse AI panel' : 'Expand AI panel'
-                        }
-                        title={
-                            open && !canCollapse
-                                ? 'Keep at least one panel open'
-                                : undefined
-                        }
-                        disabled={open && !canCollapse}
-                        onClick={onToggle}
-                        className="inline-flex cursor-pointer items-center gap-0.5 rounded-full border border-[#526553] px-1.5 text-[9px] font-semibold leading-[14px] hover:bg-[#e6edd8] disabled:cursor-not-allowed disabled:opacity-40"
-                    >
-                        <ChevronDown
-                            className={`size-2.5 transition-transform duration-150 ${open ? 'rotate-180' : ''}`}
-                            aria-hidden="true"
-                        />
-                        {open ? 'Hide' : 'Show'}
-                    </button>
+                    <ChevronDown
+                        className={`pointer-events-none size-4 shrink-0 text-[#476650] transition-transform duration-150 ${open ? 'rotate-180' : ''}`}
+                        aria-hidden="true"
+                    />
                 </div>
             </div>
             {open && (
@@ -895,10 +875,10 @@ function ResultInformation({
     const formBeforeChat = useRef<boolean | null>(null);
     function toggleForm() {
         formBeforeChat.current = null;
-        setFormOpen((open) => (open && !aiOpen ? true : !open));
+        setFormOpen((open) => !open);
     }
     function toggleAi() {
-        setAiOpen((open) => (open && !formOpen ? true : !open));
+        setAiOpen((open) => !open);
     }
     function change(value: boolean) {
         onChange(value);
@@ -984,7 +964,6 @@ function ResultInformation({
                     <Statistics
                         record={record}
                         open={formOpen}
-                        canCollapse={aiOpen}
                         onToggle={toggleForm}
                     />
                     <AiStatus
@@ -992,7 +971,6 @@ function ResultInformation({
                         revision={record.revision}
                         signedIn={signedIn}
                         open={aiOpen}
-                        canCollapse={formOpen}
                         onToggle={toggleAi}
                         onOpenChat={() => {
                             if (formBeforeChat.current === null)
