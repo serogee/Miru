@@ -152,7 +152,7 @@ export function WeeklyTrends({
                         aria-pressed={!hidden.includes(series.id)}
                         className={
                             quiet +
-                            ' justify-start rounded border px-2 ' +
+                            ' justify-start rounded border px-2 text-left ' +
                             (hidden.includes(series.id)
                                 ? 'border-transparent'
                                 : 'border-[#73866a] bg-[#e7ecd8]')

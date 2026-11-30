@@ -456,7 +456,7 @@ export function DashboardPage() {
                         <Link
                             className={
                                 primary +
-                                ' whitespace-nowrap max-sm:px-3 max-sm:py-2'
+                                ' whitespace-nowrap max-sm:px-3 max-sm:py-2 max-[359px]:px-2.5'
                             }
                             to="/checkin"
                         >
@@ -548,7 +548,10 @@ export function DashboardPage() {
                                     Start my check-in
                                 </Link>
                                 {!signedIn && (
-                                    <Link className={secondary} to={loginUrl}>
+                                    <Link
+                                        className={secondary + ' bg-forest/85'}
+                                        to={loginUrl}
+                                    >
                                         {isDemo
                                             ? 'Log in to a test account'
                                             : 'Log in with Google'}

@@ -131,7 +131,7 @@ function Statistics({
             aria-label="Overview statistics"
             className={`shrink-0 rounded-[7px] border border-[#b6c59b] bg-cream text-ink ${
                 open
-                    ? 'p-3 sm:p-4 lg:p-5 [@media(max-height:650px)]:p-3 [@media(min-width:640px)_and_(max-height:520px)]:px-2 [@media(min-width:640px)_and_(max-height:520px)]:py-1.5'
+                    ? 'p-3 sm:p-4 lg:p-5 [@media(max-height:650px)]:p-3 [@media(min-width:640px)_and_(max-height:520px)]:px-2 [@media(min-width:640px)_and_(max-height:520px)]:py-1.5 [@media(min-width:640px)_and_(max-height:420px)]:py-1'
                     : 'px-3 py-2 [@media(min-width:640px)_and_(max-height:520px)]:py-1'
             }`}
         >
@@ -174,7 +174,7 @@ function Statistics({
                                     <div
                                         key={d.id}
                                         data-stat-row
-                                        className="grid min-h-6 grid-cols-[16px_1fr_auto] items-center gap-1 text-[11px] sm:text-xs [@media(max-height:650px)]:min-h-[22px] [@media(min-width:640px)_and_(max-height:520px)]:min-h-[18px] [@media(min-width:640px)_and_(max-height:520px)]:text-[10px]"
+                                        className="grid min-h-6 grid-cols-[16px_1fr_auto] items-center gap-1 text-[11px] sm:text-xs [@media(max-height:650px)]:min-h-[22px] [@media(min-width:640px)_and_(max-height:520px)]:min-h-[18px] [@media(min-width:640px)_and_(max-height:520px)]:text-[10px] [@media(min-width:640px)_and_(max-height:420px)]:min-h-[15px] [@media(min-width:640px)_and_(max-height:420px)]:text-[9.5px]"
                                     >
                                         <CategoryIcon
                                             id={d.id}
@@ -363,7 +363,7 @@ function AiStatus({
             aria-label="AI features"
             className={`rounded-[10px] border border-[#b6c59b] bg-cream px-3 py-2.5 text-ink shadow-[0_6px_18px_rgba(5,31,34,0.16)] [@media(min-width:640px)_and_(max-height:520px)]:px-2.5 [@media(min-width:640px)_and_(max-height:520px)]:py-1.5 ${
                 open
-                    ? 'flex min-h-0 flex-1 flex-col overflow-hidden'
+                    ? 'flex shrink-0 flex-col sm:min-h-0 sm:flex-1 sm:shrink sm:overflow-hidden'
                     : 'shrink-0'
             }`}
         >
@@ -484,7 +484,7 @@ function AiStatus({
                     ) : state.kind === 'ready' ? (
                         chatOpen ? (
                             <div
-                                className="mt-1.5 flex min-h-48 max-h-[54dvh] flex-1 flex-col text-[11px] sm:min-h-0 sm:max-h-none [@media(min-width:640px)_and_(max-height:520px)]:mt-1"
+                                className="mt-1.5 flex h-[min(41dvh,255px)] flex-col text-[11px] sm:h-auto sm:min-h-0 sm:flex-1 [@media(min-width:640px)_and_(max-height:520px)]:mt-1"
                                 data-ai-chat
                             >
                                 <div
@@ -634,7 +634,7 @@ function AiStatus({
                                 {userTurnCount === 0 && !chatBusy && (
                                     <div
                                         aria-label="Quick follow-up ideas"
-                                        className="mt-1.5 flex shrink-0 flex-wrap gap-1.5 [@media(min-width:640px)_and_(max-height:520px)]:hidden"
+                                        className="mt-1.5 flex shrink-0 flex-nowrap gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap sm:overflow-visible sm:pb-0 [@media(min-width:640px)_and_(max-height:520px)]:hidden"
                                     >
                                         {QUICK_FOLLOW_UPS.map((chip) => (
                                             <button
@@ -646,7 +646,7 @@ function AiStatus({
                                                         chip,
                                                     )
                                                 }
-                                                className="cursor-pointer rounded-full border border-[#b6c59b] bg-[#faf9ee] px-2.5 py-1 text-[10px] font-medium text-[#215149] transition-colors hover:border-[#346757] hover:bg-[#e8f0db]"
+                                                className="min-h-8 shrink-0 cursor-pointer whitespace-nowrap rounded-full border border-[#b6c59b] bg-[#faf9ee] px-2.5 py-1 text-[11px] font-medium text-[#215149] transition-colors hover:border-[#346757] hover:bg-[#e8f0db] sm:min-h-0 sm:text-[10px]"
                                             >
                                                 {chip}
                                             </button>
@@ -697,7 +697,7 @@ function AiStatus({
                                             maxLength={MAX_CHAT_MESSAGE_CHARS}
                                             aria-label="Message the AI"
                                             placeholder="Ask Mimu a gentle follow-up…"
-                                            className="min-w-0 flex-1 rounded-full border border-[#b6c59b] bg-white px-3 py-1.5 text-xs text-ink outline-none transition-colors placeholder:text-[#6b806d] focus:border-[#346757] [@media(min-width:640px)_and_(max-height:520px)]:py-0.5 [@media(min-width:640px)_and_(max-height:520px)]:text-[11px]"
+                                            className="min-h-10 min-w-0 flex-1 rounded-full border border-[#b6c59b] bg-white px-3 py-2 text-xs text-ink outline-none transition-colors placeholder:text-[#6b806d] focus:border-[#346757] sm:min-h-0 sm:py-1.5 [@media(min-width:640px)_and_(max-height:520px)]:py-0.5 [@media(min-width:640px)_and_(max-height:520px)]:text-[11px]"
                                         />
                                         {userTurnCount > 0 && (
                                             <span
@@ -712,7 +712,7 @@ function AiStatus({
                                             type="submit"
                                             disabled={chatBusy || !draft.trim()}
                                             aria-label="Send message"
-                                            className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-full bg-[#215149] text-cream transition-colors hover:bg-[#194039] disabled:cursor-not-allowed disabled:opacity-45 [@media(min-width:640px)_and_(max-height:520px)]:size-6"
+                                            className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-full bg-[#215149] text-cream transition-colors hover:bg-[#194039] disabled:cursor-not-allowed disabled:opacity-45 sm:size-8 [@media(min-width:640px)_and_(max-height:520px)]:size-6"
                                         >
                                             <Send
                                                 className="size-3.5 [@media(min-width:640px)_and_(max-height:520px)]:size-3"
@@ -724,7 +724,7 @@ function AiStatus({
                             </div>
                         ) : (
                             <div
-                                className="mt-1.5 flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto text-xs [@media(min-width:640px)_and_(max-height:520px)]:mt-1 [@media(min-width:640px)_and_(max-height:520px)]:gap-1 [@media(min-width:640px)_and_(max-height:520px)]:text-[10px] [@media(min-width:640px)_and_(max-height:520px)]:leading-tight"
+                                className="mt-1.5 flex flex-col gap-2 text-xs sm:min-h-0 sm:flex-1 sm:overflow-y-auto [@media(min-width:640px)_and_(max-height:520px)]:mt-1 [@media(min-width:640px)_and_(max-height:520px)]:gap-1 [@media(min-width:640px)_and_(max-height:520px)]:text-[10px] [@media(min-width:640px)_and_(max-height:520px)]:leading-tight"
                                 data-ai-suggestions
                             >
                                 <p className="font-medium leading-relaxed text-[#21473d]">
@@ -959,7 +959,7 @@ function ResultInformation({
             >
                 <div
                     data-results-stack
-                    className="flex min-h-0 flex-1 flex-col gap-2 [@media(min-width:640px)_and_(max-height:520px)]:gap-1"
+                    className="flex shrink-0 flex-col gap-2 sm:min-h-0 sm:flex-1 sm:shrink [@media(min-width:640px)_and_(max-height:520px)]:gap-1"
                 >
                     <Statistics
                         record={record}
@@ -1014,7 +1014,7 @@ export function ReflectionOverview({
             <header className="shrink-0" data-reflection-heading>
                 <p
                     data-reflection-date
-                    className="mb-1 text-[10px] text-[#c4d7c7] sm:text-[11px]"
+                    className="mb-1 text-[10px] text-[#c4d7c7] sm:text-[11px] [@media(min-width:640px)_and_(max-height:420px)]:mb-0"
                 >
                     {weekLabel(record.weekStart, record.weekEnd)} (
                     {preview
@@ -1055,7 +1055,7 @@ export function ReflectionOverview({
             </div>
             <footer
                 data-reflection-actions
-                className="flex shrink-0 items-center justify-between gap-2 pt-2 sm:grid sm:grid-cols-[auto_minmax(0,1fr)_auto]"
+                className="flex shrink-0 items-center justify-between gap-2 pt-2 sm:grid sm:grid-cols-[auto_minmax(0,1fr)_auto] [@media(min-width:640px)_and_(max-height:420px)]:pt-0.5"
             >
                 {preview ? (
                     <Link
