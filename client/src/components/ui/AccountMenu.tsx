@@ -59,7 +59,7 @@ export function UserAvatar({
 const menuItemClass =
     'flex min-h-10 w-full cursor-pointer items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-xs font-medium text-cream transition-colors hover:bg-[#1a5052] hover:text-mint';
 
-export function AccountMenu({
+export function AccountMenuContent({
     signedIn,
     isDemo = false,
     displayName,
@@ -68,6 +68,7 @@ export function AccountMenu({
     loginHref,
     onSignOut,
     onError,
+    onNavigate,
 }: {
     signedIn: boolean;
     isDemo?: boolean;
@@ -77,6 +78,146 @@ export function AccountMenu({
     loginHref: string;
     onSignOut: () => Promise<void>;
     onError?: (error: Error) => void;
+    onNavigate: () => void;
+}) {
+    const resolvedName =
+        displayName?.trim() || (isDemo ? 'Demo account' : 'Miru account');
+    const resolvedSubtitle =
+        email?.trim() || (isDemo ? 'Local demo session' : null);
+
+    return (
+        <>
+            {signedIn && (
+                <div className="mb-2 flex items-center gap-2.5 rounded-xl bg-[#07282c]/75 p-2.5">
+                    <UserAvatar
+                        avatarUrl={avatarUrl}
+                        displayName={resolvedName}
+                        email={email}
+                        size="md"
+                    />
+                    <div className="min-w-0">
+                        <p className="truncate text-xs font-semibold text-cream">
+                            {resolvedName}
+                        </p>
+                        {resolvedSubtitle && (
+                            <p className="truncate text-[11px] text-sage">
+                                {resolvedSubtitle}
+                            </p>
+                        )}
+                    </div>
+                </div>
+            )}
+
+            <p className="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-sage">
+                Clearing
+            </p>
+            <div className="grid gap-0.5">
+                <Link
+                    className={menuItemClass}
+                    to="/dashboard"
+                    onClick={onNavigate}
+                >
+                    <BookOpen
+                        className="size-4 text-mint/85"
+                        aria-hidden="true"
+                    />
+                    Saved check-ins
+                </Link>
+                <Link
+                    className={menuItemClass}
+                    to="/mimu-forms"
+                    onClick={onNavigate}
+                >
+                    <Sparkles
+                        className="size-4 text-mint/85"
+                        aria-hidden="true"
+                    />
+                    Mimu forms
+                </Link>
+            </div>
+
+            <p className="px-2.5 pb-1 pt-2.5 text-[10px] font-semibold uppercase tracking-wider text-sage">
+                Account
+            </p>
+            <div className="grid gap-0.5">
+                <Link
+                    className={menuItemClass}
+                    to="/settings"
+                    onClick={onNavigate}
+                >
+                    <Settings
+                        className="size-4 text-mint/85"
+                        aria-hidden="true"
+                    />
+                    Preferences
+                </Link>
+                <Link
+                    className={menuItemClass}
+                    to="/account-settings"
+                    onClick={onNavigate}
+                >
+                    <UserRound
+                        className="size-4 text-mint/85"
+                        aria-hidden="true"
+                    />
+                    Account settings
+                </Link>
+            </div>
+
+            <div className="my-1.5 border-t border-[#496b60]/70" />
+
+            {signedIn ? (
+                <button
+                    type="button"
+                    className="flex min-h-10 w-full cursor-pointer items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-xs font-medium text-[#f5c7b8] transition-colors hover:bg-[#e3a38c]/15"
+                    onClick={() => {
+                        onNavigate();
+                        onSignOut().catch((error: unknown) =>
+                            onError?.(
+                                error instanceof Error
+                                    ? error
+                                    : new Error('Could not sign out.'),
+                            ),
+                        );
+                    }}
+                >
+                    <LogOut className="size-4" aria-hidden="true" />
+                    {isDemo ? 'Sign out of demo' : 'Sign out'}
+                </button>
+            ) : (
+                <Link
+                    className={menuItemClass}
+                    to={loginHref}
+                    onClick={onNavigate}
+                >
+                    <LogIn className="size-4 text-mint/85" aria-hidden="true" />
+                    Log in
+                </Link>
+            )}
+        </>
+    );
+}
+
+export function AccountMenu({
+    signedIn,
+    isDemo = false,
+    displayName,
+    email,
+    avatarUrl,
+    loginHref,
+    onSignOut,
+    onError,
+    className = '',
+}: {
+    signedIn: boolean;
+    isDemo?: boolean;
+    displayName?: string | null;
+    email?: string | null;
+    avatarUrl?: string | null;
+    loginHref: string;
+    onSignOut: () => Promise<void>;
+    onError?: (error: Error) => void;
+    className?: string;
 }) {
     const [open, setOpen] = useState(false);
     const root = useRef<HTMLDivElement>(null);
@@ -110,11 +251,9 @@ export function AccountMenu({
 
     const resolvedName =
         displayName?.trim() || (isDemo ? 'Demo account' : 'Miru account');
-    const resolvedSubtitle =
-        email?.trim() || (isDemo ? 'Local demo session' : null);
 
     return (
-        <div ref={root} className="relative">
+        <div ref={root} className={`relative ${className}`.trim()}>
             <button
                 ref={trigger}
                 type="button"
@@ -155,116 +294,17 @@ export function AccountMenu({
                     aria-label="Account navigation"
                     className="absolute right-0 top-full z-40 mt-2 max-h-[calc(100dvh-76px)] w-64 overflow-y-auto overscroll-contain rounded-2xl border border-mint/20 bg-[#0d3a3d] p-2 text-left text-cream shadow-2xl"
                 >
-                    {signedIn && (
-                        <div className="mb-2 flex items-center gap-2.5 rounded-xl bg-[#07282c]/75 p-2.5">
-                            <UserAvatar
-                                avatarUrl={avatarUrl}
-                                displayName={resolvedName}
-                                email={email}
-                                size="md"
-                            />
-                            <div className="min-w-0">
-                                <p className="truncate text-xs font-semibold text-cream">
-                                    {resolvedName}
-                                </p>
-                                {resolvedSubtitle && (
-                                    <p className="truncate text-[11px] text-sage">
-                                        {resolvedSubtitle}
-                                    </p>
-                                )}
-                            </div>
-                        </div>
-                    )}
-
-                    <p className="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-sage">
-                        Clearing
-                    </p>
-                    <div className="grid gap-0.5">
-                        <Link
-                            className={menuItemClass}
-                            to="/dashboard"
-                            onClick={() => setOpen(false)}
-                        >
-                            <BookOpen
-                                className="size-4 text-mint/85"
-                                aria-hidden="true"
-                            />
-                            Saved check-ins
-                        </Link>
-                        <Link
-                            className={menuItemClass}
-                            to="/mimu-forms"
-                            onClick={() => setOpen(false)}
-                        >
-                            <Sparkles
-                                className="size-4 text-mint/85"
-                                aria-hidden="true"
-                            />
-                            Mimu forms
-                        </Link>
-                    </div>
-
-                    <p className="px-2.5 pb-1 pt-2.5 text-[10px] font-semibold uppercase tracking-wider text-sage">
-                        Account
-                    </p>
-                    <div className="grid gap-0.5">
-                        <Link
-                            className={menuItemClass}
-                            to="/settings"
-                            onClick={() => setOpen(false)}
-                        >
-                            <Settings
-                                className="size-4 text-mint/85"
-                                aria-hidden="true"
-                            />
-                            Preferences
-                        </Link>
-                        <Link
-                            className={menuItemClass}
-                            to="/account-settings"
-                            onClick={() => setOpen(false)}
-                        >
-                            <UserRound
-                                className="size-4 text-mint/85"
-                                aria-hidden="true"
-                            />
-                            Account settings
-                        </Link>
-                    </div>
-
-                    <div className="my-1.5 border-t border-[#496b60]/70" />
-
-                    {signedIn ? (
-                        <button
-                            type="button"
-                            className="flex min-h-10 w-full cursor-pointer items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-xs font-medium text-[#f5c7b8] transition-colors hover:bg-[#e3a38c]/15"
-                            onClick={() => {
-                                setOpen(false);
-                                onSignOut().catch((error: unknown) =>
-                                    onError?.(
-                                        error instanceof Error
-                                            ? error
-                                            : new Error('Could not sign out.'),
-                                    ),
-                                );
-                            }}
-                        >
-                            <LogOut className="size-4" aria-hidden="true" />
-                            {isDemo ? 'Sign out of demo' : 'Sign out'}
-                        </button>
-                    ) : (
-                        <Link
-                            className={menuItemClass}
-                            to={loginHref}
-                            onClick={() => setOpen(false)}
-                        >
-                            <LogIn
-                                className="size-4 text-mint/85"
-                                aria-hidden="true"
-                            />
-                            Log in
-                        </Link>
-                    )}
+                    <AccountMenuContent
+                        signedIn={signedIn}
+                        isDemo={isDemo}
+                        displayName={displayName}
+                        email={email}
+                        avatarUrl={avatarUrl}
+                        loginHref={loginHref}
+                        onSignOut={onSignOut}
+                        onError={onError}
+                        onNavigate={() => setOpen(false)}
+                    />
                 </nav>
             )}
         </div>

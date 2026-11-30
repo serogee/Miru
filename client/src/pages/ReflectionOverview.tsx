@@ -135,7 +135,13 @@ function Statistics({
                     : 'px-3 py-2 [@media(min-width:640px)_and_(max-height:520px)]:py-1'
             }`}
         >
-            <h2 className="m-0">
+            <h2
+                className={`m-0 font-display leading-tight ${
+                    open
+                        ? 'text-sm [@media(min-width:640px)_and_(max-height:520px)]:text-xs'
+                        : 'text-base [@media(min-width:640px)_and_(max-height:520px)]:text-sm'
+                }`}
+            >
                 <button
                     type="button"
                     data-panel-toggle="form"
@@ -146,11 +152,7 @@ function Statistics({
                             : 'Expand form and context'
                     }
                     onClick={onToggle}
-                    className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded-md text-left font-display leading-tight transition-colors hover:text-[#1d4d40] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
-                        open
-                            ? 'text-sm [@media(min-width:640px)_and_(max-height:520px)]:text-xs'
-                            : 'text-base [@media(min-width:640px)_and_(max-height:520px)]:text-sm'
-                    }`}
+                    className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-md text-left transition-colors hover:text-[#1d4d40] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
                 >
                     <span>Form &amp; context</span>
                     <ChevronDown
@@ -368,7 +370,7 @@ function AiStatus({
             }`}
         >
             <div className="relative flex shrink-0 items-center justify-between gap-2 rounded-md">
-                <h2 className="m-0 min-w-0 flex-1">
+                <h2 className="m-0 min-w-0 flex-1 font-display text-sm leading-tight min-[380px]:text-base [@media(min-width:640px)_and_(max-height:520px)]:text-sm">
                     <button
                         type="button"
                         data-panel-toggle="ai"
@@ -382,7 +384,7 @@ function AiStatus({
                         <span className="grid size-6 shrink-0 place-items-center rounded-full border border-[#b6c59b] bg-[#e8f0db] [@media(min-width:640px)_and_(max-height:520px)]:size-5">
                             <MimuMiniAvatar className="size-4 [@media(min-width:640px)_and_(max-height:520px)]:size-3.5" />
                         </span>
-                        <span className="truncate font-display text-sm leading-tight min-[380px]:text-base [@media(min-width:640px)_and_(max-height:520px)]:text-sm">
+                        <span className="truncate">
                             {chatOpen
                                 ? 'Chat with Mimu'
                                 : 'Mimu’s weekly ideas'}
