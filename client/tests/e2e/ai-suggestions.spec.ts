@@ -172,11 +172,11 @@ test('signed-in tester can send a follow-up from the Chat pill', async ({
     await expect(page.locator('[data-ai-suggestions]')).toBeVisible();
     await page.locator('[data-ai-chat-pill]').click();
     await expect(page.locator('[data-ai-chat]')).toBeVisible();
-    // Opening chat auto-collapses Form & context so chat gets full height and prevents collapsing both.
+    // Opening chat auto-collapses Form & context while still allowing AI panel collapse.
     await expect(page.locator('[data-stat-row]')).toHaveCount(0);
     await expect(
         page.getByRole('button', { name: 'Collapse AI panel' }),
-    ).toBeDisabled();
+    ).toBeEnabled();
     const heightAiOnly = (await aiSection.boundingBox())!.height;
     expect(heightAiOnly).toBeGreaterThan(heightBothOpen);
 
@@ -188,13 +188,23 @@ test('signed-in tester can send a follow-up from the Chat pill', async ({
     await expect(page.locator('[data-chat-bubble="assistant"]')).toHaveCount(2);
     await expect(page.locator('[data-chat-bubble="user"]')).toHaveCount(1);
 
-    // Closing chat restores Form & context, and collapsing AI disables collapsing Form.
+    // Closing chat restores Form & context, and both panels can collapse together.
     await page.getByRole('button', { name: 'Close chat' }).click();
     await expect(page.locator('[data-stat-row]')).toHaveCount(7);
     await page.getByRole('button', { name: 'Collapse AI panel' }).click();
+    await expect(page.locator('[data-ai-suggestions]')).toHaveCount(0);
+    const collapseForm = page.getByRole('button', {
+        name: 'Collapse form and context',
+    });
+    await expect(collapseForm).toBeEnabled();
+    await collapseForm.click();
+    await expect(page.locator('[data-stat-row]')).toHaveCount(0);
     await expect(
-        page.getByRole('button', { name: 'Collapse form and context' }),
-    ).toBeDisabled();
+        page.getByRole('button', { name: 'Expand form and context' }),
+    ).toHaveAttribute('aria-expanded', 'false');
+    await expect(
+        page.getByRole('button', { name: 'Expand AI panel' }),
+    ).toHaveAttribute('aria-expanded', 'false');
     expect(sent).not.toBeNull();
     const payload = sent!;
     expect(payload.turns[0].role).toBe('assistant');

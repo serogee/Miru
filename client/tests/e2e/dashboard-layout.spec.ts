@@ -1,4 +1,4 @@
-import { selectOption } from './setup';
+import { previewLogin, selectOption } from './setup';
 import { expect, test } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 
@@ -486,3 +486,107 @@ for (const viewport of [
         });
     });
 }
+
+test.describe('signed-in mobile dashboard regressions', () => {
+    test('320x568 header stays clear and drawer AI card does not overlap tools', async ({
+        page,
+    }) => {
+        await page.setViewportSize({ width: 320, height: 568 });
+        await previewLogin(page, 'returning');
+        await page.goto('/dashboard');
+        await expect(page.locator('[data-reflection-heading]')).toBeVisible();
+
+        const headerGap = await page.evaluate(() => {
+            const brand = document
+                .querySelector('header a[aria-label="Miru homepage"]')!
+                .getBoundingClientRect();
+            const history = document
+                .querySelector('header button[aria-label="Past weeks"]')!
+                .getBoundingClientRect();
+            return {
+                brandRight: brand.right,
+                historyLeft: history.left,
+                overflow:
+                    document.documentElement.scrollWidth - window.innerWidth,
+            };
+        });
+        expect(headerGap.overflow).toBeLessThanOrEqual(0);
+        expect(headerGap.brandRight).toBeLessThanOrEqual(headerGap.historyLeft);
+
+        await page
+            .getByRole('button', { name: 'Expand result panel', exact: true })
+            .click();
+        await expect(page.locator('[data-ai-suggestions]')).toBeAttached();
+        await page.locator('[data-ai-chat-pill]').scrollIntoViewIfNeeded();
+        const layout = await page.evaluate(() => {
+            const ai = document
+                .querySelector('[aria-label="AI features"]')!
+                .getBoundingClientRect();
+            const tools = document
+                .querySelector(
+                    '[data-result-panel] [aria-label="Reflection tools"]',
+                )!
+                .getBoundingClientRect();
+            return { aiBottom: ai.bottom, toolsTop: tools.top };
+        });
+        expect(layout.aiBottom).toBeLessThanOrEqual(layout.toolsTop + 1);
+        await page.locator('[data-ai-chat-pill]').click();
+        await expect(page.getByLabel('Message the AI')).toBeVisible();
+    });
+
+    test('375x667 mobile chat input stays clear of Reflection tools', async ({
+        page,
+    }) => {
+        await page.setViewportSize({ width: 375, height: 667 });
+        await previewLogin(page, 'returning');
+        await page.goto('/dashboard');
+        await page
+            .getByRole('button', { name: 'Expand result panel', exact: true })
+            .click();
+        await page.locator('[data-ai-chat-pill]').click();
+        await expect(page.getByLabel('Message the AI')).toBeVisible();
+        const bounds = await page.evaluate(() => {
+            const input = document
+                .querySelector('[aria-label="Message the AI"]')!
+                .getBoundingClientRect();
+            const send = document
+                .querySelector('[aria-label="Send message"]')!
+                .getBoundingClientRect();
+            const tools = document
+                .querySelector(
+                    '[data-result-panel] [aria-label="Reflection tools"]',
+                )!
+                .getBoundingClientRect();
+            return {
+                inputBottom: input.bottom,
+                sendBottom: send.bottom,
+                toolsTop: tools.top,
+            };
+        });
+        expect(bounds.inputBottom).toBeLessThanOrEqual(bounds.toolsTop + 1);
+        expect(bounds.sendBottom).toBeLessThanOrEqual(bounds.toolsTop + 1);
+    });
+
+    test('667x375 account menu scrolls within the viewport so sign-out stays reachable', async ({
+        page,
+    }) => {
+        await page.setViewportSize({ width: 667, height: 375 });
+        await previewLogin(page, 'returning');
+        await page.goto('/dashboard');
+        await page.locator('[data-account-menu-trigger]').click();
+        const menu = page.getByRole('navigation', {
+            name: 'Account navigation',
+        });
+        await expect(menu).toBeVisible();
+        const menuBounds = await menu.evaluate((el) => {
+            const rect = el.getBoundingClientRect();
+            return { bottom: rect.bottom, viewportHeight: window.innerHeight };
+        });
+        expect(menuBounds.bottom).toBeLessThanOrEqual(
+            menuBounds.viewportHeight + 1,
+        );
+        const signOut = menu.getByRole('button', { name: /Sign out/i });
+        await signOut.scrollIntoViewIfNeeded();
+        await expect(signOut).toBeInViewport({ ratio: 1 });
+    });
+});

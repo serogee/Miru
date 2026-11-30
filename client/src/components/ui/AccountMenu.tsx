@@ -153,7 +153,7 @@ export function AccountMenu({
                 <nav
                     id={menuId}
                     aria-label="Account navigation"
-                    className="absolute right-0 top-full z-40 mt-2 w-64 rounded-2xl border border-mint/20 bg-[#0d3a3d] p-2 text-left text-cream shadow-2xl"
+                    className="absolute right-0 top-full z-40 mt-2 max-h-[calc(100dvh-76px)] w-64 overflow-y-auto overscroll-contain rounded-2xl border border-mint/20 bg-[#0d3a3d] p-2 text-left text-cream shadow-2xl"
                 >
                     {signedIn && (
                         <div className="mb-2 flex items-center gap-2.5 rounded-xl bg-[#07282c]/75 p-2.5">

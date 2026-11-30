@@ -26,7 +26,7 @@ export function Brand() {
     return (
         <Link
             to="/"
-            className="inline-flex min-h-11 items-center gap-2 text-[30px] font-bold tracking-[-1.5px]"
+            className="inline-flex min-h-11 items-center gap-1.5 text-[26px] font-bold tracking-[-1.5px] min-[360px]:gap-2 min-[360px]:text-[30px]"
             aria-label="Miru homepage"
         >
             <img
@@ -34,7 +34,7 @@ export function Brand() {
                 width={30}
                 height={28}
                 alt=""
-                className="[image-rendering:pixelated]"
+                className="h-6 w-[26px] [image-rendering:pixelated] min-[360px]:h-7 min-[360px]:w-[30px]"
             />
             <span>
                 miru<span className="text-mint">.</span>
@@ -58,14 +58,14 @@ export function Header({
         : `/login?returnTo=${encodeURIComponent(location.pathname + location.search)}`;
     const [menuError, setMenuError] = useState<Error | null>(null);
     return (
-        <header className="relative z-20 flex min-h-[68px] shrink-0 items-center gap-5 border-b border-[#496b60] px-4 sm:px-[30px]">
+        <header className="relative z-20 flex min-h-[68px] shrink-0 items-center gap-2 border-b border-[#496b60] px-3 min-[360px]:gap-3 min-[360px]:px-4 sm:gap-5 sm:px-[30px] short-view:min-h-12">
             <Brand />
             {caption && (
                 <span className="hidden text-xs text-[#c4d7c7] sm:block">
                     {caption}
                 </span>
             )}
-            <div className="ml-auto flex items-center gap-2 sm:gap-4">
+            <div className="ml-auto flex items-center gap-1.5 min-[360px]:gap-2 sm:gap-4">
                 {actions}
                 {!simple && (
                     <AccountMenu

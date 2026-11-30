@@ -111,12 +111,10 @@ function Identity({ record, open }: { record: Reflection; open: () => void }) {
 function Statistics({
     record,
     open,
-    canCollapse,
     onToggle,
 }: {
     record: Reflection;
     open: boolean;
-    canCollapse: boolean;
     onToggle: () => void;
 }) {
     const groups = [
@@ -133,20 +131,11 @@ function Statistics({
             aria-label="Overview statistics"
             className={`shrink-0 rounded-[7px] border border-[#b6c59b] bg-cream text-ink ${
                 open
-                    ? 'p-3 sm:p-4 lg:p-5 [@media(max-height:650px)]:p-3 [@media(min-width:640px)_and_(max-height:520px)]:px-2 [@media(min-width:640px)_and_(max-height:520px)]:py-1.5'
+                    ? 'p-3 sm:p-4 lg:p-5 [@media(max-height:650px)]:p-3 [@media(min-width:640px)_and_(max-height:520px)]:px-2 [@media(min-width:640px)_and_(max-height:520px)]:py-1.5 [@media(min-width:640px)_and_(max-height:420px)]:py-1'
                     : 'px-3 py-2 [@media(min-width:640px)_and_(max-height:520px)]:py-1'
             }`}
         >
-            <div className="flex items-center justify-between gap-2">
-                <h2
-                    className={`font-display leading-tight ${
-                        open
-                            ? 'text-sm [@media(min-width:640px)_and_(max-height:520px)]:text-xs'
-                            : 'text-base [@media(min-width:640px)_and_(max-height:520px)]:text-sm'
-                    }`}
-                >
-                    Form &amp; context
-                </h2>
+            <h2 className="m-0">
                 <button
                     type="button"
                     data-panel-toggle="form"
@@ -156,22 +145,20 @@ function Statistics({
                             ? 'Collapse form and context'
                             : 'Expand form and context'
                     }
-                    title={
-                        open && !canCollapse
-                            ? 'Keep at least one panel open'
-                            : undefined
-                    }
-                    disabled={open && !canCollapse}
                     onClick={onToggle}
-                    className="inline-flex cursor-pointer items-center gap-0.5 rounded-full border border-[#526553] px-1.5 text-[9px] font-semibold leading-[14px] hover:bg-[#e6edd8] disabled:cursor-not-allowed disabled:opacity-40"
+                    className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded-md text-left font-display leading-tight transition-colors hover:text-[#1d4d40] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
+                        open
+                            ? 'text-sm [@media(min-width:640px)_and_(max-height:520px)]:text-xs'
+                            : 'text-base [@media(min-width:640px)_and_(max-height:520px)]:text-sm'
+                    }`}
                 >
+                    <span>Form &amp; context</span>
                     <ChevronDown
-                        className={`size-2.5 transition-transform duration-150 ${open ? 'rotate-180' : ''}`}
+                        className={`size-4 shrink-0 text-[#476650] transition-transform duration-150 ${open ? 'rotate-180' : ''}`}
                         aria-hidden="true"
                     />
-                    {open ? 'Hide' : 'Show'}
                 </button>
-            </div>
+            </h2>
             {open && (
                 <div className="mt-2 grid grid-cols-2 gap-3 sm:gap-5 [@media(min-width:640px)_and_(max-height:520px)]:mt-1">
                     {groups.map((group) => (
@@ -187,7 +174,7 @@ function Statistics({
                                     <div
                                         key={d.id}
                                         data-stat-row
-                                        className="grid min-h-6 grid-cols-[16px_1fr_auto] items-center gap-1 text-[11px] sm:text-xs [@media(max-height:650px)]:min-h-[22px] [@media(min-width:640px)_and_(max-height:520px)]:min-h-[18px] [@media(min-width:640px)_and_(max-height:520px)]:text-[10px]"
+                                        className="grid min-h-6 grid-cols-[16px_1fr_auto] items-center gap-1 text-[11px] sm:text-xs [@media(max-height:650px)]:min-h-[22px] [@media(min-width:640px)_and_(max-height:520px)]:min-h-[18px] [@media(min-width:640px)_and_(max-height:520px)]:text-[10px] [@media(min-width:640px)_and_(max-height:420px)]:min-h-[15px] [@media(min-width:640px)_and_(max-height:420px)]:text-[9.5px]"
                                     >
                                         <CategoryIcon
                                             id={d.id}
@@ -227,7 +214,6 @@ function AiStatus({
     revision,
     signedIn,
     open,
-    canCollapse,
     onToggle,
     onOpenChat,
     onCloseChat,
@@ -236,7 +222,6 @@ function AiStatus({
     revision: number;
     signedIn: boolean;
     open: boolean;
-    canCollapse: boolean;
     onToggle: () => void;
     onOpenChat: () => void;
     onCloseChat: () => void;
@@ -378,19 +363,32 @@ function AiStatus({
             aria-label="AI features"
             className={`rounded-[10px] border border-[#b6c59b] bg-cream px-3 py-2.5 text-ink shadow-[0_6px_18px_rgba(5,31,34,0.16)] [@media(min-width:640px)_and_(max-height:520px)]:px-2.5 [@media(min-width:640px)_and_(max-height:520px)]:py-1.5 ${
                 open
-                    ? 'flex min-h-0 flex-1 flex-col overflow-hidden'
+                    ? 'flex shrink-0 flex-col sm:min-h-0 sm:flex-1 sm:shrink sm:overflow-hidden'
                     : 'shrink-0'
             }`}
         >
-            <div className="flex shrink-0 items-center justify-between gap-2">
-                <div className="flex min-w-0 items-center gap-2">
-                    <span className="grid size-6 shrink-0 place-items-center rounded-full border border-[#b6c59b] bg-[#e8f0db] [@media(min-width:640px)_and_(max-height:520px)]:size-5">
-                        <MimuMiniAvatar className="size-4 [@media(min-width:640px)_and_(max-height:520px)]:size-3.5" />
-                    </span>
-                    <h2 className="truncate font-display text-base leading-tight [@media(min-width:640px)_and_(max-height:520px)]:text-sm">
-                        {chatOpen ? 'Chat with Mimu' : 'Mimu’s weekly ideas'}
-                    </h2>
-                </div>
+            <div className="relative flex shrink-0 items-center justify-between gap-2 rounded-md">
+                <h2 className="m-0 min-w-0 flex-1">
+                    <button
+                        type="button"
+                        data-panel-toggle="ai"
+                        aria-expanded={open}
+                        aria-label={
+                            open ? 'Collapse AI panel' : 'Expand AI panel'
+                        }
+                        onClick={onToggle}
+                        className="flex w-full min-w-0 cursor-pointer items-center gap-2 rounded-md text-left transition-colors hover:text-[#1d4d40] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink after:absolute after:inset-0 after:content-['']"
+                    >
+                        <span className="grid size-6 shrink-0 place-items-center rounded-full border border-[#b6c59b] bg-[#e8f0db] [@media(min-width:640px)_and_(max-height:520px)]:size-5">
+                            <MimuMiniAvatar className="size-4 [@media(min-width:640px)_and_(max-height:520px)]:size-3.5" />
+                        </span>
+                        <span className="truncate font-display text-sm leading-tight min-[380px]:text-base [@media(min-width:640px)_and_(max-height:520px)]:text-sm">
+                            {chatOpen
+                                ? 'Chat with Mimu'
+                                : 'Mimu’s weekly ideas'}
+                        </span>
+                    </button>
+                </h2>
                 <div className="flex shrink-0 items-center gap-1.5">
                     {open &&
                         state.kind === 'ready' &&
@@ -399,7 +397,7 @@ function AiStatus({
                                 type="button"
                                 onClick={closeChat}
                                 aria-label="Close chat"
-                                className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-[#526553] bg-[#faf9ee] px-2 py-0.5 text-[10px] font-semibold leading-4 text-ink transition-colors hover:bg-[#e6edd8]"
+                                className="relative z-10 inline-flex min-h-7 cursor-pointer items-center gap-1 rounded-full border border-[#526553] bg-[#faf9ee] px-2.5 py-1 text-[11px] font-semibold leading-4 text-ink transition-colors hover:bg-[#e6edd8] sm:min-h-6 sm:px-2 sm:py-0.5 sm:text-[10px]"
                             >
                                 <ArrowLeft
                                     className="size-2.5"
@@ -412,7 +410,7 @@ function AiStatus({
                                 type="button"
                                 data-ai-chat-pill
                                 onClick={() => openChat()}
-                                className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-[#215149] px-2.5 py-0.5 text-[10px] font-semibold leading-4 text-cream shadow-xs transition-colors hover:bg-[#194039]"
+                                className="relative z-10 inline-flex min-h-7 cursor-pointer items-center gap-1 rounded-full bg-[#215149] px-2.5 py-1 text-[11px] font-semibold leading-4 text-cream shadow-xs transition-colors hover:bg-[#194039] sm:min-h-6 sm:py-0.5 sm:text-[10px]"
                             >
                                 <MessageCircle
                                     className="size-2.5"
@@ -427,28 +425,10 @@ function AiStatus({
                                 </span>
                             </button>
                         ))}
-                    <button
-                        type="button"
-                        data-panel-toggle="ai"
-                        aria-expanded={open}
-                        aria-label={
-                            open ? 'Collapse AI panel' : 'Expand AI panel'
-                        }
-                        title={
-                            open && !canCollapse
-                                ? 'Keep at least one panel open'
-                                : undefined
-                        }
-                        disabled={open && !canCollapse}
-                        onClick={onToggle}
-                        className="inline-flex cursor-pointer items-center gap-0.5 rounded-full border border-[#526553] px-1.5 text-[9px] font-semibold leading-[14px] hover:bg-[#e6edd8] disabled:cursor-not-allowed disabled:opacity-40"
-                    >
-                        <ChevronDown
-                            className={`size-2.5 transition-transform duration-150 ${open ? 'rotate-180' : ''}`}
-                            aria-hidden="true"
-                        />
-                        {open ? 'Hide' : 'Show'}
-                    </button>
+                    <ChevronDown
+                        className={`pointer-events-none size-4 shrink-0 text-[#476650] transition-transform duration-150 ${open ? 'rotate-180' : ''}`}
+                        aria-hidden="true"
+                    />
                 </div>
             </div>
             {open && (
@@ -504,7 +484,7 @@ function AiStatus({
                     ) : state.kind === 'ready' ? (
                         chatOpen ? (
                             <div
-                                className="mt-1.5 flex min-h-48 max-h-[54dvh] flex-1 flex-col text-[11px] sm:min-h-0 sm:max-h-none [@media(min-width:640px)_and_(max-height:520px)]:mt-1"
+                                className="mt-1.5 flex h-[min(41dvh,255px)] flex-col text-[11px] sm:h-auto sm:min-h-0 sm:flex-1 [@media(min-width:640px)_and_(max-height:520px)]:mt-1"
                                 data-ai-chat
                             >
                                 <div
@@ -654,7 +634,7 @@ function AiStatus({
                                 {userTurnCount === 0 && !chatBusy && (
                                     <div
                                         aria-label="Quick follow-up ideas"
-                                        className="mt-1.5 flex shrink-0 flex-wrap gap-1.5 [@media(min-width:640px)_and_(max-height:520px)]:hidden"
+                                        className="mt-1.5 flex shrink-0 flex-nowrap gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap sm:overflow-visible sm:pb-0 [@media(min-width:640px)_and_(max-height:520px)]:hidden"
                                     >
                                         {QUICK_FOLLOW_UPS.map((chip) => (
                                             <button
@@ -666,7 +646,7 @@ function AiStatus({
                                                         chip,
                                                     )
                                                 }
-                                                className="cursor-pointer rounded-full border border-[#b6c59b] bg-[#faf9ee] px-2.5 py-1 text-[10px] font-medium text-[#215149] transition-colors hover:border-[#346757] hover:bg-[#e8f0db]"
+                                                className="min-h-8 shrink-0 cursor-pointer whitespace-nowrap rounded-full border border-[#b6c59b] bg-[#faf9ee] px-2.5 py-1 text-[11px] font-medium text-[#215149] transition-colors hover:border-[#346757] hover:bg-[#e8f0db] sm:min-h-0 sm:text-[10px]"
                                             >
                                                 {chip}
                                             </button>
@@ -717,7 +697,7 @@ function AiStatus({
                                             maxLength={MAX_CHAT_MESSAGE_CHARS}
                                             aria-label="Message the AI"
                                             placeholder="Ask Mimu a gentle follow-up…"
-                                            className="min-w-0 flex-1 rounded-full border border-[#b6c59b] bg-white px-3 py-1.5 text-xs text-ink outline-none transition-colors placeholder:text-[#6b806d] focus:border-[#346757] [@media(min-width:640px)_and_(max-height:520px)]:py-0.5 [@media(min-width:640px)_and_(max-height:520px)]:text-[11px]"
+                                            className="min-h-10 min-w-0 flex-1 rounded-full border border-[#b6c59b] bg-white px-3 py-2 text-xs text-ink outline-none transition-colors placeholder:text-[#6b806d] focus:border-[#346757] sm:min-h-0 sm:py-1.5 [@media(min-width:640px)_and_(max-height:520px)]:py-0.5 [@media(min-width:640px)_and_(max-height:520px)]:text-[11px]"
                                         />
                                         {userTurnCount > 0 && (
                                             <span
@@ -732,7 +712,7 @@ function AiStatus({
                                             type="submit"
                                             disabled={chatBusy || !draft.trim()}
                                             aria-label="Send message"
-                                            className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-full bg-[#215149] text-cream transition-colors hover:bg-[#194039] disabled:cursor-not-allowed disabled:opacity-45 [@media(min-width:640px)_and_(max-height:520px)]:size-6"
+                                            className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-full bg-[#215149] text-cream transition-colors hover:bg-[#194039] disabled:cursor-not-allowed disabled:opacity-45 sm:size-8 [@media(min-width:640px)_and_(max-height:520px)]:size-6"
                                         >
                                             <Send
                                                 className="size-3.5 [@media(min-width:640px)_and_(max-height:520px)]:size-3"
@@ -744,7 +724,7 @@ function AiStatus({
                             </div>
                         ) : (
                             <div
-                                className="mt-1.5 flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto text-xs [@media(min-width:640px)_and_(max-height:520px)]:mt-1 [@media(min-width:640px)_and_(max-height:520px)]:gap-1 [@media(min-width:640px)_and_(max-height:520px)]:text-[10px] [@media(min-width:640px)_and_(max-height:520px)]:leading-tight"
+                                className="mt-1.5 flex flex-col gap-2 text-xs sm:min-h-0 sm:flex-1 sm:overflow-y-auto [@media(min-width:640px)_and_(max-height:520px)]:mt-1 [@media(min-width:640px)_and_(max-height:520px)]:gap-1 [@media(min-width:640px)_and_(max-height:520px)]:text-[10px] [@media(min-width:640px)_and_(max-height:520px)]:leading-tight"
                                 data-ai-suggestions
                             >
                                 <p className="font-medium leading-relaxed text-[#21473d]">
@@ -895,10 +875,10 @@ function ResultInformation({
     const formBeforeChat = useRef<boolean | null>(null);
     function toggleForm() {
         formBeforeChat.current = null;
-        setFormOpen((open) => (open && !aiOpen ? true : !open));
+        setFormOpen((open) => !open);
     }
     function toggleAi() {
-        setAiOpen((open) => (open && !formOpen ? true : !open));
+        setAiOpen((open) => !open);
     }
     function change(value: boolean) {
         onChange(value);
@@ -979,12 +959,11 @@ function ResultInformation({
             >
                 <div
                     data-results-stack
-                    className="flex min-h-0 flex-1 flex-col gap-2 [@media(min-width:640px)_and_(max-height:520px)]:gap-1"
+                    className="flex shrink-0 flex-col gap-2 sm:min-h-0 sm:flex-1 sm:shrink [@media(min-width:640px)_and_(max-height:520px)]:gap-1"
                 >
                     <Statistics
                         record={record}
                         open={formOpen}
-                        canCollapse={aiOpen}
                         onToggle={toggleForm}
                     />
                     <AiStatus
@@ -992,7 +971,6 @@ function ResultInformation({
                         revision={record.revision}
                         signedIn={signedIn}
                         open={aiOpen}
-                        canCollapse={formOpen}
                         onToggle={toggleAi}
                         onOpenChat={() => {
                             if (formBeforeChat.current === null)
@@ -1036,7 +1014,7 @@ export function ReflectionOverview({
             <header className="shrink-0" data-reflection-heading>
                 <p
                     data-reflection-date
-                    className="mb-1 text-[10px] text-[#c4d7c7] sm:text-[11px]"
+                    className="mb-1 text-[10px] text-[#c4d7c7] sm:text-[11px] [@media(min-width:640px)_and_(max-height:420px)]:mb-0"
                 >
                     {weekLabel(record.weekStart, record.weekEnd)} (
                     {preview
@@ -1077,7 +1055,7 @@ export function ReflectionOverview({
             </div>
             <footer
                 data-reflection-actions
-                className="flex shrink-0 items-center justify-between gap-2 pt-2 sm:grid sm:grid-cols-[auto_minmax(0,1fr)_auto]"
+                className="flex shrink-0 items-center justify-between gap-2 pt-2 sm:grid sm:grid-cols-[auto_minmax(0,1fr)_auto] [@media(min-width:640px)_and_(max-height:420px)]:pt-0.5"
             >
                 {preview ? (
                     <Link
