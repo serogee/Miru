@@ -49,7 +49,7 @@ test('a late history response does not reopen a dialog after logout', async ({
         .getByRole('button', { name: 'Load earlier weeks', exact: true })
         .click();
     await started;
-    await page.locator('summary').filter({ hasText: 'Menu' }).click();
+    await page.getByRole('button', { name: 'Account menu' }).click();
     await page.getByRole('button', { name: 'Sign out of demo' }).click();
     await expect(
         page.getByRole('link', {

@@ -28,7 +28,7 @@ test('a late questionnaire preference response cannot restore signed-in UI after
         await page
             .getByRole('button', { name: 'Exit now', exact: true })
             .click();
-        await page.locator('summary').filter({ hasText: 'Menu' }).click();
+        await page.getByRole('button', { name: 'Account menu' }).click();
         await page.getByRole('button', { name: 'Sign out of demo' }).click();
         const login = page.getByRole('link', {
             name: 'Log in to a test account',

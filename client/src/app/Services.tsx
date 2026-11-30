@@ -13,12 +13,19 @@ import {
     ApiFailure,
     type ApplicationServices,
 } from '../integrations/contracts';
-import { AuthProvider, useAuth } from '../lib/auth';
+import {
+    AuthProvider,
+    saveDemoHeaderAccount,
+    useAuth,
+    useOptionalAuth,
+    type AuthUser,
+} from '../lib/auth';
 
 type ContextValue = {
     api: ApplicationServices;
     account: Account | null;
     accountError: Error | null;
+    authUser: AuthUser | null;
     authLoading: boolean;
     accountLoading: boolean;
     signedIn: boolean;
@@ -81,7 +88,18 @@ function ServicesInner({
     const isDemo = Boolean(account?.demo && !liveSignedIn);
     const signedIn = Boolean(liveSignedIn || account?.signedIn);
 
+    useEffect(() => {
+        if (isDemo && account?.signedIn) {
+            saveDemoHeaderAccount({
+                displayName: account.displayName || 'Demo account',
+            });
+        } else if (!accountLoading) {
+            saveDemoHeaderAccount(null);
+        }
+    }, [isDemo, account?.signedIn, account?.displayName, accountLoading]);
+
     async function signOut() {
+        saveDemoHeaderAccount(null);
         if (liveSignedIn) {
             await auth.signOut();
             await refreshAccount();
@@ -96,6 +114,7 @@ function ServicesInner({
                 api,
                 account,
                 accountError,
+                authUser: auth.user,
                 authLoading: auth.loading,
                 accountLoading,
                 signedIn,
@@ -125,6 +144,10 @@ export function ServicesProvider({
     children: ReactNode;
     services?: ApplicationServices;
 }) {
+    const existingAuth = useOptionalAuth();
+    if (existingAuth) {
+        return <ServicesInner services={services}>{children}</ServicesInner>;
+    }
     return (
         <AuthProvider>
             <ServicesInner services={services}>{children}</ServicesInner>

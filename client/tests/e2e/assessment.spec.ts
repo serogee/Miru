@@ -484,7 +484,7 @@ test('profile units, menu sign-out and locally drawn Mimu artwork work', async (
     await page.getByRole('button', { name: 'Continue with Google' }).click();
     await page.getByRole('button', { name: 'Preview returning visit' }).click();
     await page.goto('/dashboard');
-    await page.locator('summary').filter({ hasText: 'Menu' }).click();
+    await page.getByRole('button', { name: 'Account menu' }).click();
     await page.getByRole('button', { name: 'Sign out of demo' }).click();
     await expect
         .poll(
