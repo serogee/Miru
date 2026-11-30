@@ -329,17 +329,16 @@ export function InformationPage({
         <Page heading={content.title}>
             <section className={paper + ' mt-8 max-w-2xl'}>
                 <p className="text-sm leading-relaxed">{content.text}</p>
-                <Link className={quiet + ' mt-5'} to="/">
-                    Back to Miru
-                </Link>
-                {kind === 'privacy' && (
-                    <Link
-                        className={quiet + ' ml-4 mt-5'}
-                        to="/account-settings"
-                    >
-                        Account settings
+                <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-1">
+                    <Link className={quiet} to="/">
+                        Back to Miru
                     </Link>
-                )}
+                    {kind === 'privacy' && (
+                        <Link className={quiet} to="/account-settings">
+                            Account settings
+                        </Link>
+                    )}
+                </div>
             </section>
         </Page>
     );
