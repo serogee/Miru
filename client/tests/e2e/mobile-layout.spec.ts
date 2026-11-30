@@ -18,7 +18,7 @@ test.describe('mobile responsiveness regressions', () => {
             await page.goto('/');
             await expect(
                 page.locator('.site-header [data-account-menu-trigger]'),
-            ).toBeVisible();
+            ).toBeHidden();
 
             const metrics = await page.evaluate(() => {
                 const header = document.querySelector('header.site-header')!;
@@ -53,6 +53,23 @@ test.describe('mobile responsiveness regressions', () => {
             expect(metrics.toggleRight).toBeLessThanOrEqual(
                 metrics.viewportWidth + 1,
             );
+
+            await page.getByRole('button', { name: 'Open navigation' }).click();
+            const mobileAccount = page.locator(
+                '#mobile-menu [data-mobile-account-menu]',
+            );
+            await expect(mobileAccount).toBeVisible();
+            await expect(
+                mobileAccount.getByRole('link', { name: 'Saved check-ins' }),
+            ).toBeVisible();
+            await expect(
+                mobileAccount.getByRole('link', { name: 'Account settings' }),
+            ).toBeVisible();
+            await expect(
+                mobileAccount.getByRole('button', {
+                    name: /Sign out/i,
+                }),
+            ).toBeVisible();
         });
     }
 
