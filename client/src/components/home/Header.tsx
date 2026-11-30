@@ -46,10 +46,27 @@ export function Header() {
             className="site-header fixed h-[90px] top-0 left-0 right-0 z-[20] bg-forest compact:h-[77px]"
             data-figma-layer="Navigation"
         >
-            <div className={styles.navWrap}>
-                <a className={styles.wordmark} href="#" aria-label="Miru home">
+            <div
+                className={
+                    styles.navWrap +
+                    (signedIn ? ' phone:w-[calc(100%_-_24px)] gap-1.5' : '')
+                }
+            >
+                <a
+                    className={
+                        styles.wordmark +
+                        (signedIn
+                            ? ' phone:text-[27px] narrow:text-[24px] narrow:gap-[5px]'
+                            : '')
+                    }
+                    href="#"
+                    aria-label="Miru home"
+                >
                     <img
-                        className={styles.logoSlime}
+                        className={
+                            styles.logoSlime +
+                            (signedIn ? ' narrow:w-[24px] narrow:h-[22px]' : '')
+                        }
                         src={homeAssets.logo}
                         width="36"
                         height="32"
@@ -71,13 +88,26 @@ export function Header() {
                         </a>
                     ))}
                 </nav>
-                <div className={styles.navActions}>
+                <div
+                    className={
+                        styles.navActions +
+                        (signedIn
+                            ? ' phone:gap-[6px] [&_button[data-account-menu-trigger]]:phone:gap-1 [&_button[data-account-menu-trigger]]:phone:pl-1 [&_button[data-account-menu-trigger]]:phone:pr-1.5'
+                            : '')
+                    }
+                >
                     {!signedIn && (
                         <Link className={styles.textButton} to="/login">
                             Log in
                         </Link>
                     )}
-                    <Link className={styles.checkinButton} to="/checkin-test">
+                    <Link
+                        className={
+                            styles.checkinButton +
+                            (signedIn ? ' phone:gap-[4px] narrow:px-[8px]' : '')
+                        }
+                        to="/checkin-test"
+                    >
                         <span className="checkin-label-desktop compact:hidden">
                             Start my check-in
                         </span>
@@ -162,7 +192,7 @@ const styles = {
         '[border-bottom-color:var(--line)]',
     ].join(' '),
     wordmark: [
-        'wordmark inline-flex items-center text-[34px] leading-[1] font-[750] tracking-[-2px] gap-[9px]',
+        'wordmark inline-flex min-h-[44px] items-center text-[34px] leading-[1] font-[750] tracking-[-2px] gap-[9px]',
         'narrow:gap-[6px] compact:text-[31px]',
     ].join(' '),
     logoSlime: [
@@ -191,7 +221,7 @@ const styles = {
         'button-small checkin-trigger min-h-[40px] text-forest text-[12px] font-[650] bg-mint',
         '[background-image:none] px-[15px] py-[11px] [border-color:transparent] rounded-[5px] gap-[15px]',
         'compact:min-h-[44px] compact:text-[length:var(--text-xs)]',
-        'narrow:[white-space-collapse:collapse] narrow:[text-wrap-mode:nowrap]',
+        'compact:[white-space-collapse:collapse] compact:[text-wrap-mode:nowrap]',
         'narrow:py-[9px] roomy-compact:py-[10px]',
         'phone:px-[8px] phone:gap-[6px]',
         'tablet:px-[12px] tablet:gap-[10px]',
