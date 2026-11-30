@@ -72,15 +72,23 @@ test('guest draft, refresh, calculation, demo sign-in, save, export and retake r
     await page.getByRole('button', { name: 'Continue with Google' }).click();
     await page.getByRole('button', { name: 'Preview first visit' }).click();
     await expect(
-        page.getByRole('heading', { name: 'A little about you', exact: true }),
+        page.getByRole('heading', {
+            name: 'What should we call you?',
+            exact: true,
+        }),
     ).toBeVisible();
     await page.getByLabel('What should we call you?').fill('Demo visitor');
+    await page.getByRole('button', { name: 'Next', exact: true }).click();
     await page.getByLabel('Date of birth', { exact: true }).fill('2010-01-01');
-    await selectOption(page, page.getByLabel('WHO reference sex'), {
-        label: 'Female reference',
-    });
+    await page.getByRole('button', { name: 'Next', exact: true }).click();
+    await page
+        .getByRole('radio', { name: 'Female reference', exact: true })
+        .click();
+    await page.getByRole('button', { name: 'Next', exact: true }).click();
     await page.getByLabel('Height in centimetres').fill('160');
+    await page.getByRole('button', { name: 'Next', exact: true }).click();
     await page.getByLabel('Weight in kilograms').fill('50');
+    await page.getByRole('button', { name: 'Next', exact: true }).click();
     await page.getByLabel('Measurement date').fill('2026-11-01');
     await page
         .getByRole('button', { name: 'Save profile and continue' })

@@ -5,6 +5,7 @@ import { resumeAfterProfile, returnDestination } from './navigation';
 import { CheckinPage } from '../pages/CheckinPage';
 import { DashboardPage } from '../pages/DashboardPage';
 import { LoginPage, ProfilePage, SettingsPage } from '../pages/AccountPages';
+import { WelcomeOnboarding } from '../pages/WelcomeOnboarding';
 import {
     FormDetailPage,
     FormsPage,
@@ -27,7 +28,7 @@ function WelcomeRoute() {
         );
     if (!signedIn) return <Navigate to={target} replace />;
     return account?.needsProfileSetup ? (
-        <ProfilePage welcome />
+        <WelcomeOnboarding />
     ) : (
         <ResumeProfile target={target} />
     );
