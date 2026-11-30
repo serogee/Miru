@@ -1,10 +1,11 @@
-import { Menu, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router';
 import type { MimuRig } from '../../../../shared/contracts';
 import { useServices } from '../../app/Services';
 import { MimuDoll } from '../mimu/MimuDoll';
 import { ApiFailure } from '../../integrations/contracts';
+import { AccountMenu } from './AccountMenu';
 import logo from '../../assets/icons/mimu-logo-reflection.svg';
 import seated from '../../assets/characters/mimu/mimu-camp-seated.png';
 
@@ -50,13 +51,12 @@ export function Header({
     actions?: ReactNode;
     simple?: boolean;
 }) {
-    const { signedIn, isDemo, signOut } = useServices();
+    const { account, authUser, signedIn, isDemo, signOut } = useServices();
     const location = useLocation();
     const loginHref = ['/login', '/register'].includes(location.pathname)
         ? '/login'
         : `/login?returnTo=${encodeURIComponent(location.pathname + location.search)}`;
     const [menuError, setMenuError] = useState<Error | null>(null);
-    const menu = useRef<HTMLDetailsElement>(null);
     return (
         <header className="relative z-20 flex min-h-[68px] shrink-0 items-center gap-5 border-b border-[#496b60] px-4 sm:px-[30px]">
             <Brand />
@@ -68,65 +68,16 @@ export function Header({
             <div className="ml-auto flex items-center gap-2 sm:gap-4">
                 {actions}
                 {!simple && (
-                    <details
-                        ref={menu}
-                        className="relative"
-                        onKeyDown={(event) => {
-                            if (event.key === 'Escape') {
-                                event.currentTarget.open = false;
-                                event.currentTarget
-                                    .querySelector('summary')
-                                    ?.focus();
-                            }
-                        }}
-                    >
-                        <summary className={quiet + ' list-none'}>
-                            <Menu className="size-4" aria-hidden="true" />
-                            <span className="sr-only sm:not-sr-only">Menu</span>
-                        </summary>
-                        <nav
-                            aria-label="Account navigation"
-                            className="absolute right-0 top-full z-30 grid min-w-48 rounded-md border border-[#688878] bg-forest p-3 shadow-lg"
-                            onClick={() => {
-                                if (menu.current) menu.current.open = false;
-                            }}
-                        >
-                            <Link className={quiet} to="/dashboard">
-                                Saved check-ins
-                            </Link>
-                            <Link className={quiet} to="/mimu-forms">
-                                Mimu forms
-                            </Link>
-                            <Link className={quiet} to="/settings">
-                                Preferences
-                            </Link>
-                            <Link className={quiet} to="/account-settings">
-                                Account settings
-                            </Link>
-                            {signedIn ? (
-                                <button
-                                    className={quiet}
-                                    onClick={() => {
-                                        signOut().catch((error: unknown) =>
-                                            setMenuError(
-                                                error instanceof Error
-                                                    ? error
-                                                    : new Error(
-                                                          'Could not sign out.',
-                                                      ),
-                                            ),
-                                        );
-                                    }}
-                                >
-                                    {isDemo ? 'Sign out of demo' : 'Sign out'}
-                                </button>
-                            ) : (
-                                <Link className={quiet} to={loginHref}>
-                                    Log in
-                                </Link>
-                            )}
-                        </nav>
-                    </details>
+                    <AccountMenu
+                        signedIn={signedIn}
+                        isDemo={isDemo}
+                        displayName={account?.displayName || authUser?.fullName}
+                        email={authUser?.email}
+                        avatarUrl={authUser?.avatarUrl}
+                        loginHref={loginHref}
+                        onSignOut={signOut}
+                        onError={setMenuError}
+                    />
                 )}
             </div>
             {menuError && (

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { createPreview, previewLogin } from './setup';
+import { createPreview, previewLogin, selectOption } from './setup';
 
 test('a late history response does not reopen a dialog after logout', async ({
     page,
@@ -49,7 +49,7 @@ test('a late history response does not reopen a dialog after logout', async ({
         .getByRole('button', { name: 'Load earlier weeks', exact: true })
         .click();
     await started;
-    await page.locator('summary').filter({ hasText: 'Menu' }).click();
+    await page.getByRole('button', { name: 'Account menu' }).click();
     await page.getByRole('button', { name: 'Sign out of demo' }).click();
     await expect(
         page.getByRole('link', {
@@ -89,7 +89,9 @@ test('first-login measurements update the unsaved build while preserving the gue
     await page.getByRole('button', { name: 'Continue with Google' }).click();
     await page.getByRole('button', { name: 'Preview first visit' }).click();
     await page.getByLabel('Date of birth', { exact: true }).fill('2010-01-01');
-    await page.getByLabel('WHO reference sex').selectOption('female');
+    await selectOption(page, page.getByLabel('WHO reference sex'), {
+        label: 'Female reference',
+    });
     await page.getByLabel('Height in centimetres').fill('165');
     await page.getByLabel('Weight in kilograms').fill('84');
     await page.getByLabel('Measurement date').fill('2026-11-01');

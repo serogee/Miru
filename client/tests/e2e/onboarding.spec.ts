@@ -39,7 +39,7 @@ test('a new returning-demo visitor still starts with profile and a known account
             .weekStart,
     ).toBe('2026-10-26');
     await page.goto('/dashboard');
-    await page.locator('summary').filter({ hasText: 'Menu' }).click();
+    await page.getByRole('button', { name: 'Account menu' }).click();
     await page.getByRole('button', { name: 'Sign out of demo' }).click();
     await expect
         .poll(
