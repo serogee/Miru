@@ -1665,3 +1665,57 @@ test('demo mode auto-falls back to stub provider when no AI_API_KEY or AI_CONNEC
         await f.cleanup();
     }
 });
+
+test('suggestion cache invalidates when minor status changes for the same reflection', async () => {
+    let minorLikely = false;
+    const systems: string[] = [];
+    const f = await fixture();
+    const app = await createApp({
+        root: f.root,
+        ai: {
+            provider: async ({ system }) => {
+                systems.push(system);
+                return safeResponse;
+            },
+            verify: async () => 'user-minor-toggle',
+            resolveMinorLikely: async () => minorLikely,
+        },
+    });
+    try {
+        const owned = await createOwnedPreview(app, f.release, {
+            token: 'valid-token',
+        });
+        const first = await aiRequest(
+            app,
+            { target: owned.target },
+            'valid-token',
+            owned.cookie,
+        );
+        assert.equal(first.statusCode, 200);
+        assert.equal(systems.length, 1);
+        assert.doesNotMatch(systems[0]!, /under 18/);
+
+        const cached = await aiRequest(
+            app,
+            { target: owned.target },
+            'valid-token',
+            owned.cookie,
+        );
+        assert.equal(cached.statusCode, 200);
+        assert.equal(systems.length, 1);
+
+        minorLikely = true;
+        const updated = await aiRequest(
+            app,
+            { target: owned.target },
+            'valid-token',
+            owned.cookie,
+        );
+        assert.equal(updated.statusCode, 200);
+        assert.equal(systems.length, 2);
+        assert.match(systems[1]!, /under 18/);
+    } finally {
+        await app.close();
+        await f.cleanup();
+    }
+});

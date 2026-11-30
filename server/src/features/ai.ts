@@ -173,10 +173,11 @@ export function registerAiRoutes(app: FastifyInstance, ctx: ServerContext) {
             request,
             parsed.data.target,
         );
+        const minorFlag = resolvedTarget.minorLikely ? '1' : '0';
         const cacheKey =
             parsed.data.target.kind === 'reflection'
-                ? `${caller.userId}:reflection:${parsed.data.target.id}:r${resolvedTarget.reflection.revision}`
-                : `${caller.userId}:preview:${parsed.data.target.checkinId}:${parsed.data.target.previewId}`;
+                ? `${caller.userId}:reflection:${parsed.data.target.id}:r${resolvedTarget.reflection.revision}:m${minorFlag}`
+                : `${caller.userId}:preview:${parsed.data.target.checkinId}:${parsed.data.target.previewId}:m${minorFlag}`;
         const cached = suggestionCache.get(cacheKey);
         if (cached) return cached;
         const pending = inFlightSuggestions.get(cacheKey);
