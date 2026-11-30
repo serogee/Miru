@@ -191,6 +191,21 @@ test('signed-in tester can send a follow-up from the Chat pill', async ({
     // Closing chat restores Form & context, and both panels can collapse together.
     await page.getByRole('button', { name: 'Close chat' }).click();
     await expect(page.locator('[data-stat-row]')).toHaveCount(7);
+    for (const selector of [
+        '[data-panel-toggle="form"]',
+        '[data-panel-toggle="ai"]',
+    ]) {
+        const typography = await page.locator(selector).evaluate((node) => {
+            const style = getComputedStyle(node);
+            return {
+                fontSize: parseFloat(style.fontSize),
+                letterSpacing: parseFloat(style.letterSpacing) || 0,
+            };
+        });
+        expect(Math.abs(typography.letterSpacing)).toBeLessThanOrEqual(
+            typography.fontSize * 0.1,
+        );
+    }
     await page.getByRole('button', { name: 'Collapse AI panel' }).click();
     await expect(page.locator('[data-ai-suggestions]')).toHaveCount(0);
     const collapseForm = page.getByRole('button', {
