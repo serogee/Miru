@@ -57,6 +57,9 @@ for (const viewport of [
                     background.decode(),
                     portrait instanceof HTMLImageElement && portrait.decode(),
                 ]);
+                await new Promise((resolve) =>
+                    requestAnimationFrame(() => requestAnimationFrame(resolve)),
+                );
                 const field = background.getBoundingClientRect();
                 const frame = document
                     .querySelector('[data-dashboard-frame]')!
@@ -77,10 +80,27 @@ for (const viewport of [
                 const canvas = document.createElement('canvas');
                 canvas.width = canvas.height = 1;
                 const context = canvas.getContext('2d')!;
+                const sampleX = Math.max(
+                    0,
+                    Math.min(
+                        background.naturalWidth - 1,
+                        Math.floor(
+                            (character.left + character.width / 2 - imageLeft) /
+                                scale,
+                        ),
+                    ),
+                );
+                const sampleY = Math.max(
+                    0,
+                    Math.min(
+                        background.naturalHeight - 1,
+                        Math.floor((character.bottom - 1 - imageTop) / scale),
+                    ),
+                );
                 context.drawImage(
                     background,
-                    (character.left + character.width / 2 - imageLeft) / scale,
-                    (character.bottom - 1 - imageTop) / scale,
+                    sampleX,
+                    sampleY,
                     1,
                     1,
                     0,

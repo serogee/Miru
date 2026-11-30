@@ -1,6 +1,12 @@
 import { containerPresentation, buttonPresentation } from './presentation';
 import { useState } from 'react';
 import { Link } from 'react-router';
+import {
+    readDemoHeaderAccount,
+    saveDemoHeaderAccount,
+    useOptionalAuth,
+} from '../../lib/auth';
+import { AccountMenu } from '../ui/AccountMenu';
 import { homeAssets } from './assets';
 import { Icon } from './Icons';
 
@@ -12,6 +18,26 @@ const links = [
 
 export function Header() {
     const [menuOpen, setMenuOpen] = useState(false);
+    const auth = useOptionalAuth();
+    const [demoAccount, setDemoAccount] = useState(() =>
+        readDemoHeaderAccount(),
+    );
+    const liveUser = auth?.user ?? null;
+    const isDemo = !liveUser && Boolean(demoAccount);
+    const signedIn = Boolean(liveUser || demoAccount);
+
+    async function handleSignOut() {
+        saveDemoHeaderAccount(null);
+        setDemoAccount(null);
+        if (liveUser && auth) {
+            await auth.signOut();
+            return;
+        }
+        await fetch('/api/v1/auth/logout', {
+            method: 'POST',
+            credentials: 'same-origin',
+        });
+    }
 
     return (
         <header
@@ -44,9 +70,11 @@ export function Header() {
                     ))}
                 </nav>
                 <div className={styles.navActions}>
-                    <Link className={styles.textButton} to="/login">
-                        Log in
-                    </Link>
+                    {!signedIn && (
+                        <Link className={styles.textButton} to="/login">
+                            Log in
+                        </Link>
+                    )}
                     <Link className={styles.checkinButton} to="/checkin-test">
                         <span className="checkin-label-desktop compact:hidden">
                             Start my check-in
@@ -59,6 +87,19 @@ export function Header() {
                             name="arrow"
                         />
                     </Link>
+                    {signedIn && (
+                        <AccountMenu
+                            signedIn
+                            isDemo={isDemo}
+                            displayName={
+                                liveUser?.fullName || demoAccount?.displayName
+                            }
+                            email={liveUser?.email}
+                            avatarUrl={liveUser?.avatarUrl}
+                            loginHref="/login"
+                            onSignOut={handleSignOut}
+                        />
+                    )}
                     <button
                         className={styles.menuToggle}
                         type="button"
@@ -90,13 +131,23 @@ export function Header() {
                         {label}
                     </a>
                 ))}
-                <Link
-                    className="block text-[14px] px-0 py-[12px]"
-                    to="/login"
-                    onClick={() => setMenuOpen(false)}
-                >
-                    Log in
-                </Link>
+                {signedIn ? (
+                    <Link
+                        className="block text-[14px] px-0 py-[12px]"
+                        to="/dashboard"
+                        onClick={() => setMenuOpen(false)}
+                    >
+                        Saved check-ins
+                    </Link>
+                ) : (
+                    <Link
+                        className="block text-[14px] px-0 py-[12px]"
+                        to="/login"
+                        onClick={() => setMenuOpen(false)}
+                    >
+                        Log in
+                    </Link>
+                )}
             </nav>
         </header>
     );

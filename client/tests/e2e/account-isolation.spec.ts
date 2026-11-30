@@ -49,7 +49,7 @@ test('a late history response does not reopen a dialog after logout', async ({
         .getByRole('button', { name: 'Load earlier weeks', exact: true })
         .click();
     await started;
-    await page.locator('summary').filter({ hasText: 'Menu' }).click();
+    await page.getByRole('button', { name: 'Account menu' }).click();
     await page.getByRole('button', { name: 'Sign out of demo' }).click();
     await expect(
         page.getByRole('link', {
@@ -88,10 +88,17 @@ test('first-login measurements update the unsaved build while preserving the gue
     await page.getByRole('button', { name: 'Log in to save' }).click();
     await page.getByRole('button', { name: 'Continue with Google' }).click();
     await page.getByRole('button', { name: 'Preview first visit' }).click();
+    await page.getByRole('button', { name: 'Next', exact: true }).click();
     await page.getByLabel('Date of birth', { exact: true }).fill('2010-01-01');
-    await page.getByLabel('WHO reference sex').selectOption('female');
+    await page.getByRole('button', { name: 'Next', exact: true }).click();
+    await page
+        .getByRole('radio', { name: 'Female reference', exact: true })
+        .click();
+    await page.getByRole('button', { name: 'Next', exact: true }).click();
     await page.getByLabel('Height in centimetres').fill('165');
+    await page.getByRole('button', { name: 'Next', exact: true }).click();
     await page.getByLabel('Weight in kilograms').fill('84');
+    await page.getByRole('button', { name: 'Next', exact: true }).click();
     await page.getByLabel('Measurement date').fill('2026-11-01');
     await page
         .getByRole('button', { name: 'Save profile and continue' })
