@@ -127,29 +127,42 @@ describe('ProfilePage', () => {
             createElement(MemoryRouter, null, createElement(ProfilePage, null)),
         );
 
-        await waitFor(() =>
-            expect(screen.getByLabelText('Height units')).toBeTruthy(),
+        await waitFor(() => expect(screen.getByText('Reader')).toBeTruthy());
+        expect(screen.queryByLabelText('Height units')).toBeNull();
+
+        fireEvent.click(screen.getByRole('button', { name: 'Edit height' }));
+        fireEvent.click(screen.getByLabelText('Height units'));
+        fireEvent.click(
+            screen.getByRole('option', { name: 'Feet and inches' }),
         );
-        fireEvent.change(screen.getByLabelText('Height units'), {
-            target: { value: 'ft-in' },
-        });
-        fireEvent.change(screen.getByLabelText('Date of birth'), {
-            target: { value: '2010-05-01' },
-        });
-        fireEvent.click(screen.getByRole('button', { name: 'Save profile' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
         await waitFor(() =>
             expect(screen.getByText('Profile saved.')).toBeTruthy(),
         );
-        expect(screen.getByText(/Last saved age: 16 years/)).toBeTruthy();
 
+        fireEvent.click(
+            screen.getByRole('button', { name: 'Edit date of birth' }),
+        );
+        fireEvent.change(screen.getByLabelText('Date of birth'), {
+            target: { value: '2010-05-01' },
+        });
+        fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+        await waitFor(() =>
+            expect(screen.getByText(/Last saved age: 16 years/)).toBeTruthy(),
+        );
+
+        fireEvent.click(
+            screen.getByRole('button', { name: 'Edit display name' }),
+        );
         fireEvent.change(screen.getByLabelText('What should we call you?'), {
             target: { value: 'Updated Reader' },
         });
-        fireEvent.click(screen.getByRole('button', { name: 'Save profile' }));
-        await waitFor(() => expect(saveProfile).toHaveBeenCalledTimes(2));
+        fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+        await waitFor(() => expect(saveProfile).toHaveBeenCalledTimes(3));
+        expect(screen.getByText('Updated Reader')).toBeTruthy();
 
-        expect(revisions).toEqual([0, 1]);
-        expect(savedHeights).toEqual([null, null]);
+        expect(revisions).toEqual([0, 1, 2]);
+        expect(savedHeights).toEqual([null, null, null]);
     });
 
     it('resets measurement inputs and keeps guidance after clearing live data with an empty displayName', async () => {
@@ -214,15 +227,7 @@ describe('ProfilePage', () => {
             createElement(MemoryRouter, null, createElement(ProfilePage, null)),
         );
 
-        await waitFor(() =>
-            expect(
-                (
-                    screen.getByLabelText(
-                        'Height in centimetres',
-                    ) as HTMLInputElement
-                ).value,
-            ).toBe('165'),
-        );
+        await waitFor(() => expect(screen.getByText('165 cm')).toBeTruthy());
 
         fireEvent.click(screen.getByRole('button', { name: 'Clear my data' }));
         const dialogButtons = screen.getAllByRole('button', {
@@ -230,18 +235,8 @@ describe('ProfilePage', () => {
         });
         fireEvent.click(dialogButtons.at(-1)!);
 
-        await waitFor(() =>
-            expect(
-                (
-                    screen.getByLabelText(
-                        'Height in centimetres',
-                    ) as HTMLInputElement
-                ).value,
-            ).toBe(''),
-        );
-        expect(
-            (screen.getByLabelText('Date of birth') as HTMLInputElement).value,
-        ).toBe('');
+        await waitFor(() => expect(screen.queryByText('165 cm')).toBeNull());
+        expect(screen.getAllByText('Not set').length).toBeGreaterThanOrEqual(2);
         expect(screen.getByText(/Guidance text\./)).toBeTruthy();
     });
 });

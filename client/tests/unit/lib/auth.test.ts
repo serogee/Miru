@@ -46,7 +46,18 @@ describe('AuthProvider', () => {
 
     it('starts loading, exposes the session user, and reacts to sign-in/out', async () => {
         mock.getSession.mockResolvedValue({
-            data: { session: { user: { id: 'user-1', email: 'a@b.com' } } },
+            data: {
+                session: {
+                    user: {
+                        id: 'user-1',
+                        email: 'a@b.com',
+                        user_metadata: {
+                            avatar_url: 'https://example.com/photo.jpg',
+                            full_name: 'Miru Reader',
+                        },
+                    },
+                },
+            },
         });
         let authCallback: ((event: string, session: unknown) => void) | null =
             null;
@@ -55,16 +66,28 @@ describe('AuthProvider', () => {
             return { data: { subscription: { unsubscribe: vi.fn() } } };
         });
         authModule = await import('../../../src/lib/auth');
+        let latestUser: ReturnType<typeof authModule.useAuth>['user'] = null;
+        function Inspector() {
+            const value = authModule.useAuth();
+            latestUser = value.user;
+            return createElement(Consumer);
+        }
         const view = render(
             createElement(
                 authModule.AuthProvider,
                 null,
-                createElement(Consumer),
+                createElement(Inspector),
             ),
         );
         await waitFor(() =>
             expect(view.getByTestId('value').textContent).toBe('user-1'),
         );
+        expect(latestUser).toEqual({
+            id: 'user-1',
+            email: 'a@b.com',
+            avatarUrl: 'https://example.com/photo.jpg',
+            fullName: 'Miru Reader',
+        });
         expect(mock.getSession).toHaveBeenCalled();
         expect(authCallback).not.toBeNull();
         await act(async () => {
@@ -73,10 +96,23 @@ describe('AuthProvider', () => {
         expect(view.getByTestId('value').textContent).toBe('guest');
         await act(async () => {
             authCallback!('SIGNED_IN', {
-                user: { id: 'user-2', email: 'c@d.com' },
+                user: {
+                    id: 'user-2',
+                    email: 'c@d.com',
+                    user_metadata: {
+                        picture: 'https://example.com/pic.png',
+                        name: 'Second Reader',
+                    },
+                },
             });
         });
         expect(view.getByTestId('value').textContent).toBe('user-2');
+        expect(latestUser).toEqual({
+            id: 'user-2',
+            email: 'c@d.com',
+            avatarUrl: 'https://example.com/pic.png',
+            fullName: 'Second Reader',
+        });
     });
 
     it('unsubscribes on unmount', async () => {

@@ -18,6 +18,7 @@ type Props = Omit<
     children: ReactNode;
     onChange?: (event: { target: { value: string } }) => void;
 };
+
 function text(node: ReactNode): string {
     return Children.toArray(node)
         .map((value) =>
@@ -27,6 +28,7 @@ function text(node: ReactNode): string {
         )
         .join('');
 }
+
 export function Select({
     children,
     onChange,
@@ -36,10 +38,6 @@ export function Select({
     disabled,
     ...props
 }: Props) {
-    const query = '(max-width: 767px), (pointer: coarse)';
-    const [custom, setCustom] = useState(
-        () => window.matchMedia(query).matches,
-    );
     const [open, setOpen] = useState(false);
     const options = Children.toArray(children)
         .filter(
@@ -62,42 +60,39 @@ export function Select({
         top: 0,
         left: 0,
         width: 0,
-        maxHeight: 200,
+        maxHeight: 240,
     });
     const root = useRef<HTMLDivElement>(null);
     const trigger = useRef<HTMLButtonElement>(null);
     const list = useRef<HTMLDivElement>(null);
     const listId = useId();
     const search = useRef({ text: '', time: 0 });
-    useEffect(() => {
-        const media = window.matchMedia(query);
-        const change = () => {
-            setCustom(media.matches);
-            setOpen(false);
-        };
-        media.addEventListener('change', change);
-        return () => media.removeEventListener('change', change);
-    }, []);
+
     useLayoutEffect(() => {
         if (!open) return;
         const place = () => {
-            const bounds = trigger.current!.getBoundingClientRect();
+            if (!trigger.current) return;
+            const bounds = trigger.current.getBoundingClientRect();
             const below = window.innerHeight - bounds.bottom - 8;
             const above = bounds.top - 8;
             const height = Math.min(
-                264,
+                280,
                 Math.max(44, below >= 132 || below >= above ? below : above),
+            );
+            const width = Math.min(
+                Math.max(bounds.width, 160),
+                window.innerWidth - 16,
             );
             setPosition({
                 top:
                     below >= 132 || below >= above
-                        ? bounds.bottom + 4
-                        : bounds.top - height - 4,
+                        ? bounds.bottom + 6
+                        : bounds.top - height - 6,
                 left: Math.max(
                     8,
-                    Math.min(bounds.left, window.innerWidth - bounds.width - 8),
+                    Math.min(bounds.left, window.innerWidth - width - 8),
                 ),
-                width: Math.min(bounds.width, window.innerWidth - 16),
+                width,
                 maxHeight: height,
             });
         };
@@ -107,36 +102,28 @@ export function Select({
         };
         document.addEventListener('pointerdown', outside);
         window.addEventListener('resize', place);
+        window.addEventListener('scroll', place, true);
         return () => {
             document.removeEventListener('pointerdown', outside);
             window.removeEventListener('resize', place);
+            window.removeEventListener('scroll', place, true);
         };
     }, [open]);
+
     useEffect(() => {
         if (open)
             list.current
                 ?.querySelector<HTMLElement>(`[data-index="${active}"]`)
-                ?.scrollIntoView({ block: 'nearest' });
+                ?.scrollIntoView?.({ block: 'nearest' });
     }, [active, open]);
-    if (!custom)
-        return (
-            <select
-                {...props}
-                id={id}
-                disabled={disabled}
-                value={value}
-                className={className}
-                onChange={onChange}
-            >
-                {children}
-            </select>
-        );
+
     function choose(index: number) {
         if (!options[index] || options[index].disabled) return;
         onChange?.({ target: { value: options[index].value } });
         setOpen(false);
         trigger.current?.focus({ preventScroll: true });
     }
+
     return (
         <div
             ref={root}
@@ -152,6 +139,7 @@ export function Select({
                 ref={trigger}
                 type="button"
                 role="combobox"
+                data-value={String(value ?? '')}
                 aria-label={props['aria-label']}
                 aria-labelledby={props['aria-labelledby']}
                 aria-describedby={props['aria-describedby']}
@@ -159,9 +147,9 @@ export function Select({
                 aria-controls={listId}
                 aria-haspopup="listbox"
                 aria-activedescendant={open ? `${listId}-${active}` : undefined}
-                className={`${className || ''} flex min-h-11 w-full items-center justify-between gap-2 text-left`}
+                className={`${className || ''} flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 text-left transition-colors`}
                 onClick={() => {
-                    setActive(selected);
+                    setActive(selected >= 0 ? selected : 0);
                     setOpen(!open);
                 }}
                 onKeyDown={(event) => {
@@ -212,7 +200,7 @@ export function Select({
                         event.preventDefault();
                         if (open) choose(active);
                         else {
-                            setActive(selected);
+                            setActive(selected >= 0 ? selected : 0);
                             setOpen(true);
                         }
                         return;
@@ -244,10 +232,13 @@ export function Select({
                     }
                 }}
             >
-                <span className="min-w-0">
+                <span className="min-w-0 truncate">
                     {options[selected]?.label || 'Choose an option'}
                 </span>
-                <ChevronDown className="size-4 shrink-0" aria-hidden="true" />
+                <ChevronDown
+                    className={`size-4 shrink-0 opacity-75 transition-transform duration-150 ${open ? 'rotate-180' : ''}`}
+                    aria-hidden="true"
+                />
             </button>
             {open && (
                 <div
@@ -256,7 +247,7 @@ export function Select({
                     role="listbox"
                     aria-label={props['aria-label'] || 'Options'}
                     style={position}
-                    className="fixed z-50 overflow-y-auto overscroll-contain rounded border border-[#73866a] bg-cream p-1 text-ink shadow-lg"
+                    className="fixed z-50 overflow-y-auto overscroll-contain rounded-xl border border-mint/25 bg-[#0b3538] p-1.5 text-cream shadow-2xl"
                 >
                     {options.map((option, index) => (
                         <div
@@ -266,7 +257,15 @@ export function Select({
                             role="option"
                             aria-selected={index === selected}
                             aria-disabled={option.disabled || undefined}
-                            className={`flex min-h-11 cursor-pointer items-center justify-between gap-2 rounded px-3 py-2 text-sm ${index === active ? 'bg-[#dce8c8]' : ''} ${option.disabled ? 'opacity-50' : ''}`}
+                            className={`flex min-h-10 cursor-pointer items-center justify-between gap-2 rounded-lg px-3 py-2 text-sm transition-colors ${
+                                index === active
+                                    ? 'bg-[#1c5556] text-mint'
+                                    : 'text-cream hover:bg-[#174a4d]'
+                            } ${index === selected ? 'font-semibold text-mint' : ''} ${
+                                option.disabled
+                                    ? 'cursor-not-allowed opacity-50'
+                                    : ''
+                            }`}
                             onPointerMove={() => setActive(index)}
                             onPointerDown={(event) => event.preventDefault()}
                             onClick={(event) => {
@@ -274,10 +273,12 @@ export function Select({
                                 choose(index);
                             }}
                         >
-                            <span>{option.label}</span>
+                            <span className="min-w-0 truncate">
+                                {option.label}
+                            </span>
                             {index === selected && (
                                 <Check
-                                    className="size-4 shrink-0"
+                                    className="size-4 shrink-0 text-mint"
                                     aria-hidden="true"
                                 />
                             )}

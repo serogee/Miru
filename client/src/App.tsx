@@ -1,5 +1,6 @@
 import { Component, lazy, Suspense, useEffect, type ReactNode } from 'react';
 import { Route, Routes } from 'react-router';
+import { AuthProvider } from './lib/auth';
 import { HomePage } from './pages/HomePage';
 const AppRoutes = lazy(() => import('./app/AppRoutes'));
 
@@ -53,26 +54,28 @@ function HomeRoute() {
 export function App() {
     return (
         <ErrorBoundary>
-            <Routes>
-                <Route path="/" element={<HomeRoute />} />
-                <Route
-                    path="*"
-                    element={
-                        <Suspense
-                            fallback={
-                                <p
-                                    role="status"
-                                    className="min-h-dvh bg-forest p-8 font-body text-cream"
-                                >
-                                    Opening Miru…
-                                </p>
-                            }
-                        >
-                            <AppRoutes />
-                        </Suspense>
-                    }
-                />
-            </Routes>
+            <AuthProvider>
+                <Routes>
+                    <Route path="/" element={<HomeRoute />} />
+                    <Route
+                        path="*"
+                        element={
+                            <Suspense
+                                fallback={
+                                    <p
+                                        role="status"
+                                        className="min-h-dvh bg-forest p-8 font-body text-cream"
+                                    >
+                                        Opening Miru…
+                                    </p>
+                                }
+                            >
+                                <AppRoutes />
+                            </Suspense>
+                        }
+                    />
+                </Routes>
+            </AuthProvider>
         </ErrorBoundary>
     );
 }

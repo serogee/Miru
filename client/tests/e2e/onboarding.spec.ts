@@ -29,6 +29,7 @@ test('a new returning-demo visitor still starts with profile and a known account
     await page.getByRole('button', { name: 'Preview returning visit' }).click();
     await expect(page).toHaveURL(/\/welcome\?returnTo=/);
     await page.getByLabel('What should we call you?').fill('Returning reader');
+    await page.getByRole('button', { name: 'Step 6: Review' }).click();
     await page
         .getByRole('button', { name: 'Save profile and continue' })
         .click();
@@ -39,7 +40,7 @@ test('a new returning-demo visitor still starts with profile and a known account
             .weekStart,
     ).toBe('2026-10-26');
     await page.goto('/dashboard');
-    await page.locator('summary').filter({ hasText: 'Menu' }).click();
+    await page.getByRole('button', { name: 'Account menu' }).click();
     await page.getByRole('button', { name: 'Sign out of demo' }).click();
     await expect
         .poll(

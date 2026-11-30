@@ -167,8 +167,19 @@ test('signed-in tester can send a follow-up from the Chat pill', async ({
     const { url } = await createPreview(page);
     await page.goto(url);
     await expect(page.locator('[data-ai-suggestions]')).toBeVisible();
+    const aiSection = page.getByRole('region', { name: 'AI features' });
+    const heightBothOpen = (await aiSection.boundingBox())!.height;
+    await expect(page.locator('[data-ai-suggestions]')).toBeVisible();
     await page.locator('[data-ai-chat-pill]').click();
     await expect(page.locator('[data-ai-chat]')).toBeVisible();
+    // Opening chat auto-collapses Form & context so chat gets full height and prevents collapsing both.
+    await expect(page.locator('[data-stat-row]')).toHaveCount(0);
+    await expect(
+        page.getByRole('button', { name: 'Collapse AI panel' }),
+    ).toBeDisabled();
+    const heightAiOnly = (await aiSection.boundingBox())!.height;
+    expect(heightAiOnly).toBeGreaterThan(heightBothOpen);
+
     await page
         .getByLabel('Message the AI')
         .fill('What else could help me rest?');
@@ -177,20 +188,8 @@ test('signed-in tester can send a follow-up from the Chat pill', async ({
     await expect(page.locator('[data-chat-bubble="assistant"]')).toHaveCount(2);
     await expect(page.locator('[data-chat-bubble="user"]')).toHaveCount(1);
 
-    // Collapsing Form & context expands the AI panel and prevents collapsing both.
-    const aiSection = page.getByRole('region', { name: 'AI features' });
-    const heightBothOpen = (await aiSection.boundingBox())!.height;
-    await page
-        .getByRole('button', { name: 'Collapse form and context' })
-        .click();
-    await expect(page.locator('[data-stat-row]')).toHaveCount(0);
-    await expect(
-        page.getByRole('button', { name: 'Collapse AI panel' }),
-    ).toBeDisabled();
-    const heightAiOnly = (await aiSection.boundingBox())!.height;
-    expect(heightAiOnly).toBeGreaterThan(heightBothOpen);
-
-    await page.getByRole('button', { name: 'Expand form and context' }).click();
+    // Closing chat restores Form & context, and collapsing AI disables collapsing Form.
+    await page.getByRole('button', { name: 'Close chat' }).click();
     await expect(page.locator('[data-stat-row]')).toHaveCount(7);
     await page.getByRole('button', { name: 'Collapse AI panel' }).click();
     await expect(

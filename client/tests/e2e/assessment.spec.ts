@@ -72,13 +72,23 @@ test('guest draft, refresh, calculation, demo sign-in, save, export and retake r
     await page.getByRole('button', { name: 'Continue with Google' }).click();
     await page.getByRole('button', { name: 'Preview first visit' }).click();
     await expect(
-        page.getByRole('heading', { name: 'A little about you', exact: true }),
+        page.getByRole('heading', {
+            name: 'What should we call you?',
+            exact: true,
+        }),
     ).toBeVisible();
     await page.getByLabel('What should we call you?').fill('Demo visitor');
+    await page.getByRole('button', { name: 'Next', exact: true }).click();
     await page.getByLabel('Date of birth', { exact: true }).fill('2010-01-01');
-    await page.getByLabel('WHO reference sex').selectOption('female');
+    await page.getByRole('button', { name: 'Next', exact: true }).click();
+    await page
+        .getByRole('radio', { name: 'Female reference', exact: true })
+        .click();
+    await page.getByRole('button', { name: 'Next', exact: true }).click();
     await page.getByLabel('Height in centimetres').fill('160');
+    await page.getByRole('button', { name: 'Next', exact: true }).click();
     await page.getByLabel('Weight in kilograms').fill('50');
+    await page.getByRole('button', { name: 'Next', exact: true }).click();
     await page.getByLabel('Measurement date').fill('2026-11-01');
     await page
         .getByRole('button', { name: 'Save profile and continue' })
@@ -105,7 +115,9 @@ test('guest draft, refresh, calculation, demo sign-in, save, export and retake r
     ).json();
     expect(savedWeek.revision).toBe(1);
     await page.getByRole('button', { name: 'Export', exact: true }).click();
-    await page.getByLabel('File format').selectOption('json');
+    await selectOption(page, page.getByLabel('File format'), {
+        label: 'JSON',
+    });
     const downloadPromise = page.waitForEvent('download');
     await page.getByRole('button', { name: 'Download export' }).click();
     const download = await downloadPromise;
@@ -246,15 +258,17 @@ test('examples, trends, comparison, form filters and data controls work', async 
     await page.getByRole('button', { name: 'Rest', exact: true }).click();
     await expect(page.locator('[data-trend-series]')).toHaveCount(6);
     await page.getByRole('button', { name: 'Rest', exact: true }).click();
-    await page
-        .getByRole('combobox', { name: 'Week', exact: true })
-        .selectOption({ index: 5 });
+    await selectOption(
+        page,
+        page.getByRole('combobox', { name: 'Week', exact: true }),
+        { index: 5 },
+    );
     await page.screenshot({ path: testInfo.outputPath('weekly-trends.png') });
     await page.getByText('View data table', { exact: true }).click();
     await expect(page.getByRole('dialog').locator('tbody tr')).toHaveCount(12);
     await page.keyboard.press('Escape');
     await page.getByRole('button', { name: 'Compare', exact: true }).click();
-    await page.getByLabel('Compare with').selectOption({ index: 1 });
+    await selectOption(page, page.getByLabel('Compare with'), { index: 1 });
     await expect(page.getByRole('dialog').locator('section')).toHaveCount(2);
     await expect(page.getByRole('dialog')).not.toContainText('%');
     await page.keyboard.press('Escape');
@@ -277,16 +291,20 @@ test('examples, trends, comparison, form filters and data controls work', async 
             ),
     ).toBeVisible();
     await page.goto('/settings');
-    await page.getByLabel('Start my week on').selectOption('0');
+    await selectOption(page, page.getByLabel('Start my week on'), {
+        label: 'Sunday',
+    });
     await page.getByLabel('Reduce interface motion').check();
     await page.getByRole('button', { name: 'Save preferences' }).click();
     await expect(page.getByRole('status')).toContainText('Preferences saved');
     await page.reload();
-    await expect(page.getByLabel('Start my week on')).toHaveValue('0');
+    await expect(page.getByLabel('Start my week on')).toContainText('Sunday');
     await page.goto('/account-settings');
+    await page.getByRole('button', { name: 'Edit display name' }).click();
     await page.getByLabel('What should we call you?').fill('Guest data');
-    await page.getByRole('button', { name: 'Save profile' }).click();
+    await page.getByRole('button', { name: 'Save changes' }).click();
     await expect(page.getByRole('status')).toContainText('Profile saved');
+    await expect(page.getByText('Guest data', { exact: true })).toBeVisible();
     await page
         .getByRole('button', { name: 'Clear my demo data', exact: true })
         .click();
@@ -294,9 +312,7 @@ test('examples, trends, comparison, form filters and data controls work', async 
         .getByRole('dialog')
         .getByRole('button', { name: 'Keep my data' })
         .click();
-    await expect(page.getByLabel('What should we call you?')).toHaveValue(
-        'Guest data',
-    );
+    await expect(page.getByText('Guest data', { exact: true })).toBeVisible();
     await page
         .getByRole('button', { name: 'Clear my demo data', exact: true })
         .click();
@@ -456,27 +472,42 @@ test('profile units, menu sign-out and locally drawn Mimu artwork work', async (
     test.slow();
     await previewLogin(page);
     await page.goto('/account-settings');
+    await page.getByRole('button', { name: 'Edit height' }).click();
     await page.getByLabel('Height in centimetres').fill('182.8');
-    await page.getByLabel('Height units').selectOption('ft-in');
+    await selectOption(page, page.getByLabel('Height units'), {
+        label: 'Feet and inches',
+    });
     await expect(page.getByLabel('Feet', { exact: true })).toHaveValue('6');
     await expect(page.getByLabel('Inches', { exact: true })).toHaveValue('0');
-    await page.getByLabel('Weight units').selectOption('lb');
+    await page.getByRole('button', { name: 'Save changes' }).click();
+    await expect(page.getByRole('status')).toContainText('Profile saved');
+    await expect(page.getByText('6 ft 0 in')).toBeVisible();
+
+    await page.getByRole('button', { name: 'Edit weight' }).click();
+    await selectOption(page, page.getByLabel('Weight units'), {
+        label: 'Pounds',
+    });
     await expect(page.getByLabel('Weight in pounds')).toHaveValue('');
     await page.getByLabel('Weight in pounds').fill('120');
-    await page.getByLabel('Measurement source').selectOption('estimated');
+    await page.getByRole('button', { name: 'Save changes' }).click();
+    await expect(page.getByRole('status')).toContainText('Profile saved');
+    await expect(page.getByText('120 lb')).toBeVisible();
+
     await page
-        .getByRole('button', { name: 'Save profile', exact: true })
+        .getByRole('button', { name: 'Edit measurement details' })
         .click();
+    await selectOption(page, page.getByLabel('Measurement source'), {
+        label: 'Estimated',
+    });
+    await page.getByRole('button', { name: 'Save changes' }).click();
     await expect(page.getByRole('status')).toContainText('Profile saved');
     await page.reload();
-    await expect(page.getByLabel('Weight in pounds')).toHaveValue('120');
+    await expect(page.getByText('120 lb')).toBeVisible();
     await page
         .getByRole('button', { name: 'Clear measurement fields' })
         .click();
-    await page
-        .getByRole('button', { name: 'Save profile', exact: true })
-        .click();
     await expect(page.getByRole('status')).toContainText('Profile saved');
+    await expect(page.getByText('120 lb')).toHaveCount(0);
     await page.goto('/login');
     await page.getByRole('button', { name: 'Continue with Google' }).click();
     await page.getByRole('button', { name: 'Close dialog' }).click();
@@ -484,7 +515,7 @@ test('profile units, menu sign-out and locally drawn Mimu artwork work', async (
     await page.getByRole('button', { name: 'Continue with Google' }).click();
     await page.getByRole('button', { name: 'Preview returning visit' }).click();
     await page.goto('/dashboard');
-    await page.locator('summary').filter({ hasText: 'Menu' }).click();
+    await page.getByRole('button', { name: 'Account menu' }).click();
     await page.getByRole('button', { name: 'Sign out of demo' }).click();
     await expect
         .poll(

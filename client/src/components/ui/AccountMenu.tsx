@@ -1,0 +1,272 @@
+import {
+    BookOpen,
+    ChevronDown,
+    LogIn,
+    LogOut,
+    Menu,
+    Settings,
+    Sparkles,
+    UserRound,
+} from 'lucide-react';
+import { useEffect, useId, useRef, useState } from 'react';
+import { Link, useLocation } from 'react-router';
+
+export function UserAvatar({
+    avatarUrl,
+    displayName,
+    email,
+    size = 'sm',
+    className = '',
+}: {
+    avatarUrl?: string | null;
+    displayName?: string | null;
+    email?: string | null;
+    size?: 'sm' | 'md' | 'lg';
+    className?: string;
+}) {
+    const [failedUrl, setFailedUrl] = useState<string | null>(null);
+    const showImage = Boolean(avatarUrl && failedUrl !== avatarUrl);
+    const labelSource = (displayName || email || '').trim();
+    const initial = labelSource ? labelSource[0].toUpperCase() : null;
+    const dims =
+        size === 'lg'
+            ? 'size-11 text-base'
+            : size === 'md'
+              ? 'size-9 text-sm'
+              : 'size-7 text-xs';
+
+    return (
+        <span
+            className={`inline-grid shrink-0 place-items-center overflow-hidden rounded-full bg-mint font-semibold text-ink ring-1 ring-cream/35 ${dims} ${className}`}
+        >
+            {showImage ? (
+                <img
+                    src={avatarUrl!}
+                    alt=""
+                    referrerPolicy="no-referrer"
+                    className="size-full object-cover"
+                    onError={() => setFailedUrl(avatarUrl ?? null)}
+                />
+            ) : initial ? (
+                <span aria-hidden="true">{initial}</span>
+            ) : (
+                <UserRound className="size-4" aria-hidden="true" />
+            )}
+        </span>
+    );
+}
+
+const menuItemClass =
+    'flex min-h-10 w-full cursor-pointer items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-xs font-medium text-cream transition-colors hover:bg-[#1a5052] hover:text-mint';
+
+export function AccountMenu({
+    signedIn,
+    isDemo = false,
+    displayName,
+    email,
+    avatarUrl,
+    loginHref,
+    onSignOut,
+    onError,
+}: {
+    signedIn: boolean;
+    isDemo?: boolean;
+    displayName?: string | null;
+    email?: string | null;
+    avatarUrl?: string | null;
+    loginHref: string;
+    onSignOut: () => Promise<void>;
+    onError?: (error: Error) => void;
+}) {
+    const [open, setOpen] = useState(false);
+    const root = useRef<HTMLDivElement>(null);
+    const trigger = useRef<HTMLButtonElement>(null);
+    const menuId = useId();
+    const location = useLocation();
+
+    useEffect(() => {
+        setOpen(false);
+    }, [location.pathname, location.search]);
+
+    useEffect(() => {
+        if (!open) return;
+        const onPointerDown = (event: PointerEvent) => {
+            if (!root.current?.contains(event.target as Node)) setOpen(false);
+        };
+        const onKeyDown = (event: KeyboardEvent) => {
+            if (event.key === 'Escape') {
+                event.preventDefault();
+                setOpen(false);
+                trigger.current?.focus();
+            }
+        };
+        document.addEventListener('pointerdown', onPointerDown);
+        document.addEventListener('keydown', onKeyDown);
+        return () => {
+            document.removeEventListener('pointerdown', onPointerDown);
+            document.removeEventListener('keydown', onKeyDown);
+        };
+    }, [open]);
+
+    const resolvedName =
+        displayName?.trim() || (isDemo ? 'Demo account' : 'Miru account');
+    const resolvedSubtitle =
+        email?.trim() || (isDemo ? 'Local demo session' : null);
+
+    return (
+        <div ref={root} className="relative">
+            <button
+                ref={trigger}
+                type="button"
+                aria-expanded={open}
+                aria-haspopup="menu"
+                aria-controls={menuId}
+                aria-label={signedIn ? 'Account menu' : 'Menu'}
+                data-account-menu-trigger
+                onClick={() => setOpen((current) => !current)}
+                className={
+                    signedIn
+                        ? 'inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-mint/40 bg-[#123c3f] py-1 pl-1.5 pr-2.5 text-xs font-medium text-cream transition-colors hover:border-mint hover:bg-[#174a4d]'
+                        : 'inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-[#688878]/70 bg-[#123c3f]/75 px-3 py-2 text-xs font-medium text-cream transition-colors hover:border-mint hover:bg-[#174a4d]'
+                }
+            >
+                {signedIn ? (
+                    <UserAvatar
+                        avatarUrl={avatarUrl}
+                        displayName={resolvedName}
+                        email={email}
+                        size="sm"
+                    />
+                ) : (
+                    <>
+                        <Menu className="size-4" aria-hidden="true" />
+                        <span className="sr-only sm:not-sr-only">Menu</span>
+                    </>
+                )}
+                <ChevronDown
+                    className={`size-3.5 text-mint transition-transform duration-150 ${open ? 'rotate-180' : ''}`}
+                    aria-hidden="true"
+                />
+            </button>
+
+            {open && (
+                <nav
+                    id={menuId}
+                    aria-label="Account navigation"
+                    className="absolute right-0 top-full z-40 mt-2 w-64 rounded-2xl border border-mint/20 bg-[#0d3a3d] p-2 text-left text-cream shadow-2xl"
+                >
+                    {signedIn && (
+                        <div className="mb-2 flex items-center gap-2.5 rounded-xl bg-[#07282c]/75 p-2.5">
+                            <UserAvatar
+                                avatarUrl={avatarUrl}
+                                displayName={resolvedName}
+                                email={email}
+                                size="md"
+                            />
+                            <div className="min-w-0">
+                                <p className="truncate text-xs font-semibold text-cream">
+                                    {resolvedName}
+                                </p>
+                                {resolvedSubtitle && (
+                                    <p className="truncate text-[11px] text-sage">
+                                        {resolvedSubtitle}
+                                    </p>
+                                )}
+                            </div>
+                        </div>
+                    )}
+
+                    <p className="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-sage">
+                        Clearing
+                    </p>
+                    <div className="grid gap-0.5">
+                        <Link
+                            className={menuItemClass}
+                            to="/dashboard"
+                            onClick={() => setOpen(false)}
+                        >
+                            <BookOpen
+                                className="size-4 text-mint/85"
+                                aria-hidden="true"
+                            />
+                            Saved check-ins
+                        </Link>
+                        <Link
+                            className={menuItemClass}
+                            to="/mimu-forms"
+                            onClick={() => setOpen(false)}
+                        >
+                            <Sparkles
+                                className="size-4 text-mint/85"
+                                aria-hidden="true"
+                            />
+                            Mimu forms
+                        </Link>
+                    </div>
+
+                    <p className="px-2.5 pb-1 pt-2.5 text-[10px] font-semibold uppercase tracking-wider text-sage">
+                        Account
+                    </p>
+                    <div className="grid gap-0.5">
+                        <Link
+                            className={menuItemClass}
+                            to="/settings"
+                            onClick={() => setOpen(false)}
+                        >
+                            <Settings
+                                className="size-4 text-mint/85"
+                                aria-hidden="true"
+                            />
+                            Preferences
+                        </Link>
+                        <Link
+                            className={menuItemClass}
+                            to="/account-settings"
+                            onClick={() => setOpen(false)}
+                        >
+                            <UserRound
+                                className="size-4 text-mint/85"
+                                aria-hidden="true"
+                            />
+                            Account settings
+                        </Link>
+                    </div>
+
+                    <div className="my-1.5 border-t border-[#496b60]/70" />
+
+                    {signedIn ? (
+                        <button
+                            type="button"
+                            className="flex min-h-10 w-full cursor-pointer items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-xs font-medium text-[#f5c7b8] transition-colors hover:bg-[#e3a38c]/15"
+                            onClick={() => {
+                                setOpen(false);
+                                onSignOut().catch((error: unknown) =>
+                                    onError?.(
+                                        error instanceof Error
+                                            ? error
+                                            : new Error('Could not sign out.'),
+                                    ),
+                                );
+                            }}
+                        >
+                            <LogOut className="size-4" aria-hidden="true" />
+                            {isDemo ? 'Sign out of demo' : 'Sign out'}
+                        </button>
+                    ) : (
+                        <Link
+                            className={menuItemClass}
+                            to={loginHref}
+                            onClick={() => setOpen(false)}
+                        >
+                            <LogIn
+                                className="size-4 text-mint/85"
+                                aria-hidden="true"
+                            />
+                            Log in
+                        </Link>
+                    )}
+                </nav>
+            )}
+        </div>
+    );
+}

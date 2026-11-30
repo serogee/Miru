@@ -92,7 +92,7 @@ test('sample edits, deletion and returning login retain provenance and clear pri
         .getByRole('button', { name: 'Delete this week', exact: true })
         .click();
     await expect(page).toHaveURL(/\/dashboard$/);
-    await page.locator('summary').filter({ hasText: 'Menu' }).click();
+    await page.getByRole('button', { name: 'Account menu' }).click();
     await page.getByRole('button', { name: 'Sign out of demo' }).click();
     await expect(
         page.getByRole('link', {
