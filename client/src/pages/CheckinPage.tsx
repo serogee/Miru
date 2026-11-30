@@ -497,7 +497,11 @@ export function CheckinPage() {
                             aria-label="Reset"
                             title="Reset"
                             disabled={actionBusy}
-                            onClick={() => setDialog('reset')}
+                            onPointerDown={() => draft.cancelNavigation(true)}
+                            onClick={() => {
+                                draft.cancelNavigation(true);
+                                setDialog('reset');
+                            }}
                         >
                             <RotateCcw className="size-4" aria-hidden="true" />
                         </button>
