@@ -304,7 +304,7 @@ function OnboardingFlow({ initial }: { initial: ProfileResponse }) {
                     tabIndex={-1}
                     className="flex min-h-0 min-w-0 flex-1 flex-col"
                 >
-                    <div className="shrink-0 px-4 pt-5 sm:px-8 sm:pt-8 md:px-10">
+                    <div className="shrink-0 px-4 pt-5 sm:px-8 sm:pt-8 md:px-10 short-view:pt-2.5">
                         <div className="mb-3 flex items-center justify-between gap-2 text-xs text-[#c4d7c7]">
                             <span>{step.label}</span>
                             <span>
@@ -348,7 +348,7 @@ function OnboardingFlow({ initial }: { initial: ProfileResponse }) {
                         </div>
                     </div>
 
-                    <div className="flex min-h-0 flex-1 items-center overflow-y-auto px-4 py-6 sm:px-8 md:px-10">
+                    <div className="flex min-h-0 flex-1 items-start overflow-y-auto px-4 py-6 sm:px-8 md:px-10 short-view:py-3">
                         <form
                             id="welcome-step-form"
                             onSubmit={(event) => {
@@ -357,7 +357,7 @@ function OnboardingFlow({ initial }: { initial: ProfileResponse }) {
                                 else goTo(navState.index + 1);
                             }}
                             key={step.id}
-                            className={`mx-auto w-full max-w-[760px] ${
+                            className={`mx-auto my-auto w-full max-w-[760px] ${
                                 navState.direction === 'forward'
                                     ? 'animate-[miru-question-forward_180ms_cubic-bezier(0.22,1,0.36,1)]'
                                     : navState.direction === 'back'
@@ -860,31 +860,31 @@ function OnboardingFlow({ initial }: { initial: ProfileResponse }) {
                         </form>
                     </div>
 
-                    <footer className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-[#496b60] px-4 py-4 sm:px-8 md:px-10">
-                        <div className="flex items-center gap-2">
-                            <button
-                                type="button"
-                                className={secondary + ' gap-2 bg-[#123d3e]'}
-                                disabled={isFirst || busy}
-                                onClick={() => goTo(navState.index - 1)}
-                            >
-                                <ArrowLeft
-                                    className="size-4"
-                                    aria-hidden="true"
-                                />
-                                Previous
-                            </button>
-                            <button
-                                type="button"
-                                className={quiet + ' text-[#c4d7c7]'}
-                                disabled={busy}
-                                onClick={() => void handleSkipAll()}
-                            >
-                                Continue without measurements
-                            </button>
-                        </div>
+                    <footer className="flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1.5 border-t border-[#496b60] px-4 pt-3 pb-[max(12px,env(safe-area-inset-bottom))] sm:flex-nowrap sm:px-8 sm:py-4 md:px-10 short-view:py-1.5">
+                        <button
+                            type="button"
+                            className={
+                                secondary + ' shrink-0 gap-2 bg-[#123d3e]'
+                            }
+                            disabled={isFirst || busy}
+                            onClick={() => goTo(navState.index - 1)}
+                        >
+                            <ArrowLeft className="size-4" aria-hidden="true" />
+                            Previous
+                        </button>
+                        <button
+                            type="button"
+                            className={
+                                quiet +
+                                ' order-last w-full justify-center text-[#c4d7c7] sm:order-none sm:mr-auto sm:w-auto sm:justify-start'
+                            }
+                            disabled={busy}
+                            onClick={() => void handleSkipAll()}
+                        >
+                            Continue without measurements
+                        </button>
 
-                        <div className="flex items-center gap-3">
+                        <div className="flex shrink-0 items-center gap-2 sm:gap-3">
                             {!isLast && (
                                 <button
                                     type="button"
