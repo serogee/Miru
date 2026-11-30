@@ -29,7 +29,12 @@ import {
     type ReadyResult,
 } from '../integrations/contracts';
 import { useServices } from '../app/Services';
-import { createChatSession } from '../lib/chat-session';
+import {
+    clearStoredAiSuggestions,
+    createChatSession,
+    loadStoredAiSuggestions,
+    persistStoredAiSuggestions,
+} from '../lib/chat-session';
 import type { AiTarget, Reflection } from '../../../shared/contracts';
 import { MimuMiniAvatar } from '../components/mimu/MimuMiniAvatar';
 import { CategoryIcon } from '../components/ui/CategoryIcon';
@@ -56,63 +61,11 @@ type Props = {
 
 const MAX_CHAT_USER_TURNS = 8;
 const MAX_CHAT_MESSAGE_CHARS = 280;
-const SUGGESTION_CACHE_KEY = 'miru:ai-suggestions:v1';
 const QUICK_FOLLOW_UPS = [
     'What does my Mimu mean?',
     'Help me unwind tonight',
     'One tiny habit to try',
 ] as const;
-
-function loadStoredSuggestions(): Map<string, ReadyResult> {
-    const map = new Map<string, ReadyResult>();
-    try {
-        const raw = window.sessionStorage.getItem(SUGGESTION_CACHE_KEY);
-        if (!raw) return map;
-        const parsed = JSON.parse(raw) as unknown;
-        if (!Array.isArray(parsed)) return map;
-        for (const entry of parsed) {
-            if (!Array.isArray(entry) || entry.length !== 2) continue;
-            const [key, value] = entry;
-            if (
-                typeof key === 'string' &&
-                key.startsWith('reflection:') &&
-                value &&
-                typeof value === 'object' &&
-                value.status === 'ok' &&
-                typeof value.intro === 'string' &&
-                Array.isArray(value.suggestions)
-            ) {
-                map.set(key, value as ReadyResult);
-            }
-        }
-    } catch {
-        // Ignore storage restrictions or malformed cache entries.
-    }
-    return map;
-}
-
-function persistStoredSuggestions(map: Map<string, ReadyResult>) {
-    try {
-        const persisted = [...map.entries()].filter(([key]) =>
-            key.startsWith('reflection:'),
-        );
-        if (!persisted.length) return;
-        window.sessionStorage.setItem(
-            SUGGESTION_CACHE_KEY,
-            JSON.stringify(persisted),
-        );
-    } catch {
-        // Ignore storage quota / privacy mode errors.
-    }
-}
-
-function clearStoredSuggestions() {
-    try {
-        window.sessionStorage.removeItem(SUGGESTION_CACHE_KEY);
-    } catch {
-        // Ignore storage restrictions.
-    }
-}
 
 function Identity({ record, open }: { record: Reflection; open: () => void }) {
     return (
@@ -302,7 +255,7 @@ function AiStatus({
     >({ kind: 'idle' });
     const [nonce, setNonce] = useState(0);
     const cache = useRef<Map<string, ReadyResult> | null>(null);
-    if (cache.current === null) cache.current = loadStoredSuggestions();
+    if (cache.current === null) cache.current = loadStoredAiSuggestions();
     const [chatOpen, setChatOpen] = useState(false);
     const chatOpenRef = useRef(false);
     chatOpenRef.current = chatOpen;
@@ -327,7 +280,7 @@ function AiStatus({
         setReportedTurns([]);
         if (!signedIn) {
             cache.current!.clear();
-            clearStoredSuggestions();
+            clearStoredAiSuggestions();
             return;
         }
         const cached = nonce === 0 ? cache.current!.get(targetKey) : undefined;
@@ -351,7 +304,7 @@ function AiStatus({
                             if (oldest) cache.current!.delete(oldest);
                         }
                         cache.current!.set(targetKey, result);
-                        persistStoredSuggestions(cache.current!);
+                        persistStoredAiSuggestions(cache.current!);
                     }
                     setState({ kind: 'ready', value: result });
                 }

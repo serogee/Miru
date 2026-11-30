@@ -6,6 +6,7 @@ import {
     saveDemoHeaderAccount,
     useOptionalAuth,
 } from '../../lib/auth';
+import { clearStoredAiSuggestions } from '../../lib/chat-session';
 import { AccountMenu } from '../ui/AccountMenu';
 import { homeAssets } from './assets';
 import { Icon } from './Icons';
@@ -28,6 +29,7 @@ export function Header() {
 
     async function handleSignOut() {
         saveDemoHeaderAccount(null);
+        clearStoredAiSuggestions();
         setDemoAccount(null);
         if (liveUser && auth) {
             await auth.signOut();

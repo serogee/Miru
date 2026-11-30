@@ -1,11 +1,19 @@
-import { describe, expect, it, vi } from 'vitest';
+// @vitest-environment jsdom
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AiTarget } from '../../../../shared/contracts';
 import type {
     ApplicationServices,
     ChatReply,
     ChatTurn,
+    ReadyResult,
 } from '../../../src/integrations/contracts';
-import { createChatSession } from '../../../src/lib/chat-session';
+import {
+    clearStoredAiSuggestions,
+    createChatSession,
+    loadStoredAiSuggestions,
+    persistStoredAiSuggestions,
+    SUGGESTION_CACHE_KEY,
+} from '../../../src/lib/chat-session';
 
 type ChatTransport = ApplicationServices['sendChatTurn'];
 
@@ -174,5 +182,37 @@ describe('chat session recovery', () => {
                 text: 'I stick to gentle everyday habits.',
             },
         ]);
+    });
+});
+
+describe('stored AI suggestion cache', () => {
+    beforeEach(() => {
+        window.sessionStorage.clear();
+    });
+
+    it('persists only saved reflection entries, loads valid items, and clears storage', () => {
+        const savedResult: ReadyResult = {
+            status: 'ok',
+            intro: 'Take a slow breath.',
+            suggestions: ['Step outside for two minutes.'],
+        };
+        const previewResult: ReadyResult = {
+            status: 'ok',
+            intro: 'Preview idea.',
+            suggestions: ['Stretch your shoulders.'],
+        };
+        const map = new Map<string, ReadyResult>([
+            ['reflection:ref-1:r1', savedResult],
+            ['preview:sess-1:prev-1', previewResult],
+        ]);
+        persistStoredAiSuggestions(map);
+
+        const loaded = loadStoredAiSuggestions();
+        expect([...loaded.keys()]).toEqual(['reflection:ref-1:r1']);
+        expect(loaded.get('reflection:ref-1:r1')).toEqual(savedResult);
+
+        clearStoredAiSuggestions();
+        expect(window.sessionStorage.getItem(SUGGESTION_CACHE_KEY)).toBeNull();
+        expect(loadStoredAiSuggestions().size).toBe(0);
     });
 });
