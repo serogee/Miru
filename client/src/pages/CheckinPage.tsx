@@ -585,41 +585,48 @@ export function CheckinPage() {
                         className="contents"
                         aria-labelledby="checkin-question"
                     >
-                        <div className="shrink-0 px-4 pt-5 sm:px-8 sm:pt-8 md:px-10 short-view:pt-3">
-                            {renderWeek('mb-2 w-full md:hidden')}
-                            <div className="mb-3 flex items-center justify-between gap-2 text-xs text-[#c4d7c7]">
+                        <div className="shrink-0 px-4 pt-5 sm:px-8 sm:pt-8 md:px-10 short-view:pt-2 sm:short-view:pt-1.5">
+                            {renderWeek(
+                                'mb-2 w-full md:hidden sm:short-view:hidden',
+                            )}
+                            <div className="mb-3 flex items-center justify-between gap-2 text-xs text-[#c4d7c7] sm:short-view:mb-1.5">
                                 <span className="hidden md:inline">
                                     {category.label}
                                 </span>
-                                <label className="md:hidden">
-                                    <span className="sr-only">
-                                        Question category
-                                    </span>
-                                    <Select
-                                        aria-label="Question category"
-                                        value={category.id}
-                                        disabled={busy}
-                                        className="max-w-[125px] cursor-pointer rounded border border-[#759174] bg-forest py-1 text-cream"
-                                        onChange={(event) =>
-                                            void move(
-                                                session.questions.findIndex(
-                                                    (item) =>
-                                                        item.categoryId ===
-                                                        event.target.value,
-                                                ),
-                                            )
-                                        }
-                                    >
-                                        {session.categories.map((item) => (
-                                            <option
-                                                key={item.id}
-                                                value={item.id}
-                                            >
-                                                {item.label}
-                                            </option>
-                                        ))}
-                                    </Select>
-                                </label>
+                                <div className="flex min-w-0 items-center gap-2 md:hidden">
+                                    {renderWeek(
+                                        'hidden min-h-9 shrink-0 px-2.5 py-1 sm:short-view:inline-flex',
+                                    )}
+                                    <label>
+                                        <span className="sr-only">
+                                            Question category
+                                        </span>
+                                        <Select
+                                            aria-label="Question category"
+                                            value={category.id}
+                                            disabled={busy}
+                                            className="max-w-[145px] cursor-pointer rounded border border-[#759174] bg-forest px-2.5 py-1 text-cream sm:short-view:min-h-9"
+                                            onChange={(event) =>
+                                                void move(
+                                                    session.questions.findIndex(
+                                                        (item) =>
+                                                            item.categoryId ===
+                                                            event.target.value,
+                                                    ),
+                                                )
+                                            }
+                                        >
+                                            {session.categories.map((item) => (
+                                                <option
+                                                    key={item.id}
+                                                    value={item.id}
+                                                >
+                                                    {item.label}
+                                                </option>
+                                            ))}
+                                        </Select>
+                                    </label>
+                                </div>
                                 <span>
                                     Question {index + 1} of{' '}
                                     {session.questions.length}
@@ -701,7 +708,7 @@ export function CheckinPage() {
                         </div>
                         <div
                             data-question-panel
-                            className="flex min-h-0 flex-1 items-center overflow-x-clip px-2 py-5 min-[380px]:px-4 sm:px-8 md:px-10 short-view:py-1.5"
+                            className="flex min-h-0 flex-1 items-center overflow-x-clip px-2 py-5 min-[380px]:px-4 sm:px-8 md:px-10 short-view:py-1.5 sm:short-view:py-1"
                         >
                             <div
                                 key={question.id}
@@ -720,7 +727,7 @@ export function CheckinPage() {
                                     id="checkin-question"
                                     ref={heading}
                                     tabIndex={-1}
-                                    className="font-display text-[clamp(26px,3vw,40px)] font-normal leading-[1.2] tracking-[-0.035em] outline-none short-view:text-[clamp(20px,3vw,30px)]"
+                                    className="font-display text-[clamp(26px,3vw,40px)] font-normal leading-[1.2] tracking-[-0.035em] outline-none short-view:text-[clamp(20px,3vw,30px)] sm:short-view:text-[20px]"
                                 >
                                     {question.prompt}
                                 </h1>
@@ -832,7 +839,7 @@ export function CheckinPage() {
                             </div>
                         </div>
                         {lastQuestion && (
-                            <div className="flex shrink-0 items-center justify-between gap-3 px-4 sm:px-8 md:px-10">
+                            <div className="flex shrink-0 items-center justify-between gap-3 px-4 pb-2 sm:px-8 md:px-10 short-view:pb-1">
                                 <button
                                     type="button"
                                     className={pillButton + ' shrink-0'}
@@ -849,7 +856,7 @@ export function CheckinPage() {
                                     </span>
                                 </button>
                                 {!complete && (
-                                    <p className="text-right text-[11px] leading-snug text-[#c4d7c7]">
+                                    <p className="text-right text-[10px] leading-snug text-[#c4d7c7] min-[360px]:text-[11px]">
                                         Skipped questions will be recorded as
                                         Not sure when you finish.
                                     </p>
@@ -862,7 +869,10 @@ export function CheckinPage() {
                             </span>
                             <div className="flex items-center justify-end gap-2">
                                 <button
-                                    className={secondary + ' px-3'}
+                                    className={
+                                        secondary +
+                                        ' px-3 sm:short-view:min-h-9 sm:short-view:py-1.5'
+                                    }
                                     onPointerDown={() =>
                                         draft.cancelNavigation(true)
                                     }
@@ -881,7 +891,7 @@ export function CheckinPage() {
                                             ? `finish-ready-${selected}`
                                             : 'next-action'
                                     }
-                                    className={`${primary} relative min-w-24 overflow-hidden px-3 sm:min-w-28 ${lastQuestion && selected && !busy && !activeAutoAdvance && !dialog ? 'animate-[miru-finish-ready_360ms_ease-out]' : ''}`}
+                                    className={`${primary} relative min-w-24 overflow-hidden px-3 sm:min-w-28 sm:short-view:min-h-9 sm:short-view:py-1.5 ${lastQuestion && selected && !busy && !activeAutoAdvance && !dialog ? 'animate-[miru-finish-ready_360ms_ease-out]' : ''}`}
                                     onPointerDown={() =>
                                         draft.cancelNavigation(true)
                                     }
