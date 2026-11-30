@@ -280,6 +280,7 @@ test('reset cancels a pending selection without clearing the preference', async 
     await page
         .getByRole('button', { name: 'Clear draft answers', exact: true })
         .click();
+    await expect(page.getByRole('dialog')).toBeHidden();
     await expect(
         page.getByRole('button', { name: 'Next', exact: true }),
     ).toBeEnabled();

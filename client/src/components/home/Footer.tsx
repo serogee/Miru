@@ -80,7 +80,12 @@ export function Footer() {
                             ♡
                         </span>
                     </span>
-                    <a href="#">Back to the clearing</a>
+                    <a
+                        className="inline-flex min-h-[44px] items-center"
+                        href="#"
+                    >
+                        Back to the clearing
+                    </a>
                 </div>
             </div>
         </footer>
@@ -97,7 +102,7 @@ const styles = {
         'compact:gap-[20px]',
     ].join(' '),
     wordmark: [
-        'wordmark inline-flex items-center text-[35px] leading-[1] font-[750] tracking-[-2px] justify-center',
+        'wordmark inline-flex min-h-[44px] items-center text-[35px] leading-[1] font-[750] tracking-[-2px] justify-center',
         'gap-[9px]',
     ].join(' '),
     footerLinks: [

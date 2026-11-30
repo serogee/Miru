@@ -46,10 +46,20 @@ export function Header() {
             className="site-header fixed h-[90px] top-0 left-0 right-0 z-[20] bg-forest compact:h-[77px]"
             data-figma-layer="Navigation"
         >
-            <div className={styles.navWrap}>
-                <a className={styles.wordmark} href="#" aria-label="Miru home">
+            <div className={signedIn ? styles.navWrapSignedIn : styles.navWrap}>
+                <a
+                    className={
+                        signedIn ? styles.wordmarkSignedIn : styles.wordmark
+                    }
+                    href="#"
+                    aria-label="Miru home"
+                >
                     <img
-                        className={styles.logoSlime}
+                        className={
+                            signedIn
+                                ? styles.logoSlimeSignedIn
+                                : styles.logoSlime
+                        }
                         src={homeAssets.logo}
                         width="36"
                         height="32"
@@ -71,13 +81,24 @@ export function Header() {
                         </a>
                     ))}
                 </nav>
-                <div className={styles.navActions}>
+                <div
+                    className={
+                        signedIn ? styles.navActionsSignedIn : styles.navActions
+                    }
+                >
                     {!signedIn && (
                         <Link className={styles.textButton} to="/login">
                             Log in
                         </Link>
                     )}
-                    <Link className={styles.checkinButton} to="/checkin-test">
+                    <Link
+                        className={
+                            signedIn
+                                ? styles.checkinButtonSignedIn
+                                : styles.checkinButton
+                        }
+                        to="/checkin-test"
+                    >
                         <span className="checkin-label-desktop compact:hidden">
                             Start my check-in
                         </span>
@@ -161,13 +182,27 @@ const styles = {
         'nav-wrap flex items-center justify-between h-full [border-bottom-width:1px] [border-bottom-style:solid]',
         '[border-bottom-color:var(--line)]',
     ].join(' '),
+    navWrapSignedIn: [
+        'home-container w-[min(var(--container),_calc(100%_-_112px))] mx-auto',
+        'mid-size:w-[calc(100%_-_72px)] tablet:w-[calc(100%_-_44px)] phone:w-[calc(100%_-_24px)]',
+        'nav-wrap flex items-center justify-between gap-1.5 h-full [border-bottom-width:1px] [border-bottom-style:solid]',
+        '[border-bottom-color:var(--line)]',
+    ].join(' '),
     wordmark: [
-        'wordmark inline-flex items-center text-[34px] leading-[1] font-[750] tracking-[-2px] gap-[9px]',
+        'wordmark inline-flex min-h-[44px] items-center text-[34px] leading-[1] font-[750] tracking-[-2px] gap-[9px]',
         'narrow:gap-[6px] compact:text-[31px]',
+    ].join(' '),
+    wordmarkSignedIn: [
+        'wordmark inline-flex min-h-[44px] items-center text-[34px] leading-[1] font-[750] tracking-[-2px] gap-[9px]',
+        'tablet:text-[31px] roomy-phone:text-[27px] narrow:text-[24px] narrow:gap-[5px]',
     ].join(' '),
     logoSlime: [
         'logo-slime [stroke:none] w-[36px] h-[32px] [image-rendering:pixelated] shrink-0 object-contain',
         'compact:w-[30px] compact:h-[28px]',
+    ].join(' '),
+    logoSlimeSignedIn: [
+        'logo-slime [stroke:none] w-[36px] h-[32px] [image-rendering:pixelated] shrink-0 object-contain',
+        'roomy-compact:w-[30px] roomy-compact:h-[28px] narrow:w-[24px] narrow:h-[22px]',
     ].join(' '),
     desktopNav: [
         'desktop-nav flex text-[12px] ml-[110px] [color:rgb(213,_224,_212)] gap-[35px]',
@@ -181,6 +216,11 @@ const styles = {
         'nav-actions flex items-center gap-[26px] phone:gap-[8px]',
         'tablet:gap-[12px] mid-size:gap-[18px]',
     ].join(' '),
+    navActionsSignedIn: [
+        'nav-actions flex items-center gap-[26px] phone:gap-[6px]',
+        'tablet:gap-[12px] mid-size:gap-[18px]',
+        '[&_button[data-account-menu-trigger]]:phone:gap-1 [&_button[data-account-menu-trigger]]:phone:pl-1 [&_button[data-account-menu-trigger]]:phone:pr-1.5',
+    ].join(' '),
     textButton: [
         'text-button login-trigger [background-image:none] [background-color:initial] text-[13px] min-h-[44px]',
         'inline-flex items-center justify-center leading-[1.4] px-[3px] py-[8px] border-0',
@@ -191,9 +231,20 @@ const styles = {
         'button-small checkin-trigger min-h-[40px] text-forest text-[12px] font-[650] bg-mint',
         '[background-image:none] px-[15px] py-[11px] [border-color:transparent] rounded-[5px] gap-[15px]',
         'compact:min-h-[44px] compact:text-[length:var(--text-xs)]',
-        'narrow:[white-space-collapse:collapse] narrow:[text-wrap-mode:nowrap]',
+        'compact:[white-space-collapse:collapse] compact:[text-wrap-mode:nowrap]',
         'narrow:py-[9px] roomy-compact:py-[10px]',
         'phone:px-[8px] phone:gap-[6px]',
+        'tablet:px-[12px] tablet:gap-[10px]',
+        '[&:hover]:[background-color:rgb(217,_242,_188)] [&:hover]:[background-image:initial]',
+    ].join(' '),
+    checkinButtonSignedIn: [
+        buttonPresentation,
+        'button-small checkin-trigger min-h-[40px] text-forest text-[12px] font-[650] bg-mint',
+        '[background-image:none] px-[15px] py-[11px] [border-color:transparent] rounded-[5px] gap-[15px]',
+        'compact:min-h-[44px] compact:text-[length:var(--text-xs)]',
+        'compact:[white-space-collapse:collapse] compact:[text-wrap-mode:nowrap]',
+        'narrow:py-[9px] roomy-compact:py-[10px]',
+        'phone:px-[8px] phone:gap-[4px]',
         'tablet:px-[12px] tablet:gap-[10px]',
         '[&:hover]:[background-color:rgb(217,_242,_188)] [&:hover]:[background-image:initial]',
     ].join(' '),

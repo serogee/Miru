@@ -456,7 +456,7 @@ describe('AI suggestion card in the result page', () => {
         ).toBeNull();
     });
 
-    it('collapses either Form & context or the AI panel while preventing collapsing both, and renders chat bubbles', async () => {
+    it('collapses Form & context and the AI panel independently or together, and renders chat bubbles', async () => {
         const sendChatTurn = vi.fn(
             async (
                 _target: unknown,
@@ -492,12 +492,28 @@ describe('AI suggestion card in the result page', () => {
         expect(collapseForm.disabled).toBe(false);
         expect(collapseAi.disabled).toBe(false);
 
-        // Collapse Form & context: AI panel cannot also be collapsed.
+        // Collapse Form & context: AI panel can also be collapsed simultaneously.
         fireEvent.click(collapseForm);
         expect(container.querySelectorAll('[data-stat-row]').length).toBe(0);
-        expect(collapseAi.disabled).toBe(true);
+        expect(collapseAi.disabled).toBe(false);
 
-        // Open chat and verify assistant + user chat bubbles.
+        fireEvent.click(collapseAi);
+        expect(screen.queryByText(fakeSuggestions.suggestions[0]!)).toBeNull();
+        expect(
+            screen
+                .getByRole('button', { name: 'Expand form and context' })
+                .getAttribute('aria-expanded'),
+        ).toBe('false');
+        expect(
+            screen
+                .getByRole('button', { name: 'Expand AI panel' })
+                .getAttribute('aria-expanded'),
+        ).toBe('false');
+
+        // Re-expand AI panel, open chat, and verify assistant + user chat bubbles.
+        fireEvent.click(
+            screen.getByRole('button', { name: 'Expand AI panel' }),
+        );
         fireEvent.click(screen.getByRole('button', { name: /Chat/i }));
         fireEvent.change(screen.getByLabelText('Message the AI'), {
             target: { value: 'Any sleep tip?' },
@@ -513,22 +529,22 @@ describe('AI suggestion card in the result page', () => {
             container.querySelectorAll('[data-chat-bubble="user"]').length,
         ).toBe(1);
 
-        // Re-expand Form & context, then collapse AI: Form cannot also be collapsed.
+        // Re-expand Form & context, then collapse both panels again.
         fireEvent.click(
             screen.getByRole('button', { name: 'Expand form and context' }),
         );
         expect(container.querySelectorAll('[data-stat-row]').length).toBe(1);
-        expect(collapseAi.disabled).toBe(false);
 
-        fireEvent.click(collapseAi);
+        fireEvent.click(
+            screen.getByRole('button', { name: 'Collapse AI panel' }),
+        );
         expect(screen.queryByLabelText('AI chat messages')).toBeNull();
-        expect(
-            (
-                screen.getByRole('button', {
-                    name: 'Collapse form and context',
-                }) as HTMLButtonElement
-            ).disabled,
-        ).toBe(true);
+        const collapseFormAgain = screen.getByRole('button', {
+            name: 'Collapse form and context',
+        }) as HTMLButtonElement;
+        expect(collapseFormAgain.disabled).toBe(false);
+        fireEvent.click(collapseFormAgain);
+        expect(container.querySelectorAll('[data-stat-row]').length).toBe(0);
     });
 
     it('auto-collapses Form & context on chat open, restores on close, and supports suggestion cards, quick chips, and error retry', async () => {
