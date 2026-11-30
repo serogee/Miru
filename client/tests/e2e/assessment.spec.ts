@@ -292,9 +292,11 @@ test('examples, trends, comparison, form filters and data controls work', async 
     await page.reload();
     await expect(page.getByLabel('Start my week on')).toContainText('Sunday');
     await page.goto('/account-settings');
+    await page.getByRole('button', { name: 'Edit display name' }).click();
     await page.getByLabel('What should we call you?').fill('Guest data');
-    await page.getByRole('button', { name: 'Save profile' }).click();
+    await page.getByRole('button', { name: 'Save changes' }).click();
     await expect(page.getByRole('status')).toContainText('Profile saved');
+    await expect(page.getByText('Guest data', { exact: true })).toBeVisible();
     await page
         .getByRole('button', { name: 'Clear my demo data', exact: true })
         .click();
@@ -302,9 +304,7 @@ test('examples, trends, comparison, form filters and data controls work', async 
         .getByRole('dialog')
         .getByRole('button', { name: 'Keep my data' })
         .click();
-    await expect(page.getByLabel('What should we call you?')).toHaveValue(
-        'Guest data',
-    );
+    await expect(page.getByText('Guest data', { exact: true })).toBeVisible();
     await page
         .getByRole('button', { name: 'Clear my demo data', exact: true })
         .click();
@@ -464,33 +464,42 @@ test('profile units, menu sign-out and locally drawn Mimu artwork work', async (
     test.slow();
     await previewLogin(page);
     await page.goto('/account-settings');
+    await page.getByRole('button', { name: 'Edit height' }).click();
     await page.getByLabel('Height in centimetres').fill('182.8');
     await selectOption(page, page.getByLabel('Height units'), {
         label: 'Feet and inches',
     });
     await expect(page.getByLabel('Feet', { exact: true })).toHaveValue('6');
     await expect(page.getByLabel('Inches', { exact: true })).toHaveValue('0');
+    await page.getByRole('button', { name: 'Save changes' }).click();
+    await expect(page.getByRole('status')).toContainText('Profile saved');
+    await expect(page.getByText('6 ft 0 in')).toBeVisible();
+
+    await page.getByRole('button', { name: 'Edit weight' }).click();
     await selectOption(page, page.getByLabel('Weight units'), {
         label: 'Pounds',
     });
     await expect(page.getByLabel('Weight in pounds')).toHaveValue('');
     await page.getByLabel('Weight in pounds').fill('120');
+    await page.getByRole('button', { name: 'Save changes' }).click();
+    await expect(page.getByRole('status')).toContainText('Profile saved');
+    await expect(page.getByText('120 lb')).toBeVisible();
+
+    await page
+        .getByRole('button', { name: 'Edit measurement details' })
+        .click();
     await selectOption(page, page.getByLabel('Measurement source'), {
         label: 'Estimated',
     });
-    await page
-        .getByRole('button', { name: 'Save profile', exact: true })
-        .click();
+    await page.getByRole('button', { name: 'Save changes' }).click();
     await expect(page.getByRole('status')).toContainText('Profile saved');
     await page.reload();
-    await expect(page.getByLabel('Weight in pounds')).toHaveValue('120');
+    await expect(page.getByText('120 lb')).toBeVisible();
     await page
         .getByRole('button', { name: 'Clear measurement fields' })
         .click();
-    await page
-        .getByRole('button', { name: 'Save profile', exact: true })
-        .click();
     await expect(page.getByRole('status')).toContainText('Profile saved');
+    await expect(page.getByText('120 lb')).toHaveCount(0);
     await page.goto('/login');
     await page.getByRole('button', { name: 'Continue with Google' }).click();
     await page.getByRole('button', { name: 'Close dialog' }).click();
