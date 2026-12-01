@@ -70,6 +70,7 @@ describe('WelcomeOnboarding', () => {
                     suggestions: false,
                     autoAdvance: true,
                     bodyProportion: 'original',
+                    theme: 'light',
                 },
                 setupStatus: 'not-started',
                 needsProfileSetup: true,

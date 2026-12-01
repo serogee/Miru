@@ -603,6 +603,42 @@ function PreferencesEditor({ initial }: { initial: Preferences }) {
                             />
                         </span>
                     </label>
+                    <label className="relative flex min-h-16 cursor-pointer items-center justify-between gap-4 py-4">
+                        <span className="min-w-0">
+                            <span className="block text-sm font-semibold">
+                                Dark mode
+                            </span>
+                            <span className="mt-0.5 block text-xs text-[#4b6359]">
+                                Switch the Privacy, About, and Contact pages
+                                between Light (cream) and Dark (deep pine)
+                                themes.
+                            </span>
+                        </span>
+                        <input
+                            type="checkbox"
+                            role="switch"
+                            aria-checked={draft.theme === 'dark'}
+                            className="peer absolute inset-0 z-10 size-full cursor-pointer opacity-0"
+                            checked={draft.theme === 'dark'}
+                            onChange={(event) => {
+                                setSaved(false);
+                                setDraft({
+                                    ...draft,
+                                    theme: event.target.checked
+                                        ? 'dark'
+                                        : 'light',
+                                });
+                            }}
+                        />
+                        <span
+                            aria-hidden="true"
+                            className="flex h-6 w-11 shrink-0 items-center rounded-full bg-[#c7d1b6] p-0.5 transition-colors peer-checked:justify-end peer-checked:bg-ink peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ink"
+                        >
+                            <span
+                                className={`size-5 rounded-full shadow-sm transition-colors ${draft.theme === 'dark' ? 'bg-mint' : 'bg-[#faf9ed]'}`}
+                            />
+                        </span>
+                    </label>
                 </div>
 
                 <div className="px-5 py-5 sm:px-7">
