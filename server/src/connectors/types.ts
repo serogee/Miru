@@ -6,6 +6,7 @@ export type { AIProvider } from '../ai.ts';
 export type ConnectorConfig = {
     apiKey: string;
     model: string;
+    fallbackModels?: string[];
     timeoutMs: number;
     baseUrl?: string;
 };

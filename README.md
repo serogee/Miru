@@ -238,8 +238,8 @@ AI_BASE_URL=                         # optional, for local/Ollama-style endpoint
 4. In Authentication > URL Configuration, set Site URL to `http://localhost:5173`
    (or your Vite port) and add `http://localhost:5173/**` to Redirect URLs.
 5. Apply database schema/migrations (two options):
-    - **Automatic on startup (recommended for Render)**: set `DATABASE_URL` in
-      `server/.env` (or Render env vars) to your Supabase **Session Pooler** URI
+    - **Automatic on startup (recommended for Cloud Run)**: set `DATABASE_URL` in
+      `server/.env` (or Cloud Run env vars) to your Supabase **Session Pooler** URI
       (`Project Settings > Database > Connect > Session pooler`). When
       `MIRU_BACKEND_MODE=live` and `DATABASE_URL` is set, Miru runs
       `supabase/migrations/` automatically on startup inside per-migration
@@ -256,39 +256,24 @@ AI_BASE_URL=                         # optional, for local/Ollama-style endpoint
 6. Configure `client/.env` (`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`) and
    `server/.env` (`MIRU_BACKEND_MODE=live`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`,
    `SUPABASE_SERVICE_ROLE_KEY`, `DATABASE_URL`, `AI_CONNECTOR=gemini`,
-   `AI_API_KEY`).
-
-### Deploy on Render (single Web Service)
-
-`render.yaml` defines a single Render Node 24 Web Service that builds both the
-API and the Vite client and serves `client/dist/` alongside `/api/v1/*` and
-`/health`:
-
-- **Build command**: `npm ci && npm ci --prefix server && npm ci --prefix client && npm run s:build && npm run c:build`
-- **Start command**: `npm run s:start`
-- **Health check**: `/health`
-- **Automatic startup behavior**: when `PORT` or `RENDER` is set, the server
-  binds to `0.0.0.0:$PORT`, enables Fastify `trustProxy`, runs pending
-  migrations from `DATABASE_URL`, and serves `client/dist/` with SPA fallback.
+   `AI_API_KEY`, and optional `AI_MODEL` / `AI_FALLBACK_MODELS`).
 
 ### Deploy on Google Cloud Run (API) + Vercel (Frontend)
 
 - **Backend (`Dockerfile`)**: Multi-stage Node 24 container serving `/api/v1/*`
   and `/health`. On Cloud Run (`K_SERVICE` + `PORT=8080`), the
   server automatically binds `0.0.0.0:8080`, enables Fastify `trustProxy`, and
-  runs pending migrations from `DATABASE_URL` on boot. Use `--max-instances=1`
+  runs pending migrations from `DATABASE_URL` on boot. Configure live env vars
+  on the Cloud Run service (`MIRU_BACKEND_MODE=live`, `AI_CONNECTOR=gemini`,
+  `AI_MODEL`, optional `AI_FALLBACK_MODELS=gemini-2.5-flash`, `AI_API_KEY`,
+  optional `AI_BASE_URL`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`,
+  `SUPABASE_SERVICE_ROLE_KEY`, and `DATABASE_URL`). Use `--max-instances=1`
   so guest check-in previews during Google OAuth redirects and in-memory AI rate
   limits remain on one instance.
 - **Frontend (`vercel.json`)**: Builds `client/dist` from the repository root
   (so `client/` shares `shared/` and root `zod`) with immutable `/assets/*`
-  caching and SPA routing. After Cloud Run creates your service URL, add
-  a same-origin rewrite ahead of the catch-all in `vercel.json`:
-    ```json
-    {
-        "source": "/api/v1/:path*",
-        "destination": "https://<YOUR-CLOUD-RUN-URL>/api/v1/:path*"
-    }
-    ```
+  caching, SPA routing, and a same-origin `/api/v1/*` rewrite pointing to the
+  Cloud Run API URL.
 
 Row Level Security can be verified against a local Supabase instance with
 `supabase start`, `supabase db reset`, and `supabase/tests/rls.sql` (which

@@ -32,7 +32,9 @@ import { useServices } from '../app/Services';
 import {
     clearStoredAiSuggestions,
     createChatSession,
+    loadStoredAiChats,
     loadStoredAiSuggestions,
+    persistStoredAiChats,
     persistStoredAiSuggestions,
 } from '../lib/chat-session';
 import type { AiTarget, Reflection } from '../../../shared/contracts';
@@ -59,7 +61,7 @@ type Props = {
     open: (tool: Tool) => void;
 };
 
-const MAX_CHAT_USER_TURNS = 8;
+const MAX_CHAT_USER_TURNS = 15;
 const MAX_CHAT_MESSAGE_CHARS = 280;
 const QUICK_FOLLOW_UPS = [
     'What does my Mimu mean?',
@@ -243,6 +245,8 @@ function AiStatus({
     const [nonce, setNonce] = useState(0);
     const cache = useRef<Map<string, ReadyResult> | null>(null);
     if (cache.current === null) cache.current = loadStoredAiSuggestions();
+    const chatCache = useRef<Map<string, ChatTurn[]> | null>(null);
+    if (chatCache.current === null) chatCache.current = loadStoredAiChats();
     const [chatOpen, setChatOpen] = useState(false);
     const chatOpenRef = useRef(false);
     chatOpenRef.current = chatOpen;
@@ -267,6 +271,7 @@ function AiStatus({
         setReportedTurns([]);
         if (!signedIn) {
             cache.current!.clear();
+            chatCache.current!.clear();
             clearStoredAiSuggestions();
             return;
         }
@@ -312,6 +317,26 @@ function AiStatus({
         (turn) => turn.role === 'user',
     ).length;
 
+    function openerTranscript(): ChatTurn[] {
+        if (state.kind !== 'ready') return [];
+        const opener = [state.value.intro, ...state.value.suggestions].join(
+            '\n',
+        );
+        return [{ role: 'assistant', text: opener }];
+    }
+
+    function saveCompletedChat(completed: ChatTurn[]) {
+        if (!chatCache.current) return;
+        chatCache.current.delete(targetKey);
+        if (chatCache.current.size >= 20) {
+            const oldest = chatCache.current.keys().next().value;
+            if (oldest) chatCache.current.delete(oldest);
+        }
+        chatCache.current.set(targetKey, completed);
+        if (targetKey.startsWith('reflection:'))
+            persistStoredAiChats(chatCache.current);
+    }
+
     async function submitChatTurn(
         baseTranscript: ChatTurn[],
         rawMessage: string,
@@ -324,6 +349,7 @@ function AiStatus({
         setDraft('');
         await chatSession.send(target, baseTranscript, message, {
             transcript: setTranscript,
+            complete: saveCompletedChat,
             busy: setChatBusy,
             error: setChatError,
             restoreDraft: (failed) => setDraft((current) => current || failed),
@@ -334,18 +360,33 @@ function AiStatus({
         if (state.kind !== 'ready') return;
         chatSession.cancel();
         setChatBusy(false);
-        const opener = [state.value.intro, ...state.value.suggestions].join(
-            '\n',
-        );
-        const initialTranscript: ChatTurn[] = [
-            { role: 'assistant', text: opener },
-        ];
+        const saved = chatCache.current?.get(targetKey);
+        const savedUserTurns = saved
+            ? saved.filter((turn) => turn.role === 'user').length
+            : 0;
+        const shouldUseSaved =
+            Boolean(saved && saved.length >= 1) &&
+            (!initialPrompt || savedUserTurns < MAX_CHAT_USER_TURNS);
+        const initialTranscript = shouldUseSaved ? saved! : openerTranscript();
         onOpenChat();
         setTranscript(initialTranscript);
         setChatError(null);
         setChatOpen(true);
         if (initialPrompt)
             void submitChatTurn(initialTranscript, initialPrompt);
+    }
+
+    function resetChat() {
+        if (state.kind !== 'ready') return;
+        chatSession.cancel();
+        setChatBusy(false);
+        chatCache.current?.delete(targetKey);
+        if (chatCache.current && targetKey.startsWith('reflection:'))
+            persistStoredAiChats(chatCache.current);
+        setDraft('');
+        setChatError(null);
+        setReportedTurns([]);
+        setTranscript(openerTranscript());
     }
 
     function closeChat() {
@@ -395,18 +436,34 @@ function AiStatus({
                     {open &&
                         state.kind === 'ready' &&
                         (chatOpen ? (
-                            <button
-                                type="button"
-                                onClick={closeChat}
-                                aria-label="Close chat"
-                                className="relative z-10 inline-flex min-h-7 cursor-pointer items-center gap-1 rounded-full border border-[#526553] bg-[#faf9ee] px-2.5 py-1 text-[11px] font-semibold leading-4 text-ink transition-colors hover:bg-[#e6edd8] sm:min-h-6 sm:px-2 sm:py-0.5 sm:text-[10px]"
-                            >
-                                <ArrowLeft
-                                    className="size-2.5"
-                                    aria-hidden="true"
-                                />
-                                Ideas
-                            </button>
+                            <div className="relative z-10 flex items-center gap-1">
+                                {userTurnCount > 0 && (
+                                    <button
+                                        type="button"
+                                        onClick={resetChat}
+                                        aria-label="Start new chat"
+                                        className="inline-flex min-h-7 cursor-pointer items-center gap-1 rounded-full border border-[#b6c59b] bg-[#faf9ee] px-2 py-1 text-[11px] font-medium leading-4 text-[#346757] transition-colors hover:border-[#526553] hover:bg-[#e6edd8] hover:text-ink sm:min-h-6 sm:px-2 sm:py-0.5 sm:text-[10px]"
+                                    >
+                                        <RotateCcw
+                                            className="size-2.5"
+                                            aria-hidden="true"
+                                        />
+                                        New chat
+                                    </button>
+                                )}
+                                <button
+                                    type="button"
+                                    onClick={closeChat}
+                                    aria-label="Close chat"
+                                    className="inline-flex min-h-7 cursor-pointer items-center gap-1 rounded-full border border-[#526553] bg-[#faf9ee] px-2.5 py-1 text-[11px] font-semibold leading-4 text-ink transition-colors hover:bg-[#e6edd8] sm:min-h-6 sm:px-2 sm:py-0.5 sm:text-[10px]"
+                                >
+                                    <ArrowLeft
+                                        className="size-2.5"
+                                        aria-hidden="true"
+                                    />
+                                    Ideas
+                                </button>
+                            </div>
                         ) : (
                             <button
                                 type="button"
@@ -525,12 +582,41 @@ function AiStatus({
                                                         </span>
                                                     )}
                                                     <div
+                                                        role={
+                                                            turn.tone
+                                                                ? 'note'
+                                                                : undefined
+                                                        }
+                                                        data-support-callout={
+                                                            turn.tone
+                                                        }
                                                         className={`whitespace-pre-line break-words px-3 py-2 text-xs leading-relaxed [@media(min-width:640px)_and_(max-height:520px)]:px-2.5 [@media(min-width:640px)_and_(max-height:520px)]:py-1.5 [@media(min-width:640px)_and_(max-height:520px)]:text-[11px] ${
                                                             isUser
                                                                 ? 'rounded-2xl rounded-tr-sm bg-[#215149] text-cream shadow-[0_1px_3px_rgba(21,61,60,0.16)]'
-                                                                : 'rounded-2xl rounded-tl-sm border border-[#cbd5b6] bg-white text-ink shadow-[0_1px_2px_rgba(21,61,60,0.06)]'
+                                                                : turn.tone ===
+                                                                    'crisis'
+                                                                  ? 'rounded-xl border border-[#cfa18f] bg-[#fff6eb] text-[#5e3322] shadow-[0_1px_3px_rgba(94,51,34,0.08)]'
+                                                                  : turn.tone ===
+                                                                      'support'
+                                                                    ? 'rounded-xl border border-[#9db490] bg-[#f7f9ef] text-ink shadow-[0_1px_3px_rgba(21,61,60,0.08)]'
+                                                                    : 'rounded-2xl rounded-tl-sm border border-[#cbd5b6] bg-white text-ink shadow-[0_1px_2px_rgba(21,61,60,0.06)]'
                                                         }`}
                                                     >
+                                                        {turn.tone && (
+                                                            <p
+                                                                className={`mb-1 text-[10px] font-semibold uppercase tracking-wider ${
+                                                                    turn.tone ===
+                                                                    'crisis'
+                                                                        ? 'text-[#7c3f2a]'
+                                                                        : 'text-[#346757]'
+                                                                }`}
+                                                            >
+                                                                {turn.tone ===
+                                                                'crisis'
+                                                                    ? 'Support resources'
+                                                                    : 'Gentle care'}
+                                                            </p>
+                                                        )}
                                                         {lines &&
                                                         lines.length > 1 ? (
                                                             <div>
@@ -569,6 +655,20 @@ function AiStatus({
                                                             </div>
                                                         ) : (
                                                             turn.text
+                                                        )}
+                                                        {turn.tone ===
+                                                            'crisis' && (
+                                                            <p className="mt-1.5 border-t border-[#e4c4b6] pt-1.5 text-[11px] text-[#703d2d]">
+                                                                If you are in
+                                                                immediate
+                                                                danger, contact
+                                                                local emergency
+                                                                services, a
+                                                                local crisis
+                                                                helpline, or
+                                                                someone you
+                                                                trust.
+                                                            </p>
                                                         )}
                                                     </div>
                                                 </div>
@@ -682,10 +782,31 @@ function AiStatus({
                                     </div>
                                 )}
                                 {userTurnCount >= MAX_CHAT_USER_TURNS ? (
-                                    <p className="mt-1.5 shrink-0 rounded-md border border-[#cbd5b6] bg-[#faf9ee] px-2.5 py-1.5 text-center text-[10px] text-[#526553]">
-                                        Conversation limit reached for this
-                                        result.
-                                    </p>
+                                    <div
+                                        role="note"
+                                        data-chat-boundary
+                                        className="mt-1.5 flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-lg border border-[#b6c59b] bg-[#f7f9ef] px-2.5 py-2 text-[11px] text-[#284f44]"
+                                    >
+                                        <p className="min-w-0 flex-1 leading-snug">
+                                            This chat reached its{' '}
+                                            {MAX_CHAT_USER_TURNS}-message limit
+                                            to keep check-ins brief and
+                                            grounded. Take a breather with one
+                                            small idea, or start a new chat
+                                            anytime.
+                                        </p>
+                                        <button
+                                            type="button"
+                                            onClick={resetChat}
+                                            className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full border border-[#526553] bg-white px-2.5 py-1 text-[10px] font-semibold text-ink transition-colors hover:bg-[#e6edd8]"
+                                        >
+                                            <RotateCcw
+                                                className="size-2.5"
+                                                aria-hidden="true"
+                                            />
+                                            Start new chat
+                                        </button>
+                                    </div>
                                 ) : (
                                     <form
                                         onSubmit={sendMessage}
