@@ -589,49 +589,44 @@ export function CheckinPage() {
                         className="contents"
                         aria-labelledby="checkin-question"
                     >
-                        <div className="shrink-0 px-4 pt-5 sm:px-8 sm:pt-8 md:px-10 short-view:pt-2 sm:short-view:pt-1.5">
+                        <div className="shrink-0 px-4 pt-5 sm:px-8 sm:pt-8 md:px-10 short-view:pt-2 sm:short-view:pt-1">
                             {renderWeek(
-                                'mb-2 w-full md:hidden sm:short-view:hidden',
+                                'mb-2 w-full md:hidden sm:short-view:mb-1 sm:short-view:min-h-7 sm:short-view:py-0.5',
                             )}
-                            <div className="mb-3 flex items-center justify-between gap-2 text-xs text-[#c4d7c7] sm:short-view:mb-1.5">
+                            <div className="mb-3 flex items-center justify-between gap-2 text-xs text-[#c4d7c7] sm:short-view:mb-1">
                                 <span className="hidden md:inline">
                                     {category.label}
                                 </span>
-                                <div className="flex min-w-0 items-center gap-2 md:hidden">
-                                    {renderWeek(
-                                        'hidden min-h-9 shrink-0 px-2.5 py-1 sm:short-view:inline-flex',
-                                    )}
-                                    <label>
-                                        <span className="sr-only">
-                                            Question category
-                                        </span>
-                                        <Select
-                                            aria-label="Question category"
-                                            value={category.id}
-                                            disabled={busy}
-                                            className="max-w-[145px] cursor-pointer rounded border border-[#759174] bg-forest px-2.5 py-1 text-cream sm:short-view:min-h-9"
-                                            onChange={(event) =>
-                                                void move(
-                                                    session.questions.findIndex(
-                                                        (item) =>
-                                                            item.categoryId ===
-                                                            event.target.value,
-                                                    ),
-                                                )
-                                            }
-                                        >
-                                            {session.categories.map((item) => (
-                                                <option
-                                                    key={item.id}
-                                                    value={item.id}
-                                                >
-                                                    {item.label}
-                                                </option>
-                                            ))}
-                                        </Select>
-                                    </label>
-                                </div>
-                                <span>
+                                <label className="md:hidden">
+                                    <span className="sr-only">
+                                        Question category
+                                    </span>
+                                    <Select
+                                        aria-label="Question category"
+                                        value={category.id}
+                                        disabled={busy}
+                                        className="max-w-[160px] cursor-pointer rounded border border-[#759174] bg-forest px-2.5 py-1 text-cream sm:short-view:min-h-7 sm:short-view:py-0.5"
+                                        onChange={(event) =>
+                                            void move(
+                                                session.questions.findIndex(
+                                                    (item) =>
+                                                        item.categoryId ===
+                                                        event.target.value,
+                                                ),
+                                            )
+                                        }
+                                    >
+                                        {session.categories.map((item) => (
+                                            <option
+                                                key={item.id}
+                                                value={item.id}
+                                            >
+                                                {item.label}
+                                            </option>
+                                        ))}
+                                    </Select>
+                                </label>
+                                <span className="shrink-0 whitespace-nowrap">
                                     Question {index + 1} of{' '}
                                     {session.questions.length}
                                 </span>
@@ -731,7 +726,7 @@ export function CheckinPage() {
                                     id="checkin-question"
                                     ref={heading}
                                     tabIndex={-1}
-                                    className="font-display text-[clamp(26px,3vw,40px)] font-normal leading-[1.2] tracking-[-0.035em] outline-none short-view:text-[clamp(20px,3vw,30px)] sm:short-view:text-[20px]"
+                                    className="font-display text-[clamp(26px,3vw,40px)] font-normal leading-[1.2] tracking-[-0.035em] outline-none short-view:text-[clamp(20px,3vw,30px)] sm:short-view:text-[18px] sm:short-view:leading-[1.15]"
                                 >
                                     {question.prompt}
                                 </h1>
@@ -745,7 +740,7 @@ export function CheckinPage() {
                                 )}
                                 <div
                                     id="question-choices"
-                                    className="mt-2 min-w-0"
+                                    className="mt-2 min-w-0 sm:short-view:mt-1"
                                 >
                                     <div className="grid auto-cols-fr grid-flow-col gap-1 sm:gap-3">
                                         {question.choices
@@ -756,7 +751,7 @@ export function CheckinPage() {
                                             .map(renderChoice)}
                                     </div>
                                 </div>
-                                <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3">
+                                <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 sm:short-view:mt-0.5">
                                     <div className="flex items-center gap-2">
                                         <button
                                             type="button"
