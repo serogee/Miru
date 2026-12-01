@@ -2258,3 +2258,103 @@ test('sample reflection viewed by a minor account still enforces minor safeguard
         await f.cleanup();
     }
 });
+
+test('AI routes pass past-week temporal framing and native multi-turn messages for historical reflections', async () => {
+    const captured: Array<{
+        system: string;
+        user: string;
+        messages?: Array<{ role: 'user' | 'model'; text: string }>;
+    }> = [];
+    const f = await fixture();
+    const pastReflection = {
+        id: 'refl-past-1',
+        weekStart: '2026-01-05',
+        weekEnd: '2026-01-11',
+        createdAt: '2026-01-10T00:00:00Z',
+        updatedAt: '2026-01-10T00:00:00Z',
+        revision: 1,
+        sample: false,
+        sampleEdited: false,
+        result: {
+            status: 'complete',
+            code: 'RPTE',
+            name: 'Legacy Zippy Name',
+            description: 'Historical release wording.',
+            dimensions: [],
+            categories: [],
+            contextDimensions: [],
+            contextCode: 'MFA',
+            weeklyCode: 'RPTE-MFA',
+            body: {
+                variant: 'medium',
+                source: 'bmi-for-age',
+                reason: null,
+                bmi: 21,
+                ageAtMeasurementDays: 9125,
+                ageAtMeasurementMonths: 300,
+                ageAtMeasurementYears: 25,
+                ageMethod: 'date-of-birth',
+                referenceId: 'who',
+            },
+            disclosure: 'Reflection only.',
+            releaseId: f.release.manifest.releaseId,
+            profileRevision: 1,
+            versions: {},
+            artwork: { url: '/x.webp', width: 1, height: 1, alt: 'x' },
+        },
+    } as unknown as Reflection;
+    const liveStore = {
+        readReflection: async () => pastReflection,
+    } as unknown as LiveStore;
+    const app = await createApp({
+        root: f.root,
+        mode: 'live',
+        liveStore,
+        now: () => new Date('2026-11-20T12:00:00Z'),
+        ai: {
+            provider: async ({ system, user, messages, responseMimeType }) => {
+                captured.push({ system, user, messages });
+                return responseMimeType === 'text/plain'
+                    ? safeChatReply
+                    : safeResponse;
+            },
+            verify: async () => 'adult-user',
+        },
+    });
+    try {
+        const sug = await aiRequest(
+            app,
+            { target: { kind: 'reflection', id: 'refl-past-1' } },
+            'live-token',
+        );
+        assert.equal(sug.statusCode, 200);
+        assert.match(captured[0]!.system, /Legacy Zippy Name/);
+        assert.match(captured[0]!.system, /revisiting a past saved week/i);
+        assert.match(captured[0]!.user, /Past week's form: RPTE/);
+
+        const chat = await chatRequest(
+            app,
+            {
+                target: { kind: 'reflection', id: 'refl-past-1' },
+                turns: [
+                    { role: 'assistant', text: 'A few gentle ideas.' },
+                    { role: 'user', text: 'What stood out from that week?' },
+                ],
+            },
+            'live-token',
+        );
+        assert.equal(chat.statusCode, 200);
+        assert.match(captured[1]!.system, /revisiting a past saved week/i);
+        assert.deepEqual(
+            captured[1]!.messages?.map((m) => m.role),
+            ['user', 'model', 'user'],
+        );
+        assert.match(
+            captured[1]!.messages?.[0]?.text ?? '',
+            /Past week's form: RPTE/,
+        );
+    } finally {
+        await app.close();
+        await f.cleanup();
+    }
+});

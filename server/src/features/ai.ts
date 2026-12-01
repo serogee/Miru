@@ -29,6 +29,7 @@ import {
 } from '../ai.ts';
 import { publicForm } from '../assessment.ts';
 import { resolveSignedInCaller, type ResolvedCaller } from '../auth/resolve.ts';
+import { today } from '../dates.ts';
 import { ServiceError } from '../errors.ts';
 import { personaFor } from '../mimu-context.ts';
 import { isMinorFromProfile } from '../store/supabase.ts';
@@ -61,12 +62,32 @@ export function registerAiRoutes(app: FastifyInstance, ctx: ServerContext) {
 
     const catalogFormFor = async (formCode: string, releaseId?: string) => {
         const { code } = personaFor(formCode);
-        if (!code) return undefined;
         const config = await ctx.release(releaseId);
+        const questionCount = config.questions.questions.length;
+        if (!code) return { questionCount };
         const form = publicForm(config, code);
         return form
-            ? { formName: form.name, formDescription: form.description }
-            : undefined;
+            ? {
+                  formName: form.name,
+                  formDescription: form.description,
+                  questionCount,
+              }
+            : { questionCount };
+    };
+
+    const questionCountFor = async (releaseId?: string): Promise<number> => {
+        try {
+            const config = await ctx.release(releaseId);
+            return config.questions.questions.length;
+        } catch {
+            const active = await ctx.release();
+            return active.questions.questions.length;
+        }
+    };
+
+    const isWeekCurrent = (weekStart: string, weekEnd: string): boolean => {
+        const currentDay = today(ctx.now());
+        return currentDay >= weekStart && currentDay <= weekEnd;
     };
 
     const resolveAiTarget = async (
@@ -97,6 +118,13 @@ export function registerAiRoutes(app: FastifyInstance, ctx: ServerContext) {
                     formName: record.summary.result.name,
                     formDescription: record.summary.result.description,
                     minorLikely,
+                    isCurrentWeek: isWeekCurrent(
+                        record.summary.weekStart,
+                        record.summary.weekEnd,
+                    ),
+                    questionCount: await questionCountFor(
+                        record.summary.result.releaseId,
+                    ),
                 };
             }
             const found = await ctx.liveStore.readReflection(
@@ -119,6 +147,8 @@ export function registerAiRoutes(app: FastifyInstance, ctx: ServerContext) {
                 formName: found.result.name,
                 formDescription: found.result.description,
                 minorLikely,
+                isCurrentWeek: isWeekCurrent(found.weekStart, found.weekEnd),
+                questionCount: await questionCountFor(found.result.releaseId),
             };
         }
         const { record } = await resolveCheckinForCaller(
@@ -151,9 +181,14 @@ export function registerAiRoutes(app: FastifyInstance, ctx: ServerContext) {
         const catalog = await catalogFormFor(code, record.releaseId);
         return {
             reflection: preview.summary,
-            formName: catalog?.formName,
-            formDescription: catalog?.formDescription,
+            formName: catalog.formName,
+            formDescription: catalog.formDescription,
             minorLikely,
+            isCurrentWeek: isWeekCurrent(
+                preview.summary.weekStart,
+                preview.summary.weekEnd,
+            ),
+            questionCount: catalog.questionCount,
         };
     };
 
@@ -186,10 +221,11 @@ export function registerAiRoutes(app: FastifyInstance, ctx: ServerContext) {
             parsed.data.target,
         );
         const minorFlag = resolvedTarget.minorLikely ? '1' : '0';
+        const weekFlag = resolvedTarget.isCurrentWeek ? '1' : '0';
         const cacheKey =
             parsed.data.target.kind === 'reflection'
-                ? `${caller.userId}:reflection:${parsed.data.target.id}:r${resolvedTarget.reflection.revision}:m${minorFlag}`
-                : `${caller.userId}:preview:${parsed.data.target.checkinId}:${parsed.data.target.previewId}:m${minorFlag}`;
+                ? `${caller.userId}:reflection:${parsed.data.target.id}:r${resolvedTarget.reflection.revision}:m${minorFlag}:w${weekFlag}`
+                : `${caller.userId}:preview:${parsed.data.target.checkinId}:${parsed.data.target.previewId}:m${minorFlag}:w${weekFlag}`;
         const cached = suggestionCache.get(cacheKey);
         if (cached) return cached;
         const pending = inFlightSuggestions.get(cacheKey);
@@ -215,6 +251,7 @@ export function registerAiRoutes(app: FastifyInstance, ctx: ServerContext) {
                 const payload = {
                     ...buildPayload(resolvedTarget.reflection),
                     minorLikely: resolvedTarget.minorLikely,
+                    isCurrentWeek: resolvedTarget.isCurrentWeek,
                 };
                 const resolved = personaFor(payload.formCode);
                 const raw = await ctx.aiProvider!({
@@ -222,6 +259,11 @@ export function registerAiRoutes(app: FastifyInstance, ctx: ServerContext) {
                         resolvedTarget.minorLikely,
                         resolved.persona,
                         resolved.state,
+                        {
+                            formName: resolvedTarget.formName,
+                            formDescription: resolvedTarget.formDescription,
+                            isCurrentWeek: resolvedTarget.isCurrentWeek,
+                        },
                     ),
                     user: buildUserMessage(payload),
                     maxTokens: 550,
@@ -353,15 +395,18 @@ export function registerAiRoutes(app: FastifyInstance, ctx: ServerContext) {
                 const payload = {
                     ...buildPayload(resolvedTarget.reflection),
                     minorLikely: resolvedTarget.minorLikely,
+                    isCurrentWeek: resolvedTarget.isCurrentWeek,
                 };
                 const prompt = buildChatPrompt(payload, safeTurns, {
                     formName: resolvedTarget.formName,
                     formDescription: resolvedTarget.formDescription,
                     mode: ctx.mode,
+                    questionCount: resolvedTarget.questionCount,
                 });
                 const raw = await ctx.aiProvider({
                     system: prompt.system,
                     user: prompt.user,
+                    messages: prompt.messages,
                     maxTokens: CHAT_MAX_TOKENS,
                     responseMimeType: 'text/plain',
                     minorLikely: resolvedTarget.minorLikely,
