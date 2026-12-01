@@ -15,6 +15,7 @@ import {
     createRateLimiter,
     CRISIS_REPLY,
     isBlockedText,
+    MAX_CHAT_TRANSCRIPT_CHARS,
     MAX_CHAT_USER_TURNS,
     parsePayload,
     sanitizeAssistantTurn,
@@ -1171,18 +1172,22 @@ test('validateTranscript enforces role order, caps and untrusted history', () =>
         ]),
         null,
     );
+    assert.equal(MAX_CHAT_USER_TURNS, 15);
+    assert.equal(MAX_CHAT_TRANSCRIPT_CHARS, 12000);
     const many: Array<{ role: 'assistant' | 'user'; text: string }> = [
         { role: 'assistant', text: 'hi' },
     ];
-    for (let i = 0; i <= MAX_CHAT_USER_TURNS; i++)
+    for (let i = 0; i < MAX_CHAT_USER_TURNS; i++)
         many.push(
             { role: 'user', text: 'hello' },
             { role: 'assistant', text: 'ok' },
         );
-    assert.equal(validateTranscript(many.slice(0, -1)), null);
+    assert.ok(validateTranscript(many.slice(0, -1)));
+    many.push({ role: 'user', text: 'one too many' });
+    assert.equal(validateTranscript(many), null);
     assert.equal(
         validateTranscript([
-            { role: 'assistant', text: 'x'.repeat(6000) },
+            { role: 'assistant', text: 'x'.repeat(MAX_CHAT_TRANSCRIPT_CHARS) },
             { role: 'user', text: 'hi' },
         ]),
         null,

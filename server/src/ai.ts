@@ -603,10 +603,10 @@ export type ChatOutcome =
           text: string;
       };
 
-export const MAX_CHAT_USER_TURNS = 8;
+export const MAX_CHAT_USER_TURNS = 15;
 export const MAX_CHAT_MESSAGE_CHARS = 280;
 export const MAX_CHAT_ASSISTANT_TURN_CHARS = 1200;
-export const MAX_CHAT_TRANSCRIPT_CHARS = 6000;
+export const MAX_CHAT_TRANSCRIPT_CHARS = 12000;
 export const MAX_CHAT_REPLY_CHARS = 800;
 export const CHAT_MAX_TOKENS = 400;
 
