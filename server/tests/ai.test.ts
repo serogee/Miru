@@ -24,6 +24,7 @@ import {
     validateUserText,
     type AIProvider,
 } from '../src/ai.ts';
+import { createGemini } from '../src/connectors/gemini.ts';
 import { createApp } from '../src/server.ts';
 import { answersFor, fixture } from './test-fixture.ts';
 import type { AiTarget, Reflection } from '../../shared/contracts.ts';
@@ -590,6 +591,58 @@ test('gemini adapter falls back from Vertex 403/404 to Developer API for AQ. key
             urls[2],
             'https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent',
         );
+    } finally {
+        globalThis.fetch = originalFetch;
+    }
+});
+
+test('gemini adapter respects explicit baseUrl for AQ. keys without forcing Vertex paths', async () => {
+    const originalFetch = globalThis.fetch;
+    const urls: string[] = [];
+    globalThis.fetch = (async (url: string) => {
+        urls.push(String(url));
+        return new Response(
+            JSON.stringify({
+                candidates: [
+                    { content: { parts: [{ text: 'Direct reply.' }] } },
+                ],
+            }),
+            { status: 200 },
+        );
+    }) as typeof fetch;
+    try {
+        const devProvider = createGemini({
+            apiKey: 'AQ.AbcDefGhIjKlMnOpQrStUvWxYz',
+            model: 'gemini-flash-lite-latest',
+            timeoutMs: 15000,
+            baseUrl: 'https://generativelanguage.googleapis.com',
+        });
+        const devReply = await devProvider({
+            system: 'sys',
+            user: 'usr',
+            maxTokens: 400,
+            responseMimeType: 'text/plain',
+        });
+        assert.equal(devReply, 'Direct reply.');
+
+        const vertexProvider = createGemini({
+            apiKey: 'AQ.AbcDefGhIjKlMnOpQrStUvWxYz',
+            model: 'gemini-flash-lite-latest',
+            timeoutMs: 15000,
+            baseUrl: 'https://asia-east1-aiplatform.googleapis.com',
+        });
+        const vertexReply = await vertexProvider({
+            system: 'sys',
+            user: 'usr',
+            maxTokens: 400,
+            responseMimeType: 'text/plain',
+        });
+        assert.equal(vertexReply, 'Direct reply.');
+
+        assert.deepEqual(urls, [
+            'https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent',
+            'https://asia-east1-aiplatform.googleapis.com/v1/publishers/google/models/gemini-2.5-flash-lite:generateContent',
+        ]);
     } finally {
         globalThis.fetch = originalFetch;
     }
