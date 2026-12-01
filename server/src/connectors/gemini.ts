@@ -6,10 +6,10 @@ const VERTEX_MODEL_ALIASES: Record<string, string> = {
 };
 
 function isVertexExpress(config: ConnectorConfig): boolean {
-    return (
-        config.apiKey.startsWith('AQ.') ||
-        Boolean(config.baseUrl?.includes('aiplatform.googleapis.com'))
-    );
+    if (config.baseUrl) {
+        return config.baseUrl.includes('aiplatform.googleapis.com');
+    }
+    return config.apiKey.startsWith('AQ.');
 }
 
 function supportsThinkingBudget(model: string): boolean {
