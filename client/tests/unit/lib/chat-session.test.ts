@@ -8,9 +8,13 @@ import type {
     ReadyResult,
 } from '../../../src/integrations/contracts';
 import {
+    CHAT_CACHE_KEY,
+    clearStoredAiChats,
     clearStoredAiSuggestions,
     createChatSession,
+    loadStoredAiChats,
     loadStoredAiSuggestions,
+    persistStoredAiChats,
     persistStoredAiSuggestions,
     SUGGESTION_CACHE_KEY,
 } from '../../../src/lib/chat-session';
@@ -233,5 +237,48 @@ describe('stored AI suggestion cache', () => {
         clearStoredAiSuggestions();
         expect(window.sessionStorage.getItem(SUGGESTION_CACHE_KEY)).toBeNull();
         expect(loadStoredAiSuggestions().size).toBe(0);
+    });
+
+    it('persists only saved reflection chats, excludes crisis turns, caps at 10, and clears with suggestions', () => {
+        const turns: ChatTurn[] = [
+            { role: 'assistant', text: 'Opening ideas.' },
+            { role: 'user', text: 'I want to hurt myself' },
+            {
+                role: 'assistant',
+                text: 'Please reach out to someone you trust.',
+                tone: 'crisis',
+            },
+            { role: 'user', text: 'How can I wind down?' },
+            { role: 'assistant', text: 'Try dimming lights before bed.' },
+        ];
+        const map = new Map<string, ChatTurn[]>([
+            ['preview:sess-1:prev-1', turns],
+        ]);
+        for (let i = 1; i <= 12; i++) {
+            map.set(`reflection:ref-${i}:r1`, turns);
+        }
+        persistStoredAiChats(map);
+
+        const loaded = loadStoredAiChats();
+        expect(loaded.size).toBe(10);
+        expect(loaded.has('preview:sess-1:prev-1')).toBe(false);
+        expect(loaded.has('reflection:ref-1:r1')).toBe(false);
+        expect(loaded.has('reflection:ref-2:r1')).toBe(false);
+        expect(loaded.get('reflection:ref-12:r1')).toEqual([
+            { role: 'assistant', text: 'Opening ideas.' },
+            { role: 'user', text: 'How can I wind down?' },
+            { role: 'assistant', text: 'Try dimming lights before bed.' },
+        ]);
+        expect(window.sessionStorage.getItem(CHAT_CACHE_KEY)).not.toContain(
+            'hurt myself',
+        );
+
+        clearStoredAiSuggestions();
+        expect(window.sessionStorage.getItem(CHAT_CACHE_KEY)).toBeNull();
+        expect(loadStoredAiChats().size).toBe(0);
+
+        persistStoredAiChats(new Map([['reflection:ref-1:r1', turns]]));
+        clearStoredAiChats();
+        expect(window.sessionStorage.getItem(CHAT_CACHE_KEY)).toBeNull();
     });
 });
