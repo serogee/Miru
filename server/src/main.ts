@@ -16,13 +16,9 @@ const mode = process.env.MIRU_BACKEND_MODE === 'live' ? 'live' : 'demo';
 const port = Number(process.env.PORT || process.env.DEMO_PORT || 5187);
 const host =
     process.env.HOST ||
-    (process.env.PORT || process.env.RENDER || process.env.K_SERVICE
-        ? '0.0.0.0'
-        : '127.0.0.1');
+    (process.env.PORT || process.env.K_SERVICE ? '0.0.0.0' : '127.0.0.1');
 const trustProxy =
-    process.env.MIRU_TRUST_PROXY === 'true' ||
-    Boolean(process.env.RENDER) ||
-    Boolean(process.env.K_SERVICE);
+    process.env.MIRU_TRUST_PROXY === 'true' || Boolean(process.env.K_SERVICE);
 const clientDistDir = process.env.MIRU_CLIENT_DIST
     ? resolve(root, process.env.MIRU_CLIENT_DIST)
     : resolve(root, '../client/dist');
