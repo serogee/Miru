@@ -139,6 +139,11 @@ describe('chat session recovery', () => {
         });
         transport.mockResolvedValueOnce({
             status: 'fallback',
+            reason: 'support',
+            text: 'You deserve kind, real-world support.',
+        });
+        transport.mockResolvedValueOnce({
+            status: 'fallback',
             reason: 'blocked',
             text: 'I stick to gentle everyday habits.',
         });
@@ -168,9 +173,23 @@ describe('chat session recovery', () => {
             {
                 role: 'assistant',
                 text: 'Please reach out to someone you trust.',
+                tone: 'crisis',
             },
         ]);
         expect(state3.restoreDraft).not.toHaveBeenCalled();
+
+        const stateSupport = events();
+        await session.send(record, opener, 'Support message', stateSupport);
+        expect(stateSupport.transcript).toHaveBeenLastCalledWith([
+            ...opener,
+            { role: 'user', text: 'Support message' },
+            {
+                role: 'assistant',
+                text: 'You deserve kind, real-world support.',
+                tone: 'support',
+            },
+        ]);
+        expect(stateSupport.restoreDraft).not.toHaveBeenCalled();
 
         const state4 = events();
         await session.send(record, opener, 'Blocked message', state4);
