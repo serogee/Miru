@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { AiTargetSchema, type AiTarget } from '../../../shared/contracts.ts';
 import {
     BLOCKED_REPLY,
+    blockedPatternCategory,
     buildChatPrompt,
     buildPayload,
     buildSystemPrompt,
@@ -12,10 +13,13 @@ import {
     CHAT_MAX_TOKENS,
     CHAT_UNAVAILABLE_REPLY,
     CRISIS_REPLY,
-    isBlockedText,
     MAX_CHAT_REPLY_CHARS,
+    normalizeUserText,
+    sanitizeAssistantTurn,
     splitIntoChunks,
     STATIC_SUGGESTIONS,
+    SUGGESTION_RESPONSE_SCHEMA,
+    SUPPORT_REPLY,
     validateChatReply,
     validateResponse,
     validateTranscript,
@@ -84,11 +88,15 @@ export function registerAiRoutes(app: FastifyInstance, ctx: ServerContext) {
                         'This check-in belongs to another account.',
                     );
                 const years = record.summary.result.body.ageAtMeasurementYears;
+                const snapshotMinor = years === null || years < 18;
+                const minorLikely = record.summary.sample
+                    ? snapshotMinor || (await resolveMinorLikely(caller))
+                    : snapshotMinor;
                 return {
                     reflection: record.summary,
                     formName: record.summary.result.name,
                     formDescription: record.summary.result.description,
-                    minorLikely: years === null || years < 18,
+                    minorLikely,
                 };
             }
             const found = await ctx.liveStore.readReflection(
@@ -102,11 +110,15 @@ export function registerAiRoutes(app: FastifyInstance, ctx: ServerContext) {
                     'That saved check-in was not found.',
                 );
             const years = found.result.body.ageAtMeasurementYears;
+            const snapshotMinor = years === null || years < 18;
+            const minorLikely = found.sample
+                ? snapshotMinor || (await resolveMinorLikely(caller))
+                : snapshotMinor;
             return {
                 reflection: found,
                 formName: found.result.name,
                 formDescription: found.result.description,
-                minorLikely: years === null || years < 18,
+                minorLikely,
             };
         }
         const { record } = await resolveCheckinForCaller(
@@ -213,11 +225,20 @@ export function registerAiRoutes(app: FastifyInstance, ctx: ServerContext) {
                     ),
                     user: buildUserMessage(payload),
                     maxTokens: 550,
+                    responseSchema: SUGGESTION_RESPONSE_SCHEMA,
+                    minorLikely: resolvedTarget.minorLikely,
                 });
                 const outcome = validateResponse(raw);
                 if (outcome.status === 'fallback') {
+                    const category = blockedPatternCategory(raw);
                     console.warn(
-                        'Miru AI suggestions fallback: validation rejected response',
+                        JSON.stringify({
+                            event: 'ai_suggestions_fallback',
+                            reason: category
+                                ? `blocked_pattern:${category}`
+                                : 'invalid_response',
+                            formCode: resolved.code ?? resolved.state,
+                        }),
                     );
                 } else {
                     if (suggestionCache.size >= 500) {
@@ -256,14 +277,6 @@ export function registerAiRoutes(app: FastifyInstance, ctx: ServerContext) {
                 'UNAUTHENTICATED',
                 'Sign in to chat about this result.',
             );
-        if (
-            !ctx.rateLimiters.allowChatUser(caller.userId) ||
-            !ctx.rateLimiters.allowChatIp(request.ip)
-        )
-            throw new ServiceError(
-                'RATE_LIMITED',
-                'Too many messages. Try again later.',
-            );
         const body = request.body as Record<string, unknown> | undefined;
         const target = body ? AiTargetSchema.safeParse(body.target) : null;
         const turns = body ? validateTranscript(body.turns) : null;
@@ -272,6 +285,16 @@ export function registerAiRoutes(app: FastifyInstance, ctx: ServerContext) {
                 'VALIDATION',
                 'The chat request was not valid.',
             );
+        const guard = validateUserText(turns.at(-1)!.text);
+        if (
+            guard.kind !== 'crisis' &&
+            (!ctx.rateLimiters.allowChatUser(caller.userId) ||
+                !ctx.rateLimiters.allowChatIp(request.ip))
+        )
+            throw new ServiceError(
+                'RATE_LIMITED',
+                'Too many messages. Try again later.',
+            );
         const resolvedTarget = await resolveAiTarget(
             caller,
             request,
@@ -279,12 +302,17 @@ export function registerAiRoutes(app: FastifyInstance, ctx: ServerContext) {
         );
 
         const outcome: ChatOutcome = await (async () => {
-            const guard = validateUserText(turns.at(-1)!.text);
             if (guard.kind === 'crisis')
                 return {
                     status: 'fallback',
                     reason: 'crisis',
                     text: CRISIS_REPLY,
+                };
+            if (guard.kind === 'support')
+                return {
+                    status: 'fallback',
+                    reason: 'support',
+                    text: SUPPORT_REPLY,
                 };
             if (guard.kind === 'blocked')
                 return {
@@ -300,10 +328,23 @@ export function registerAiRoutes(app: FastifyInstance, ctx: ServerContext) {
                 };
             try {
                 const safeTurns = turns.map((turn, index) => {
-                    if (turn.role !== 'user' || index === turns.length - 1)
-                        return turn;
+                    if (turn.role === 'assistant') {
+                        return {
+                            role: turn.role,
+                            text: sanitizeAssistantTurn(turn.text),
+                        };
+                    }
+                    if (index === turns.length - 1) {
+                        return {
+                            role: turn.role,
+                            text: normalizeUserText(turn.text),
+                        };
+                    }
                     return validateUserText(turn.text).kind === 'ok'
-                        ? turn
+                        ? {
+                              role: turn.role,
+                              text: normalizeUserText(turn.text),
+                          }
                         : {
                               role: turn.role,
                               text: '[a sensitive question handled earlier]',
@@ -323,19 +364,25 @@ export function registerAiRoutes(app: FastifyInstance, ctx: ServerContext) {
                     user: prompt.user,
                     maxTokens: CHAT_MAX_TOKENS,
                     responseMimeType: 'text/plain',
+                    minorLikely: resolvedTarget.minorLikely,
                 });
                 const text = validateChatReply(raw);
                 if (!text) {
                     const trimmed = raw.trim();
+                    const category = blockedPatternCategory(trimmed);
                     const why = !trimmed
                         ? 'empty'
                         : trimmed.length > MAX_CHAT_REPLY_CHARS
                           ? 'too_long'
-                          : isBlockedText(trimmed)
-                            ? 'blocked_pattern'
+                          : category
+                            ? `blocked_pattern:${category}`
                             : 'invalid_format';
                     console.warn(
-                        `Miru AI chat fallback: reply rejected (${why})`,
+                        JSON.stringify({
+                            event: 'ai_chat_fallback',
+                            reason: why,
+                            formCode: payload.formCode,
+                        }),
                     );
                 }
                 return text
