@@ -127,11 +127,22 @@ export function createChatSession(
                             ? 'Mimu chat is temporarily unavailable right now. Please try again in a moment.'
                             : 'Mimu could not finish that reply. Your message is saved below so you can try again.',
                     );
-                } else
+                } else {
+                    const tone =
+                        result.status === 'fallback' &&
+                        (result.reason === 'crisis' ||
+                            result.reason === 'support')
+                            ? result.reason
+                            : undefined;
                     events.transcript([
                         ...next,
-                        { role: 'assistant', text: result.text },
+                        {
+                            role: 'assistant',
+                            text: result.text,
+                            ...(tone ? { tone } : {}),
+                        },
                     ]);
+                }
             } catch {
                 if (current())
                     failed('Connection unavailable. Please try again.');

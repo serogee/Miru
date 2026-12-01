@@ -631,4 +631,62 @@ describe('AI suggestion card in the result page', () => {
             expect(screen.getByText('Dimming lights helps too.')).toBeTruthy(),
         );
     });
+
+    it('renders crisis and support fallback replies in dedicated callout cards', async () => {
+        const sendChatTurn = vi
+            .fn()
+            .mockResolvedValueOnce({
+                status: 'fallback',
+                reason: 'crisis',
+                text: "I'm Mimu, and I'm sorry this feels so heavy right now.",
+            })
+            .mockResolvedValueOnce({
+                status: 'fallback',
+                reason: 'support',
+                text: "I'm Mimu, and I'm glad you shared that.",
+            });
+        mockServices({ sendChatTurn });
+        const { ReflectionOverview } =
+            await import('../../../src/pages/ReflectionOverview');
+        const { container } = render(
+            createElement(
+                MemoryRouter,
+                null,
+                createElement(ReflectionOverview, props(true)),
+            ),
+        );
+        await waitFor(() =>
+            expect(
+                screen.getByText(fakeSuggestions.suggestions[0]!),
+            ).toBeTruthy(),
+        );
+        fireEvent.click(screen.getByRole('button', { name: /Chat/i }));
+
+        fireEvent.change(screen.getByLabelText('Message the AI'), {
+            target: { value: 'I want to hurt myself' },
+        });
+        fireEvent.click(screen.getByRole('button', { name: 'Send message' }));
+        await waitFor(() =>
+            expect(
+                container.querySelector('[data-support-callout="crisis"]'),
+            ).toBeTruthy(),
+        );
+        expect(screen.getByText('Support resources')).toBeTruthy();
+        expect(
+            screen.getByText(
+                /local emergency services, a local crisis helpline/i,
+            ),
+        ).toBeTruthy();
+
+        fireEvent.change(screen.getByLabelText('Message the AI'), {
+            target: { value: "I've been skipping meals" },
+        });
+        fireEvent.click(screen.getByRole('button', { name: 'Send message' }));
+        await waitFor(() =>
+            expect(
+                container.querySelector('[data-support-callout="support"]'),
+            ).toBeTruthy(),
+        );
+        expect(screen.getByText('Gentle care')).toBeTruthy();
+    });
 });

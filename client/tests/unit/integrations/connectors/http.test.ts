@@ -206,5 +206,36 @@ describe('HTTP AI suggestions and chat transport', () => {
         );
         expect(controller.signal.aborted).toBe(true);
         expect(aborted.status).toBe('error');
+
+        fetchResponse.mockResolvedValueOnce(
+            sse([
+                { type: 'delta', text: 'You deserve kind support.' },
+                { type: 'done', status: 'fallback', reason: 'support' },
+            ]),
+        );
+        const supportReply = await api.sendChatTurn(
+            target,
+            [
+                { role: 'assistant', text: 'Prior crisis', tone: 'crisis' },
+                { role: 'user', text: 'Skipping meals' },
+            ],
+            () => {},
+        );
+        expect(supportReply).toEqual({
+            status: 'fallback',
+            reason: 'support',
+            text: 'You deserve kind support.',
+        });
+        const [, lastInit] = fetchResponse.mock.calls.at(-1) as [
+            string,
+            RequestInit,
+        ];
+        expect(JSON.parse(String(lastInit.body))).toEqual({
+            target,
+            turns: [
+                { role: 'assistant', text: 'Prior crisis' },
+                { role: 'user', text: 'Skipping meals' },
+            ],
+        });
     });
 });

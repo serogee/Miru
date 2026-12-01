@@ -525,12 +525,41 @@ function AiStatus({
                                                         </span>
                                                     )}
                                                     <div
+                                                        role={
+                                                            turn.tone
+                                                                ? 'note'
+                                                                : undefined
+                                                        }
+                                                        data-support-callout={
+                                                            turn.tone
+                                                        }
                                                         className={`whitespace-pre-line break-words px-3 py-2 text-xs leading-relaxed [@media(min-width:640px)_and_(max-height:520px)]:px-2.5 [@media(min-width:640px)_and_(max-height:520px)]:py-1.5 [@media(min-width:640px)_and_(max-height:520px)]:text-[11px] ${
                                                             isUser
                                                                 ? 'rounded-2xl rounded-tr-sm bg-[#215149] text-cream shadow-[0_1px_3px_rgba(21,61,60,0.16)]'
-                                                                : 'rounded-2xl rounded-tl-sm border border-[#cbd5b6] bg-white text-ink shadow-[0_1px_2px_rgba(21,61,60,0.06)]'
+                                                                : turn.tone ===
+                                                                    'crisis'
+                                                                  ? 'rounded-xl border border-[#cfa18f] bg-[#fff6eb] text-[#5e3322] shadow-[0_1px_3px_rgba(94,51,34,0.08)]'
+                                                                  : turn.tone ===
+                                                                      'support'
+                                                                    ? 'rounded-xl border border-[#9db490] bg-[#f7f9ef] text-ink shadow-[0_1px_3px_rgba(21,61,60,0.08)]'
+                                                                    : 'rounded-2xl rounded-tl-sm border border-[#cbd5b6] bg-white text-ink shadow-[0_1px_2px_rgba(21,61,60,0.06)]'
                                                         }`}
                                                     >
+                                                        {turn.tone && (
+                                                            <p
+                                                                className={`mb-1 text-[10px] font-semibold uppercase tracking-wider ${
+                                                                    turn.tone ===
+                                                                    'crisis'
+                                                                        ? 'text-[#7c3f2a]'
+                                                                        : 'text-[#346757]'
+                                                                }`}
+                                                            >
+                                                                {turn.tone ===
+                                                                'crisis'
+                                                                    ? 'Support resources'
+                                                                    : 'Gentle care'}
+                                                            </p>
+                                                        )}
                                                         {lines &&
                                                         lines.length > 1 ? (
                                                             <div>
@@ -569,6 +598,20 @@ function AiStatus({
                                                             </div>
                                                         ) : (
                                                             turn.text
+                                                        )}
+                                                        {turn.tone ===
+                                                            'crisis' && (
+                                                            <p className="mt-1.5 border-t border-[#e4c4b6] pt-1.5 text-[11px] text-[#703d2d]">
+                                                                If you are in
+                                                                immediate
+                                                                danger, contact
+                                                                local emergency
+                                                                services, a
+                                                                local crisis
+                                                                helpline, or
+                                                                someone you
+                                                                trust.
+                                                            </p>
                                                         )}
                                                     </div>
                                                 </div>
