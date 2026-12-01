@@ -29,6 +29,22 @@ function timeoutFrom(value: string | undefined): number {
     return Number.isFinite(parsed) && parsed > 0 ? parsed : DEFAULT_TIMEOUT_MS;
 }
 
+function fallbackModelsFrom(
+    value: string | undefined,
+    primaryModel: string,
+): string[] {
+    if (!value) return [];
+    const seen = new Set<string>([primaryModel]);
+    const models: string[] = [];
+    for (const part of value.split(',')) {
+        const trimmed = part.trim();
+        if (!trimmed || seen.has(trimmed)) continue;
+        seen.add(trimmed);
+        models.push(trimmed);
+    }
+    return models;
+}
+
 /**
  * Build the active provider from server-only env.
  * - Unknown connector id fails loudly at startup.
@@ -55,9 +71,11 @@ export function createProviderFromEnv(
         throw new Error(
             `AI_MODEL is required for AI_CONNECTOR "${id}" (no default model is configured).`,
         );
+    const fallbackModels = fallbackModelsFrom(env.AI_FALLBACK_MODELS, model);
     return connector.create({
         apiKey,
         model,
+        ...(fallbackModels.length ? { fallbackModels } : {}),
         timeoutMs: timeoutFrom(env.AI_TIMEOUT_MS),
         ...(env.AI_BASE_URL ? { baseUrl: env.AI_BASE_URL } : {}),
     });

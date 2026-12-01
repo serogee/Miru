@@ -15,6 +15,7 @@ const ENV_KEYS = [
     'AI_CONNECTOR',
     'AI_API_KEY',
     'AI_MODEL',
+    'AI_FALLBACK_MODELS',
     'AI_TIMEOUT_MS',
     'AI_BASE_URL',
 ] as const;
@@ -65,6 +66,16 @@ test('connector registry exposes gemini and stub and enforces connector defaults
         requiresApiKey: true,
         create: () => async () => 'ok',
     });
+    const receivedFallbackConfigs: Array<string[] | undefined> = [];
+    const unregisterFallback = registerConnector({
+        id: 'fallback-inspector',
+        defaultModel: 'primary-model',
+        requiresApiKey: true,
+        create: (config) => {
+            receivedFallbackConfigs.push(config.fallbackModels);
+            return async () => 'ok';
+        },
+    });
     try {
         assert.throws(
             () =>
@@ -74,8 +85,16 @@ test('connector registry exposes gemini and stub and enforces connector defaults
                 }),
             /AI_MODEL is required/,
         );
+        createProviderFromEnv({
+            AI_CONNECTOR: 'fallback-inspector',
+            AI_API_KEY: 'key',
+            AI_FALLBACK_MODELS:
+                ' primary-model, backup-a , , backup-b, backup-a ',
+        });
+        assert.deepEqual(receivedFallbackConfigs, [['backup-a', 'backup-b']]);
     } finally {
         unregister();
+        unregisterFallback();
     }
 });
 

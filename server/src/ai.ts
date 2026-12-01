@@ -39,12 +39,35 @@ export type SuggestionOutcome =
           reason: 'unavailable' | 'blocked' | 'error';
       } & Suggestions);
 
+export type AIMessage = {
+    role: 'user' | 'model';
+    text: string;
+};
+
+export const SUGGESTION_RESPONSE_SCHEMA: Record<string, unknown> = {
+    type: 'OBJECT',
+    properties: {
+        intro: { type: 'STRING' },
+        suggestions: {
+            type: 'ARRAY',
+            items: { type: 'STRING' },
+        },
+    },
+    required: ['intro', 'suggestions'],
+};
+
 export type AIProvider = (input: {
     system: string;
     user: string;
     maxTokens: number;
     /** One-shot suggestions need JSON; chat wants plain prose. */
     responseMimeType?: 'application/json' | 'text/plain';
+    /** Optional native multi-turn history (must begin with a user turn). */
+    messages?: AIMessage[];
+    /** Optional minimal JSON schema for structured JSON responses. */
+    responseSchema?: Record<string, unknown>;
+    /** Enables stricter vendor safety thresholds when the user may be a minor. */
+    minorLikely?: boolean;
 }) => Promise<string>;
 
 const MAX_SUGGESTIONS = 4;
