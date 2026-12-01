@@ -18,6 +18,7 @@ import {
     parsePayload,
     splitIntoChunks,
     STATIC_SUGGESTIONS,
+    SUGGESTION_RESPONSE_SCHEMA,
     validateChatReply,
     validateResponse,
     validateTranscript,
@@ -417,7 +418,7 @@ test('gemini adapter routes AQ. keys to Vertex AI Express Mode and skips thought
     }
 });
 
-test('gemini adapter sets thinkingBudget=0 for 2.5 models, retries on any 400, omits it for -latest on Developer API, and sanitizes errors', async () => {
+test('gemini adapter sets thinkingBudget=0 for 2.5 and -latest models, retries on any 400, omits it for older models, and sanitizes errors', async () => {
     const originalFetch = globalThis.fetch;
     const bodies: string[] = [];
     let call = 0;
@@ -528,7 +529,19 @@ test('gemini adapter sets thinkingBudget=0 for 2.5 models, retries on any 400, o
             responseMimeType: 'text/plain',
         });
         assert.equal(latestText, 'Latest reply.');
-        assert.doesNotMatch(bodies[4]!, /thinkingConfig/);
+        assert.match(bodies[4]!, /"thinkingBudget":0/);
+
+        const legacyProvider = createGeminiProvider(
+            'AIzaSecretKey1234567890',
+            'gemini-2.0-flash',
+        );
+        await legacyProvider({
+            system: 'sys',
+            user: 'usr',
+            maxTokens: 400,
+            responseMimeType: 'text/plain',
+        });
+        assert.doesNotMatch(bodies[5]!, /thinkingConfig/);
     } finally {
         globalThis.fetch = originalFetch;
     }
@@ -577,7 +590,7 @@ test('gemini adapter falls back from Vertex 403/404 to Developer API for AQ. key
             'https://aiplatform.googleapis.com/v1/publishers/google/models/gemini-2.5-flash-lite:generateContent',
             'https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent',
         ]);
-        assert.doesNotMatch(bodies[1]!, /thinkingConfig/);
+        assert.match(bodies[1]!, /"thinkingBudget":0/);
 
         const second = await provider({
             system: 'sys',
@@ -643,6 +656,196 @@ test('gemini adapter respects explicit baseUrl for AQ. keys without forcing Vert
             'https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent',
             'https://asia-east1-aiplatform.googleapis.com/v1/publishers/google/models/gemini-2.5-flash-lite:generateContent',
         ]);
+    } finally {
+        globalThis.fetch = originalFetch;
+    }
+});
+
+test('gemini adapter sends native messages, responseSchema with 400 fallback, and minor-aware safetySettings', async () => {
+    const originalFetch = globalThis.fetch;
+    const bodies: Array<Record<string, unknown>> = [];
+    let call = 0;
+    globalThis.fetch = (async (_url: string, init: RequestInit) => {
+        bodies.push(JSON.parse(String(init.body)) as Record<string, unknown>);
+        call++;
+        if (call === 1) {
+            return new Response(
+                JSON.stringify({
+                    error: {
+                        status: 'INVALID_ARGUMENT',
+                        message: 'Schema rejected',
+                    },
+                }),
+                { status: 400 },
+            );
+        }
+        return new Response(
+            JSON.stringify({
+                candidates: [{ content: { parts: [{ text: safeResponse }] } }],
+            }),
+            { status: 200 },
+        );
+    }) as typeof fetch;
+    try {
+        const provider = createGemini({
+            apiKey: 'AIzaTestKey1234567890',
+            model: 'gemini-2.5-flash-lite',
+            timeoutMs: 15000,
+        });
+        const jsonReply = await provider({
+            system: 'sys',
+            user: 'usr',
+            maxTokens: 400,
+            responseSchema: SUGGESTION_RESPONSE_SCHEMA,
+            minorLikely: true,
+        });
+        assert.equal(jsonReply, safeResponse);
+        assert.equal(bodies.length, 2);
+        const firstGen = bodies[0]!.generationConfig as Record<string, unknown>;
+        const secondGen = bodies[1]!.generationConfig as Record<
+            string,
+            unknown
+        >;
+        assert.deepEqual(firstGen.responseSchema, SUGGESTION_RESPONSE_SCHEMA);
+        assert.equal(secondGen.responseSchema, undefined);
+        const minorSafety = bodies[0]!.safetySettings as Array<{
+            category: string;
+            threshold: string;
+        }>;
+        assert.equal(
+            minorSafety.find(
+                (s) => s.category === 'HARM_CATEGORY_DANGEROUS_CONTENT',
+            )?.threshold,
+            'BLOCK_LOW_AND_ABOVE',
+        );
+        assert.equal(
+            minorSafety.find((s) => s.category === 'HARM_CATEGORY_HARASSMENT')
+                ?.threshold,
+            'BLOCK_MEDIUM_AND_ABOVE',
+        );
+
+        await provider({
+            system: 'sys',
+            user: 'fallback text',
+            maxTokens: 300,
+            responseMimeType: 'text/plain',
+            minorLikely: false,
+            messages: [
+                { role: 'user', text: 'Context message' },
+                { role: 'model', text: 'Opening ideas' },
+                { role: 'user', text: 'Tell me more' },
+            ],
+        });
+        assert.deepEqual(bodies[2]!.contents, [
+            { role: 'user', parts: [{ text: 'Context message' }] },
+            { role: 'model', parts: [{ text: 'Opening ideas' }] },
+            { role: 'user', parts: [{ text: 'Tell me more' }] },
+        ]);
+        const adultSafety = bodies[2]!.safetySettings as Array<{
+            category: string;
+            threshold: string;
+        }>;
+        assert.equal(
+            adultSafety.find(
+                (s) => s.category === 'HARM_CATEGORY_DANGEROUS_CONTENT',
+            )?.threshold,
+            'BLOCK_MEDIUM_AND_ABOVE',
+        );
+    } finally {
+        globalThis.fetch = originalFetch;
+    }
+});
+
+test('gemini adapter falls back to fallbackModels on 429 and 503 but never on 401 or SAFETY blocks', async () => {
+    const originalFetch = globalThis.fetch;
+    const urls: string[] = [];
+    let mode: 'rate_limit' | 'overload' | 'auth' | 'safety' = 'rate_limit';
+    globalThis.fetch = (async (url: string) => {
+        const href = String(url);
+        urls.push(href);
+        if (href.includes('gemini-flash-lite-latest')) {
+            if (mode === 'rate_limit')
+                return new Response('quota', { status: 429 });
+            if (mode === 'overload')
+                return new Response('overloaded', { status: 503 });
+            if (mode === 'auth')
+                return new Response('bad key', { status: 401 });
+            return new Response(
+                JSON.stringify({
+                    candidates: [
+                        { finishReason: 'SAFETY', content: { parts: [] } },
+                    ],
+                }),
+                { status: 200 },
+            );
+        }
+        return new Response(
+            JSON.stringify({
+                candidates: [
+                    { content: { parts: [{ text: 'Fallback model reply.' }] } },
+                ],
+            }),
+            { status: 200 },
+        );
+    }) as typeof fetch;
+    try {
+        const provider = createGemini({
+            apiKey: 'AIzaTestKey1234567890',
+            model: 'gemini-flash-lite-latest',
+            fallbackModels: ['gemini-2.5-flash'],
+            timeoutMs: 15000,
+        });
+
+        mode = 'rate_limit';
+        const r1 = await provider({
+            system: 'sys',
+            user: 'usr',
+            maxTokens: 200,
+            responseMimeType: 'text/plain',
+        });
+        assert.equal(r1, 'Fallback model reply.');
+        assert.equal(urls.length, 2);
+        assert.match(urls[0]!, /gemini-flash-lite-latest/);
+        assert.match(urls[1]!, /gemini-2\.5-flash/);
+
+        urls.length = 0;
+        mode = 'overload';
+        const r2 = await provider({
+            system: 'sys',
+            user: 'usr',
+            maxTokens: 200,
+            responseMimeType: 'text/plain',
+        });
+        assert.equal(r2, 'Fallback model reply.');
+        assert.equal(urls.length, 2);
+
+        urls.length = 0;
+        mode = 'auth';
+        await assert.rejects(
+            () =>
+                provider({
+                    system: 'sys',
+                    user: 'usr',
+                    maxTokens: 200,
+                    responseMimeType: 'text/plain',
+                }),
+            /provider status 401/,
+        );
+        assert.equal(urls.length, 1);
+
+        urls.length = 0;
+        mode = 'safety';
+        await assert.rejects(
+            () =>
+                provider({
+                    system: 'sys',
+                    user: 'usr',
+                    maxTokens: 200,
+                    responseMimeType: 'text/plain',
+                }),
+            /finishReason=SAFETY/,
+        );
+        assert.equal(urls.length, 1);
     } finally {
         globalThis.fetch = originalFetch;
     }
