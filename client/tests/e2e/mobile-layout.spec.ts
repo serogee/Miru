@@ -73,6 +73,49 @@ test.describe('mobile responsiveness regressions', () => {
         });
     }
 
+    for (const viewport of [
+        { width: 320, height: 568 },
+        { width: 360, height: 780 },
+    ]) {
+        test(`mobile check-in shows one top date button and single-line counter at ${viewport.width}x${viewport.height}`, async ({
+            page,
+        }) => {
+            await page.setViewportSize(viewport);
+            await manualQuestions(page);
+            await page.goto('/checkin');
+            await expect(page.getByRole('radio')).toHaveCount(5);
+
+            const visibleWeekButtons = await page
+                .getByRole('button', { name: /Change check-in week/i })
+                .evaluateAll(
+                    (buttons) =>
+                        buttons.filter((button) => {
+                            const rect = button.getBoundingClientRect();
+                            return rect.width > 0 && rect.height > 0;
+                        }).length,
+                );
+            expect(visibleWeekButtons).toBe(1);
+
+            const row = await page.evaluate(() => {
+                const select = document
+                    .querySelector('[aria-label="Question category"]')!
+                    .getBoundingClientRect();
+                const counter = [...document.querySelectorAll('span')]
+                    .find(
+                        (el) => el.textContent?.trim() === 'Question 1 of 28',
+                    )!
+                    .getBoundingClientRect();
+                return {
+                    selectRight: select.right,
+                    counterLeft: counter.left,
+                    counterHeight: counter.height,
+                };
+            });
+            expect(row.selectRight).toBeLessThanOrEqual(row.counterLeft);
+            expect(row.counterHeight).toBeLessThanOrEqual(24);
+        });
+    }
+
     test('667x375 check-in landscape keeps heading, pills, and note bar free of collisions', async ({
         page,
     }) => {
@@ -80,6 +123,17 @@ test.describe('mobile responsiveness regressions', () => {
         await manualQuestions(page);
         await page.goto('/checkin');
         await expect(page.getByRole('radio')).toHaveCount(5);
+
+        const visibleWeekButtons = await page
+            .getByRole('button', { name: /Change check-in week/i })
+            .evaluateAll(
+                (buttons) =>
+                    buttons.filter((button) => {
+                        const rect = button.getBoundingClientRect();
+                        return rect.width > 0 && rect.height > 0;
+                    }).length,
+            );
+        expect(visibleWeekButtons).toBe(1);
 
         const selectPadding = await page
             .getByRole('combobox', { name: 'Question category' })
