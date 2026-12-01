@@ -72,15 +72,8 @@ export function ContactPage() {
         setCopyError(null);
         setCopiedMessage(false);
         setSentNote(
-            'Draft ready for your email app. You can also copy the message below if you prefer to paste it yourself.',
+            'Draft ready for your email app. Open it below or copy the message to paste it yourself.',
         );
-        try {
-            const link = document.createElement('a');
-            link.href = buildMailtoHref();
-            link.click();
-        } catch {
-            // Keep inline draft actions visible when mailto launch is unavailable.
-        }
     }
 
     async function handleCopyEmail() {
