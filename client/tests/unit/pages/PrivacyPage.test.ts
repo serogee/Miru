@@ -48,19 +48,28 @@ describe('PrivacyPage', () => {
         vi.doUnmock('../../../src/app/Services');
     });
 
-    it('renders live mode heading, top-right Mimu, sticky index, light theme by default, and AI privacy split', async () => {
+    it('renders live mode heading, three separate highlight containers, sticky index, light theme, and AI privacy split', async () => {
         mockServices(false);
         const { PrivacyPage } = await import('../../../src/pages/PrivacyPage');
         render(createElement(MemoryRouter, null, createElement(PrivacyPage)));
 
-        expect(
-            screen.getByRole('main').getAttribute('data-privacy-theme'),
-        ).toBe('light');
+        const main = screen.getByRole('main');
+        expect(main.getAttribute('data-privacy-theme')).toBe('light');
+        expect(main.textContent).not.toMatch(/[\u2014\u2013\u00B7]/);
         expect(
             screen.getByRole('heading', { name: 'About your data.' }),
         ).toBeTruthy();
         expect(screen.getByText('Live account mode')).toBeTruthy();
         expect(screen.getByAltText('Blue Mimu sitting quietly.')).toBeTruthy();
+
+        const highlights = main.querySelector(
+            '[aria-label="Privacy highlights"]',
+        );
+        expect(highlights?.children.length).toBe(3);
+        for (const card of Array.from(highlights?.children ?? [])) {
+            expect(card.className).toContain('rounded-xl');
+            expect(card.className).toContain('h-full');
+        }
         expect(screen.getByText('No ads or tracking scripts')).toBeTruthy();
         expect(
             screen.getByRole('navigation', { name: 'On this page' }),
@@ -86,6 +95,7 @@ describe('PrivacyPage', () => {
         ).toBeTruthy();
         expect(screen.getByText('Sent to Mimu AI')).toBeTruthy();
         expect(screen.getByText('Never sent to Mimu AI')).toBeTruthy();
+        expect(screen.getByText(/excluding crisis exchanges/i)).toBeTruthy();
         expect(
             screen.getByRole('link', { name: 'Manage or clear my data' }),
         ).toBeTruthy();
@@ -103,7 +113,7 @@ describe('PrivacyPage', () => {
         expect(screen.getByText(/local development demo/i)).toBeTruthy();
     });
 
-    it('renders dark theme when account preference is dark', async () => {
+    it('renders dark theme across sections and AI comparison cards when account preference is dark', async () => {
         mockServices(false, 'dark');
         const { PrivacyPage } = await import('../../../src/pages/PrivacyPage');
         render(createElement(MemoryRouter, null, createElement(PrivacyPage)));
@@ -117,5 +127,12 @@ describe('PrivacyPage', () => {
         expect(summaryHeading.closest('section')?.className).toContain(
             'bg-[#0d373b]',
         );
+        const sentCard = screen.getByText('Sent to Mimu AI').closest('div');
+        expect(sentCard?.className).toContain('bg-[#124347]');
+        expect(sentCard?.className).not.toContain('bg-cream');
+        const neverCard = screen
+            .getByText('Never sent to Mimu AI')
+            .closest('div');
+        expect(neverCard?.className).toContain('bg-[#2a2322]');
     });
 });

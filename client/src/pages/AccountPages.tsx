@@ -584,6 +584,8 @@ function PreferencesEditor({ initial }: { initial: Preferences }) {
                         </span>
                         <input
                             type="checkbox"
+                            role="switch"
+                            aria-checked={draft.reducedMotion}
                             className="peer absolute inset-0 z-10 size-full cursor-pointer opacity-0"
                             checked={draft.reducedMotion}
                             onChange={(event) => {

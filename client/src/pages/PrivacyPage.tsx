@@ -40,7 +40,7 @@ const SAVED_ITEMS = [
     {
         icon: UserRound,
         title: 'Optional profile details',
-        detail: 'Display name, date of birth, reference sex, height, and weight. Date of birth and measurements are used only to personalize Mimu’s build and under-18 AI safety rules—they never appear in results or exports.',
+        detail: 'Display name, date of birth, reference sex, height, and weight. Date of birth and measurements are used only to personalize Mimu’s build and under-18 AI safety rules. They never appear in results or exports.',
     },
     {
         icon: SlidersHorizontal,
@@ -144,16 +144,16 @@ export function PrivacyPage() {
 
                 <div
                     aria-label="Privacy highlights"
-                    className="mt-5 grid gap-2.5 rounded-xl border border-[#496b60] bg-[#0d373b] px-4 py-3.5 text-xs text-cream sm:grid-cols-3 sm:gap-4 sm:px-5"
+                    className="mt-5 grid gap-3 text-xs text-cream sm:grid-cols-3"
                 >
-                    <p className="flex items-center gap-2">
+                    <div className="flex h-full items-center gap-2.5 rounded-xl border border-[#496b60] bg-[#0d373b] px-4 py-3.5">
                         <ShieldCheck
                             className="size-4 shrink-0 text-mint"
                             aria-hidden="true"
                         />
                         <span>No ads or tracking scripts</span>
-                    </p>
-                    <p className="flex items-center gap-2">
+                    </div>
+                    <div className="flex h-full items-center gap-2.5 rounded-xl border border-[#496b60] bg-[#0d373b] px-4 py-3.5">
                         <Sparkles
                             className="size-4 shrink-0 text-mint"
                             aria-hidden="true"
@@ -161,14 +161,14 @@ export function PrivacyPage() {
                         <span>
                             AI never sees your name, DOB, or measurements
                         </span>
-                    </p>
-                    <p className="flex items-center gap-2">
+                    </div>
+                    <div className="flex h-full items-center gap-2.5 rounded-xl border border-[#496b60] bg-[#0d373b] px-4 py-3.5">
                         <Trash2
                             className="size-4 shrink-0 text-mint"
                             aria-hidden="true"
                         />
                         <span>Export or clear your data anytime</span>
-                    </p>
+                    </div>
                 </div>
 
                 <nav
@@ -385,24 +385,24 @@ export function PrivacyPage() {
                             <p className={bodyMutedClass}>
                                 Signed-in users can request gentle weekly
                                 suggestions and chat with Mimu on the dashboard.
-                                Requests are routed through Miru’s server—your
-                                browser never talks directly to the AI model
-                                provider.
+                                Requests are routed through Miru’s server, so
+                                your browser never talks directly to the AI
+                                model provider.
                             </p>
                             {isDark ? (
-                                <div className="mt-4 grid gap-4 rounded-lg border border-[#b6c59b] bg-cream p-4 text-ink sm:grid-cols-2">
-                                    <div>
-                                        <h3 className="text-xs font-semibold uppercase tracking-wider text-[#264b3f]">
+                                <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                                    <div className="rounded-lg border border-[#496b60] bg-[#124347] p-4">
+                                        <h3 className="text-xs font-semibold uppercase tracking-wider text-mint">
                                             Sent to Mimu AI
                                         </h3>
-                                        <ul className="mt-2 grid gap-1.5 text-xs leading-relaxed text-[#213e36]">
+                                        <ul className="mt-2 grid gap-1.5 text-xs leading-relaxed text-[#d6e6d3]">
                                             {SENT_TO_AI.map((item) => (
                                                 <li
                                                     key={item}
                                                     className="flex items-start gap-2"
                                                 >
                                                     <Check
-                                                        className="mt-0.5 size-3.5 shrink-0 text-[#2d6254]"
+                                                        className="mt-0.5 size-3.5 shrink-0 text-mint"
                                                         aria-hidden="true"
                                                     />
                                                     <span>{item}</span>
@@ -410,18 +410,18 @@ export function PrivacyPage() {
                                             ))}
                                         </ul>
                                     </div>
-                                    <div>
-                                        <h3 className="text-xs font-semibold uppercase tracking-wider text-[#6d3b2b]">
+                                    <div className="rounded-lg border border-[#7c5347] bg-[#2a2322] p-4">
+                                        <h3 className="text-xs font-semibold uppercase tracking-wider text-[#f1b8a7]">
                                             Never sent to Mimu AI
                                         </h3>
-                                        <ul className="mt-2 grid gap-1.5 text-xs leading-relaxed text-[#4f342c]">
+                                        <ul className="mt-2 grid gap-1.5 text-xs leading-relaxed text-[#e8d5ce]">
                                             {NEVER_SENT_TO_AI.map((item) => (
                                                 <li
                                                     key={item}
                                                     className="flex items-start gap-2"
                                                 >
                                                     <X
-                                                        className="mt-0.5 size-3.5 shrink-0 text-[#8a3b3b]"
+                                                        className="mt-0.5 size-3.5 shrink-0 text-[#f1b8a7]"
                                                         aria-hidden="true"
                                                     />
                                                     <span>{item}</span>
@@ -475,11 +475,13 @@ export function PrivacyPage() {
                             <p
                                 className={`mt-3 text-xs leading-relaxed ${isDark ? 'text-[#c4d7c7]' : 'text-[#425c51]'}`}
                             >
-                                Chat transcripts stay only in your browser’s
-                                memory and are not stored in Miru’s database.
-                                Generated weekly suggestions may be cached
-                                temporarily in server memory so switching past
-                                weeks stays fast.
+                                Chat transcripts are never stored in Miru’s
+                                database. Saved-week threads stay only in your
+                                current browser tab’s sessionStorage (excluding
+                                crisis exchanges) and clear on sign-out or when
+                                you clear data. Generated weekly suggestions may
+                                be cached temporarily in server memory so
+                                switching past weeks stays fast.
                             </p>
                         </section>
 
@@ -502,7 +504,7 @@ export function PrivacyPage() {
                             </div>
                             <p className={bodyMutedClass}>
                                 Miru uses only essential browser storage to keep
-                                your session working—never ad cookies or
+                                your session working, never ad cookies or
                                 third-party analytics.
                             </p>
                             <ul
@@ -528,10 +530,11 @@ export function PrivacyPage() {
                                     >
                                         sessionStorage:
                                     </strong>{' '}
-                                    Caches AI suggestions for saved weeks during
-                                    your browser tab session (cleared on
-                                    sign-out or clearing data) and remembers
-                                    where to return after login.
+                                    Caches AI suggestions and non-crisis chat
+                                    threads for saved weeks during your browser
+                                    tab session (cleared on sign-out or clearing
+                                    data) and remembers where to return after
+                                    login.
                                 </li>
                                 <li>
                                     <strong
@@ -570,7 +573,7 @@ export function PrivacyPage() {
                             </h2>
                             <p className={bodyMutedClass}>
                                 You can export any check-in as plain text or
-                                JSON from your dashboard—exports leave out your
+                                JSON from your dashboard. Exports leave out your
                                 date of birth, body measurements, and AI
                                 replies. You can delete any individual saved
                                 week on your dashboard, or wipe your profile,
