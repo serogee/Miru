@@ -3,11 +3,13 @@ import {
     AccountSchema,
     AppErrorSchema,
     AnswersResponseSchema,
+    CheckinConfigSchema,
     FormSchema,
     HistoryPageSchema,
     PreferencesSchema,
     PreviewSchema,
     ProfileResponseSchema,
+    ReferencesResponseSchema,
     ReflectionSchema,
     SessionSchema,
     type AiTarget,
@@ -326,6 +328,22 @@ export function createHttpServices(
             }),
         savePreferences: (preferences) =>
             request('PUT', '/preferences', PreferencesSchema, preferences),
+        getCheckinConfig: (signal) =>
+            request(
+                'GET',
+                '/checkin-config',
+                CheckinConfigSchema,
+                undefined,
+                signal,
+            ),
+        getReferences: (signal) =>
+            request(
+                'GET',
+                '/references',
+                ReferencesResponseSchema,
+                undefined,
+                signal,
+            ),
         startCheckin: (input) =>
             request('POST', '/checkins', SessionSchema, input),
         getCheckin: (key, signal) =>
