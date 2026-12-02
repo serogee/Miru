@@ -31,6 +31,10 @@ export const MIGRATIONS: readonly MigrationDefinition[] = [
         version: '20261128000000',
         filename: '20261128000000_add_body_proportion.sql',
     },
+    {
+        version: '20261201000000',
+        filename: '20261201000000_add_theme.sql',
+    },
 ] as const;
 
 export const BASELINE_VERSION = MIGRATIONS[0]!.version;

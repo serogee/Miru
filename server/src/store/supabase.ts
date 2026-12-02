@@ -51,6 +51,7 @@ type SettingsRow = {
     suggestions: boolean;
     auto_advance: boolean;
     body_proportion: string;
+    theme: string;
 };
 
 type CheckinSessionRow = {
@@ -212,7 +213,7 @@ export async function readLiveSettings(
     const rest = userRestConfig(config);
     if (!rest) return null;
     try {
-        const url = `${rest.base}/rest/v1/user_settings?user_id=eq.${encodeURIComponent(userId)}&select=week_starts_on,reduced_motion,suggestions,auto_advance,body_proportion&limit=1`;
+        const url = `${rest.base}/rest/v1/user_settings?user_id=eq.${encodeURIComponent(userId)}&select=week_starts_on,reduced_motion,suggestions,auto_advance,body_proportion,theme&limit=1`;
         const response = await fetch(url, {
             headers: userHeaders(accessToken, rest.anonKey),
             signal: AbortSignal.timeout(8000),
@@ -227,6 +228,7 @@ export async function readLiveSettings(
             suggestions: row.suggestions,
             autoAdvance: row.auto_advance,
             bodyProportion: row.body_proportion,
+            theme: row.theme,
         });
         return parsed.success ? parsed.data : null;
     } catch {
@@ -264,6 +266,7 @@ export async function writeLiveSettings(
                 suggestions: preferences.suggestions,
                 auto_advance: preferences.autoAdvance,
                 body_proportion: preferences.bodyProportion,
+                theme: preferences.theme,
                 updated_at: new Date().toISOString(),
             }),
             signal: AbortSignal.timeout(8000),

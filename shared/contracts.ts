@@ -92,6 +92,8 @@ export const BodyProportionSchema = z.enum([
     'stubby',
     'sprout',
 ]);
+export const ThemeSchema = z.enum(['light', 'dark']);
+export type Theme = z.infer<typeof ThemeSchema>;
 export const PreferencesSchema = z
     .object({
         weekStartsOn: z.number().int().min(0).max(6),
@@ -99,6 +101,7 @@ export const PreferencesSchema = z
         suggestions: z.boolean(),
         autoAdvance: z.boolean().default(true),
         bodyProportion: BodyProportionSchema.default('original'),
+        theme: ThemeSchema.default('light'),
     })
     .strict();
 export const AnswerSchema = z
