@@ -43,6 +43,8 @@ jobs:
             - name: Run unit tests
               run: npm run boundaries:check && npm run s:config:check && npm run s:test && npm run c:test
             - name: Build and run browser tests
+              env:
+                  HOME: /root
               run: npm run s:build && npm --prefix client run test:e2e -- --project=${{ matrix.browser }}
             - name: Upload browser reports and failure artifacts
               if: ${{ !cancelled() }}
