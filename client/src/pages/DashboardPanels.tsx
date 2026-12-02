@@ -212,7 +212,10 @@ export function ResultDetails({ record }: { record: Reflection }) {
                 </dl>
             </details>
             <div className="flex flex-wrap items-center justify-end gap-4">
-                <Link className={quiet} to="/references">
+                <Link
+                    className={quiet}
+                    to={`/references?release=${encodeURIComponent(result.releaseId)}`}
+                >
                     Scoring &amp; references
                 </Link>
                 <Link className={quiet} to="/mimu-forms">

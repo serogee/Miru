@@ -1074,7 +1074,7 @@ export function CheckinPage() {
                             >
                                 {question.referenceId ? (
                                     <Link
-                                        to={`/references#${encodeURIComponent(question.referenceId)}`}
+                                        to={`/references?release=${encodeURIComponent(session.releaseId)}#${encodeURIComponent(question.referenceId)}`}
                                         target="_blank"
                                         rel="noreferrer"
                                         className="underline-offset-2 hover:text-cream hover:underline"

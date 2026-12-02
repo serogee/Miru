@@ -52,6 +52,7 @@ function mockServices(
             useServices: () => services,
         };
     });
+    return api;
 }
 
 const bodyReference = {
@@ -194,5 +195,52 @@ describe('ReferencesPage', () => {
         expect(screen.getByText('Age-matched pair')).toBeTruthy();
         expect(container.querySelector('#promis-ped-sri-4a')).toBeTruthy();
         expect(container.querySelector('#promis-adult-dep-4a')).toBeTruthy();
+    });
+
+    it('loads the release named in the URL and links back to the current references', async () => {
+        const api = mockServices({
+            mode: 'single',
+            groups: [
+                {
+                    releaseId: 'miru-weekly-v1-adult',
+                    label: 'Selected weekly questionnaire',
+                    ageRange: '18+',
+                    placeholder: false,
+                    notice: null,
+                    disclosure: 'Adult disclosure.',
+                    scoringNotes: [],
+                    entries: [],
+                },
+            ],
+            bodyReference,
+        });
+
+        const { ReferencesPage } =
+            await import('../../../src/pages/ReferencesPage');
+        const { container } = render(
+            createElement(
+                MemoryRouter,
+                {
+                    initialEntries: [
+                        '/references?release=miru-weekly-v1-adult#promis-adult-dep-4a',
+                    ],
+                },
+                createElement(ReferencesPage),
+            ),
+        );
+
+        await screen.findByText('Selected weekly questionnaire');
+        expect(api.getReferences).toHaveBeenCalledWith(
+            expect.anything(),
+            'miru-weekly-v1-adult',
+        );
+        const notice = container.querySelector('[data-selected-release]');
+        expect(notice?.textContent).toContain('miru-weekly-v1-adult');
+        expect(
+            screen
+                .getByRole('link', { name: 'See the current references' })
+                .getAttribute('href'),
+        ).toBe('/references');
+        expect(screen.getByText('Selected Setup')).toBeTruthy();
     });
 });

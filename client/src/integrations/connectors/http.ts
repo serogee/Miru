@@ -336,10 +336,12 @@ export function createHttpServices(
                 undefined,
                 signal,
             ),
-        getReferences: (signal) =>
+        getReferences: (signal, releaseId) =>
             request(
                 'GET',
-                '/references',
+                releaseId
+                    ? `/references?releaseId=${encodeURIComponent(releaseId)}`
+                    : '/references',
                 ReferencesResponseSchema,
                 undefined,
                 signal,

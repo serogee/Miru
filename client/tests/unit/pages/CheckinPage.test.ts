@@ -267,7 +267,7 @@ describe('CheckinPage', () => {
         expect(citation?.nextElementSibling?.tagName).toBe('FOOTER');
         const citationLink = citation?.querySelector('a');
         expect(citationLink?.getAttribute('href')).toBe(
-            '/references#promis-ped-sri-4a',
+            '/references?release=miru-weekly-v1-pediatric#promis-ped-sri-4a',
         );
         expect(citationLink?.getAttribute('target')).toBe('_blank');
 
