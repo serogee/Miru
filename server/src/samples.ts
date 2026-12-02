@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { z } from 'zod';
 import { emptyProfile } from '../../shared/contracts.ts';
+import { tScoreOrientation } from '../../shared/dimensions.ts';
 import { calculate, answerRows, validateProfile } from './assessment.ts';
 import { addDays, today, weekRange } from './dates.ts';
 import type { Release, ReleaseQuestion, ReleaseTarget } from './model.ts';
@@ -99,8 +100,7 @@ function selectSampleChoice(
         const desired = target ?? 50;
         const invert =
             dimension?.method === 'promis-sum-t@1' &&
-            dimension.direction === 'higher-worse' &&
-            dimension.id !== 'pressure';
+            tScoreOrientation(dimension.id, dimension.letters) === 'low';
         const ratio = (invert ? 100 - desired : desired) / 100;
         const index = Math.min(
             scored.length - 1,
