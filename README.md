@@ -96,11 +96,11 @@ c:dev` in separate terminals. The API listens on `127.0.0.1:5187`; Vite proxies
 | `/welcome`                         | Optional profile after the first actual sign-in                                  |
 | `/checkin`                         | Server questionnaire, draft and result calculation                               |
 | `/dashboard`                       | Guest results; signed-in history, weekly trends, comparison and editable samples |
-| `/settings`                        | Week start, motion and Mimu body shape preferences                               |
+| `/settings`                        | Week start, motion, light/dark theme and Mimu body shape preferences             |
 | `/account-settings`                | Profile editing and local demo data removal                                      |
 | `/mimu-forms`, `/mimu-forms/:code` | Sixteen forms and traits; medium artwork shown                                   |
 | `/checkin-test`, `/mimu`           | Compatibility redirects for existing homepage links                              |
-| `/about`, `/privacy`, `/contact`   | Information about this local demo                                                |
+| `/about`, `/privacy`, `/contact`   | Themed project overview, privacy guide, and contact email composer               |
 | Other paths                        | Recovery page                                                                    |
 
 Direct links and refresh work through Vite. A future host must serve the client

@@ -7,6 +7,7 @@ import {
     PreferencesSchema,
     ProfileResponseSchema,
     ProfileSchema,
+    ThemeSchema,
 } from '../../../shared/contracts.ts';
 import { validateProfile } from '../assessment.ts';
 import { completedYears, today } from '../dates.ts';
@@ -246,10 +247,12 @@ export function registerAccountRoutes(
         const input = PreferencesSchema.omit({
             autoAdvance: true,
             bodyProportion: true,
+            theme: true,
         })
             .extend({
                 autoAdvance: z.boolean().optional(),
                 bodyProportion: BodyProportionSchema.optional(),
+                theme: ThemeSchema.optional(),
             })
             .parse(request.body);
         const liveCaller = await resolveLiveBearer(ctx, request);

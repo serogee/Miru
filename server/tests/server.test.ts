@@ -14,7 +14,11 @@ import type {
     LiveStore,
     StoredReflection,
 } from '../src/store.ts';
-import { writeCanonicalCheckin } from '../src/store/supabase.ts';
+import {
+    readLiveSettings,
+    writeCanonicalCheckin,
+    writeLiveSettings,
+} from '../src/store/supabase.ts';
 
 test('the form guide describes every form with its rig and serves no sprites', async (t) => {
     const f = await fixture('miru-weekly-demo-7');
@@ -475,6 +479,41 @@ test('the Mimu body proportion preference persists, keeps legacy updates and rej
     );
 });
 
+test('the theme preference persists, keeps legacy updates and rejects unknown themes', async (t) => {
+    const f = await fixture();
+    t.after(f.cleanup);
+    const app = await createApp({ root: f.root });
+    t.after(() => app.close());
+    const first = await app.inject('/api/v1/account');
+    const cookie = first.headers['set-cookie']!.toString().split(';')[0];
+    const put = (payload: object) =>
+        app.inject({
+            method: 'PUT',
+            url: '/api/v1/preferences',
+            headers: { cookie },
+            payload,
+        });
+    assert.equal(first.json().preferences.theme, 'light');
+    const chosen = { ...first.json().preferences, theme: 'dark' };
+    assert.equal((await put(chosen)).json().theme, 'dark');
+    const { theme, ...legacy } = chosen;
+    assert.equal(theme, 'dark');
+    assert.equal((await put(legacy)).json().theme, 'dark');
+    const account = await app.inject({
+        url: '/api/v1/account',
+        headers: { cookie },
+    });
+    assert.equal(account.json().preferences.theme, 'dark');
+    const unknown = await put({ ...chosen, theme: 'sepia' });
+    assert.equal(unknown.statusCode, 400);
+    assert.equal(
+        (
+            await app.inject({ url: '/api/v1/account', headers: { cookie } })
+        ).json().preferences.theme,
+        'dark',
+    );
+});
+
 test('live mode calculates with Supabase profile, persists drafts in liveStore across restarts and writes canonically', async (t) => {
     const f = await fixture();
     t.after(f.cleanup);
@@ -713,6 +752,7 @@ test('live mode calculates with Supabase profile, persists drafts in liveStore a
     assert.equal(updatedPrefs.json().weekStartsOn, 0);
     assert.equal(updatedPrefs.json().reducedMotion, true);
     assert.equal(updatedPrefs.json().bodyProportion, 'original');
+    assert.equal(updatedPrefs.json().theme, 'light');
 
     // User A starts, edits draft, and submits -> stored in liveStore (checkin_sessions), not state.json.
     const started = await app.inject({
@@ -1132,6 +1172,64 @@ test('writeCanonicalCheckin supports both sb_secret keys and legacy JWT service_
             seenHeaders[1]!.Authorization,
             'Bearer eyJhbGciOiJIUzI1NiJ9.legacy',
         );
+    } finally {
+        globalThis.fetch = originalFetch;
+    }
+});
+
+test('readLiveSettings and writeLiveSettings persist the theme column through Supabase REST', async () => {
+    const originalFetch = globalThis.fetch;
+    const requests: Array<{ url: string; method?: string; body?: string }> = [];
+
+    globalThis.fetch = (async (url: string, init?: RequestInit) => {
+        requests.push({
+            url,
+            method: init?.method,
+            body: typeof init?.body === 'string' ? init.body : undefined,
+        });
+        if (init?.method === 'POST') {
+            return new Response(null, { status: 201 });
+        }
+        return new Response(
+            JSON.stringify([
+                {
+                    week_starts_on: 1,
+                    reduced_motion: false,
+                    suggestions: false,
+                    auto_advance: true,
+                    body_proportion: 'chibi',
+                    theme: 'dark',
+                },
+            ]),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+    }) as typeof fetch;
+
+    try {
+        const config = {
+            supabaseUrl: 'https://example.supabase.co',
+            supabaseAnonKey: 'anon-key',
+        };
+        const read = await readLiveSettings('user-a', 'jwt-token', config);
+        assert.equal(read?.theme, 'dark');
+        assert.equal(read?.bodyProportion, 'chibi');
+        assert.match(requests[0]!.url, /select=.*theme/);
+
+        const written = await writeLiveSettings(
+            'user-a',
+            'jwt-token',
+            {
+                weekStartsOn: 1,
+                reducedMotion: false,
+                suggestions: false,
+                autoAdvance: true,
+                bodyProportion: 'original',
+                theme: 'dark',
+            },
+            config,
+        );
+        assert.equal(written.theme, 'dark');
+        assert.equal(JSON.parse(requests[1]!.body!).theme, 'dark');
     } finally {
         globalThis.fetch = originalFetch;
     }

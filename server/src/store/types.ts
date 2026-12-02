@@ -17,6 +17,7 @@ export const defaultPreferences: Preferences = {
     suggestions: false,
     autoAdvance: true,
     bodyProportion: 'original',
+    theme: 'light',
 };
 
 export const OwnerSchema = z

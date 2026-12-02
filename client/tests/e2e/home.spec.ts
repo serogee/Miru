@@ -38,6 +38,7 @@ const test = base.extend<{ appErrors: string[] }>({
 async function expectDestination(page: Page) {
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     await expect(page.locator('main')).toBeVisible();
+    await page.waitForLoadState('networkidle');
     const broken = await page.evaluate(async () => {
         const images = [...document.images];
         for (const image of images) image.loading = 'eager';
