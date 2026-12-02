@@ -763,3 +763,69 @@ test('GET /api/v1/references is empty-safe on miru-weekly-demo-7', async () => {
         await rm(root, { recursive: true, force: true });
     }
 });
+
+test('GET /api/v1/references serves a named release or pair and rejects unknown IDs', async () => {
+    const prevEnv = process.env.MIRU_RELEASE_ID;
+    delete process.env.MIRU_RELEASE_ID;
+    const root = await mkdtemp(join(testBase, 'refs-by-release-'));
+    try {
+        const app = await createApp({
+            root: serverRoot,
+            dataFile: join(root, 'state.json'),
+        });
+        try {
+            const get = (query: string) =>
+                app.inject({
+                    method: 'GET',
+                    url: `/api/v1/references${query}`,
+                });
+
+            const active = (await get('')).json();
+            assert.equal(active.mode, 'single');
+            assert.equal(active.groups[0].releaseId, 'miru-weekly-demo-8');
+            assert.equal(active.groups[0].placeholder, true);
+
+            const adult = await get('?releaseId=miru-weekly-v1-adult');
+            assert.equal(adult.statusCode, 200);
+            assert.equal(adult.json().mode, 'single');
+            assert.equal(
+                adult.json().groups[0].releaseId,
+                'miru-weekly-v1-adult',
+            );
+            assert.equal(adult.json().groups[0].placeholder, false);
+            assert.ok(
+                adult
+                    .json()
+                    .groups[0].entries.some(
+                        (e: { id: string }) => e.id === 'promis-adult-dep-4a',
+                    ),
+            );
+
+            const pair = await get('?releaseId=miru-weekly-v1');
+            assert.equal(pair.statusCode, 200);
+            assert.equal(pair.json().mode, 'pair');
+            assert.deepEqual(
+                pair
+                    .json()
+                    .groups.map((g: { releaseId: string }) => g.releaseId),
+                ['miru-weekly-v1-pediatric', 'miru-weekly-v1-adult'],
+            );
+
+            const legacy = await get('?releaseId=miru-weekly-demo-7');
+            assert.equal(legacy.statusCode, 200);
+            assert.deepEqual(legacy.json().groups[0].entries, []);
+
+            for (const id of ['miru-weekly-missing', '..%2Fsecrets', 'Bad']) {
+                const missing = await get(`?releaseId=${id}`);
+                assert.equal(missing.statusCode, 404, id);
+                assert.equal(missing.json().error.code, 'NOT_FOUND');
+            }
+        } finally {
+            await app.close();
+        }
+    } finally {
+        if (prevEnv === undefined) delete process.env.MIRU_RELEASE_ID;
+        else process.env.MIRU_RELEASE_ID = prevEnv;
+        await rm(root, { recursive: true, force: true });
+    }
+});
