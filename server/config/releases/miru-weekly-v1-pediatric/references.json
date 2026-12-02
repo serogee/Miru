@@ -1,0 +1,62 @@
+{
+    "version": "1.0.0",
+    "placeholder": false,
+    "notice": null,
+    "ageRange": "13-17",
+    "scoringNotes": [
+        "All four core domains use official PROMIS Pediatric 4a raw-sum-to-T-score conversion tables (reference mean 50, SD 10).",
+        "Mimu form letters use Miru’s own 0.5 SD reflection cut: T 55 for Rest, Pressure, and Energy, and T 45 for Positive Affect (Feelings).",
+        "Official PROMIS normative severity labels are shown only for Fatigue, as published in the PROMIS Fatigue Scoring Manual."
+    ],
+    "entries": [
+        {
+            "id": "promis-ped-sri-4a",
+            "domain": "Rest",
+            "title": "PROMIS Pediatric Short Form v1.0 – Sleep-Related Impairment 4a",
+            "shortTitle": "Pediatric SRI 4a",
+            "version": "v1.0 (05 Sep 2018)",
+            "ageRange": "13-17",
+            "recallWindow": "In the past 7 days",
+            "copyright": "© 2008-2018 PROMIS Health Organization (PHO)",
+            "tableSource": "PROMIS-Sleep-Scoring-Manual 2023-12-05 p.13 (raw 4-19; item w029c_r top category collapsed 1,2,3,4,4)",
+            "url": "https://www.healthmeasures.net"
+        },
+        {
+            "id": "promis-ped-pa-4a",
+            "domain": "Feelings",
+            "title": "PROMIS Pediatric Short Form v1.0 – Positive Affect 4a",
+            "shortTitle": "Pediatric Positive Affect 4a",
+            "version": "v1.0 (05 Jan 2021)",
+            "ageRange": "13-17",
+            "recallWindow": "In the past 7 days",
+            "copyright": "© 2010-2021 PROMIS Health Organization (PHO)",
+            "tableSource": "PROMIS-Positive-Affect-Scoring-Manual 2021-08-06 p.9 (raw 4-20)",
+            "notes": "Higher T-scores indicate more positive affect (T >= 45 maps to P; T < 45 maps to L).",
+            "url": "https://www.healthmeasures.net"
+        },
+        {
+            "id": "promis-ped-pse-4a",
+            "domain": "Pressure",
+            "title": "PROMIS Pediatric Short Form v1.0 – Psychological Stress Experiences 4a",
+            "shortTitle": "Pediatric Psychological Stress 4a",
+            "version": "v1.0",
+            "ageRange": "13-17",
+            "recallWindow": "In the past 7 days",
+            "copyright": "© 2010-2016 PROMIS Health Organization and PROMIS Cooperative Group",
+            "tableSource": "PROMIS-Psychological-Stress-Experiences-Scoring-Manual 2021-07-13 p.4 (raw 4-20)",
+            "url": "https://www.healthmeasures.net"
+        },
+        {
+            "id": "promis-ped-fatigue-4a",
+            "domain": "Energy",
+            "title": "PROMIS Pediatric-25 Profile GenPop v3.0 – Fatigue 4a",
+            "shortTitle": "Pediatric Fatigue 4a",
+            "version": "v3.0 (17 May 2024)",
+            "ageRange": "13-17",
+            "recallWindow": "In the past 7 days",
+            "copyright": "© 2010-2024 PROMIS Health Organization (PHO)",
+            "tableSource": "PROMIS-Pediatric-and-Proxy-Profile-Scoring-Manual 2024-06-17 p.4 (raw 4-20); severity bands from Fatigue Manual p.14",
+            "url": "https://www.healthmeasures.net"
+        }
+    ]
+}

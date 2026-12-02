@@ -1,0 +1,35 @@
+{
+    "schemaVersion": 3,
+    "releaseId": "miru-weekly-v1-adult",
+    "documents": {
+        "questions": {
+            "file": "questions.json",
+            "sha256": "c6776403edc50ca028bf24853fb39f0f594ecf4e2a54547388535e9347211b39"
+        },
+        "rules": {
+            "file": "rules.json",
+            "sha256": "604f63b8da699b041dd1c98dee7d42e228c8112ca1390fcb5ba29693cafb26e7"
+        },
+        "bodyRules": {
+            "file": "body-rules.json",
+            "sha256": "e42d686dc4794ecb445b53f84861fa3fe55b9518445f0fbe6120bae0a258d9aa"
+        },
+        "forms": {
+            "file": "forms.json",
+            "sha256": "b8749bd341618e90058550f290e7238b5a59ad9dffb9eae496d377ca08a16b2a"
+        },
+        "reference": {
+            "file": "reference.json",
+            "sha256": "b5e792f1b751357607325de8fb79cfb5d79b6fe7562d186dd5bb0621b1e86d4b"
+        },
+        "context": {
+            "file": "context-rules.json",
+            "sha256": "88204378b5a7fb2e4f638e65555a8e09e8061cef40f64be15c1359c89a3f0b00"
+        },
+        "references": {
+            "file": "references.json",
+            "sha256": "25d15c5261d53ea3a7a5c9b8317ae85d4589908b163641278672dacefeef6180"
+        }
+    },
+    "assets": {}
+}

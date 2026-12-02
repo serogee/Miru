@@ -1,0 +1,35 @@
+{
+    "schemaVersion": 3,
+    "releaseId": "miru-weekly-v1-pediatric",
+    "documents": {
+        "questions": {
+            "file": "questions.json",
+            "sha256": "293947178ca7351bc101aba82419350898f3c1584c8de80fd0a56c89c723e66d"
+        },
+        "rules": {
+            "file": "rules.json",
+            "sha256": "3a7b72d58546309e23182a30d8bcf244c73a57ac33c353405980fb875cc172cc"
+        },
+        "bodyRules": {
+            "file": "body-rules.json",
+            "sha256": "e42d686dc4794ecb445b53f84861fa3fe55b9518445f0fbe6120bae0a258d9aa"
+        },
+        "forms": {
+            "file": "forms.json",
+            "sha256": "b8749bd341618e90058550f290e7238b5a59ad9dffb9eae496d377ca08a16b2a"
+        },
+        "reference": {
+            "file": "reference.json",
+            "sha256": "b5e792f1b751357607325de8fb79cfb5d79b6fe7562d186dd5bb0621b1e86d4b"
+        },
+        "context": {
+            "file": "context-rules.json",
+            "sha256": "88204378b5a7fb2e4f638e65555a8e09e8061cef40f64be15c1359c89a3f0b00"
+        },
+        "references": {
+            "file": "references.json",
+            "sha256": "c61d872c8f0573f7b11ac21147b78410ea231848f490a709e8f7afa6f302837d"
+        }
+    },
+    "assets": {}
+}

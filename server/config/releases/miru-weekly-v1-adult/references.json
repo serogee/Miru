@@ -1,0 +1,62 @@
+{
+    "version": "1.0.0",
+    "placeholder": false,
+    "notice": null,
+    "ageRange": "18+",
+    "scoringNotes": [
+        "All four core domains use official PROMIS Adult 4a raw-sum-to-T-score conversion tables (reference mean 50, SD 10).",
+        "Mimu form letters use Miru’s own 0.5 SD reflection cut (T 55) on all four adult symptom scales.",
+        "Official PROMIS normative severity labels are shown only for Fatigue, as published in the PROMIS Fatigue Scoring Manual."
+    ],
+    "entries": [
+        {
+            "id": "promis-adult-sri-4a",
+            "domain": "Rest",
+            "title": "PROMIS Short Form v1.0 – Sleep-Related Impairment 4a",
+            "shortTitle": "Adult SRI 4a",
+            "version": "v1.0 (07 Feb 2022)",
+            "ageRange": "18+",
+            "recallWindow": "In the past 7 days",
+            "copyright": "© 2008-2022 PROMIS Health Organization (PHO)",
+            "tableSource": "PROMIS-Sleep-Scoring-Manual 2023-12-05 p.11 (raw 4-20)",
+            "url": "https://www.healthmeasures.net"
+        },
+        {
+            "id": "promis-adult-dep-4a",
+            "domain": "Feelings",
+            "title": "PROMIS Short Form v1.0 – Emotional Distress-Depression 4a",
+            "shortTitle": "Adult Depression 4a",
+            "version": "v1.0 (12 May 2022)",
+            "ageRange": "18+",
+            "recallWindow": "In the past 7 days",
+            "copyright": "© 2008-2022 PROMIS Health Organization (PHO)",
+            "tableSource": "PROMIS-Depression-Scoring-Manual 2023-12-05 p.5 (raw 4-20)",
+            "notes": "Higher T-scores indicate more depressive symptoms (inverted for Mimu letter: T < 55 maps to P; T >= 55 maps to L).",
+            "url": "https://www.healthmeasures.net"
+        },
+        {
+            "id": "promis-adult-anx-4a",
+            "domain": "Pressure",
+            "title": "PROMIS Short Form v1.0 – Emotional Distress-Anxiety 4a",
+            "shortTitle": "Adult Anxiety 4a",
+            "version": "v1.0 (02 Jun 2016)",
+            "ageRange": "18+",
+            "recallWindow": "In the past 7 days",
+            "copyright": "© 2008-2016 PROMIS Health Organization (PHO)",
+            "tableSource": "PROMIS-Anxiety-Scoring-Manual 2023-09-08 p.5 (raw 4-20)",
+            "url": "https://www.healthmeasures.net"
+        },
+        {
+            "id": "promis-adult-fatigue-4a",
+            "domain": "Energy",
+            "title": "PROMIS Short Form v1.0 – Fatigue 4a",
+            "shortTitle": "Adult Fatigue 4a",
+            "version": "v1.0 (10 Jul 2018)",
+            "ageRange": "18+",
+            "recallWindow": "During / In the past 7 days",
+            "copyright": "© 2008-2018 PROMIS Health Organization (PHO)",
+            "tableSource": "PROMIS-Fatigue-User-Manual-and-Scoring-Instructions 2026-11-06 p.19 (raw 4-20); severity bands p.13",
+            "url": "https://www.healthmeasures.net"
+        }
+    ]
+}
