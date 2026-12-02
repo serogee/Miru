@@ -3,6 +3,7 @@ import type {
     Release,
     ReleaseQuestion,
 } from '../../model.ts';
+import { tScoreOrientation } from '../../../../shared/dimensions.ts';
 import type { DimensionCalculator, ScoredDimension } from '../types.ts';
 
 function attainableRawSums(questions: ReleaseQuestion[]): Set<number> {
@@ -70,6 +71,7 @@ export const promisSumTV1: DimensionCalculator<PromisSumTDimensionRule> = {
         if (dimension.letters[0] === dimension.letters[1]) {
             throw new Error('Duplicate dimension letters.');
         }
+        tScoreOrientation(dimension.id, dimension.letters);
         for (const question of questions) {
             if (question.weight !== 1) {
                 throw new Error(
@@ -130,6 +132,7 @@ export const promisSumTV1: DimensionCalculator<PromisSumTDimensionRule> = {
             answered++;
         }
         const total = dimension.questionIds.length;
+        const orientation = tScoreOrientation(dimension.id, dimension.letters);
         if (answered !== total) {
             return {
                 id: dimension.id,
@@ -142,6 +145,7 @@ export const promisSumTV1: DimensionCalculator<PromisSumTDimensionRule> = {
                 tScore: null,
                 standardError: null,
                 normBand: null,
+                ...(orientation ? { orientation } : {}),
             };
         }
         const entry = dimension.rawToT[String(rawSum)];
@@ -176,6 +180,7 @@ export const promisSumTV1: DimensionCalculator<PromisSumTDimensionRule> = {
             tScore,
             standardError,
             normBand,
+            ...(orientation ? { orientation } : {}),
         };
     },
 };
