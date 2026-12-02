@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdir, mkdtemp, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { emptyProfile } from '../../shared/contracts.ts';
 import { calculate } from '../src/assessment.ts';
@@ -515,5 +515,48 @@ test('MIRU_RELEASE_ID=miru-weekly-v1 routes 13-17 to pediatric, 18+ to adult, an
         await rm(tmp, { recursive: true, force: true });
         if (previous === undefined) delete process.env.MIRU_RELEASE_ID;
         else process.env.MIRU_RELEASE_ID = previous;
+    }
+});
+
+test('each draft with a published release holds the same documents', async () => {
+    const drafts = join(serverRoot, 'config/drafts');
+    const releases = join(serverRoot, 'config/releases');
+    const published = new Set(await readdir(releases));
+    const readJson = async (path: string) =>
+        JSON.parse(await readFile(path, 'utf8')) as unknown;
+    const compared: string[] = [];
+    for (const id of (await readdir(drafts)).sort()) {
+        if (!published.has(id)) continue;
+        const draftManifest = (await readJson(
+            join(drafts, id, 'manifest.json'),
+        )) as {
+            releaseId: string;
+            documents: Record<string, { file: string }>;
+        };
+        const releaseManifest = (await readJson(
+            join(releases, id, 'manifest.json'),
+        )) as typeof draftManifest;
+        assert.equal(draftManifest.releaseId, id);
+        assert.deepEqual(
+            Object.keys(draftManifest.documents).sort(),
+            Object.keys(releaseManifest.documents).sort(),
+            `${id} documents`,
+        );
+        for (const [key, entry] of Object.entries(releaseManifest.documents)) {
+            assert.equal(draftManifest.documents[key].file, entry.file);
+            assert.deepEqual(
+                await readJson(join(drafts, id, entry.file)),
+                await readJson(join(releases, id, entry.file)),
+                `${id}/${entry.file} differs from its published release`,
+            );
+        }
+        compared.push(id);
+    }
+    for (const id of [
+        'miru-weekly-demo-8',
+        'miru-weekly-v1-pediatric',
+        'miru-weekly-v1-adult',
+    ]) {
+        assert.ok(compared.includes(id), `${id} has a draft`);
     }
 });
