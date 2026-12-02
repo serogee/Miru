@@ -59,8 +59,8 @@ test('an occupied week opens a dialog and updates its entry with fresh answers',
     ).toBeVisible();
     await expect(page.getByRole('radio', { checked: true })).toHaveCount(0);
     await expect(
-        page.getByRole('button', { name: 'Not sure', pressed: false }),
-    ).toBeVisible();
+        page.getByRole('button', { name: 'Not sure', exact: true }),
+    ).toHaveCount(0);
     const updateId = new URL(page.url()).searchParams.get('session');
     const draft = await (
         await page.request.get(`/api/v1/checkins/${updateId}`)

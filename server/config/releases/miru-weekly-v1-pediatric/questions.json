@@ -1,0 +1,1271 @@
+{
+    "schemaVersion": 3,
+    "id": "miru-weekly-v1-pediatric",
+    "version": "1.0.0",
+    "categories": [
+        {
+            "id": "rest",
+            "label": "Rest",
+            "description": "Think about sleep and the pauses you had this week.",
+            "themeKey": "rest"
+        },
+        {
+            "id": "feelings",
+            "label": "Feelings",
+            "description": "Small moments count, too. Choose what comes closest.",
+            "themeKey": "feelings"
+        },
+        {
+            "id": "pressure",
+            "label": "Pressure",
+            "description": "Think about what your week asked of you.",
+            "themeKey": "pressure"
+        },
+        {
+            "id": "energy",
+            "label": "Energy",
+            "description": "Notice the energy you had, without grading it.",
+            "themeKey": "energy"
+        },
+        {
+            "id": "movement",
+            "label": "Movement",
+            "description": "Movement can be small and can look different for everyone.",
+            "themeKey": "movement"
+        },
+        {
+            "id": "food-drinks",
+            "label": "Food & drinks",
+            "description": "Think about your everyday routines around food and drinks.",
+            "themeKey": "food-drinks"
+        },
+        {
+            "id": "access",
+            "label": "Access",
+            "description": "Think about the support and resources available to you.",
+            "themeKey": "access"
+        }
+    ],
+    "questions": [
+        {
+            "id": "w001c",
+            "categoryId": "rest",
+            "scoring": "promis-ped-sri-4a-v1.0",
+            "stem": "In the past 7 days...",
+            "prompt": "I was sleepy during the daytime",
+            "help": null,
+            "allowNotSure": false,
+            "referenceId": "promis-ped-sri-4a",
+            "citationText": "PROMIS Pediatric Short Form v1.0 – Sleep-Related Impairment 4a · © 2008-2018 PROMIS Health Organization (PHO)",
+            "weight": 1,
+            "choices": [
+                {
+                    "id": "c1",
+                    "label": "Never",
+                    "kind": "frequency",
+                    "score": 1
+                },
+                {
+                    "id": "c2",
+                    "label": "Almost never",
+                    "kind": "frequency",
+                    "score": 2
+                },
+                {
+                    "id": "c3",
+                    "label": "Sometimes",
+                    "kind": "frequency",
+                    "score": 3
+                },
+                {
+                    "id": "c4",
+                    "label": "Almost always",
+                    "kind": "frequency",
+                    "score": 4
+                },
+                {
+                    "id": "c5",
+                    "label": "Always",
+                    "kind": "frequency",
+                    "score": 5
+                }
+            ]
+        },
+        {
+            "id": "w011c",
+            "categoryId": "rest",
+            "scoring": "promis-ped-sri-4a-v1.0",
+            "stem": "In the past 7 days...",
+            "prompt": "I had a hard time concentrating because I was sleepy",
+            "help": null,
+            "allowNotSure": false,
+            "referenceId": "promis-ped-sri-4a",
+            "citationText": "PROMIS Pediatric Short Form v1.0 – Sleep-Related Impairment 4a · © 2008-2018 PROMIS Health Organization (PHO)",
+            "weight": 1,
+            "choices": [
+                {
+                    "id": "c1",
+                    "label": "Never",
+                    "kind": "frequency",
+                    "score": 1
+                },
+                {
+                    "id": "c2",
+                    "label": "Almost never",
+                    "kind": "frequency",
+                    "score": 2
+                },
+                {
+                    "id": "c3",
+                    "label": "Sometimes",
+                    "kind": "frequency",
+                    "score": 3
+                },
+                {
+                    "id": "c4",
+                    "label": "Almost always",
+                    "kind": "frequency",
+                    "score": 4
+                },
+                {
+                    "id": "c5",
+                    "label": "Always",
+                    "kind": "frequency",
+                    "score": 5
+                }
+            ]
+        },
+        {
+            "id": "w028c",
+            "categoryId": "rest",
+            "scoring": "promis-ped-sri-4a-v1.0",
+            "stem": "In the past 7 days...",
+            "prompt": "I had a hard time getting things done because I was sleepy",
+            "help": null,
+            "allowNotSure": false,
+            "referenceId": "promis-ped-sri-4a",
+            "citationText": "PROMIS Pediatric Short Form v1.0 – Sleep-Related Impairment 4a · © 2008-2018 PROMIS Health Organization (PHO)",
+            "weight": 1,
+            "choices": [
+                {
+                    "id": "c1",
+                    "label": "Never",
+                    "kind": "frequency",
+                    "score": 1
+                },
+                {
+                    "id": "c2",
+                    "label": "Almost never",
+                    "kind": "frequency",
+                    "score": 2
+                },
+                {
+                    "id": "c3",
+                    "label": "Sometimes",
+                    "kind": "frequency",
+                    "score": 3
+                },
+                {
+                    "id": "c4",
+                    "label": "Almost always",
+                    "kind": "frequency",
+                    "score": 4
+                },
+                {
+                    "id": "c5",
+                    "label": "Always",
+                    "kind": "frequency",
+                    "score": 5
+                }
+            ]
+        },
+        {
+            "id": "w029c_r",
+            "categoryId": "rest",
+            "scoring": "promis-ped-sri-4a-v1.0",
+            "stem": "In the past 7 days...",
+            "prompt": "I had problems during the day because of poor sleep",
+            "help": null,
+            "allowNotSure": false,
+            "referenceId": "promis-ped-sri-4a",
+            "citationText": "PROMIS Pediatric Short Form v1.0 – Sleep-Related Impairment 4a · © 2008-2018 PROMIS Health Organization (PHO)",
+            "weight": 1,
+            "choices": [
+                {
+                    "id": "c1",
+                    "label": "Never",
+                    "kind": "frequency",
+                    "score": 1
+                },
+                {
+                    "id": "c2",
+                    "label": "Almost never",
+                    "kind": "frequency",
+                    "score": 2
+                },
+                {
+                    "id": "c3",
+                    "label": "Sometimes",
+                    "kind": "frequency",
+                    "score": 3
+                },
+                {
+                    "id": "c4",
+                    "label": "Almost always",
+                    "kind": "frequency",
+                    "score": 4
+                },
+                {
+                    "id": "c5",
+                    "label": "Always",
+                    "kind": "frequency",
+                    "score": 4
+                }
+            ]
+        },
+        {
+            "id": "SWB_P_027R1",
+            "categoryId": "feelings",
+            "scoring": "promis-ped-pa-4a-v1.0",
+            "stem": "In the past 7 days...",
+            "prompt": "I felt happy",
+            "help": null,
+            "allowNotSure": false,
+            "referenceId": "promis-ped-pa-4a",
+            "citationText": "PROMIS Pediatric Short Form v1.0 – Positive Affect 4a · © 2010-2021 PROMIS Health Organization (PHO)",
+            "weight": 1,
+            "choices": [
+                {
+                    "id": "c1",
+                    "label": "Never",
+                    "kind": "frequency",
+                    "score": 1
+                },
+                {
+                    "id": "c2",
+                    "label": "Rarely",
+                    "kind": "frequency",
+                    "score": 2
+                },
+                {
+                    "id": "c3",
+                    "label": "Sometimes",
+                    "kind": "frequency",
+                    "score": 3
+                },
+                {
+                    "id": "c4",
+                    "label": "Often",
+                    "kind": "frequency",
+                    "score": 4
+                },
+                {
+                    "id": "c5",
+                    "label": "Always",
+                    "kind": "frequency",
+                    "score": 5
+                }
+            ]
+        },
+        {
+            "id": "SWB_P_025R1",
+            "categoryId": "feelings",
+            "scoring": "promis-ped-pa-4a-v1.0",
+            "stem": "In the past 7 days...",
+            "prompt": "I felt great",
+            "help": null,
+            "allowNotSure": false,
+            "referenceId": "promis-ped-pa-4a",
+            "citationText": "PROMIS Pediatric Short Form v1.0 – Positive Affect 4a · © 2010-2021 PROMIS Health Organization (PHO)",
+            "weight": 1,
+            "choices": [
+                {
+                    "id": "c1",
+                    "label": "Never",
+                    "kind": "frequency",
+                    "score": 1
+                },
+                {
+                    "id": "c2",
+                    "label": "Rarely",
+                    "kind": "frequency",
+                    "score": 2
+                },
+                {
+                    "id": "c3",
+                    "label": "Sometimes",
+                    "kind": "frequency",
+                    "score": 3
+                },
+                {
+                    "id": "c4",
+                    "label": "Often",
+                    "kind": "frequency",
+                    "score": 4
+                },
+                {
+                    "id": "c5",
+                    "label": "Always",
+                    "kind": "frequency",
+                    "score": 5
+                }
+            ]
+        },
+        {
+            "id": "SWB_P_026R1",
+            "categoryId": "feelings",
+            "scoring": "promis-ped-pa-4a-v1.0",
+            "stem": "In the past 7 days...",
+            "prompt": "I felt cheerful",
+            "help": null,
+            "allowNotSure": false,
+            "referenceId": "promis-ped-pa-4a",
+            "citationText": "PROMIS Pediatric Short Form v1.0 – Positive Affect 4a · © 2010-2021 PROMIS Health Organization (PHO)",
+            "weight": 1,
+            "choices": [
+                {
+                    "id": "c1",
+                    "label": "Never",
+                    "kind": "frequency",
+                    "score": 1
+                },
+                {
+                    "id": "c2",
+                    "label": "Rarely",
+                    "kind": "frequency",
+                    "score": 2
+                },
+                {
+                    "id": "c3",
+                    "label": "Sometimes",
+                    "kind": "frequency",
+                    "score": 3
+                },
+                {
+                    "id": "c4",
+                    "label": "Often",
+                    "kind": "frequency",
+                    "score": 4
+                },
+                {
+                    "id": "c5",
+                    "label": "Always",
+                    "kind": "frequency",
+                    "score": 5
+                }
+            ]
+        },
+        {
+            "id": "SWB_P_029R1",
+            "categoryId": "feelings",
+            "scoring": "promis-ped-pa-4a-v1.0",
+            "stem": "In the past 7 days...",
+            "prompt": "I felt joyful",
+            "help": null,
+            "allowNotSure": false,
+            "referenceId": "promis-ped-pa-4a",
+            "citationText": "PROMIS Pediatric Short Form v1.0 – Positive Affect 4a · © 2010-2021 PROMIS Health Organization (PHO)",
+            "weight": 1,
+            "choices": [
+                {
+                    "id": "c1",
+                    "label": "Never",
+                    "kind": "frequency",
+                    "score": 1
+                },
+                {
+                    "id": "c2",
+                    "label": "Rarely",
+                    "kind": "frequency",
+                    "score": 2
+                },
+                {
+                    "id": "c3",
+                    "label": "Sometimes",
+                    "kind": "frequency",
+                    "score": 3
+                },
+                {
+                    "id": "c4",
+                    "label": "Often",
+                    "kind": "frequency",
+                    "score": 4
+                },
+                {
+                    "id": "c5",
+                    "label": "Always",
+                    "kind": "frequency",
+                    "score": 5
+                }
+            ]
+        },
+        {
+            "id": "EOS_P_011R1",
+            "categoryId": "pressure",
+            "scoring": "promis-ped-pse-4a-v1.0",
+            "stem": "In the past 7 days...",
+            "prompt": "I felt stressed",
+            "help": null,
+            "allowNotSure": false,
+            "referenceId": "promis-ped-pse-4a",
+            "citationText": "PROMIS Pediatric Short Form v1.0 – Psychological Stress Experiences 4a · © 2010-2016 PROMIS Health Organization and PROMIS Cooperative Group",
+            "weight": 1,
+            "choices": [
+                {
+                    "id": "c1",
+                    "label": "Never",
+                    "kind": "frequency",
+                    "score": 1
+                },
+                {
+                    "id": "c2",
+                    "label": "Rarely",
+                    "kind": "frequency",
+                    "score": 2
+                },
+                {
+                    "id": "c3",
+                    "label": "Sometimes",
+                    "kind": "frequency",
+                    "score": 3
+                },
+                {
+                    "id": "c4",
+                    "label": "Often",
+                    "kind": "frequency",
+                    "score": 4
+                },
+                {
+                    "id": "c5",
+                    "label": "Always",
+                    "kind": "frequency",
+                    "score": 5
+                }
+            ]
+        },
+        {
+            "id": "EOS_P_064R1",
+            "categoryId": "pressure",
+            "scoring": "promis-ped-pse-4a-v1.0",
+            "stem": "In the past 7 days...",
+            "prompt": "I felt that my problems kept piling up",
+            "help": null,
+            "allowNotSure": false,
+            "referenceId": "promis-ped-pse-4a",
+            "citationText": "PROMIS Pediatric Short Form v1.0 – Psychological Stress Experiences 4a · © 2010-2016 PROMIS Health Organization and PROMIS Cooperative Group",
+            "weight": 1,
+            "choices": [
+                {
+                    "id": "c1",
+                    "label": "Never",
+                    "kind": "frequency",
+                    "score": 1
+                },
+                {
+                    "id": "c2",
+                    "label": "Rarely",
+                    "kind": "frequency",
+                    "score": 2
+                },
+                {
+                    "id": "c3",
+                    "label": "Sometimes",
+                    "kind": "frequency",
+                    "score": 3
+                },
+                {
+                    "id": "c4",
+                    "label": "Often",
+                    "kind": "frequency",
+                    "score": 4
+                },
+                {
+                    "id": "c5",
+                    "label": "Always",
+                    "kind": "frequency",
+                    "score": 5
+                }
+            ]
+        },
+        {
+            "id": "EOS_P_067R1",
+            "categoryId": "pressure",
+            "scoring": "promis-ped-pse-4a-v1.0",
+            "stem": "In the past 7 days...",
+            "prompt": "I felt overwhelmed",
+            "help": null,
+            "allowNotSure": false,
+            "referenceId": "promis-ped-pse-4a",
+            "citationText": "PROMIS Pediatric Short Form v1.0 – Psychological Stress Experiences 4a · © 2010-2016 PROMIS Health Organization and PROMIS Cooperative Group",
+            "weight": 1,
+            "choices": [
+                {
+                    "id": "c1",
+                    "label": "Never",
+                    "kind": "frequency",
+                    "score": 1
+                },
+                {
+                    "id": "c2",
+                    "label": "Rarely",
+                    "kind": "frequency",
+                    "score": 2
+                },
+                {
+                    "id": "c3",
+                    "label": "Sometimes",
+                    "kind": "frequency",
+                    "score": 3
+                },
+                {
+                    "id": "c4",
+                    "label": "Often",
+                    "kind": "frequency",
+                    "score": 4
+                },
+                {
+                    "id": "c5",
+                    "label": "Always",
+                    "kind": "frequency",
+                    "score": 5
+                }
+            ]
+        },
+        {
+            "id": "EOS_P_112R1",
+            "categoryId": "pressure",
+            "scoring": "promis-ped-pse-4a-v1.0",
+            "stem": "In the past 7 days...",
+            "prompt": "I felt unable to manage things in my life",
+            "help": null,
+            "allowNotSure": false,
+            "referenceId": "promis-ped-pse-4a",
+            "citationText": "PROMIS Pediatric Short Form v1.0 – Psychological Stress Experiences 4a · © 2010-2016 PROMIS Health Organization and PROMIS Cooperative Group",
+            "weight": 1,
+            "choices": [
+                {
+                    "id": "c1",
+                    "label": "Never",
+                    "kind": "frequency",
+                    "score": 1
+                },
+                {
+                    "id": "c2",
+                    "label": "Rarely",
+                    "kind": "frequency",
+                    "score": 2
+                },
+                {
+                    "id": "c3",
+                    "label": "Sometimes",
+                    "kind": "frequency",
+                    "score": 3
+                },
+                {
+                    "id": "c4",
+                    "label": "Often",
+                    "kind": "frequency",
+                    "score": 4
+                },
+                {
+                    "id": "c5",
+                    "label": "Always",
+                    "kind": "frequency",
+                    "score": 5
+                }
+            ]
+        },
+        {
+            "id": "4239aR2r",
+            "categoryId": "energy",
+            "scoring": "promis-ped-fatigue-4a-v3.0",
+            "stem": "In the past 7 days...",
+            "prompt": "Being tired made it hard for me to keep up with my schoolwork",
+            "help": null,
+            "allowNotSure": false,
+            "referenceId": "promis-ped-fatigue-4a",
+            "citationText": "PROMIS Pediatric-25 Profile GenPop v3.0 – Fatigue 4a · © 2010-2024 PROMIS Health Organization (PHO)",
+            "weight": 1,
+            "choices": [
+                {
+                    "id": "c1",
+                    "label": "Never",
+                    "kind": "frequency",
+                    "score": 1
+                },
+                {
+                    "id": "c2",
+                    "label": "Almost Never",
+                    "kind": "frequency",
+                    "score": 2
+                },
+                {
+                    "id": "c3",
+                    "label": "Sometimes",
+                    "kind": "frequency",
+                    "score": 3
+                },
+                {
+                    "id": "c4",
+                    "label": "Often",
+                    "kind": "frequency",
+                    "score": 4
+                },
+                {
+                    "id": "c5",
+                    "label": "Almost Always",
+                    "kind": "frequency",
+                    "score": 5
+                }
+            ]
+        },
+        {
+            "id": "2876R1r",
+            "categoryId": "energy",
+            "scoring": "promis-ped-fatigue-4a-v3.0",
+            "stem": "In the past 7 days...",
+            "prompt": "I got tired easily",
+            "help": null,
+            "allowNotSure": false,
+            "referenceId": "promis-ped-fatigue-4a",
+            "citationText": "PROMIS Pediatric-25 Profile GenPop v3.0 – Fatigue 4a · © 2010-2024 PROMIS Health Organization (PHO)",
+            "weight": 1,
+            "choices": [
+                {
+                    "id": "c1",
+                    "label": "Never",
+                    "kind": "frequency",
+                    "score": 1
+                },
+                {
+                    "id": "c2",
+                    "label": "Almost Never",
+                    "kind": "frequency",
+                    "score": 2
+                },
+                {
+                    "id": "c3",
+                    "label": "Sometimes",
+                    "kind": "frequency",
+                    "score": 3
+                },
+                {
+                    "id": "c4",
+                    "label": "Often",
+                    "kind": "frequency",
+                    "score": 4
+                },
+                {
+                    "id": "c5",
+                    "label": "Almost Always",
+                    "kind": "frequency",
+                    "score": 5
+                }
+            ]
+        },
+        {
+            "id": "4241R2r",
+            "categoryId": "energy",
+            "scoring": "promis-ped-fatigue-4a-v3.0",
+            "stem": "In the past 7 days...",
+            "prompt": "I was too tired to do sports or exercise",
+            "help": null,
+            "allowNotSure": false,
+            "referenceId": "promis-ped-fatigue-4a",
+            "citationText": "PROMIS Pediatric-25 Profile GenPop v3.0 – Fatigue 4a · © 2010-2024 PROMIS Health Organization (PHO)",
+            "weight": 1,
+            "choices": [
+                {
+                    "id": "c1",
+                    "label": "Never",
+                    "kind": "frequency",
+                    "score": 1
+                },
+                {
+                    "id": "c2",
+                    "label": "Almost Never",
+                    "kind": "frequency",
+                    "score": 2
+                },
+                {
+                    "id": "c3",
+                    "label": "Sometimes",
+                    "kind": "frequency",
+                    "score": 3
+                },
+                {
+                    "id": "c4",
+                    "label": "Often",
+                    "kind": "frequency",
+                    "score": 4
+                },
+                {
+                    "id": "c5",
+                    "label": "Almost Always",
+                    "kind": "frequency",
+                    "score": 5
+                }
+            ]
+        },
+        {
+            "id": "4196R1r",
+            "categoryId": "energy",
+            "scoring": "promis-ped-fatigue-4a-v3.0",
+            "stem": "In the past 7 days...",
+            "prompt": "I was too tired to enjoy the things I like to do",
+            "help": null,
+            "allowNotSure": false,
+            "referenceId": "promis-ped-fatigue-4a",
+            "citationText": "PROMIS Pediatric-25 Profile GenPop v3.0 – Fatigue 4a · © 2010-2024 PROMIS Health Organization (PHO)",
+            "weight": 1,
+            "choices": [
+                {
+                    "id": "c1",
+                    "label": "Never",
+                    "kind": "frequency",
+                    "score": 1
+                },
+                {
+                    "id": "c2",
+                    "label": "Almost Never",
+                    "kind": "frequency",
+                    "score": 2
+                },
+                {
+                    "id": "c3",
+                    "label": "Sometimes",
+                    "kind": "frequency",
+                    "score": 3
+                },
+                {
+                    "id": "c4",
+                    "label": "Often",
+                    "kind": "frequency",
+                    "score": 4
+                },
+                {
+                    "id": "c5",
+                    "label": "Almost Always",
+                    "kind": "frequency",
+                    "score": 5
+                }
+            ]
+        },
+        {
+            "id": "movement-01",
+            "categoryId": "movement",
+            "stem": "In the past 7 days...",
+            "prompt": "How often could you move in a way that felt comfortable?",
+            "help": "Think about movement that suited your body and circumstances, including gentle movement or changing position.",
+            "allowNotSure": false,
+            "referenceId": null,
+            "citationText": null,
+            "weight": 1,
+            "choices": [
+                {
+                    "id": "never",
+                    "label": "Never",
+                    "kind": "frequency",
+                    "percentage": 0
+                },
+                {
+                    "id": "rarely",
+                    "label": "Rarely",
+                    "kind": "frequency",
+                    "percentage": 25
+                },
+                {
+                    "id": "sometimes",
+                    "label": "Sometimes",
+                    "kind": "frequency",
+                    "percentage": 50
+                },
+                {
+                    "id": "often",
+                    "label": "Often",
+                    "kind": "frequency",
+                    "percentage": 75
+                },
+                {
+                    "id": "always",
+                    "label": "Always",
+                    "kind": "frequency",
+                    "percentage": 100
+                }
+            ]
+        },
+        {
+            "id": "movement-02",
+            "categoryId": "movement",
+            "stem": "In the past 7 days...",
+            "prompt": "How often did you take a break from staying in one position?",
+            "help": "Think about opportunities to shift, stretch, stand, sit, or otherwise change position in a way available to you.",
+            "allowNotSure": false,
+            "referenceId": null,
+            "citationText": null,
+            "weight": 1,
+            "choices": [
+                {
+                    "id": "never",
+                    "label": "Never",
+                    "kind": "frequency",
+                    "percentage": 0
+                },
+                {
+                    "id": "rarely",
+                    "label": "Rarely",
+                    "kind": "frequency",
+                    "percentage": 25
+                },
+                {
+                    "id": "sometimes",
+                    "label": "Sometimes",
+                    "kind": "frequency",
+                    "percentage": 50
+                },
+                {
+                    "id": "often",
+                    "label": "Often",
+                    "kind": "frequency",
+                    "percentage": 75
+                },
+                {
+                    "id": "always",
+                    "label": "Always",
+                    "kind": "frequency",
+                    "percentage": 100
+                }
+            ]
+        },
+        {
+            "id": "movement-03",
+            "categoryId": "movement",
+            "stem": "In the past 7 days...",
+            "prompt": "How often did movement feel tiring?",
+            "help": "Think about how tiring moving felt for you, using your own activities as the reference.",
+            "allowNotSure": false,
+            "referenceId": null,
+            "citationText": null,
+            "weight": 1,
+            "choices": [
+                {
+                    "id": "never",
+                    "label": "Never",
+                    "kind": "frequency",
+                    "percentage": 100
+                },
+                {
+                    "id": "rarely",
+                    "label": "Rarely",
+                    "kind": "frequency",
+                    "percentage": 75
+                },
+                {
+                    "id": "sometimes",
+                    "label": "Sometimes",
+                    "kind": "frequency",
+                    "percentage": 50
+                },
+                {
+                    "id": "often",
+                    "label": "Often",
+                    "kind": "frequency",
+                    "percentage": 25
+                },
+                {
+                    "id": "always",
+                    "label": "Always",
+                    "kind": "frequency",
+                    "percentage": 0
+                }
+            ]
+        },
+        {
+            "id": "movement-04",
+            "categoryId": "movement",
+            "stem": "In the past 7 days...",
+            "prompt": "How often could you choose the pace that suited you?",
+            "help": "Think about being able to slow down, speed up, or pause your movement according to your needs.",
+            "allowNotSure": false,
+            "referenceId": null,
+            "citationText": null,
+            "weight": 1,
+            "choices": [
+                {
+                    "id": "never",
+                    "label": "Never",
+                    "kind": "frequency",
+                    "percentage": 0
+                },
+                {
+                    "id": "rarely",
+                    "label": "Rarely",
+                    "kind": "frequency",
+                    "percentage": 25
+                },
+                {
+                    "id": "sometimes",
+                    "label": "Sometimes",
+                    "kind": "frequency",
+                    "percentage": 50
+                },
+                {
+                    "id": "often",
+                    "label": "Often",
+                    "kind": "frequency",
+                    "percentage": 75
+                },
+                {
+                    "id": "always",
+                    "label": "Always",
+                    "kind": "frequency",
+                    "percentage": 100
+                }
+            ]
+        },
+        {
+            "id": "food-drinks-01",
+            "categoryId": "food-drinks",
+            "stem": "In the past 7 days...",
+            "prompt": "How often did you have a chance to eat when you were hungry?",
+            "help": "Think about whether food and an opportunity to eat were available when you noticed hunger.",
+            "allowNotSure": false,
+            "referenceId": null,
+            "citationText": null,
+            "weight": 1,
+            "choices": [
+                {
+                    "id": "never",
+                    "label": "Never",
+                    "kind": "frequency",
+                    "percentage": 0
+                },
+                {
+                    "id": "rarely",
+                    "label": "Rarely",
+                    "kind": "frequency",
+                    "percentage": 25
+                },
+                {
+                    "id": "sometimes",
+                    "label": "Sometimes",
+                    "kind": "frequency",
+                    "percentage": 50
+                },
+                {
+                    "id": "often",
+                    "label": "Often",
+                    "kind": "frequency",
+                    "percentage": 75
+                },
+                {
+                    "id": "always",
+                    "label": "Always",
+                    "kind": "frequency",
+                    "percentage": 100
+                }
+            ]
+        },
+        {
+            "id": "food-drinks-02",
+            "categoryId": "food-drinks",
+            "stem": "In the past 7 days...",
+            "prompt": "How often did you drink water during the day?",
+            "help": "Think about how often you drank water during your waking hours. You do not need to estimate a quantity.",
+            "allowNotSure": false,
+            "referenceId": null,
+            "citationText": null,
+            "weight": 1,
+            "choices": [
+                {
+                    "id": "never",
+                    "label": "Never",
+                    "kind": "frequency",
+                    "percentage": 0
+                },
+                {
+                    "id": "rarely",
+                    "label": "Rarely",
+                    "kind": "frequency",
+                    "percentage": 25
+                },
+                {
+                    "id": "sometimes",
+                    "label": "Sometimes",
+                    "kind": "frequency",
+                    "percentage": 50
+                },
+                {
+                    "id": "often",
+                    "label": "Often",
+                    "kind": "frequency",
+                    "percentage": 75
+                },
+                {
+                    "id": "always",
+                    "label": "Always",
+                    "kind": "frequency",
+                    "percentage": 100
+                }
+            ]
+        },
+        {
+            "id": "food-drinks-03",
+            "categoryId": "food-drinks",
+            "stem": "In the past 7 days...",
+            "prompt": "How often did your routine make it difficult to eat regularly?",
+            "help": "Think about whether your schedule, responsibilities, or daily circumstances disrupted opportunities to eat.",
+            "allowNotSure": false,
+            "referenceId": null,
+            "citationText": null,
+            "weight": 1,
+            "choices": [
+                {
+                    "id": "never",
+                    "label": "Never",
+                    "kind": "frequency",
+                    "percentage": 100
+                },
+                {
+                    "id": "rarely",
+                    "label": "Rarely",
+                    "kind": "frequency",
+                    "percentage": 75
+                },
+                {
+                    "id": "sometimes",
+                    "label": "Sometimes",
+                    "kind": "frequency",
+                    "percentage": 50
+                },
+                {
+                    "id": "often",
+                    "label": "Often",
+                    "kind": "frequency",
+                    "percentage": 25
+                },
+                {
+                    "id": "always",
+                    "label": "Always",
+                    "kind": "frequency",
+                    "percentage": 0
+                }
+            ]
+        },
+        {
+            "id": "food-drinks-04",
+            "categoryId": "food-drinks",
+            "stem": "In the past 7 days...",
+            "prompt": "How often could you take a moment to enjoy a meal or drink?",
+            "help": "Think about being able to pause and notice a meal or drink, rather than having to rush through it.",
+            "allowNotSure": false,
+            "referenceId": null,
+            "citationText": null,
+            "weight": 1,
+            "choices": [
+                {
+                    "id": "never",
+                    "label": "Never",
+                    "kind": "frequency",
+                    "percentage": 0
+                },
+                {
+                    "id": "rarely",
+                    "label": "Rarely",
+                    "kind": "frequency",
+                    "percentage": 25
+                },
+                {
+                    "id": "sometimes",
+                    "label": "Sometimes",
+                    "kind": "frequency",
+                    "percentage": 50
+                },
+                {
+                    "id": "often",
+                    "label": "Often",
+                    "kind": "frequency",
+                    "percentage": 75
+                },
+                {
+                    "id": "always",
+                    "label": "Always",
+                    "kind": "frequency",
+                    "percentage": 100
+                }
+            ]
+        },
+        {
+            "id": "access-01",
+            "categoryId": "access",
+            "stem": "In the past 7 days...",
+            "prompt": "How often could you reach someone when you wanted support?",
+            "help": "Think about being able to contact someone you would turn to for support, in person or from a distance.",
+            "allowNotSure": false,
+            "referenceId": null,
+            "citationText": null,
+            "weight": 1,
+            "choices": [
+                {
+                    "id": "never",
+                    "label": "Never",
+                    "kind": "frequency",
+                    "percentage": 0
+                },
+                {
+                    "id": "rarely",
+                    "label": "Rarely",
+                    "kind": "frequency",
+                    "percentage": 25
+                },
+                {
+                    "id": "sometimes",
+                    "label": "Sometimes",
+                    "kind": "frequency",
+                    "percentage": 50
+                },
+                {
+                    "id": "often",
+                    "label": "Often",
+                    "kind": "frequency",
+                    "percentage": 75
+                },
+                {
+                    "id": "always",
+                    "label": "Always",
+                    "kind": "frequency",
+                    "percentage": 100
+                }
+            ]
+        },
+        {
+            "id": "access-02",
+            "categoryId": "access",
+            "stem": "In the past 7 days...",
+            "prompt": "How often did you have a quiet place to pause?",
+            "help": "Think about access to a place that felt quiet enough for you to take a pause, even briefly.",
+            "allowNotSure": false,
+            "referenceId": null,
+            "citationText": null,
+            "weight": 1,
+            "choices": [
+                {
+                    "id": "never",
+                    "label": "Never",
+                    "kind": "frequency",
+                    "percentage": 0
+                },
+                {
+                    "id": "rarely",
+                    "label": "Rarely",
+                    "kind": "frequency",
+                    "percentage": 25
+                },
+                {
+                    "id": "sometimes",
+                    "label": "Sometimes",
+                    "kind": "frequency",
+                    "percentage": 50
+                },
+                {
+                    "id": "often",
+                    "label": "Often",
+                    "kind": "frequency",
+                    "percentage": 75
+                },
+                {
+                    "id": "always",
+                    "label": "Always",
+                    "kind": "frequency",
+                    "percentage": 100
+                }
+            ]
+        },
+        {
+            "id": "access-03",
+            "categoryId": "access",
+            "stem": "In the past 7 days...",
+            "prompt": "How often could you get the everyday things you needed?",
+            "help": "Think about access to everyday essentials you needed, such as food, transport, supplies, or practical help.",
+            "allowNotSure": false,
+            "referenceId": null,
+            "citationText": null,
+            "weight": 1,
+            "choices": [
+                {
+                    "id": "never",
+                    "label": "Never",
+                    "kind": "frequency",
+                    "percentage": 0
+                },
+                {
+                    "id": "rarely",
+                    "label": "Rarely",
+                    "kind": "frequency",
+                    "percentage": 25
+                },
+                {
+                    "id": "sometimes",
+                    "label": "Sometimes",
+                    "kind": "frequency",
+                    "percentage": 50
+                },
+                {
+                    "id": "often",
+                    "label": "Often",
+                    "kind": "frequency",
+                    "percentage": 75
+                },
+                {
+                    "id": "always",
+                    "label": "Always",
+                    "kind": "frequency",
+                    "percentage": 100
+                }
+            ]
+        },
+        {
+            "id": "access-04",
+            "categoryId": "access",
+            "stem": "In the past 7 days...",
+            "prompt": "How often did you feel connected to someone?",
+            "help": "Think about moments of connection or feeling understood, whether together in person or communicating from a distance.",
+            "allowNotSure": false,
+            "referenceId": null,
+            "citationText": null,
+            "weight": 1,
+            "choices": [
+                {
+                    "id": "never",
+                    "label": "Never",
+                    "kind": "frequency",
+                    "percentage": 0
+                },
+                {
+                    "id": "rarely",
+                    "label": "Rarely",
+                    "kind": "frequency",
+                    "percentage": 25
+                },
+                {
+                    "id": "sometimes",
+                    "label": "Sometimes",
+                    "kind": "frequency",
+                    "percentage": 50
+                },
+                {
+                    "id": "often",
+                    "label": "Often",
+                    "kind": "frequency",
+                    "percentage": 75
+                },
+                {
+                    "id": "always",
+                    "label": "Always",
+                    "kind": "frequency",
+                    "percentage": 100
+                }
+            ]
+        }
+    ]
+}

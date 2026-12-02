@@ -83,6 +83,15 @@ test('saving Dark mode in settings persists across reload and themes /about, /pr
         'href',
         /mailto:miru\.mimu\.dev@gmail\.com\?subject=%5BMiru%20-%20General%5D/,
     );
+    await page.goto('/references');
+    await expect(page.getByRole('main')).toHaveAttribute(
+        'data-references-theme',
+        'dark',
+    );
+    await expect(
+        page.getByRole('heading', { name: 'References & scoring.' }),
+    ).toBeVisible();
+    await expect(page.locator('[data-placeholder-notice]')).toBeVisible();
 });
 
 test.describe('mobile info pages', () => {
@@ -91,7 +100,7 @@ test.describe('mobile info pages', () => {
     test('redesigned info pages fit mobile viewports without horizontal overflow', async ({
         page,
     }) => {
-        for (const route of ['/about', '/privacy', '/contact']) {
+        for (const route of ['/about', '/privacy', '/contact', '/references']) {
             await page.goto(route);
             await expect(page.locator('#main')).toBeVisible();
             const overflow = await page.evaluate(

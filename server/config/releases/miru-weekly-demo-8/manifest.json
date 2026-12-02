@@ -1,0 +1,35 @@
+{
+    "schemaVersion": 3,
+    "releaseId": "miru-weekly-demo-8",
+    "documents": {
+        "questions": {
+            "file": "questions.json",
+            "sha256": "2f1d45ad13461890af9354bd2e44217db6821b8d4b7ee8ffcfd3cab47fff802c"
+        },
+        "rules": {
+            "file": "rules.json",
+            "sha256": "b977507a95f566d14a50b0ab7aa750af76e87d5d0737db4a545306083386c9a9"
+        },
+        "bodyRules": {
+            "file": "body-rules.json",
+            "sha256": "e42d686dc4794ecb445b53f84861fa3fe55b9518445f0fbe6120bae0a258d9aa"
+        },
+        "forms": {
+            "file": "forms.json",
+            "sha256": "b8749bd341618e90058550f290e7238b5a59ad9dffb9eae496d377ca08a16b2a"
+        },
+        "reference": {
+            "file": "reference.json",
+            "sha256": "b5e792f1b751357607325de8fb79cfb5d79b6fe7562d186dd5bb0621b1e86d4b"
+        },
+        "context": {
+            "file": "context-rules.json",
+            "sha256": "652a31bfddf6fd9102e939d809ef149f746ca9642391366dcf7906b4a3018b07"
+        },
+        "references": {
+            "file": "references.json",
+            "sha256": "77fab0f5795e894a266b45e9ee80bb5887f99d5498a826143a5ed1e300b356f4"
+        }
+    },
+    "assets": {}
+}

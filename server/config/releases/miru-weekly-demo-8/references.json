@@ -1,0 +1,48 @@
+{
+    "version": "1.0.0-demo.8",
+    "placeholder": true,
+    "notice": "Miru is currently showing placeholder preview questions while licensed PROMIS instrument permissions are finalized.",
+    "ageRange": null,
+    "scoringNotes": [
+        "Core form dimensions use weighted-mean@1 placeholder preview scoring in demo-8.",
+        "Weekly context dimensions (Movement, Food & drinks, Access) show plain-English labels with numeric percentages hidden."
+    ],
+    "entries": [
+        {
+            "id": "demo-rest",
+            "domain": "Rest",
+            "title": "Miru Weekly Preview - Rest (Placeholder)",
+            "version": "demo-8",
+            "recallWindow": "Past 7 days",
+            "copyright": "Miru placeholder preview items (non-PROMIS)",
+            "notes": "Placeholder items used for previewing required-question check-ins before licensed PROMIS instruments are activated."
+        },
+        {
+            "id": "demo-feelings",
+            "domain": "Feelings",
+            "title": "Miru Weekly Preview - Feelings (Placeholder)",
+            "version": "demo-8",
+            "recallWindow": "Past 7 days",
+            "copyright": "Miru placeholder preview items (non-PROMIS)",
+            "notes": "Placeholder items used for previewing required-question check-ins before licensed PROMIS instruments are activated."
+        },
+        {
+            "id": "demo-pressure",
+            "domain": "Pressure",
+            "title": "Miru Weekly Preview - Pressure (Placeholder)",
+            "version": "demo-8",
+            "recallWindow": "Past 7 days",
+            "copyright": "Miru placeholder preview items (non-PROMIS)",
+            "notes": "Placeholder items used for previewing required-question check-ins before licensed PROMIS instruments are activated."
+        },
+        {
+            "id": "demo-energy",
+            "domain": "Energy",
+            "title": "Miru Weekly Preview - Energy (Placeholder)",
+            "version": "demo-8",
+            "recallWindow": "Past 7 days",
+            "copyright": "Miru placeholder preview items (non-PROMIS)",
+            "notes": "Placeholder items used for previewing required-question check-ins before licensed PROMIS instruments are activated."
+        }
+    ]
+}

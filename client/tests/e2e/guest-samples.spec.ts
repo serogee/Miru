@@ -60,6 +60,13 @@ test('sample edits, deletion and returning login retain provenance and clear pri
     await expect(page.getByRole('radio')).toHaveCount(5);
     await page.getByRole('radio').nth(0).check();
     await page.getByRole('button', { name: 'Next', exact: true }).click();
+    for (let i = 1; i < 16; i++) {
+        await expect(
+            page.getByText(`Question ${i + 1} of 28`, { exact: true }),
+        ).toBeVisible();
+        await page.getByRole('radio').nth(2).check();
+        await page.getByRole('button', { name: 'Next', exact: true }).click();
+    }
     await page.getByRole('button', { name: 'Access', exact: false }).click();
     for (let i = 0; i < 4; i++)
         await page
