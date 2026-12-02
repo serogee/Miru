@@ -1,6 +1,6 @@
 import { Select } from '../components/ui/Select';
 import { Check, CircleHelp, LogOut, RotateCcw } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { useCheckinDraft } from '../app/useCheckinDraft';
 import { asError, useServices } from '../app/Services';
@@ -31,6 +31,8 @@ const pillButton =
     'group inline-flex min-h-11 cursor-pointer items-center rounded focus-visible:outline-2 focus-visible:outline-cream disabled:cursor-not-allowed disabled:opacity-45';
 const pillSurface =
     'inline-flex items-center gap-1.5 rounded-full border border-[#759174] bg-[#123d3e] px-2 py-1 text-[11px] text-cream group-hover:bg-[#234f4b]';
+const darkInput =
+    'min-h-12 w-full max-w-md rounded-lg border border-[#6e8975] bg-[#123c3f] px-4 py-3 text-base text-cream placeholder:text-sage/75 focus-visible:border-mint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cream';
 export function CheckinPage() {
     const { api, account, setAccount, accountError, refreshAccount, isDemo } =
         useServices();
@@ -116,17 +118,29 @@ export function CheckinPage() {
         }
     }
     const [attempt, setAttempt] = useState(0);
+    const [ageGate, setAgeGate] = useState<{
+        weekDate?: string;
+        retakeId?: string;
+    } | null>(null);
+    const [ageInput, setAgeInput] = useState('');
+    const [ageNotice, setAgeNotice] = useState<string | null>(null);
+    const [requiredNotice, setRequiredNotice] = useState<string | null>(null);
+    const guestAge = useRef<number | undefined>(undefined);
     const submitKey = useRef(crypto.randomUUID());
     const heading = useRef<HTMLHeadingElement>(null);
     useEffect(() => {
         let active = true;
         setError(null);
+        setAgeGate(null);
+        setAgeNotice(null);
+        setRequiredNotice(null);
         draft.load(null);
         (sessionId
             ? api.getCheckin(sessionId)
             : api.startCheckin({
                   retakeId: retakeId ?? undefined,
                   weekDate: requestedWeek ?? undefined,
+                  ageYears: guestAge.current,
               })
         )
             .then((value) => {
@@ -147,7 +161,18 @@ export function CheckinPage() {
                 goTo(firstEmpty < 0 ? 0 : firstEmpty, false);
             })
             .catch((reason: unknown) => {
-                if (active) setError(asError(reason));
+                if (!active) return;
+                if (
+                    reason instanceof ApiFailure &&
+                    reason.detail.requiresAgeInput
+                ) {
+                    setAgeGate({
+                        weekDate: requestedWeek ?? undefined,
+                        retakeId: retakeId ?? undefined,
+                    });
+                    return;
+                }
+                setError(asError(reason));
             });
         return () => {
             active = false;
@@ -178,6 +203,51 @@ export function CheckinPage() {
         ['UNAVAILABLE', 'OFFLINE', 'TIMEOUT'].includes(error.detail.code);
     const existingEntry =
         error instanceof ApiFailure ? error.detail.existingEntry : undefined;
+    async function submitAgeGate(event: FormEvent) {
+        event.preventDefault();
+        if (!ageGate || actionLock.current) return;
+        const trimmed = ageInput.trim();
+        const parsed = Number(trimmed);
+        if (
+            !trimmed ||
+            !Number.isInteger(parsed) ||
+            parsed < 1 ||
+            parsed > 120
+        ) {
+            setAgeNotice('Enter your age in whole years (13 or older).');
+            return;
+        }
+        if (parsed < 13) {
+            setAgeNotice(
+                'Miru check-ins are currently designed for ages 13 and up.',
+            );
+            return;
+        }
+        actionLock.current = true;
+        setBusy(true);
+        setAgeNotice(null);
+        setError(null);
+        try {
+            const next = await api.startCheckin({
+                ageYears: parsed,
+                weekDate: ageGate.weekDate,
+                retakeId: ageGate.retakeId,
+            });
+            guestAge.current = parsed;
+            setAgeGate(null);
+            setParams({ session: next.id }, { replace: true });
+        } catch (reason) {
+            if (reason instanceof ApiFailure && reason.detail.existingEntry) {
+                setAgeGate(null);
+                setError(reason);
+            } else {
+                setAgeNotice(asError(reason).message);
+            }
+        } finally {
+            actionLock.current = false;
+            setBusy(false);
+        }
+    }
     async function changeWeek(date: string) {
         if (actionLock.current) return;
         actionLock.current = true;
@@ -186,10 +256,22 @@ export function CheckinPage() {
         setError(null);
         try {
             if (session) await persist();
-            const next = await api.startCheckin({ weekDate: date });
+            const next = await api.startCheckin({
+                weekDate: date,
+                ageYears: guestAge.current,
+            });
             setDialog(null);
+            setAgeGate(null);
             setParams({ session: next.id });
         } catch (reason) {
+            if (
+                reason instanceof ApiFailure &&
+                reason.detail.requiresAgeInput
+            ) {
+                setDialog(null);
+                setAgeGate({ weekDate: date });
+                return;
+            }
             setError(asError(reason));
             if (reason instanceof ApiFailure && reason.detail.existingEntry)
                 setDialog(null);
@@ -200,6 +282,21 @@ export function CheckinPage() {
     }
     async function move(target: number, finish = false) {
         if (!session || actionBusy || actionLock.current) return;
+        if (finish) {
+            const missingRequired = session.questions.findIndex(
+                (q) =>
+                    !q.choices.some((choice) => choice.kind === 'not-sure') &&
+                    !answers.some((answer) => answer.questionId === q.id),
+            );
+            if (missingRequired >= 0) {
+                setDialog(null);
+                setRequiredNotice(
+                    'Answer every required question before finishing.',
+                );
+                goTo(missingRequired);
+                return;
+            }
+        }
         actionLock.current = true;
         draft.cancelNavigation(true);
         const epoch = draft.generation.current;
@@ -207,17 +304,24 @@ export function CheckinPage() {
         setError(null);
         try {
             const finalAnswers = finish
-                ? session.questions.map(
-                      (question) =>
-                          answers.find(
-                              (answer) => answer.questionId === question.id,
-                          ) || {
-                              questionId: question.id,
-                              choiceId: question.choices.find(
-                                  (choice) => choice.kind === 'not-sure',
-                              )!.id,
-                          },
-                  )
+                ? session.questions.map((question) => {
+                      const existing = answers.find(
+                          (answer) => answer.questionId === question.id,
+                      );
+                      if (existing) return existing;
+                      const fallback = question.choices.find(
+                          (choice) => choice.kind === 'not-sure',
+                      );
+                      if (!fallback) {
+                          throw new Error(
+                              'Answer every required question before finishing.',
+                          );
+                      }
+                      return {
+                          questionId: question.id,
+                          choiceId: fallback.id,
+                      };
+                  })
                 : answers;
             if (finish) {
                 setSubmitting(true);
@@ -313,9 +417,67 @@ export function CheckinPage() {
                     className="mx-auto max-w-xl px-5 py-16"
                 >
                     <h1 className="font-display text-4xl">
-                        Your weekly check-in
+                        {ageGate ? 'Before we begin' : 'Your weekly check-in'}
                     </h1>
-                    {!existingEntry &&
+                    {ageGate ? (
+                        <form
+                            noValidate
+                            data-age-gate
+                            className="mt-6 grid gap-5"
+                            onSubmit={(event) => void submitAgeGate(event)}
+                        >
+                            <p className="text-sm leading-relaxed text-[#d6e6d3]">
+                                Miru matches each weekly check-in to an
+                                age-appropriate set of questions (13-17 or 18+).
+                                Your answer is only used to open this check-in
+                                and is not saved.
+                            </p>
+                            <label className="grid gap-2 text-sm text-cream">
+                                How old are you? (in years)
+                                <input
+                                    type="number"
+                                    inputMode="numeric"
+                                    min={13}
+                                    max={120}
+                                    step={1}
+                                    autoFocus
+                                    placeholder="e.g. 16"
+                                    className={darkInput}
+                                    disabled={busy}
+                                    value={ageInput}
+                                    onChange={(event) => {
+                                        setAgeInput(event.target.value);
+                                        if (ageNotice) setAgeNotice(null);
+                                    }}
+                                />
+                            </label>
+                            {ageNotice && <Notice>{ageNotice}</Notice>}
+                            <div className="flex flex-wrap items-center gap-3">
+                                <button
+                                    type="submit"
+                                    className={primary}
+                                    disabled={busy}
+                                >
+                                    {busy ? 'Opening…' : 'Start check-in'}
+                                </button>
+                                <Link className={quiet} to="/">
+                                    Back to homepage
+                                </Link>
+                            </div>
+                            {account?.signedIn && (
+                                <p className="text-xs leading-relaxed text-[#c4d7c7]">
+                                    Want to skip this next time?{' '}
+                                    <Link
+                                        to="/account-settings"
+                                        className="text-mint underline underline-offset-4"
+                                    >
+                                        Save your date of birth in your profile
+                                    </Link>
+                                </p>
+                            )}
+                        </form>
+                    ) : (
+                        !existingEntry &&
                         !weekDialog &&
                         (error ? (
                             <>
@@ -363,7 +525,8 @@ export function CheckinPage() {
                             </>
                         ) : (
                             <Loading message="Opening the questionnaire…" />
-                        ))}
+                        ))
+                    )}
                 </main>
                 {weekDialog}
                 {existingEntryDialog}
@@ -376,12 +539,30 @@ export function CheckinPage() {
     const selected = answers.find(
         (answer) => answer.questionId === question.id,
     )?.choiceId;
+    const isRequiredQuestion = (item: (typeof session.questions)[number]) =>
+        !item.choices.some((choice) => choice.kind === 'not-sure');
+    const firstMissingRequiredIndex = session.questions.findIndex(
+        (item) =>
+            isRequiredQuestion(item) &&
+            !answers.some((answer) => answer.questionId === item.id),
+    );
+    const missingRequiredCount = session.questions.filter(
+        (item) =>
+            isRequiredQuestion(item) &&
+            !answers.some((answer) => answer.questionId === item.id),
+    ).length;
+    const missingOptionalCount = session.questions.filter(
+        (item) =>
+            !isRequiredQuestion(item) &&
+            !answers.some((answer) => answer.questionId === item.id),
+    ).length;
     const complete = answers.length === session.questions.length;
     const activeAutoAdvance =
         autoAdvance && draft.pendingAdvance?.questionId === question.id
             ? draft.pendingAdvance
             : null;
     const chooseAnswer = (choiceId: string) => {
+        setRequiredNotice(null);
         submitKey.current = crypto.randomUUID();
         draft.choose(
             question.id,
@@ -466,7 +647,8 @@ export function CheckinPage() {
     };
     const notSureChoice = question.choices.find(
         (choice) => choice.kind === 'not-sure',
-    )!;
+    );
+    const hasHelp = Boolean(question.help?.trim());
     const week = weekLabel(session.weekStart, session.weekEnd);
     const lastQuestion = index === session.questions.length - 1;
     const renderWeek = (className: string) => (
@@ -719,8 +901,16 @@ export function CheckinPage() {
                                           : ''
                                 }`}
                             >
-                                <p className="mb-3 text-xs text-[#c4d7c7] short-view:hidden">
-                                    Think about this past week.
+                                <p
+                                    data-question-stem
+                                    className={
+                                        question.stem
+                                            ? 'mb-2 text-xs text-[#c4d7c7] short-view:mb-1'
+                                            : 'mb-3 text-xs text-[#c4d7c7] short-view:hidden'
+                                    }
+                                >
+                                    {question.stem ||
+                                        'Think about this past week.'}
                                 </p>
                                 <h1
                                     id="checkin-question"
@@ -730,6 +920,11 @@ export function CheckinPage() {
                                 >
                                     {question.prompt}
                                 </h1>
+                                {requiredNotice && (
+                                    <div className="mt-2">
+                                        <Notice>{requiredNotice}</Notice>
+                                    </div>
+                                )}
                                 {preferenceError && (
                                     <Notice
                                         error={preferenceError}
@@ -753,55 +948,64 @@ export function CheckinPage() {
                                 </div>
                                 <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 sm:short-view:mt-0.5">
                                     <div className="flex items-center gap-2">
-                                        <button
-                                            type="button"
-                                            className={pillButton}
-                                            onPointerDown={() =>
-                                                draft.cancelNavigation()
-                                            }
-                                            onClick={() => setDialog('help')}
-                                        >
-                                            <span className={pillSurface}>
-                                                <CircleHelp
-                                                    className="size-3"
-                                                    aria-hidden="true"
-                                                />
-                                                About this question
-                                            </span>
-                                        </button>
-                                        <button
-                                            type="button"
-                                            aria-pressed={
-                                                selected === notSureChoice.id
-                                            }
-                                            className={`${pillButton} min-w-11 ${selected === notSureChoice.id ? 'disabled:opacity-85' : ''}`}
-                                            disabled={busy}
-                                            onClick={() =>
-                                                chooseAnswer(notSureChoice.id)
-                                            }
-                                            onPointerDown={() =>
-                                                draft.cancelNavigation(true)
-                                            }
-                                        >
-                                            <span
-                                                className={`${pillSurface} relative overflow-hidden transition-colors duration-150 group-aria-pressed:border-mint group-aria-pressed:bg-mint group-aria-pressed:text-ink ${selected === notSureChoice.id ? 'animate-[miru-slime-pop_200ms_cubic-bezier(0.22,1,0.36,1)]' : ''}`}
+                                        {hasHelp && (
+                                            <button
+                                                type="button"
+                                                className={pillButton}
+                                                onPointerDown={() =>
+                                                    draft.cancelNavigation()
+                                                }
+                                                onClick={() =>
+                                                    setDialog('help')
+                                                }
                                             >
-                                                <span className="relative z-10">
-                                                    Not sure
-                                                </span>
-                                                {activeAutoAdvance?.choiceId ===
-                                                    notSureChoice.id && (
-                                                    <span
-                                                        key={
-                                                            activeAutoAdvance.token
-                                                        }
+                                                <span className={pillSurface}>
+                                                    <CircleHelp
+                                                        className="size-3"
                                                         aria-hidden="true"
-                                                        data-autonext-progress="choice"
-                                                        className="pointer-events-none absolute inset-x-0 bottom-0 h-0.5 origin-left bg-ink/40 animate-[miru-autonext-fill_400ms_linear_forwards]"
                                                     />
-                                                )}
-                                            </span>
-                                        </button>
+                                                    About this question
+                                                </span>
+                                            </button>
+                                        )}
+                                        {notSureChoice && (
+                                            <button
+                                                type="button"
+                                                aria-pressed={
+                                                    selected ===
+                                                    notSureChoice.id
+                                                }
+                                                className={`${pillButton} min-w-11 ${selected === notSureChoice.id ? 'disabled:opacity-85' : ''}`}
+                                                disabled={busy}
+                                                onClick={() =>
+                                                    chooseAnswer(
+                                                        notSureChoice.id,
+                                                    )
+                                                }
+                                                onPointerDown={() =>
+                                                    draft.cancelNavigation(true)
+                                                }
+                                            >
+                                                <span
+                                                    className={`${pillSurface} relative overflow-hidden transition-colors duration-150 group-aria-pressed:border-mint group-aria-pressed:bg-mint group-aria-pressed:text-ink ${selected === notSureChoice.id ? 'animate-[miru-slime-pop_200ms_cubic-bezier(0.22,1,0.36,1)]' : ''}`}
+                                                >
+                                                    <span className="relative z-10">
+                                                        Not sure
+                                                    </span>
+                                                    {activeAutoAdvance?.choiceId ===
+                                                        notSureChoice.id && (
+                                                        <span
+                                                            key={
+                                                                activeAutoAdvance.token
+                                                            }
+                                                            aria-hidden="true"
+                                                            data-autonext-progress="choice"
+                                                            className="pointer-events-none absolute inset-x-0 bottom-0 h-0.5 origin-left bg-ink/40 animate-[miru-autonext-fill_400ms_linear_forwards]"
+                                                        />
+                                                    )}
+                                                </span>
+                                            </button>
+                                        )}
                                     </div>
                                     <label className="relative flex min-h-11 cursor-pointer items-center gap-2 text-xs text-[#c4d7c7]">
                                         <input
@@ -856,11 +1060,31 @@ export function CheckinPage() {
                                 </button>
                                 {!complete && (
                                     <p className="text-right text-[10px] leading-snug text-[#c4d7c7] min-[360px]:text-[11px]">
-                                        Skipped questions will be recorded as
-                                        Not sure when you finish.
+                                        {missingRequiredCount > 0
+                                            ? `Answer ${missingRequiredCount === 1 ? '1 remaining required question' : `${missingRequiredCount} remaining required questions`} before finishing.`
+                                            : 'Skipped questions will be recorded as Not sure when you finish.'}
                                     </p>
                                 )}
                             </div>
+                        )}
+                        {question.citationText && (
+                            <p
+                                data-question-citation
+                                className="shrink-0 px-4 pb-2 text-[11px] leading-snug text-[#c4d7c7]/80 sm:px-8 md:px-10 short-view:pb-1"
+                            >
+                                {question.referenceId ? (
+                                    <Link
+                                        to={`/references#${encodeURIComponent(question.referenceId)}`}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                        className="underline-offset-2 hover:text-cream hover:underline"
+                                    >
+                                        {question.citationText}
+                                    </Link>
+                                ) : (
+                                    question.citationText
+                                )}
+                            </p>
                         )}
                         <footer className="shrink-0 border-t border-[#496b60] px-4 pt-3 pb-[max(12px,env(safe-area-inset-bottom))] sm:px-8 md:px-10 short-view:pt-1 short-view:pb-1">
                             <span role="status" className="sr-only">
@@ -945,7 +1169,68 @@ export function CheckinPage() {
                     </DialogActions>
                 </Dialog>
             )}
-            {dialog === 'help' ? (
+            {ageGate && !dialog && (
+                <Dialog
+                    title="Before opening another week"
+                    compact
+                    onClose={() => {
+                        setAgeGate(null);
+                        setAgeNotice(null);
+                    }}
+                >
+                    <form
+                        noValidate
+                        data-age-gate
+                        className="grid gap-4"
+                        onSubmit={(event) => void submitAgeGate(event)}
+                    >
+                        <p className="text-sm leading-relaxed">
+                            Enter your age in whole years (13 or older) to match
+                            the questionnaire for that week. Your answer is not
+                            saved.
+                        </p>
+                        <label className="grid gap-2 text-sm">
+                            Age in years
+                            <input
+                                type="number"
+                                inputMode="numeric"
+                                min={13}
+                                max={120}
+                                step={1}
+                                className={inputStyle}
+                                disabled={busy}
+                                value={ageInput}
+                                onChange={(event) => {
+                                    setAgeInput(event.target.value);
+                                    if (ageNotice) setAgeNotice(null);
+                                }}
+                            />
+                        </label>
+                        {ageNotice && <Notice>{ageNotice}</Notice>}
+                        <DialogActions>
+                            <button
+                                type="button"
+                                className={secondary}
+                                disabled={busy}
+                                onClick={() => {
+                                    setAgeGate(null);
+                                    setAgeNotice(null);
+                                }}
+                            >
+                                Cancel
+                            </button>
+                            <button
+                                type="submit"
+                                className={primary}
+                                disabled={busy}
+                            >
+                                {busy ? 'Opening…' : 'Open week'}
+                            </button>
+                        </DialogActions>
+                    </form>
+                </Dialog>
+            )}
+            {dialog === 'help' && hasHelp ? (
                 <Dialog
                     title="About this question"
                     compact
@@ -953,9 +1238,7 @@ export function CheckinPage() {
                 >
                     <p className="font-display text-xl">{question.prompt}</p>
                     <p className="mt-4 text-sm leading-relaxed">
-                        {question.help ||
-                            category.description +
-                                ' Think about the week shown in your check-in and choose the frequency that fits your experience.'}
+                        {question.help}
                     </p>
                 </Dialog>
             ) : dialog === 'note' ? (
@@ -1011,9 +1294,11 @@ export function CheckinPage() {
                     }}
                 >
                     <p className="text-sm leading-relaxed">
-                        {complete
-                            ? "You've answered every question. Proceed to see your weekly reflection, or stay here to review your answers or add a weekly note."
-                            : `You've reached the last question. ${session.questions.length - answers.length === 1 ? '1 skipped question' : `${session.questions.length - answers.length} skipped questions`} will be recorded as Not sure if you proceed, or you can stay here to review or add a weekly note.`}
+                        {missingRequiredCount > 0
+                            ? `You still have ${missingRequiredCount === 1 ? '1 required question' : `${missingRequiredCount} required questions`} left to answer before finishing.`
+                            : complete
+                              ? "You've answered every question. Proceed to see your weekly reflection, or stay here to review your answers or add a weekly note."
+                              : `You've reached the last question. ${missingOptionalCount === 1 ? '1 skipped question' : `${missingOptionalCount} skipped questions`} will be recorded as Not sure if you proceed, or you can stay here to review or add a weekly note.`}
                     </p>
                     {error && <Notice error={error} />}
                     <DialogActions>
@@ -1028,14 +1313,34 @@ export function CheckinPage() {
                         >
                             Stay and review
                         </button>
-                        <button
-                            type="button"
-                            className={primary}
-                            disabled={busy}
-                            onClick={() => void move(index, true)}
-                        >
-                            {busy ? 'Finishing…' : 'Finish check-in'}
-                        </button>
+                        {missingRequiredCount > 0 ? (
+                            <button
+                                type="button"
+                                className={primary}
+                                disabled={busy}
+                                onClick={() => {
+                                    setError(null);
+                                    setDialog(null);
+                                    setRequiredNotice(
+                                        'Answer every required question before finishing.',
+                                    );
+                                    if (firstMissingRequiredIndex >= 0) {
+                                        goTo(firstMissingRequiredIndex);
+                                    }
+                                }}
+                            >
+                                Go to unanswered question
+                            </button>
+                        ) : (
+                            <button
+                                type="button"
+                                className={primary}
+                                disabled={busy}
+                                onClick={() => void move(index, true)}
+                            >
+                                {busy ? 'Finishing…' : 'Finish check-in'}
+                            </button>
+                        )}
                     </DialogActions>
                 </Dialog>
             ) : dialog === 'week' ? (

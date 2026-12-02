@@ -10,6 +10,7 @@ import { FormDetailPage, FormsPage, NotFoundPage } from '../pages/FormPages';
 import { PrivacyPage } from '../pages/PrivacyPage';
 import { AboutPage } from '../pages/AboutPage';
 import { ContactPage } from '../pages/ContactPage';
+import { ReferencesPage } from '../pages/ReferencesPage';
 import { Loading, Notice } from '../components/ui/primitives';
 
 function WelcomeRoute() {
@@ -66,7 +67,9 @@ function RouteContent() {
                   ? 'About | Miru'
                   : location.pathname === '/contact'
                     ? 'Contact | Miru'
-                    : 'Miru';
+                    : location.pathname === '/references'
+                      ? 'References | Miru'
+                      : 'Miru';
     }, [location.pathname]);
     return (
         <div
@@ -100,6 +103,7 @@ function RouteContent() {
                 <Route path="/privacy" element={<PrivacyPage />} />
                 <Route path="/about" element={<AboutPage />} />
                 <Route path="/contact" element={<ContactPage />} />
+                <Route path="/references" element={<ReferencesPage />} />
                 <Route path="*" element={<NotFoundPage />} />
             </Routes>
         </div>

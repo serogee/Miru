@@ -3,6 +3,7 @@ import type {
     AiTarget,
     ApiError,
     AnswersResponse,
+    CheckinConfig,
     CheckinSession,
     DraftInput,
     HistoryPage,
@@ -11,6 +12,7 @@ import type {
     Preview,
     Profile,
     ProfileResponse,
+    ReferencesResponse,
     Reflection,
     SampleReplacement,
 } from '../../../shared/contracts';
@@ -66,9 +68,12 @@ export interface ApplicationServices {
     skipProfileSetup(expectedRevision: number): Promise<Account>;
     applyProfile(id: string, expectedRevision: number): Promise<CheckinSession>;
     savePreferences(value: Preferences): Promise<Preferences>;
+    getCheckinConfig(signal?: AbortSignal): Promise<CheckinConfig>;
+    getReferences(signal?: AbortSignal): Promise<ReferencesResponse>;
     startCheckin(input: {
         weekDate?: string;
         retakeId?: string;
+        ageYears?: number;
     }): Promise<CheckinSession>;
     getCheckin(id: string, signal?: AbortSignal): Promise<CheckinSession>;
     saveDraft(id: string, input: DraftInput): Promise<CheckinSession>;

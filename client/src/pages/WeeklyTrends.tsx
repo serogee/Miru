@@ -34,25 +34,47 @@ export function trendWeeks(items: Reflection[], current: Reflection) {
         a.weekStart.localeCompare(b.weekStart),
     );
 }
+export type TrendScale = 't-score' | 'percentage';
+
 function metric(record: Reflection, id: string) {
     return (
         record.result.dimensions.find((d) => d.id === id) ||
         record.result.contextDimensions.find((d) => d.id === id)
     );
 }
+export function trendScale(record: Reflection, id: string): TrendScale | null {
+    const value = metric(record, id);
+    if (!value || !value.letter || value.hideScore) return null;
+    if (typeof value.tScore === 'number') return 't-score';
+    if (typeof value.percentage === 'number') return 'percentage';
+    return null;
+}
+export function recordScale(record: Reflection): TrendScale {
+    return record.result.dimensions.some((d) => typeof d.tScore === 'number')
+        ? 't-score'
+        : 'percentage';
+}
 export function trendValue(record: Reflection, id: string) {
     const value = metric(record, id);
-    return value?.letter ? value.percentage : null;
+    if (!value || !value.letter || value.hideScore) return null;
+    if (typeof value.tScore === 'number') return value.tScore;
+    return value.percentage;
 }
 function signature(record: Reflection, id: string) {
     const v = record.result.versions;
-    return `${v.questionnaire}/${record.result.dimensions.some((d) => d.id === id) ? v.scoring : v.context || 'legacy'}/${record.sample ? 'sample' : 'user'}`;
+    const scale = trendScale(record, id) || 'none';
+    return `${record.result.releaseId}/${scale}/${v.questionnaire}/${record.result.dimensions.some((d) => d.id === id) ? v.scoring : v.context || 'legacy'}/${record.sample ? 'sample' : 'user'}`;
 }
-export function trendSegments(items: Reflection[], id: string) {
+export function trendSegments(
+    items: Reflection[],
+    id: string,
+    scale?: TrendScale,
+) {
     const segments: Reflection[][] = [];
     let previous: Reflection | undefined;
     for (const item of items) {
-        if (trendValue(item, id) === null) {
+        const pointScale = trendScale(item, id);
+        if (trendValue(item, id) === null || (scale && pointScale !== scale)) {
             previous = undefined;
             continue;
         }
@@ -72,6 +94,9 @@ export function trendSegments(items: Reflection[], id: string) {
     return segments;
 }
 
+const CORE_SERIES_IDS = new Set(['rest', 'feelings', 'pressure', 'energy']);
+const TSCORE_TICKS = [85, 65, 50, 35, 20] as const;
+
 export function WeeklyTrends({
     items,
     current,
@@ -86,6 +111,21 @@ export function WeeklyTrends({
     busy: boolean;
 }) {
     const weeks = trendWeeks(items, current);
+    const hasTScore = weeks.some((w) =>
+        trendSeries.some((s) => trendScale(w, s.id) === 't-score'),
+    );
+    const hasPercentage = weeks.some((w) =>
+        trendSeries.some((s) => trendScale(w, s.id) === 'percentage'),
+    );
+    const [selectedScale, setSelectedScale] = useState<TrendScale>(() =>
+        recordScale(current),
+    );
+    const activeScale: TrendScale =
+        hasTScore && hasPercentage
+            ? selectedScale
+            : hasTScore
+              ? 't-score'
+              : 'percentage';
     const [hidden, setHidden] = useState(() =>
         trendSeries.slice(1).map((series) => series.id),
     );
@@ -93,12 +133,21 @@ export function WeeklyTrends({
     const labelId = useId(),
         descriptionId = useId();
     const selected = weeks.find((w) => w.id === weekId) || weeks.at(-1)!;
-    const categories = trendSeries.map((series) => ({
-        ...series,
-        label:
-            current.result.categories.find((c) => c.id === series.id)?.label ||
-            series.label,
-    }));
+    const categories = trendSeries
+        .filter((series) => {
+            if (CORE_SERIES_IDS.has(series.id)) return true;
+            if (activeScale === 't-score') return false;
+            return weeks.some((record) => {
+                const point = metric(record, series.id);
+                return point ? !point.hideScore : false;
+            });
+        })
+        .map((series) => ({
+            ...series,
+            label:
+                current.result.categories.find((c) => c.id === series.id)
+                    ?.label || series.label,
+        }));
     const visible = categories.filter((s) => !hidden.includes(s.id));
     const first = Date.parse(weeks[0].weekStart),
         last = Date.parse(weeks.at(-1)!.weekStart);
@@ -106,8 +155,40 @@ export function WeeklyTrends({
         last === first
             ? 300
             : ((Date.parse(record.weekStart) - first) / (last - first)) * 600;
-    const y = (record: Reflection, id: string) =>
-        240 - trendValue(record, id)! * 2.4;
+    const yForT = (value: number) =>
+        240 - ((Math.max(20, Math.min(85, value)) - 20) / 65) * 240;
+    const y = (record: Reflection, id: string) => {
+        const value = trendValue(record, id)!;
+        return activeScale === 't-score' ? yForT(value) : 240 - value * 2.4;
+    };
+    const matchesScale = (record: Reflection, id: string) =>
+        trendValue(record, id) !== null &&
+        trendScale(record, id) === activeScale;
+    const formatValue = (record: Reflection, id: string) => {
+        const point = metric(record, id);
+        const value = trendValue(record, id);
+        if (value === null || trendScale(record, id) !== activeScale)
+            return null;
+        if (activeScale === 't-score') {
+            const band = point?.normBand ? ` | ${point.normBand}` : '';
+            return `T ${Math.round(value)} | ${point?.letter}${band}`;
+        }
+        const meaning =
+            point && 'meaning' in point && point.meaning
+                ? ` | ${point.meaning}`
+                : '';
+        return `${value}% | ${point?.letter}${meaning}`;
+    };
+    const formatTableCell = (record: Reflection, id: string) => {
+        const point = metric(record, id);
+        const value = trendValue(record, id);
+        if (value === null || trendScale(record, id) !== activeScale)
+            return 'Unresolved';
+        if (activeScale === 't-score') {
+            return `T ${Math.round(value)} | ${point?.letter}`;
+        }
+        return `${value}% | ${point?.letter}`;
+    };
     const hover = (event: PointerEvent<SVGSVGElement>) => {
         const box = event.currentTarget.getBoundingClientRect();
         const target = ((event.clientX - box.left) / box.width) * 612 - 6;
@@ -127,13 +208,55 @@ export function WeeklyTrends({
             timeZone: 'UTC',
         }).format(new Date(value + 'T00:00:00Z'));
     return (
-        <div className="grid gap-5">
+        <div className="grid gap-5" data-trend-scale={activeScale}>
             <div>
                 <p className="text-sm leading-relaxed">
-                    Start with Rest, then select other categories to compare
-                    across your loaded weeks. Percentages describe responses.
-                    Higher Pressure reflects more reported pressure.
+                    {activeScale === 't-score'
+                        ? 'Start with Rest, then select other categories to compare across your loaded weeks. T-scores use 50 as the reference average (SD 10).'
+                        : 'Start with Rest, then select other categories to compare across your loaded weeks. Percentages describe responses. Higher Pressure reflects more reported pressure.'}
                 </p>
+                {hasTScore && hasPercentage && (
+                    <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded border border-[#a7b98f] bg-[#e7ecd8] px-3 py-2 text-xs">
+                        <span>
+                            T-scores and earlier percentages use different
+                            scales and are plotted separately.
+                        </span>
+                        <div
+                            role="group"
+                            aria-label="Trend scale"
+                            className="flex gap-1"
+                        >
+                            <button
+                                type="button"
+                                aria-pressed={activeScale === 't-score'}
+                                className={
+                                    quiet +
+                                    ' min-h-8 rounded border px-2 py-1 text-xs ' +
+                                    (activeScale === 't-score'
+                                        ? 'border-[#73866a] bg-cream font-semibold'
+                                        : 'border-transparent')
+                                }
+                                onClick={() => setSelectedScale('t-score')}
+                            >
+                                T-scores
+                            </button>
+                            <button
+                                type="button"
+                                aria-pressed={activeScale === 'percentage'}
+                                className={
+                                    quiet +
+                                    ' min-h-8 rounded border px-2 py-1 text-xs ' +
+                                    (activeScale === 'percentage'
+                                        ? 'border-[#73866a] bg-cream font-semibold'
+                                        : 'border-transparent')
+                                }
+                                onClick={() => setSelectedScale('percentage')}
+                            >
+                                Percentages
+                            </button>
+                        </div>
+                    </div>
+                )}
                 {weeks.some((w) => w.sample) && (
                     <p className="mt-2 text-xs leading-relaxed">
                         This test account includes sample weeks. Outlined points
@@ -180,17 +303,38 @@ export function WeeklyTrends({
                 className="min-w-0"
             >
                 <figcaption id={labelId} className="mb-3 text-sm font-semibold">
-                    Weekly response trends
+                    {activeScale === 't-score'
+                        ? 'Weekly T-score trends'
+                        : 'Weekly response trends'}
                 </figcaption>
-                <div className="relative pl-9">
-                    <div
-                        aria-hidden="true"
-                        className="absolute inset-y-0 left-0 flex w-8 flex-col justify-between py-1 text-right text-[10px] tabular-nums"
-                    >
-                        {[100, 75, 50, 25, 0].map((value) => (
-                            <span key={value}>{value}%</span>
-                        ))}
-                    </div>
+                <div className="relative pl-10">
+                    {activeScale === 't-score' ? (
+                        <div
+                            aria-hidden="true"
+                            className="absolute inset-y-0 left-0 w-9 text-right text-[10px] tabular-nums"
+                        >
+                            {TSCORE_TICKS.map((tick) => (
+                                <span
+                                    key={tick}
+                                    className={`absolute right-0 -translate-y-1/2 ${tick === 50 ? 'font-semibold' : ''}`}
+                                    style={{
+                                        top: `${((85 - tick) / 65) * 100}%`,
+                                    }}
+                                >
+                                    {`T ${tick}`}
+                                </span>
+                            ))}
+                        </div>
+                    ) : (
+                        <div
+                            aria-hidden="true"
+                            className="absolute inset-y-0 left-0 flex w-9 flex-col justify-between py-1 text-right text-[10px] tabular-nums"
+                        >
+                            {[100, 75, 50, 25, 0].map((value) => (
+                                <span key={value}>{value}%</span>
+                            ))}
+                        </div>
+                    )}
                     <svg
                         viewBox="-6 -6 612 252"
                         preserveAspectRatio="none"
@@ -200,18 +344,41 @@ export function WeeklyTrends({
                         onPointerMove={hover}
                         onPointerDown={hover}
                     >
-                        {[0, 60, 120, 180, 240].map((value) => (
-                            <line
-                                key={value}
-                                x1={0}
-                                x2={600}
-                                y1={value}
-                                y2={value}
-                                stroke="#bcc9a6"
-                                strokeWidth={1}
-                                vectorEffect="non-scaling-stroke"
-                            />
-                        ))}
+                        {activeScale === 't-score'
+                            ? TSCORE_TICKS.map((tick) => {
+                                  const pos = yForT(tick);
+                                  return (
+                                      <line
+                                          key={tick}
+                                          x1={0}
+                                          x2={600}
+                                          y1={pos}
+                                          y2={pos}
+                                          stroke={
+                                              tick === 50
+                                                  ? '#73866a'
+                                                  : '#bcc9a6'
+                                          }
+                                          strokeWidth={1}
+                                          strokeDasharray={
+                                              tick === 50 ? '4 4' : undefined
+                                          }
+                                          vectorEffect="non-scaling-stroke"
+                                      />
+                                  );
+                              })
+                            : [0, 60, 120, 180, 240].map((value) => (
+                                  <line
+                                      key={value}
+                                      x1={0}
+                                      x2={600}
+                                      y1={value}
+                                      y2={value}
+                                      stroke="#bcc9a6"
+                                      strokeWidth={1}
+                                      vectorEffect="non-scaling-stroke"
+                                  />
+                              ))}
                         <line
                             x1={x(selected)}
                             x2={x(selected)}
@@ -230,25 +397,25 @@ export function WeeklyTrends({
                                 stroke={series.color}
                                 strokeWidth={2}
                             >
-                                {trendSegments(weeks, series.id).map(
-                                    (segment, i) => (
-                                        <path
-                                            key={i}
-                                            d={segment
-                                                .map(
-                                                    (record, j) =>
-                                                        `${j ? 'L' : 'M'}${x(record)},${y(record, series.id)}`,
-                                                )
-                                                .join(' ')}
-                                            vectorEffect="non-scaling-stroke"
-                                        />
-                                    ),
-                                )}
+                                {trendSegments(
+                                    weeks,
+                                    series.id,
+                                    activeScale,
+                                ).map((segment, i) => (
+                                    <path
+                                        key={i}
+                                        d={segment
+                                            .map(
+                                                (record, j) =>
+                                                    `${j ? 'L' : 'M'}${x(record)},${y(record, series.id)}`,
+                                            )
+                                            .join(' ')}
+                                        vectorEffect="non-scaling-stroke"
+                                    />
+                                ))}
                                 {weeks
-                                    .filter(
-                                        (record) =>
-                                            trendValue(record, series.id) !==
-                                            null,
+                                    .filter((record) =>
+                                        matchesScale(record, series.id),
                                     )
                                     .map((record) => (
                                         <circle
@@ -268,7 +435,7 @@ export function WeeklyTrends({
                                             vectorEffect="non-scaling-stroke"
                                         >
                                             <title>
-                                                {`${series.label}: ${trendValue(record, series.id)}% | ${weekLabel(record.weekStart, record.weekEnd)} | ${weekProvenance(record)}`}
+                                                {`${series.label}: ${activeScale === 't-score' ? `T ${Math.round(trendValue(record, series.id)!)}` : `${trendValue(record, series.id)}%`} | ${weekLabel(record.weekStart, record.weekEnd)} | ${weekProvenance(record)}`}
                                             </title>
                                         </circle>
                                     ))}
@@ -287,8 +454,8 @@ export function WeeklyTrends({
                 </div>
                 <p id={descriptionId} className="mt-3 text-xs leading-relaxed">
                     Lines stop at missing weeks, unresolved values, assessment
-                    changes and the boundary between sample and user-created
-                    weeks.
+                    or release changes and the boundary between sample and
+                    user-created weeks.
                 </p>
             </figure>
             {!visible.length && (
@@ -324,8 +491,7 @@ export function WeeklyTrends({
                 </p>
                 <dl className="grid gap-3 sm:grid-cols-2">
                     {visible.map((series) => {
-                        const point = metric(selected, series.id);
-                        const value = trendValue(selected, series.id);
+                        const formatted = formatValue(selected, series.id);
                         return (
                             <div
                                 key={series.id}
@@ -340,14 +506,8 @@ export function WeeklyTrends({
                                         {series.label}
                                     </dt>
                                     <dd>
-                                        {value === null
-                                            ? 'Not recorded or not enough answers'
-                                            : `${value}% | ${point?.letter}`}
-                                        {point &&
-                                        'meaning' in point &&
-                                        point.meaning
-                                            ? ` | ${point.meaning}`
-                                            : ''}
+                                        {formatted ??
+                                            'Not recorded on this scale or not enough answers'}
                                     </dd>
                                 </div>
                             </div>
@@ -367,7 +527,9 @@ export function WeeklyTrends({
                         }
                     >
                         <caption className="sr-only">
-                            Weekly category percentages and recorded letters
+                            {activeScale === 't-score'
+                                ? 'Weekly category T-scores and recorded letters'
+                                : 'Weekly category percentages and recorded letters'}
                         </caption>
                         <thead>
                             <tr>
@@ -399,10 +561,7 @@ export function WeeklyTrends({
                                             key={series.id}
                                             className="p-2 tabular-nums"
                                         >
-                                            {trendValue(record, series.id) ===
-                                            null
-                                                ? 'Unresolved'
-                                                : `${trendValue(record, series.id)}% | ${metric(record, series.id)?.letter}`}
+                                            {formatTableCell(record, series.id)}
                                         </td>
                                     ))}
                                 </tr>
