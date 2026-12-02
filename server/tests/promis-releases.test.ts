@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdir, mkdtemp, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { emptyProfile } from '../../shared/contracts.ts';
 import { orientedTScore } from '../../shared/dimensions.ts';
@@ -99,6 +99,50 @@ test('miru-weekly-v1 pediatric and adult releases match exact PROMIS item IDs, s
                 false,
             );
         }
+    }
+
+    // Recall stems match each instrument PDF exactly, including its ellipsis
+    const stemOf = (release: typeof pediatric, ids: string[]) =>
+        ids.map(
+            (id) => release.questions.questions.find((q) => q.id === id)!.stem,
+        );
+    const pediatricCore = pediatric.rules.dimensions.flatMap(
+        (d) => d.questionIds,
+    );
+    assert.equal(pediatricCore.length, 16);
+    assert.deepEqual(
+        new Set(stemOf(pediatric, pediatricCore)),
+        new Set(['In the past 7 days…']),
+    );
+    const expectedAdultStems: Record<string, string> = {
+        Sleep10: 'In the past 7 days...',
+        Sleep25: 'In the past 7 days...',
+        Sleep27: 'In the past 7 days...',
+        Sleep6: 'In the past 7 days...',
+        EDDEP04: 'In the past 7 days...',
+        EDDEP06: 'In the past 7 days...',
+        EDDEP29: 'In the past 7 days...',
+        EDDEP41: 'In the past 7 days...',
+        EDANX01: 'In the past 7 days…',
+        EDANX40: 'In the past 7 days…',
+        EDANX41: 'In the past 7 days…',
+        EDANX53: 'In the past 7 days…',
+        HI7: 'During the past 7 days…',
+        AN3: 'During the past 7 days…',
+        FATEXP41: 'In the past 7 days…',
+        FATEXP40: 'In the past 7 days…',
+    };
+    assert.deepEqual(
+        Object.fromEntries(
+            Object.keys(expectedAdultStems).map((id) => [
+                id,
+                stemOf(adult, [id])[0],
+            ]),
+        ),
+        expectedAdultStems,
+    );
+    for (const release of [pediatric, adult]) {
+        assert.equal(release.questions.version, '1.0.1');
     }
 
     // Pediatric items & tables
@@ -347,19 +391,19 @@ test('miru-weekly-v1 pediatric and adult releases match exact PROMIS item IDs, s
     assert.equal(adultEnergy.normBands.length, 4);
     assert.equal(
         adult.questions.questions.find((q) => q.id === 'HI7')!.stem,
-        'During the past 7 days...',
+        'During the past 7 days…',
     );
     assert.equal(
         adult.questions.questions.find((q) => q.id === 'AN3')!.stem,
-        'During the past 7 days...',
+        'During the past 7 days…',
     );
     assert.equal(
         adult.questions.questions.find((q) => q.id === 'FATEXP41')!.stem,
-        'In the past 7 days...',
+        'In the past 7 days…',
     );
     assert.equal(
         adult.questions.questions.find((q) => q.id === 'FATEXP40')!.stem,
-        'In the past 7 days...',
+        'In the past 7 days…',
     );
     assert.deepEqual(adultEnergy.rawToT, {
         '4': [33.7, 4.9],
@@ -535,5 +579,48 @@ test('MIRU_RELEASE_ID=miru-weekly-v1 routes 13-17 to pediatric, 18+ to adult, an
         await rm(tmp, { recursive: true, force: true });
         if (previous === undefined) delete process.env.MIRU_RELEASE_ID;
         else process.env.MIRU_RELEASE_ID = previous;
+    }
+});
+
+test('each draft with a published release holds the same documents', async () => {
+    const drafts = join(serverRoot, 'config/drafts');
+    const releases = join(serverRoot, 'config/releases');
+    const published = new Set(await readdir(releases));
+    const readJson = async (path: string) =>
+        JSON.parse(await readFile(path, 'utf8')) as unknown;
+    const compared: string[] = [];
+    for (const id of (await readdir(drafts)).sort()) {
+        if (!published.has(id)) continue;
+        const draftManifest = (await readJson(
+            join(drafts, id, 'manifest.json'),
+        )) as {
+            releaseId: string;
+            documents: Record<string, { file: string }>;
+        };
+        const releaseManifest = (await readJson(
+            join(releases, id, 'manifest.json'),
+        )) as typeof draftManifest;
+        assert.equal(draftManifest.releaseId, id);
+        assert.deepEqual(
+            Object.keys(draftManifest.documents).sort(),
+            Object.keys(releaseManifest.documents).sort(),
+            `${id} documents`,
+        );
+        for (const [key, entry] of Object.entries(releaseManifest.documents)) {
+            assert.equal(draftManifest.documents[key].file, entry.file);
+            assert.deepEqual(
+                await readJson(join(drafts, id, entry.file)),
+                await readJson(join(releases, id, entry.file)),
+                `${id}/${entry.file} differs from its published release`,
+            );
+        }
+        compared.push(id);
+    }
+    for (const id of [
+        'miru-weekly-demo-8',
+        'miru-weekly-v1-pediatric',
+        'miru-weekly-v1-adult',
+    ]) {
+        assert.ok(compared.includes(id), `${id} has a draft`);
     }
 });
