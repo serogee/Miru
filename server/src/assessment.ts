@@ -8,7 +8,8 @@ import {
     type MimuForm,
 } from '../../shared/contracts.ts';
 import { displayCopy } from '../../shared/presentation.ts';
-import type { Release, Reference, FormRules, ContextRules } from './model.ts';
+import { canonicalMethod, resolveCalculator } from './calculators/index.ts';
+import type { Release, Reference } from './model.ts';
 import { calendarDay, completedYears, today } from './dates.ts';
 import { ServiceError } from './errors.ts';
 
@@ -197,48 +198,6 @@ export function publicForm(
           }
         : null;
 }
-function scoreDimension(
-    release: Release,
-    selections: Map<string, string>,
-    dimension:
-        | FormRules['dimensions'][number]
-        | ContextRules['dimensions'][number],
-) {
-    let numerator = 0,
-        denominator = 0,
-        answered = 0;
-    for (const id of dimension.questionIds) {
-        const question = release.questions.questions.find((q) => q.id === id)!;
-        const choice = question.choices.find(
-            (c) => c.id === selections.get(id),
-        )!;
-        if (choice.percentage === null || question.weight === 0) continue;
-        numerator += choice.percentage * question.weight;
-        denominator += question.weight;
-        answered++;
-    }
-    const percentage = denominator ? numerator / denominator : null;
-    const minimum =
-        'minimumAnswered' in dimension ? dimension.minimumAnswered : 1;
-    const band =
-        percentage === null || answered < minimum
-            ? undefined
-            : dimension.bands.find(
-                  (b) =>
-                      percentage >= b.min &&
-                      (b.maxInclusive
-                          ? percentage <= b.max
-                          : percentage < b.max),
-              );
-    return {
-        id: dimension.id,
-        label: dimension.label,
-        percentage,
-        letter: band?.letter || null,
-        answered,
-        total: dimension.questionIds.length,
-    };
-}
 export function calculate(
     release: Release,
     answers: Answer[],
@@ -246,14 +205,28 @@ export function calculate(
     profileRevision = 0,
 ): AssessmentResult {
     const selections = validateAnswers(release, answers, true);
-    const dimensions = release.rules.dimensions.map((dimension) =>
-        scoreDimension(release, selections, dimension),
-    );
+    const methods: Record<string, string> = {};
+    const dimensions = release.rules.dimensions.map((dimension) => {
+        methods[dimension.id] = canonicalMethod(dimension.method);
+        return resolveCalculator(dimension.method).scoreDimension(
+            release,
+            selections,
+            dimension,
+        );
+    });
+    const contextHideDefault = release.context?.hideScore ?? false;
     const contextDimensions = (release.context?.dimensions || []).map(
         (dimension) => {
-            const scored = scoreDimension(release, selections, dimension);
+            methods[dimension.id] = canonicalMethod(dimension.method);
+            const scored = resolveCalculator(dimension.method).scoreDimension(
+                release,
+                selections,
+                dimension,
+            );
+            const hideScore = dimension.hideScore ?? contextHideDefault;
             return {
                 ...scored,
+                ...(hideScore ? { hideScore: true } : {}),
                 meaning:
                     dimension.bands.find((b) => b.letter === scored.letter)
                         ?.label || null,
@@ -288,9 +261,32 @@ export function calculate(
                 (d) => d.id === category.id,
             );
             if (scored) {
-                const { id, label, percentage, letter, answered, total } =
-                    scored;
-                return { id, label, percentage, letter, answered, total };
+                const {
+                    id,
+                    label,
+                    percentage,
+                    letter,
+                    answered,
+                    total,
+                    rawScore,
+                    tScore,
+                    standardError,
+                    normBand,
+                    hideScore,
+                } = scored;
+                return {
+                    id,
+                    label,
+                    percentage,
+                    letter,
+                    answered,
+                    total,
+                    ...(rawScore !== undefined ? { rawScore } : {}),
+                    ...(tScore !== undefined ? { tScore } : {}),
+                    ...(standardError !== undefined ? { standardError } : {}),
+                    ...(normBand !== undefined ? { normBand } : {}),
+                    ...(hideScore ? { hideScore: true } : {}),
+                };
             }
             const questions = release.questions.questions.filter(
                 (question) => question.categoryId === category.id,
@@ -302,7 +298,11 @@ export function calculate(
                 const choice = question.choices.find(
                     (item) => item.id === selections.get(question.id),
                 )!;
-                if (choice.percentage === null || question.weight === 0)
+                if (
+                    choice.percentage === undefined ||
+                    choice.percentage === null ||
+                    question.weight === 0
+                )
                     continue;
                 numerator += choice.percentage * question.weight;
                 denominator += question.weight;
@@ -332,7 +332,11 @@ export function calculate(
             artwork: release.forms.artVersion,
             reference: release.reference.version,
             ...(release.context ? { context: release.context.version } : {}),
+            ...(release.references
+                ? { references: release.references.version }
+                : {}),
         },
+        methods,
         profileRevision,
         disclosure: [release.rules.disclosure, release.context?.disclosure]
             .filter(Boolean)
@@ -359,18 +363,41 @@ export function answerRows(release: Release, answers: Answer[]): AnswerRow[] {
     });
 }
 export function displayQuestions(release: Release) {
-    return release.questions.questions.map(
-        ({ id, categoryId, prompt, help, choices }) => ({
+    const preserveVerbatim = release.questions.schemaVersion >= 3;
+    return release.questions.questions.map((question) => {
+        const {
             id,
             categoryId,
-            prompt: displayCopy(prompt),
-            help: help ? displayCopy(help) : null,
+            stem,
+            prompt,
+            help,
+            allowNotSure,
+            referenceId,
+            citationText,
+            choices,
+        } = question;
+        const hasNotSure = choices.some((c) => c.kind === 'not-sure');
+        return {
+            id,
+            categoryId,
+            ...(stem !== undefined ? { stem } : {}),
+            prompt: preserveVerbatim ? prompt : displayCopy(prompt),
+            help: help ? (preserveVerbatim ? help : displayCopy(help)) : null,
+            allowNotSure: allowNotSure ?? hasNotSure,
+            ...(referenceId !== undefined ? { referenceId } : {}),
+            ...(citationText !== undefined ? { citationText } : {}),
             choices: choices.map(({ id, label, kind, subInfo }) => ({
                 id,
-                label: displayCopy(label),
+                label: preserveVerbatim ? label : displayCopy(label),
                 kind,
-                ...(subInfo ? { subInfo: displayCopy(subInfo) } : {}),
+                ...(subInfo
+                    ? {
+                          subInfo: preserveVerbatim
+                              ? subInfo
+                              : displayCopy(subInfo),
+                      }
+                    : {}),
             })),
-        }),
-    );
+        };
+    });
 }

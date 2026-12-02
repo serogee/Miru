@@ -28,6 +28,7 @@ import {
     type SuggestionOutcome,
 } from '../ai.ts';
 import { publicForm } from '../assessment.ts';
+import { sharedRelease } from '../config.ts';
 import { resolveSignedInCaller, type ResolvedCaller } from '../auth/resolve.ts';
 import { today } from '../dates.ts';
 import { ServiceError } from '../errors.ts';
@@ -62,7 +63,9 @@ export function registerAiRoutes(app: FastifyInstance, ctx: ServerContext) {
 
     const catalogFormFor = async (formCode: string, releaseId?: string) => {
         const { code } = personaFor(formCode);
-        const config = await ctx.release(releaseId);
+        const config = releaseId
+            ? await ctx.release(releaseId)
+            : sharedRelease(await ctx.target());
         const questionCount = config.questions.questions.length;
         if (!code) return { questionCount };
         const form = publicForm(config, code);
@@ -77,10 +80,12 @@ export function registerAiRoutes(app: FastifyInstance, ctx: ServerContext) {
 
     const questionCountFor = async (releaseId?: string): Promise<number> => {
         try {
-            const config = await ctx.release(releaseId);
+            const config = releaseId
+                ? await ctx.release(releaseId)
+                : sharedRelease(await ctx.target());
             return config.questions.questions.length;
         } catch {
-            const active = await ctx.release();
+            const active = sharedRelease(await ctx.target());
             return active.questions.questions.length;
         }
     };

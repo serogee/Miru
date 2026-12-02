@@ -55,7 +55,7 @@ export function registerAccountRoutes(
             .object({ mode: z.enum(['first', 'returning']) })
             .strict()
             .parse(request.body);
-        const config = await ctx.release();
+        const target = await ctx.target();
         await ctx.store.update((state) => {
             const browser = actor(ctx, state, request);
             if (
@@ -91,7 +91,7 @@ export function registerAccountRoutes(
             seedSampleWeeks(
                 state,
                 browser.ownerId,
-                config,
+                target,
                 ctx.sampleRecipes,
                 ctx.now(),
             );

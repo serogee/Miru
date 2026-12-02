@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { emptyProfile } from '../../shared/contracts.ts';
 import { calculate, answerRows, validateProfile } from './assessment.ts';
 import { addDays, today, weekRange } from './dates.ts';
-import type { Release } from './model.ts';
+import type { Release, ReleaseQuestion, ReleaseTarget } from './model.ts';
 import type { State } from './store.ts';
 
 const SampleRecipesSchema = z
@@ -49,15 +49,83 @@ export async function loadSampleRecipes(root: string) {
     );
 }
 
+function isReleaseTarget(
+    value: Release | ReleaseTarget,
+): value is ReleaseTarget {
+    return (
+        'kind' in value && (value.kind === 'single' || value.kind === 'pair')
+    );
+}
+
+function selectSampleChoice(
+    config: Release,
+    question: ReleaseQuestion,
+    target: number | null,
+    recipeId: string,
+) {
+    const hasPercentageChoices = question.choices.some(
+        (c) => c.kind !== 'not-sure' && typeof c.percentage === 'number',
+    );
+    if (hasPercentageChoices) {
+        if (target === null) {
+            const notSure = question.choices.find((c) => c.kind === 'not-sure');
+            if (notSure) return notSure;
+        }
+        const exact = question.choices.find(
+            (c) => (c.percentage ?? null) === target,
+        );
+        if (exact) return exact;
+        const desired = target ?? 50;
+        const scored = question.choices.filter(
+            (c) => c.kind !== 'not-sure' && typeof c.percentage === 'number',
+        );
+        if (scored.length > 0) {
+            return scored.reduce((best, candidate) =>
+                Math.abs(candidate.percentage! - desired) <
+                Math.abs(best.percentage! - desired)
+                    ? candidate
+                    : best,
+            );
+        }
+    }
+
+    const scored = question.choices.filter(
+        (c) => c.kind !== 'not-sure' && typeof c.score === 'number',
+    );
+    if (scored.length > 0) {
+        const dimension = config.rules.dimensions.find((d) =>
+            d.questionIds.includes(question.id),
+        );
+        const desired = target ?? 50;
+        const invert =
+            dimension?.method === 'promis-sum-t@1' &&
+            dimension.direction === 'higher-worse' &&
+            dimension.id !== 'pressure';
+        const ratio = (invert ? 100 - desired : desired) / 100;
+        const index = Math.min(
+            scored.length - 1,
+            Math.max(0, Math.round(ratio * (scored.length - 1))),
+        );
+        return scored[index]!;
+    }
+
+    throw new Error(
+        `Sample ${recipeId} has no matching choice for ${question.id}`,
+    );
+}
+
 export function seedSampleWeeks(
     state: State,
     ownerId: string,
-    config: Release,
+    configOrTarget: Release | ReleaseTarget,
     recipes: SampleRecipes,
     date: Date,
 ) {
     const owner = state.owners[ownerId];
     if (owner.seededSamplesVersion) return;
+    const target: ReleaseTarget = isReleaseTarget(configOrTarget)
+        ? configOrTarget
+        : { kind: 'single', release: configOrTarget };
     const reserved = new Set([
         ...Object.values(state.reflections)
             .filter((r) => r.ownerId === ownerId)
@@ -82,6 +150,12 @@ export function seedSampleWeeks(
         const template = recipes.profiles[recipe.profile];
         if (!template)
             throw new Error(`Unknown sample profile: ${recipe.profile}`);
+        const config =
+            target.kind === 'single'
+                ? target.release
+                : template.ageYears <= 17
+                  ? target.pediatric
+                  : target.adult;
         const year = Number(range.weekEnd.slice(0, 4)) - template.ageYears;
         const profile = validateProfile(
             {
@@ -100,14 +174,13 @@ export function seedSampleWeeks(
                 throw new Error(
                     `Missing sample category: ${question.categoryId}`,
                 );
-            const target = recipe.targets[question.categoryId];
-            const choice = question.choices.find(
-                (c) => c.percentage === target,
+            const desired = recipe.targets[question.categoryId];
+            const choice = selectSampleChoice(
+                config,
+                question,
+                desired,
+                recipe.id,
             );
-            if (!choice)
-                throw new Error(
-                    `Sample ${recipe.id} has no matching choice for ${question.id}`,
-                );
             return { questionId: question.id, choiceId: choice.id };
         });
         const id = `sample-${randomUUID()}`,
@@ -131,5 +204,9 @@ export function seedSampleWeeks(
             note: recipe.note,
         };
     }
-    owner.seededSamplesVersion = `${config.manifest.releaseId}/${recipes.version}`;
+    const versionKey =
+        target.kind === 'single'
+            ? target.release.manifest.releaseId
+            : target.id;
+    owner.seededSamplesVersion = `${versionKey}/${recipes.version}`;
 }

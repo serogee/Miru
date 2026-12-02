@@ -99,7 +99,11 @@ test('distinct context letters preserve scores, boundaries and prior release byt
         before.contextDimensions.map((d) => d.percentage),
     );
     const formLetters = new Set(
-        old.rules.dimensions.flatMap((d) => d.bands.map((b) => b.letter)),
+        old.rules.dimensions.flatMap((d) =>
+            d.method === 'promis-sum-t@1'
+                ? [...d.letters]
+                : d.bands.map((b) => b.letter),
+        ),
     );
     assert.ok(
         current.context!.dimensions.every((d) =>
@@ -331,7 +335,8 @@ test('configuration rejects broken references, duplicate IDs, zero weights, rang
                 });
         },
         (c: typeof original) => {
-            c.rules.dimensions[0].bands[1].min = 51;
+            const first = c.rules.dimensions[0]!;
+            if (first.method !== 'promis-sum-t@1') first.bands[1]!.min = 51;
         },
         (c: typeof original) => {
             c.forms.forms.pop();
