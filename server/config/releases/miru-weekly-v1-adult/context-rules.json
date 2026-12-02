@@ -66,12 +66,7 @@
             "label": "Access",
             "method": "weighted-mean@1",
             "minimumAnswered": 4,
-            "questionIds": [
-                "access-01",
-                "access-02",
-                "access-03",
-                "access-04"
-            ],
+            "questionIds": ["access-01", "access-02", "access-03", "access-04"],
             "bands": [
                 {
                     "min": 0,

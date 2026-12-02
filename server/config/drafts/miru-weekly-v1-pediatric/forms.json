@@ -1,0 +1,700 @@
+{
+    "version": "1.1.0-demo.3",
+    "artVersion": "mimu-builds-2",
+    "unassigned": {
+        "file": "v1/unassigned.png",
+        "width": 1536,
+        "height": 1024,
+        "alt": "Blue Mimu without an assigned weekly form."
+    },
+    "forms": [
+        {
+            "code": "RPCE",
+            "name": "Sunny Mimu",
+            "description": "Well-rested and ready to wander. A little sunshine, with room to breathe.",
+            "traits": [
+                {
+                    "label": "Eyes | rest",
+                    "value": "Rested"
+                },
+                {
+                    "label": "Mouth | feelings",
+                    "value": "Positive"
+                },
+                {
+                    "label": "Shoulders | pressure",
+                    "value": "Calm"
+                },
+                {
+                    "label": "Posture | energy",
+                    "value": "Energized"
+                }
+            ],
+            "artwork": {
+                "slender": {
+                    "file": "v2/rpce-slender.png",
+                    "width": 1024,
+                    "height": 1536,
+                    "alt": "Sunny Mimu stands tall with bright open eyes, a cheerful smile and an easy welcoming gesture. Slender build."
+                },
+                "medium": {
+                    "file": "v2/rpce-medium.png",
+                    "width": 1024,
+                    "height": 1536,
+                    "alt": "Sunny Mimu stands tall with bright open eyes, a cheerful smile and an easy welcoming gesture. Medium build."
+                },
+                "fuller": {
+                    "file": "v2/rpce-fuller.png",
+                    "width": 1024,
+                    "height": 1536,
+                    "alt": "Sunny Mimu stands tall with bright open eyes, a cheerful smile and an easy welcoming gesture. Fuller build."
+                }
+            }
+        },
+        {
+            "code": "RPCD",
+            "name": "Cozy Mimu",
+            "description": "A rested head and a happy heart. Taking the scenic route this week.",
+            "traits": [
+                {
+                    "label": "Eyes | rest",
+                    "value": "Rested"
+                },
+                {
+                    "label": "Mouth | feelings",
+                    "value": "Positive"
+                },
+                {
+                    "label": "Shoulders | pressure",
+                    "value": "Calm"
+                },
+                {
+                    "label": "Posture | energy",
+                    "value": "Drained"
+                }
+            ],
+            "artwork": {
+                "slender": {
+                    "file": "v2/rpcd-slender.png",
+                    "width": 1024,
+                    "height": 1536,
+                    "alt": "Cozy Mimu sits with clear open eyes, a contented smile and relaxed hands in its lap. Slender build."
+                },
+                "medium": {
+                    "file": "v2/rpcd-medium.png",
+                    "width": 1024,
+                    "height": 1536,
+                    "alt": "Cozy Mimu sits with clear open eyes, a contented smile and relaxed hands in its lap. Medium build."
+                },
+                "fuller": {
+                    "file": "v2/rpcd-fuller.png",
+                    "width": 1024,
+                    "height": 1536,
+                    "alt": "Cozy Mimu sits with clear open eyes, a contented smile and relaxed hands in its lap. Fuller build."
+                }
+            }
+        },
+        {
+            "code": "RPTE",
+            "name": "Zippy Mimu",
+            "description": "Rested and bright, with a spring in your step, even when the week picks up speed.",
+            "traits": [
+                {
+                    "label": "Eyes | rest",
+                    "value": "Rested"
+                },
+                {
+                    "label": "Mouth | feelings",
+                    "value": "Positive"
+                },
+                {
+                    "label": "Shoulders | pressure",
+                    "value": "Tense"
+                },
+                {
+                    "label": "Posture | energy",
+                    "value": "Energized"
+                }
+            ],
+            "artwork": {
+                "slender": {
+                    "file": "v2/rpte-slender.png",
+                    "width": 1024,
+                    "height": 1536,
+                    "alt": "Zippy Mimu steps forward with alert eyes and a determined smile, its raised shoulders showing a little tension. Slender build."
+                },
+                "medium": {
+                    "file": "v2/rpte-medium.png",
+                    "width": 1024,
+                    "height": 1536,
+                    "alt": "Zippy Mimu steps forward with alert eyes and a determined smile, its raised shoulders showing a little tension. Medium build."
+                },
+                "fuller": {
+                    "file": "v2/rpte-fuller.png",
+                    "width": 1024,
+                    "height": 1536,
+                    "alt": "Zippy Mimu steps forward with alert eyes and a determined smile, its raised shoulders showing a little tension. Fuller build."
+                }
+            }
+        },
+        {
+            "code": "RPTD",
+            "name": "Flicker Mimu",
+            "description": "Rested and finding the bright spots, but a busy week has turned your spark down low.",
+            "traits": [
+                {
+                    "label": "Eyes | rest",
+                    "value": "Rested"
+                },
+                {
+                    "label": "Mouth | feelings",
+                    "value": "Positive"
+                },
+                {
+                    "label": "Shoulders | pressure",
+                    "value": "Tense"
+                },
+                {
+                    "label": "Posture | energy",
+                    "value": "Drained"
+                }
+            ],
+            "artwork": {
+                "slender": {
+                    "file": "v2/rptd-slender.png",
+                    "width": 1024,
+                    "height": 1536,
+                    "alt": "Flicker Mimu sits with open eyes and a small hopeful smile, holding its hands tightly together. Slender build."
+                },
+                "medium": {
+                    "file": "v2/rptd-medium.png",
+                    "width": 1024,
+                    "height": 1536,
+                    "alt": "Flicker Mimu sits with open eyes and a small hopeful smile, holding its hands tightly together. Medium build."
+                },
+                "fuller": {
+                    "file": "v2/rptd-fuller.png",
+                    "width": 1024,
+                    "height": 1536,
+                    "alt": "Flicker Mimu sits with open eyes and a small hopeful smile, holding its hands tightly together. Fuller build."
+                }
+            }
+        },
+        {
+            "code": "RLCE",
+            "name": "Ripple Mimu",
+            "description": "Rested and ready to move, even with a few ripples beneath an otherwise quiet week.",
+            "traits": [
+                {
+                    "label": "Eyes | rest",
+                    "value": "Rested"
+                },
+                {
+                    "label": "Mouth | feelings",
+                    "value": "Low"
+                },
+                {
+                    "label": "Shoulders | pressure",
+                    "value": "Calm"
+                },
+                {
+                    "label": "Posture | energy",
+                    "value": "Energized"
+                }
+            ],
+            "artwork": {
+                "slender": {
+                    "file": "v2/rlce-slender.png",
+                    "width": 1024,
+                    "height": 1536,
+                    "alt": "Ripple Mimu takes an easy step with open eyes and a small frown, its arms and shoulders relaxed. Slender build."
+                },
+                "medium": {
+                    "file": "v2/rlce-medium.png",
+                    "width": 1024,
+                    "height": 1536,
+                    "alt": "Ripple Mimu takes an easy step with open eyes and a small frown, its arms and shoulders relaxed. Medium build."
+                },
+                "fuller": {
+                    "file": "v2/rlce-fuller.png",
+                    "width": 1024,
+                    "height": 1536,
+                    "alt": "Ripple Mimu takes an easy step with open eyes and a small frown, its arms and shoulders relaxed. Fuller build."
+                }
+            }
+        },
+        {
+            "code": "RLCD",
+            "name": "Misty Mimu",
+            "description": "Rested, but feeling a little misty. With the week quiet, your low battery can take its time.",
+            "traits": [
+                {
+                    "label": "Eyes | rest",
+                    "value": "Rested"
+                },
+                {
+                    "label": "Mouth | feelings",
+                    "value": "Low"
+                },
+                {
+                    "label": "Shoulders | pressure",
+                    "value": "Calm"
+                },
+                {
+                    "label": "Posture | energy",
+                    "value": "Drained"
+                }
+            ],
+            "artwork": {
+                "slender": {
+                    "file": "v2/rlcd-slender.png",
+                    "width": 1024,
+                    "height": 1536,
+                    "alt": "Misty Mimu sits quietly with open eyes and a soft frown, its hands resting loosely on its knees. Slender build."
+                },
+                "medium": {
+                    "file": "v2/rlcd-medium.png",
+                    "width": 1024,
+                    "height": 1536,
+                    "alt": "Misty Mimu sits quietly with open eyes and a soft frown, its hands resting loosely on its knees. Medium build."
+                },
+                "fuller": {
+                    "file": "v2/rlcd-fuller.png",
+                    "width": 1024,
+                    "height": 1536,
+                    "alt": "Misty Mimu sits quietly with open eyes and a soft frown, its hands resting loosely on its knees. Fuller build."
+                }
+            }
+        },
+        {
+            "code": "RLTE",
+            "name": "Ember Mimu",
+            "description": "Rested and carrying a few clouds. There’s still a spark in you, even when the week feels heavy.",
+            "traits": [
+                {
+                    "label": "Eyes | rest",
+                    "value": "Rested"
+                },
+                {
+                    "label": "Mouth | feelings",
+                    "value": "Low"
+                },
+                {
+                    "label": "Shoulders | pressure",
+                    "value": "Tense"
+                },
+                {
+                    "label": "Posture | energy",
+                    "value": "Energized"
+                }
+            ],
+            "artwork": {
+                "slender": {
+                    "file": "v2/rlte-slender.png",
+                    "width": 1024,
+                    "height": 1536,
+                    "alt": "Ember Mimu stands awake and firmly planted with open eyes, a small frown and tense raised shoulders. Slender build."
+                },
+                "medium": {
+                    "file": "v2/rlte-medium.png",
+                    "width": 1024,
+                    "height": 1536,
+                    "alt": "Ember Mimu stands awake and firmly planted with open eyes, a small frown and tense raised shoulders. Medium build."
+                },
+                "fuller": {
+                    "file": "v2/rlte-fuller.png",
+                    "width": 1024,
+                    "height": 1536,
+                    "alt": "Ember Mimu stands awake and firmly planted with open eyes, a small frown and tense raised shoulders. Fuller build."
+                }
+            }
+        },
+        {
+            "code": "RLTD",
+            "name": "Rainy Mimu",
+            "description": "Rested, but the week feels rain-soaked. A little quiet would help that worn-out battery.",
+            "traits": [
+                {
+                    "label": "Eyes | rest",
+                    "value": "Rested"
+                },
+                {
+                    "label": "Mouth | feelings",
+                    "value": "Low"
+                },
+                {
+                    "label": "Shoulders | pressure",
+                    "value": "Tense"
+                },
+                {
+                    "label": "Posture | energy",
+                    "value": "Drained"
+                }
+            ],
+            "artwork": {
+                "slender": {
+                    "file": "v2/rltd-slender.png",
+                    "width": 1024,
+                    "height": 1536,
+                    "alt": "Rainy Mimu sits hunched with open eyes and a worried frown, holding one forearm close. Slender build."
+                },
+                "medium": {
+                    "file": "v2/rltd-medium.png",
+                    "width": 1024,
+                    "height": 1536,
+                    "alt": "Rainy Mimu sits hunched with open eyes and a worried frown, holding one forearm close. Medium build."
+                },
+                "fuller": {
+                    "file": "v2/rltd-fuller.png",
+                    "width": 1024,
+                    "height": 1536,
+                    "alt": "Rainy Mimu sits hunched with open eyes and a worried frown, holding one forearm close. Fuller build."
+                }
+            }
+        },
+        {
+            "code": "SPCE",
+            "name": "Firefly Mimu",
+            "description": "Short on sleep, still catching the light. A cheerful little glow, with energy and room to breathe.",
+            "traits": [
+                {
+                    "label": "Eyes | rest",
+                    "value": "Sleepy"
+                },
+                {
+                    "label": "Mouth | feelings",
+                    "value": "Positive"
+                },
+                {
+                    "label": "Shoulders | pressure",
+                    "value": "Calm"
+                },
+                {
+                    "label": "Posture | energy",
+                    "value": "Energized"
+                }
+            ],
+            "artwork": {
+                "slender": {
+                    "file": "v2/spce-slender.png",
+                    "width": 1024,
+                    "height": 1536,
+                    "alt": "Firefly Mimu gives a gentle wave with heavy eyelids and a warm smile, still light on its feet. Slender build."
+                },
+                "medium": {
+                    "file": "v2/spce-medium.png",
+                    "width": 1024,
+                    "height": 1536,
+                    "alt": "Firefly Mimu gives a gentle wave with heavy eyelids and a warm smile, still light on its feet. Medium build."
+                },
+                "fuller": {
+                    "file": "v2/spce-fuller.png",
+                    "width": 1024,
+                    "height": 1536,
+                    "alt": "Firefly Mimu gives a gentle wave with heavy eyelids and a warm smile, still light on its feet. Fuller build."
+                }
+            }
+        },
+        {
+            "code": "SPCD",
+            "name": "Sleepy Mimu",
+            "description": "Heavy eyelids and a light heart. Happily drifting into the slow lane.",
+            "traits": [
+                {
+                    "label": "Eyes | rest",
+                    "value": "Sleepy"
+                },
+                {
+                    "label": "Mouth | feelings",
+                    "value": "Positive"
+                },
+                {
+                    "label": "Shoulders | pressure",
+                    "value": "Calm"
+                },
+                {
+                    "label": "Posture | energy",
+                    "value": "Drained"
+                }
+            ],
+            "artwork": {
+                "slender": {
+                    "file": "v2/spcd-slender.png",
+                    "width": 1024,
+                    "height": 1536,
+                    "alt": "Sleepy Mimu dozes with closed eyes and a tiny yawn, its hands resting in its lap. Slender build."
+                },
+                "medium": {
+                    "file": "v2/spcd-medium.png",
+                    "width": 1024,
+                    "height": 1536,
+                    "alt": "Sleepy Mimu dozes with closed eyes and a tiny yawn, its hands resting in its lap. Medium build."
+                },
+                "fuller": {
+                    "file": "v2/spcd-fuller.png",
+                    "width": 1024,
+                    "height": 1536,
+                    "alt": "Sleepy Mimu dozes with closed eyes and a tiny yawn, its hands resting in its lap. Fuller build."
+                }
+            }
+        },
+        {
+            "code": "SPTE",
+            "name": "Sparky Mimu",
+            "description": "Sleepy eyes and bright spirits. A restless little spark keeps you moving through a busy week.",
+            "traits": [
+                {
+                    "label": "Eyes | rest",
+                    "value": "Sleepy"
+                },
+                {
+                    "label": "Mouth | feelings",
+                    "value": "Positive"
+                },
+                {
+                    "label": "Shoulders | pressure",
+                    "value": "Tense"
+                },
+                {
+                    "label": "Posture | energy",
+                    "value": "Energized"
+                }
+            ],
+            "artwork": {
+                "slender": {
+                    "file": "v2/spte-slender.png",
+                    "width": 1024,
+                    "height": 1536,
+                    "alt": "Sparky Mimu holds a restless upright stance with sleepy eyelids and a small determined smile. Slender build."
+                },
+                "medium": {
+                    "file": "v2/spte-medium.png",
+                    "width": 1024,
+                    "height": 1536,
+                    "alt": "Sparky Mimu holds a restless upright stance with sleepy eyelids and a small determined smile. Medium build."
+                },
+                "fuller": {
+                    "file": "v2/spte-fuller.png",
+                    "width": 1024,
+                    "height": 1536,
+                    "alt": "Sparky Mimu holds a restless upright stance with sleepy eyelids and a small determined smile. Fuller build."
+                }
+            }
+        },
+        {
+            "code": "SPTD",
+            "name": "Lantern Mimu",
+            "description": "Sleepy and stretched thin. A few good moments are keeping your little light on as your battery runs low.",
+            "traits": [
+                {
+                    "label": "Eyes | rest",
+                    "value": "Sleepy"
+                },
+                {
+                    "label": "Mouth | feelings",
+                    "value": "Positive"
+                },
+                {
+                    "label": "Shoulders | pressure",
+                    "value": "Tense"
+                },
+                {
+                    "label": "Posture | energy",
+                    "value": "Drained"
+                }
+            ],
+            "artwork": {
+                "slender": {
+                    "file": "v2/sptd-slender.png",
+                    "width": 1024,
+                    "height": 1536,
+                    "alt": "Lantern Mimu sits with sleepy eyes and worried brows, keeping a tiny hopeful smile. Slender build."
+                },
+                "medium": {
+                    "file": "v2/sptd-medium.png",
+                    "width": 1024,
+                    "height": 1536,
+                    "alt": "Lantern Mimu sits with sleepy eyes and worried brows, keeping a tiny hopeful smile. Medium build."
+                },
+                "fuller": {
+                    "file": "v2/sptd-fuller.png",
+                    "width": 1024,
+                    "height": 1536,
+                    "alt": "Lantern Mimu sits with sleepy eyes and worried brows, keeping a tiny hopeful smile. Fuller build."
+                }
+            }
+        },
+        {
+            "code": "SLCE",
+            "name": "Moonbeam Mimu",
+            "description": "Sleepy eyes and cloudy feelings, with a surprising bit of bounce. At least the week is giving you space.",
+            "traits": [
+                {
+                    "label": "Eyes | rest",
+                    "value": "Sleepy"
+                },
+                {
+                    "label": "Mouth | feelings",
+                    "value": "Low"
+                },
+                {
+                    "label": "Shoulders | pressure",
+                    "value": "Calm"
+                },
+                {
+                    "label": "Posture | energy",
+                    "value": "Energized"
+                }
+            ],
+            "artwork": {
+                "slender": {
+                    "file": "v2/slce-slender.png",
+                    "width": 1024,
+                    "height": 1536,
+                    "alt": "Moonbeam Mimu steps gently forward with heavy eyelids and a small frown, its hands held loosely open. Slender build."
+                },
+                "medium": {
+                    "file": "v2/slce-medium.png",
+                    "width": 1024,
+                    "height": 1536,
+                    "alt": "Moonbeam Mimu steps gently forward with heavy eyelids and a small frown, its hands held loosely open. Medium build."
+                },
+                "fuller": {
+                    "file": "v2/slce-fuller.png",
+                    "width": 1024,
+                    "height": 1536,
+                    "alt": "Moonbeam Mimu steps gently forward with heavy eyelids and a small frown, its hands held loosely open. Fuller build."
+                }
+            }
+        },
+        {
+            "code": "SLCD",
+            "name": "Cloudy Mimu",
+            "description": "Sleepy and a little overcast. With the pressure low, there’s room for a quieter pace.",
+            "traits": [
+                {
+                    "label": "Eyes | rest",
+                    "value": "Sleepy"
+                },
+                {
+                    "label": "Mouth | feelings",
+                    "value": "Low"
+                },
+                {
+                    "label": "Shoulders | pressure",
+                    "value": "Calm"
+                },
+                {
+                    "label": "Posture | energy",
+                    "value": "Drained"
+                }
+            ],
+            "artwork": {
+                "slender": {
+                    "file": "v2/slcd-slender.png",
+                    "width": 1024,
+                    "height": 1536,
+                    "alt": "Cloudy Mimu sits with nearly closed eyes and a small frown, its hands resting in its lap. Slender build."
+                },
+                "medium": {
+                    "file": "v2/slcd-medium.png",
+                    "width": 1024,
+                    "height": 1536,
+                    "alt": "Cloudy Mimu sits with nearly closed eyes and a small frown, its hands resting in its lap. Medium build."
+                },
+                "fuller": {
+                    "file": "v2/slcd-fuller.png",
+                    "width": 1024,
+                    "height": 1536,
+                    "alt": "Cloudy Mimu sits with nearly closed eyes and a small frown, its hands resting in its lap. Fuller build."
+                }
+            }
+        },
+        {
+            "code": "SLTE",
+            "name": "Gusty Mimu",
+            "description": "Short on sleep, with clouds overhead and wind in your sails. Plenty of motion, plenty on your mind.",
+            "traits": [
+                {
+                    "label": "Eyes | rest",
+                    "value": "Sleepy"
+                },
+                {
+                    "label": "Mouth | feelings",
+                    "value": "Low"
+                },
+                {
+                    "label": "Shoulders | pressure",
+                    "value": "Tense"
+                },
+                {
+                    "label": "Posture | energy",
+                    "value": "Energized"
+                }
+            ],
+            "artwork": {
+                "slender": {
+                    "file": "v2/slte-slender.png",
+                    "width": 1024,
+                    "height": 1536,
+                    "alt": "Gusty Mimu leans forward on firmly planted feet with tired eyes and tense brows, ready to move. Slender build."
+                },
+                "medium": {
+                    "file": "v2/slte-medium.png",
+                    "width": 1024,
+                    "height": 1536,
+                    "alt": "Gusty Mimu leans forward on firmly planted feet with tired eyes and tense brows, ready to move. Medium build."
+                },
+                "fuller": {
+                    "file": "v2/slte-fuller.png",
+                    "width": 1024,
+                    "height": 1536,
+                    "alt": "Gusty Mimu leans forward on firmly planted feet with tired eyes and tense brows, ready to move. Fuller build."
+                }
+            }
+        },
+        {
+            "code": "SLTD",
+            "name": "Stormy Mimu",
+            "description": "A crowded mind and a battery blinking low. It’s been a heavy week on sleepy shoulders.",
+            "traits": [
+                {
+                    "label": "Eyes | rest",
+                    "value": "Sleepy"
+                },
+                {
+                    "label": "Mouth | feelings",
+                    "value": "Low"
+                },
+                {
+                    "label": "Shoulders | pressure",
+                    "value": "Tense"
+                },
+                {
+                    "label": "Posture | energy",
+                    "value": "Drained"
+                }
+            ],
+            "artwork": {
+                "slender": {
+                    "file": "v2/sltd-slender.png",
+                    "width": 1024,
+                    "height": 1536,
+                    "alt": "Stormy Mimu slumps with heavy eyelids and a tired flat mouth, one hand resting at its temple. Slender build."
+                },
+                "medium": {
+                    "file": "v2/sltd-medium.png",
+                    "width": 1024,
+                    "height": 1536,
+                    "alt": "Stormy Mimu slumps with heavy eyelids and a tired flat mouth, one hand resting at its temple. Medium build."
+                },
+                "fuller": {
+                    "file": "v2/sltd-fuller.png",
+                    "width": 1024,
+                    "height": 1536,
+                    "alt": "Stormy Mimu slumps with heavy eyelids and a tired flat mouth, one hand resting at its temple. Fuller build."
+                }
+            }
+        }
+    ]
+}

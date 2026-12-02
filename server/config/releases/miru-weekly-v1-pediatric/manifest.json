@@ -4,11 +4,11 @@
     "documents": {
         "questions": {
             "file": "questions.json",
-            "sha256": "293947178ca7351bc101aba82419350898f3c1584c8de80fd0a56c89c723e66d"
+            "sha256": "42d3cdeee00c56b8c0b32af2c79b97f2248112b885bf8369b074cf84a9b6c431"
         },
         "rules": {
             "file": "rules.json",
-            "sha256": "3a7b72d58546309e23182a30d8bcf244c73a57ac33c353405980fb875cc172cc"
+            "sha256": "2dc2b4b9616bbaa3e091116a336bc213b2723c1acf5240c737de1d374fddd8b0"
         },
         "bodyRules": {
             "file": "body-rules.json",
@@ -24,7 +24,7 @@
         },
         "context": {
             "file": "context-rules.json",
-            "sha256": "88204378b5a7fb2e4f638e65555a8e09e8061cef40f64be15c1359c89a3f0b00"
+            "sha256": "067e3c795ec3739673672f87d15aa63f427972d52d30fbcee86bd6e7aaeee76c"
         },
         "references": {
             "file": "references.json",

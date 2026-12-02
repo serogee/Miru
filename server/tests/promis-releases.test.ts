@@ -99,6 +99,50 @@ test('miru-weekly-v1 pediatric and adult releases match exact PROMIS item IDs, s
         }
     }
 
+    // Recall stems match each instrument PDF exactly, including its ellipsis
+    const stemOf = (release: typeof pediatric, ids: string[]) =>
+        ids.map(
+            (id) => release.questions.questions.find((q) => q.id === id)!.stem,
+        );
+    const pediatricCore = pediatric.rules.dimensions.flatMap(
+        (d) => d.questionIds,
+    );
+    assert.equal(pediatricCore.length, 16);
+    assert.deepEqual(
+        new Set(stemOf(pediatric, pediatricCore)),
+        new Set(['In the past 7 days…']),
+    );
+    const expectedAdultStems: Record<string, string> = {
+        Sleep10: 'In the past 7 days...',
+        Sleep25: 'In the past 7 days...',
+        Sleep27: 'In the past 7 days...',
+        Sleep6: 'In the past 7 days...',
+        EDDEP04: 'In the past 7 days...',
+        EDDEP06: 'In the past 7 days...',
+        EDDEP29: 'In the past 7 days...',
+        EDDEP41: 'In the past 7 days...',
+        EDANX01: 'In the past 7 days…',
+        EDANX40: 'In the past 7 days…',
+        EDANX41: 'In the past 7 days…',
+        EDANX53: 'In the past 7 days…',
+        HI7: 'During the past 7 days…',
+        AN3: 'During the past 7 days…',
+        FATEXP41: 'In the past 7 days…',
+        FATEXP40: 'In the past 7 days…',
+    };
+    assert.deepEqual(
+        Object.fromEntries(
+            Object.keys(expectedAdultStems).map((id) => [
+                id,
+                stemOf(adult, [id])[0],
+            ]),
+        ),
+        expectedAdultStems,
+    );
+    for (const release of [pediatric, adult]) {
+        assert.equal(release.questions.version, '1.0.1');
+    }
+
     // Pediatric items & tables
     const pedRest = expectPromisRule(pediatric.rules.dimensions[0], 'rest');
     assert.deepEqual(pedRest.questionIds, [
@@ -345,19 +389,19 @@ test('miru-weekly-v1 pediatric and adult releases match exact PROMIS item IDs, s
     assert.equal(adultEnergy.normBands.length, 4);
     assert.equal(
         adult.questions.questions.find((q) => q.id === 'HI7')!.stem,
-        'During the past 7 days...',
+        'During the past 7 days…',
     );
     assert.equal(
         adult.questions.questions.find((q) => q.id === 'AN3')!.stem,
-        'During the past 7 days...',
+        'During the past 7 days…',
     );
     assert.equal(
         adult.questions.questions.find((q) => q.id === 'FATEXP41')!.stem,
-        'In the past 7 days...',
+        'In the past 7 days…',
     );
     assert.equal(
         adult.questions.questions.find((q) => q.id === 'FATEXP40')!.stem,
-        'In the past 7 days...',
+        'In the past 7 days…',
     );
     assert.deepEqual(adultEnergy.rawToT, {
         '4': [33.7, 4.9],
