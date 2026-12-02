@@ -30,13 +30,17 @@ export type SuggestionResult =
 
 export type ReadyResult = Exclude<SuggestionResult, { status: 'error' }>;
 
-export type ChatTurn = { role: 'assistant' | 'user'; text: string };
+export type ChatTurn = {
+    role: 'assistant' | 'user';
+    text: string;
+    tone?: 'crisis' | 'support';
+};
 
 export type ChatReply =
     | { status: 'ok'; text: string }
     | {
           status: 'fallback';
-          reason: 'crisis' | 'blocked' | 'unavailable' | 'error';
+          reason: 'crisis' | 'support' | 'blocked' | 'unavailable' | 'error';
           text: string;
       }
     | { status: 'error'; message: string };

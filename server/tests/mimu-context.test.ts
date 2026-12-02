@@ -181,4 +181,47 @@ test('buildChatPrompt selects the persona from the payload code', () => {
     assert.match(prompt.system, /Firefly Mimu/);
     assert.match(prompt.system, /Cheerful but mindful of sleep debt/);
     assert.match(prompt.user, /What does my result mean\?/);
+    assert.deepEqual(
+        prompt.messages.map((m) => m.role),
+        ['user', 'model', 'user'],
+    );
+    assert.match(prompt.messages[0]!.text, /This week's form: SPCE-MFA/);
+    assert.equal(prompt.messages[1]!.text, 'A few gentle ideas.');
+    assert.equal(prompt.messages[2]!.text, 'What does my result mean?');
+});
+
+test('prompts support release question count, release form copy, and past-week temporal framing', () => {
+    assert.match(websiteContext('live', 32), /32 short questions/);
+    const suggestionPrompt = buildSystemPrompt(
+        false,
+        CLASSIFICATIONS.RPTE!,
+        'classified',
+        {
+            formName: 'Custom Zippy Mimu',
+            formDescription: 'Release-aligned description.',
+            isCurrentWeek: false,
+        },
+    );
+    assert.match(suggestionPrompt, /Custom Zippy Mimu/);
+    assert.match(suggestionPrompt, /Release-aligned description\./);
+    assert.match(suggestionPrompt, /revisiting a past saved week/i);
+
+    const chatPrompt = buildChatPrompt(
+        {
+            formCode: 'RPTE',
+            contextLetters: [],
+            bands: [],
+            minorLikely: false,
+            isCurrentWeek: false,
+        },
+        [
+            { role: 'assistant', text: 'Opening ideas.' },
+            { role: 'user', text: 'How does this compare to now?' },
+        ],
+        { mode: 'live', questionCount: 30 },
+    );
+    assert.match(chatPrompt.system, /30 short questions/);
+    assert.match(chatPrompt.system, /revisiting a past saved week/i);
+    assert.match(chatPrompt.user, /Past week's form: RPTE/);
+    assert.match(chatPrompt.messages[0]!.text, /Past week's form: RPTE/);
 });

@@ -144,21 +144,26 @@ export const PARTIAL_PERSONA: MimuClassification = {
     voice: 'Warm, patient and grounded. Respond to the areas they did record without claiming they have not taken a check-in or assigning one of the sixteen complete forms.',
 };
 
-const SHARED_WEBSITE_LINES = [
-    'The campsite homepage explains the idea and links into the app. /checkin is the Quiet Focus questionnaire: 28 short questions, a saved draft, a weekly note and a calculated result. The result includes the weekly code, a Mimu name, a short description, seven overview rows and the form artwork.',
-    '/dashboard is the Forest Clearing: it shows the current result, the AI card, reflection tools for answers, weekly trends, comparison, export and details, plus saved weeks, sample weeks and a form guide link. /mimu-forms lists all sixteen forms with their traits and artwork; picking a code shows its details.',
-    '/settings changes week-start day, reduced motion, auto-advance, light or dark theme, and Mimu body shape. /account-settings edits the profile and manages saved data. /about says results are reflections, not diagnoses or health advice; /privacy explains what is stored; /contact prepares an email draft for miru.mimu.dev@gmail.com.',
-    'The check-in has four form dimensions — rest, feelings, pressure and energy — and three context areas — movement, food & drinks and access — giving letters such as MFA. Together they make a weekly code such as RPTE-MFA and one of sixteen Mimu forms. The form name and traits come from those four letters; body artwork uses separate measurements and does not change the weekly code.',
-    'Guests can answer and see a result without signing in. Signing in saves weeks, preferences and profile data to the active account. Saved weeks keep the questionnaire version they were made with, and exports leave out private profile details.',
-];
+function sharedWebsiteLines(questionCount: number): string[] {
+    return [
+        `The campsite homepage explains the idea and links into the app. /checkin is the Quiet Focus questionnaire: ${questionCount} short questions, a saved draft, a weekly note and a calculated result. The result includes the weekly code, a Mimu name, a short description, seven overview rows and the form artwork.`,
+        '/dashboard is the Forest Clearing: it shows the current result, the AI card, reflection tools for answers, weekly trends, comparison, export and details, plus saved weeks, sample weeks and a form guide link. /mimu-forms lists all sixteen forms with their traits and artwork; picking a code shows its details.',
+        '/settings changes week-start day, reduced motion, auto-advance, light or dark theme, and Mimu body shape. /account-settings edits the profile and manages saved data. /about says results are reflections, not diagnoses or health advice; /privacy explains what is stored; /contact prepares an email draft for miru.mimu.dev@gmail.com.',
+        'The check-in has four form dimensions — rest, feelings, pressure and energy — and three context areas — movement, food & drinks and access — giving letters such as MFA. Together they make a weekly code such as RPTE-MFA and one of sixteen Mimu forms. The form name and traits come from those four letters; body artwork uses separate measurements and does not change the weekly code.',
+        'Guests can answer and see a result without signing in. Signing in saves weeks, preferences and profile data to the active account. Saved weeks keep the questionnaire version they were made with, and exports leave out private profile details.',
+    ];
+}
 
 /** Mode-aware website knowledge, taken from the README and app pages. */
-export function websiteContext(mode: 'demo' | 'live' = 'demo'): string {
+export function websiteContext(
+    mode: 'demo' | 'live' = 'demo',
+    questionCount = 28,
+): string {
     const intro =
         mode === 'live'
             ? 'Miru is a weekly reflection app with Mimu, a small blue slime companion. It is for anyone who wants a gentle, non-clinical check-in with their week. It is a reflection tool, not a health service.'
             : 'Miru is a weekly reflection demo with Mimu, a small blue slime companion. It is for anyone who wants a gentle, non-clinical check-in with their week. It is a local development demo, not a health service.';
-    return [intro, ...SHARED_WEBSITE_LINES].join('\n');
+    return [intro, ...sharedWebsiteLines(questionCount)].join('\n');
 }
 
 /** Website knowledge, taken from the README and app pages (demo default). */

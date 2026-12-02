@@ -85,13 +85,7 @@ server`, `npm ci --prefix client`, then run `npm run s:dev` and `npm run
 c:dev` in separate terminals. The API listens on `127.0.0.1:5187`; Vite proxies
 `/api/v1` to it. Root `s:*` commands operate on `server/`;
 `c:*` commands operate on `client/`. For a production-mode local preview, run
-`s:build`, `s:start`, `c:build`, and `c:preview`. Deployment is not configured.
-The previous `ds:*` command names remain available as compatibility aliases.
-
-Keep the backend's local `.env` and `.data/` when moving it into `server/`.
-Existing `DEMO_*` settings, cookie names, API paths and port defaults stay the
-same. Update the value of `DEMO_ROOT` only if it contains the former directory
-path.
+`s:build`, `s:start`, `c:build`, and `c:preview`.
 
 ## Pages
 
@@ -137,11 +131,61 @@ Security enforces per-user isolation across `profiles`, `user_settings`,
 
 The active assessment has 28 questions and 16 form codes. Movement, Food & drinks
 and Access add three independent context letters, giving weekly codes such as
-`RPTE-MRA` without changing appearance. Each form code has three actual
-artwork builds at a fixed stature. Date of birth determines age at measurement;
-height and weight choose the build separately from the weekly code. Incomplete
-or unsupported measurement profiles use a labeled default. These are demo
-artwork rules, not clinical interpretations.
+`RPTE-MFA` without changing appearance. Each form code has three builds
+(`slender`, `medium`, `fuller`) drawn by `shared/mimu-rig/`. Date of birth
+determines age at measurement; height and weight choose the build separately
+from the weekly code using WHO BMI-for-age z-scores for ages 13–17 (z below -2
+-> slender, -2 through +1 -> medium, above +1 -> fuller; numeric table extracted
+from
+[WHO AnthroPlus commit 7cfcdb3](https://github.com/WorldHealthOrganization/anthroplus/blob/7cfcdb39026e9a55de55732bc3cf14c82261bcf7/data-raw/growthstandards/bfawho2007.txt)).
+Incomplete or unsupported measurement profiles use a labeled default. These are
+demo artwork rules, not clinical interpretations.
+
+### Assessment configuration
+
+Assessment content and scoring rules live as immutable JSON releases under
+`server/config/` (active pointer in `server/config/active.json`):
+
+| Document             | Owns                                                                                  |
+| -------------------- | ------------------------------------------------------------------------------------- |
+| `questions.json`     | Stable IDs, display order, help, choices, optional choice details and scoring weights |
+| `rules.json`         | Dimension membership, weighted mean, letter bands and disclosure                      |
+| `context-rules.json` | Independent context membership, coverage, pair letters and meanings                   |
+| `body-rules.json`    | Ages, month conversion, z-score cutoffs, variant mapping and fallback                 |
+| `forms.json`         | Codes, names, descriptions, traits and form metadata                                  |
+| `reference.json`     | Versioned WHO monthly LMS numbers and attribution                                     |
+| `manifest.json`      | Release ID and document references                                                    |
+
+To validate or publish a new draft release:
+
+```sh
+npm run s:config:check -- config/drafts/your-new-draft
+npm run s:config:publish -- config/drafts/your-new-draft
+npm run s:config:check
+```
+
+### HTTP API (`/api/v1`)
+
+All JSON routes are served under `/api/v1` and return typed errors in the shape
+`{ error: { code, message, retryable, fieldErrors? } }`:
+
+| Routes                                                           | Purpose                                            |
+| ---------------------------------------------------------------- | -------------------------------------------------- |
+| `GET /account`, `POST /auth/preview`, `POST /auth/signout`       | Demo identity                                      |
+| `GET/PUT /profile`, `PUT /preferences`                           | Profile revisions and preferences                  |
+| `POST /profile/skip`                                             | Acknowledge setup without saving optional fields   |
+| `POST /checkins`, `GET /checkins/:id`, `PUT /checkins/:id/draft` | Start/resume/write draft                           |
+| `POST /checkins/:id/profile`                                     | Create an unsaved session with the current profile |
+| `POST /checkins/:id/submit`                                      | Calculate an unsaved preview                       |
+| `GET /checkins/:id/previews/:previewId` and `/answers`           | Restore preview or read answers                    |
+| `POST /checkins/:id/previews/:previewId/export`                  | Export selected preview data without saving        |
+| `POST /checkins/:id/save`                                        | Save/replace week                                  |
+| `GET /reflections`, `GET /reflections/:id` and `/answers`        | Signed-in, owned personal/sample history           |
+| `DELETE /reflections/:id`, `POST /reflections/:id/export`        | Revision-checked delete and selected export        |
+| `POST /account/clear`                                            | Remove account data                                |
+| `POST /ai/suggestions`, `POST /ai/chat`                          | Server-owned target AI suggestions and SSE chat    |
+| `GET /forms`, `GET /forms/:code`                                 | Public catalog                                     |
+| `GET /health`                                                    | Health                                             |
 
 Guests answer directly and see their result before logging in. Pressing Save
 while signed out preserves the draft in `localStorage`, opens sign-in, and
@@ -194,8 +238,8 @@ AI_BASE_URL=                         # optional, for local/Ollama-style endpoint
 4. In Authentication > URL Configuration, set Site URL to `http://localhost:5173`
    (or your Vite port) and add `http://localhost:5173/**` to Redirect URLs.
 5. Apply database schema/migrations (two options):
-    - **Automatic on startup (recommended for Render)**: set `DATABASE_URL` in
-      `server/.env` (or Render env vars) to your Supabase **Session Pooler** URI
+    - **Automatic on startup (recommended for Cloud Run)**: set `DATABASE_URL` in
+      `server/.env` (or Cloud Run env vars) to your Supabase **Session Pooler** URI
       (`Project Settings > Database > Connect > Session pooler`). When
       `MIRU_BACKEND_MODE=live` and `DATABASE_URL` is set, Miru runs
       `supabase/migrations/` automatically on startup inside per-migration
@@ -212,39 +256,24 @@ AI_BASE_URL=                         # optional, for local/Ollama-style endpoint
 6. Configure `client/.env` (`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`) and
    `server/.env` (`MIRU_BACKEND_MODE=live`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`,
    `SUPABASE_SERVICE_ROLE_KEY`, `DATABASE_URL`, `AI_CONNECTOR=gemini`,
-   `AI_API_KEY`).
-
-### Deploy on Render (single Web Service)
-
-`render.yaml` defines a single Render Node 24 Web Service that builds both the
-API and the Vite client and serves `client/dist/` alongside `/api/v1/*` and
-`/health`:
-
-- **Build command**: `npm ci && npm ci --prefix server && npm ci --prefix client && npm run s:build && npm run c:build`
-- **Start command**: `npm run s:start`
-- **Health check**: `/health`
-- **Automatic startup behavior**: when `PORT` or `RENDER` is set, the server
-  binds to `0.0.0.0:$PORT`, enables Fastify `trustProxy`, runs pending
-  migrations from `DATABASE_URL`, and serves `client/dist/` with SPA fallback.
+   `AI_API_KEY`, and optional `AI_MODEL` / `AI_FALLBACK_MODELS`).
 
 ### Deploy on Google Cloud Run (API) + Vercel (Frontend)
 
 - **Backend (`Dockerfile`)**: Multi-stage Node 24 container serving `/api/v1/*`
   and `/health`. On Cloud Run (`K_SERVICE` + `PORT=8080`), the
   server automatically binds `0.0.0.0:8080`, enables Fastify `trustProxy`, and
-  runs pending migrations from `DATABASE_URL` on boot. Use `--max-instances=1`
+  runs pending migrations from `DATABASE_URL` on boot. Configure live env vars
+  on the Cloud Run service (`MIRU_BACKEND_MODE=live`, `AI_CONNECTOR=gemini`,
+  `AI_MODEL`, optional `AI_FALLBACK_MODELS=gemini-2.5-flash`, `AI_API_KEY`,
+  optional `AI_BASE_URL`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`,
+  `SUPABASE_SERVICE_ROLE_KEY`, and `DATABASE_URL`). Use `--max-instances=1`
   so guest check-in previews during Google OAuth redirects and in-memory AI rate
   limits remain on one instance.
 - **Frontend (`vercel.json`)**: Builds `client/dist` from the repository root
   (so `client/` shares `shared/` and root `zod`) with immutable `/assets/*`
-  caching and SPA routing. After Cloud Run creates your service URL, add
-  a same-origin rewrite ahead of the catch-all in `vercel.json`:
-    ```json
-    {
-        "source": "/api/v1/:path*",
-        "destination": "https://<YOUR-CLOUD-RUN-URL>/api/v1/:path*"
-    }
-    ```
+  caching, SPA routing, and a same-origin `/api/v1/*` rewrite pointing to the
+  Cloud Run API URL.
 
 Row Level Security can be verified against a local Supabase instance with
 `supabase start`, `supabase db reset`, and `supabase/tests/rls.sql` (which
@@ -252,11 +281,12 @@ checks per-user isolation on `weekly_checkins` and `checkin_sessions`, direct
 `INSERT`/`UPDATE` denial on `weekly_checkins`, and anonymous denial). This
 check is optional and is not part of `npm run c:test` or `npm run s:test`.
 
-See [assessment/API behavior](docs/assessment-demo.md),
-[design sources](docs/page-designs.md), [save formatting](docs/formatting.md),
-and [verification evidence](docs/verification.md).
-
 ## Validate
+
+Formatting is enforced with Prettier (`.prettierrc.json`). Run
+`npm run format:changed` to format modified files against `HEAD` or
+`npm run format:check` to verify without writing (`FORMAT_BASE` can be set to
+check across multiple commits).
 
 Keep all test files and test-only helpers inside a package's `tests` directory.
 Client unit tests live in `client/tests/unit`, browser tests in `client/tests/e2e`,
@@ -278,7 +308,5 @@ npm run c:test:e2e
 The browser command builds both applications and runs Chromium, Firefox and
 WebKit against local services with a separate ignored data file. Linux may need
 `npx playwright install --with-deps chromium firefox webkit` from `client/`.
-Existing frozen-homepage visual comparison remains available through the client
-visual-test command. CI installs root, demo and client dependencies and runs
-configuration, engine, HTTP, unit and browser checks. Hosted CI is verified only
-after it runs on GitHub.
+CI installs root, server, and client dependencies and runs configuration,
+engine, HTTP, unit, and browser checks.

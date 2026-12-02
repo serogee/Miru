@@ -206,6 +206,7 @@ export function createHttpServices(
             (typeof AbortSignal.timeout === 'function'
                 ? AbortSignal.timeout(30000)
                 : undefined);
+        const wireTurns = transcript.map(({ role, text }) => ({ role, text }));
         try {
             response = await fetch(`${apiBase}/ai/chat`, {
                 method: 'POST',
@@ -214,7 +215,7 @@ export function createHttpServices(
                 headers: await authHeaders({
                     'Content-Type': 'application/json',
                 }),
-                body: JSON.stringify({ target, turns: transcript }),
+                body: JSON.stringify({ target, turns: wireTurns }),
             });
         } catch {
             return {

@@ -619,9 +619,13 @@ describe('AI suggestion card in the result page', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Close chat' }));
         expect(container.querySelectorAll('[data-stat-row]').length).toBe(1);
 
-        // Re-opening chat via Chat button shows quick follow-up chips; clicking one triggers retryable error then succeeds.
+        // Re-opening chat via Chat button preserves the active exchange; New chat restores quick follow-up chips.
         fireEvent.click(screen.getByRole('button', { name: /Chat/i }));
         expect(container.querySelectorAll('[data-stat-row]').length).toBe(0);
+        expect(
+            screen.getByText('Outside breaks can reset your focus.'),
+        ).toBeTruthy();
+        fireEvent.click(screen.getByRole('button', { name: 'Start new chat' }));
         fireEvent.click(
             screen.getByRole('button', { name: 'Help me unwind tonight' }),
         );
@@ -630,5 +634,145 @@ describe('AI suggestion card in the result page', () => {
         await waitFor(() =>
             expect(screen.getByText('Dimming lights helps too.')).toBeTruthy(),
         );
+    });
+
+    it('persists saved reflection chats in sessionStorage, enforces the 15-turn boundary notice, and resets on Start new chat', async () => {
+        let replyIndex = 0;
+        const sendChatTurn = vi.fn(async () => ({
+            status: 'ok' as const,
+            text: `Gentle reply ${++replyIndex}.`,
+        }));
+        mockServices({ sendChatTurn });
+        const { ReflectionOverview } =
+            await import('../../../src/pages/ReflectionOverview');
+        const savedProps = {
+            ...(props(true) as Record<string, unknown>),
+            preview: false,
+        } as never;
+        const firstRender = render(
+            createElement(
+                MemoryRouter,
+                null,
+                createElement(ReflectionOverview, savedProps),
+            ),
+        );
+        await waitFor(() =>
+            expect(
+                screen.getByText(fakeSuggestions.suggestions[0]!),
+            ).toBeTruthy(),
+        );
+        fireEvent.click(screen.getByRole('button', { name: /Chat/i }));
+        fireEvent.change(screen.getByLabelText('Message the AI'), {
+            target: { value: 'First follow-up' },
+        });
+        fireEvent.click(screen.getByRole('button', { name: 'Send message' }));
+        await waitFor(() =>
+            expect(screen.getByText('Gentle reply 1.')).toBeTruthy(),
+        );
+
+        // Unmount and remount to simulate tab reload / navigation back.
+        firstRender.unmount();
+        const secondRender = render(
+            createElement(
+                MemoryRouter,
+                null,
+                createElement(ReflectionOverview, savedProps),
+            ),
+        );
+        await waitFor(() =>
+            expect(
+                screen.getByText(fakeSuggestions.suggestions[0]!),
+            ).toBeTruthy(),
+        );
+        fireEvent.click(screen.getByRole('button', { name: /Chat/i }));
+        expect(screen.getByText('First follow-up')).toBeTruthy();
+        expect(screen.getByText('Gentle reply 1.')).toBeTruthy();
+
+        // Send 14 more turns to hit the 15-message boundary.
+        for (let turn = 2; turn <= 15; turn++) {
+            fireEvent.change(screen.getByLabelText('Message the AI'), {
+                target: { value: `Follow-up ${turn}` },
+            });
+            fireEvent.click(
+                screen.getByRole('button', { name: 'Send message' }),
+            );
+            await waitFor(() =>
+                expect(screen.getByText(`Gentle reply ${turn}.`)).toBeTruthy(),
+            );
+        }
+        expect(
+            secondRender.container.querySelector('[data-chat-boundary]'),
+        ).toBeTruthy();
+        expect(
+            screen.getByText(/15-message limit to keep check-ins brief/i),
+        ).toBeTruthy();
+        expect(screen.queryByLabelText('Message the AI')).toBeNull();
+
+        // Clicking Start new chat in the boundary box clears the thread and restores input + quick chips.
+        const boundaryReset = secondRender.container.querySelector(
+            '[data-chat-boundary] button',
+        )!;
+        fireEvent.click(boundaryReset);
+        expect(screen.getByLabelText('Message the AI')).toBeTruthy();
+        expect(screen.getByText('Help me unwind tonight')).toBeTruthy();
+        expect(screen.queryByText('First follow-up')).toBeNull();
+    });
+
+    it('renders crisis and support fallback replies in dedicated callout cards', async () => {
+        const sendChatTurn = vi
+            .fn()
+            .mockResolvedValueOnce({
+                status: 'fallback',
+                reason: 'crisis',
+                text: "I'm Mimu, and I'm sorry this feels so heavy right now.",
+            })
+            .mockResolvedValueOnce({
+                status: 'fallback',
+                reason: 'support',
+                text: "I'm Mimu, and I'm glad you shared that.",
+            });
+        mockServices({ sendChatTurn });
+        const { ReflectionOverview } =
+            await import('../../../src/pages/ReflectionOverview');
+        const { container } = render(
+            createElement(
+                MemoryRouter,
+                null,
+                createElement(ReflectionOverview, props(true)),
+            ),
+        );
+        await waitFor(() =>
+            expect(
+                screen.getByText(fakeSuggestions.suggestions[0]!),
+            ).toBeTruthy(),
+        );
+        fireEvent.click(screen.getByRole('button', { name: /Chat/i }));
+
+        fireEvent.change(screen.getByLabelText('Message the AI'), {
+            target: { value: 'I want to hurt myself' },
+        });
+        fireEvent.click(screen.getByRole('button', { name: 'Send message' }));
+        await waitFor(() =>
+            expect(
+                container.querySelector('[data-support-callout="crisis"]'),
+            ).toBeTruthy(),
+        );
+        expect(screen.getByText('Support resources')).toBeTruthy();
+        expect(
+            screen.getByText(
+                /local emergency services, a local crisis helpline/i,
+            ),
+        ).toBeTruthy();
+
+        fireEvent.change(screen.getByLabelText('Message the AI'), {
+            target: { value: "I've been skipping meals" },
+        });
+        fireEvent.click(screen.getByRole('button', { name: 'Send message' }));
+        await waitFor(() =>
+            expect(
+                container.querySelector('[data-support-callout="support"]'),
+            ).toBeTruthy(),
+        );
+        expect(screen.getByText('Gentle care')).toBeTruthy();
     });
 });

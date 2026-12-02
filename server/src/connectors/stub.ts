@@ -2,7 +2,9 @@ import type { AIConnector, AIProvider, ConnectorConfig } from './types.ts';
 import { CLASSIFICATIONS, personaFor } from '../mimu-context.ts';
 
 function extractCode(userPrompt: string): string | null {
-    const match = userPrompt.match(/This week's form:\s*([A-Za-z0-9-]+)/);
+    const match = userPrompt.match(
+        /(?:This|Past) week's form:\s*([A-Za-z0-9-]+)/,
+    );
     return match ? match[1]! : null;
 }
 

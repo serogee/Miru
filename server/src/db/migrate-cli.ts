@@ -12,7 +12,7 @@ try {
 const databaseUrl = process.env.DATABASE_URL?.trim();
 if (!databaseUrl) {
     console.error(
-        'DATABASE_URL is required to run migrations (use your Supabase Session Pooler URI on IPv4 hosts like Render).',
+        'DATABASE_URL is required to run migrations (use your Supabase Session Pooler URI on IPv4 hosts like Cloud Run).',
     );
     process.exit(1);
 }
