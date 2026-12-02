@@ -20,8 +20,9 @@ import {
 import type { AIProvider } from '../ai.ts';
 import { displayQuestions } from '../assessment.ts';
 import { extractBearerToken, type ResolvedCaller } from '../auth/resolve.ts';
+import { sharedRelease } from '../config.ts';
 import { ServiceError } from '../errors.ts';
-import type { Release } from '../model.ts';
+import type { Release, ReleaseTarget } from '../model.ts';
 import type { SampleRecipes } from '../samples.ts';
 import {
     defaultPreferences,
@@ -44,6 +45,7 @@ export type ServerContext = {
     store: DemoRepository;
     liveStore: LiveStore;
     release: (id?: string) => Promise<Release>;
+    target: () => Promise<ReleaseTarget>;
     sampleRecipes: SampleRecipes;
     aiProvider?: AIProvider;
     verifyToken: (token: string) => Promise<string | null>;
@@ -364,7 +366,7 @@ export function liveAccountDto(
 }
 
 export async function measurementGuidance(ctx: ServerContext) {
-    const [minimum, maximum] = (await ctx.release()).bodyRules
+    const [minimum, maximum] = sharedRelease(await ctx.target()).bodyRules
         .supportedAgeYears;
     return `Build selection uses BMI for age at measurement, for ages ${minimum} through ${maximum}. This is a customizable artwork rule, not a health assessment.`;
 }

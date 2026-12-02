@@ -14,8 +14,9 @@ import {
     validateAnswers,
 } from '../assessment.ts';
 import { sha256 } from '../config.ts';
-import { calendarDay, today, weekRange } from '../dates.ts';
+import { calendarDay, completedYears, today, weekRange } from '../dates.ts';
 import { ServiceError } from '../errors.ts';
+import type { Release, ReleaseTarget } from '../model.ts';
 import {
     defaultPreferences,
     type CheckinRecord,
@@ -37,6 +38,38 @@ import {
 
 const CHECKIN_TTL_MS = 86_400_000;
 
+function resolveNewRelease(
+    target: ReleaseTarget,
+    dateOfBirth: string | null,
+    ageYears: number | undefined,
+    now: Date,
+): Release {
+    if (target.kind === 'single') return target.release;
+    const resolvedAge = dateOfBirth
+        ? completedYears(dateOfBirth, today(now))
+        : ageYears;
+    if (resolvedAge === undefined) {
+        throw new ServiceError(
+            'VALIDATION',
+            'Enter your age in years to start your check-in.',
+            { ageYears: 'Enter your age in years (13 or older).' },
+            undefined,
+            true,
+        );
+    }
+    if (resolvedAge < 13) {
+        throw new ServiceError(
+            'VALIDATION',
+            'Miru check-ins are currently designed for ages 13 and up.',
+            {
+                ageYears:
+                    'Miru check-ins are currently designed for ages 13 and up.',
+            },
+        );
+    }
+    return resolvedAge <= 17 ? target.pediatric : target.adult;
+}
+
 export function registerCheckinRoutes(
     app: FastifyInstance,
     ctx: ServerContext,
@@ -46,6 +79,7 @@ export function registerCheckinRoutes(
             .object({
                 weekDate: z.string().optional(),
                 retakeId: z.string().optional(),
+                ageYears: z.number().int().min(1).max(120).optional(),
             })
             .strict()
             .parse(request.body || {});
@@ -77,7 +111,7 @@ export function registerCheckinRoutes(
                   liveCaller.token,
               )
             : null;
-        const active = await ctx.release();
+        const activeTarget = await ctx.target();
 
         // In live mode, signed-in drafts and previews are stored directly in
         // Supabase checkin_sessions rather than local server/.data/state.json.
@@ -125,6 +159,23 @@ export function registerCheckinRoutes(
                 },
             );
             if (existing) return sessionDto(ctx, existing);
+            let releaseId: string;
+            if (liveOriginal) {
+                releaseId = liveOriginal.summary.result.releaseId;
+            } else if (activeTarget.kind === 'single') {
+                releaseId = activeTarget.release.manifest.releaseId;
+            } else {
+                const liveProfile = await ctx.liveStore.readProfile(
+                    liveCaller.userId,
+                    liveCaller.token,
+                );
+                releaseId = resolveNewRelease(
+                    activeTarget,
+                    liveProfile?.dateOfBirth ?? null,
+                    input.ageYears,
+                    ctx.now(),
+                ).manifest.releaseId;
+            }
             const record: CheckinRecord = {
                 id: randomUUID(),
                 ownerId: liveCaller.userId,
@@ -132,9 +183,7 @@ export function registerCheckinRoutes(
                 profileId: '',
                 profileRevision:
                     liveOriginal?.summary.result.profileRevision ?? 0,
-                releaseId:
-                    liveOriginal?.summary.result.releaseId ||
-                    active.manifest.releaseId,
+                releaseId,
                 ...range,
                 revision: 0,
                 answers: [],
@@ -200,6 +249,15 @@ export function registerCheckinRoutes(
                     Object.keys(c.submissions).length === 0,
             );
             if (existing) return existing;
+            const profile = state.profiles[account.profileId];
+            const releaseId = original
+                ? original.summary.result.releaseId
+                : resolveNewRelease(
+                      activeTarget,
+                      profile?.dateOfBirth ?? null,
+                      input.ageYears,
+                      ctx.now(),
+                  ).manifest.releaseId;
             const id = randomUUID();
             const record: CheckinRecord = {
                 id,
@@ -209,9 +267,7 @@ export function registerCheckinRoutes(
                 profileRevision:
                     original?.summary.result.profileRevision ??
                     account.profileRevision,
-                releaseId:
-                    original?.summary.result.releaseId ||
-                    active.manifest.releaseId,
+                releaseId,
                 ...range,
                 revision: 0,
                 answers: [],
