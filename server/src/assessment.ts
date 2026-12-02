@@ -272,6 +272,7 @@ export function calculate(
                     tScore,
                     standardError,
                     normBand,
+                    orientation,
                     hideScore,
                 } = scored;
                 return {
@@ -285,6 +286,7 @@ export function calculate(
                     ...(tScore !== undefined ? { tScore } : {}),
                     ...(standardError !== undefined ? { standardError } : {}),
                     ...(normBand !== undefined ? { normBand } : {}),
+                    ...(orientation ? { orientation } : {}),
                     ...(hideScore ? { hideScore: true } : {}),
                 };
             }

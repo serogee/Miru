@@ -475,6 +475,13 @@ test('release and pair validators reject invalid methods, table mismatches, weig
         withNotSure.questions.questions[0]!.allowNotSure = true;
         assert.throws(() => validateRelease(withNotSure), /allowNotSure/);
 
+        // PROMIS letters must keep the dimension's high letter
+        const lostHigh = structuredClone(env.pediatric);
+        if (lostHigh.rules.dimensions[0]!.method === 'promis-sum-t@1') {
+            lostHigh.rules.dimensions[0]!.letters = ['S', 'X'];
+        }
+        assert.throws(() => validateRelease(lostHigh), /high letter "R"/);
+
         // Unknown referenceId rejected
         const badRef = structuredClone(env.pediatric);
         badRef.questions.questions[0]!.referenceId = 'missing-ref';

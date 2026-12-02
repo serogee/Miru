@@ -137,6 +137,7 @@ export const DimensionSchema = z
         tScore: z.number().nullable().optional(),
         standardError: z.number().nullable().optional(),
         normBand: z.string().nullable().optional(),
+        orientation: z.enum(['high', 'low']).optional(),
         hideScore: z.boolean().optional(),
     })
     .strict();

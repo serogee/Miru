@@ -1,3 +1,4 @@
+import type { ScoreOrientation } from '../../../shared/dimensions.ts';
 import type {
     ContextDimensionRule,
     FormDimensionRule,
@@ -16,6 +17,7 @@ export type ScoredDimension = {
     tScore?: number | null;
     standardError?: number | null;
     normBand?: string | null;
+    orientation?: ScoreOrientation;
     hideScore?: boolean;
 };
 

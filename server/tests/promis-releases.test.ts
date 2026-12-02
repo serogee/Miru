@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { emptyProfile } from '../../shared/contracts.ts';
+import { orientedTScore } from '../../shared/dimensions.ts';
+import { buildPayload } from '../src/ai.ts';
 import { calculate } from '../src/assessment.ts';
 import { loadRelease, loadReleaseTarget } from '../src/config.ts';
 import type { PromisSumTDimensionRule } from '../src/model.ts';
@@ -411,6 +413,68 @@ test('PROMIS v1 scoring applies 55/45 letterCut, collapsed w029c_r top score, an
     assert.equal(adultRes.dimensions[1]!.normBand, null);
     assert.equal(adultRes.dimensions[3]!.tScore, 33.7);
     assert.equal(adultRes.dimensions[3]!.normBand, 'Within normal limits');
+});
+
+test('PROMIS v1 dimensions record orientation and AI bands follow it', async () => {
+    const pediatric = await loadRelease(serverRoot, 'miru-weekly-v1-pediatric');
+    const adult = await loadRelease(serverRoot, 'miru-weekly-v1-adult');
+    const allChoices = (release: typeof pediatric, pick: 'first' | 'last') =>
+        release.questions.questions.map((q) => ({
+            questionId: q.id,
+            choiceId: (pick === 'first' ? q.choices[0] : q.choices.at(-1))!.id,
+        }));
+
+    const pedMax = calculate(
+        pediatric,
+        allChoices(pediatric, 'last'),
+        emptyProfile,
+    );
+    assert.deepEqual(
+        pedMax.dimensions.map((d) => [d.id, d.orientation]),
+        [
+            ['rest', 'low'],
+            ['feelings', 'high'],
+            ['pressure', 'high'],
+            ['energy', 'low'],
+        ],
+    );
+    assert.equal(orientedTScore(79.6, 'low'), 100 - 79.6);
+    assert.deepEqual(buildPayload({ result: pedMax } as never).bands, [
+        { id: 'rest', band: 'low' },
+        { id: 'feelings', band: 'high' },
+        { id: 'pressure', band: 'high' },
+        { id: 'energy', band: 'low' },
+    ]);
+
+    const adultMax = calculate(adult, allChoices(adult, 'last'), emptyProfile);
+    assert.deepEqual(
+        adultMax.dimensions.map((d) => [d.id, d.orientation]),
+        [
+            ['rest', 'low'],
+            ['feelings', 'low'],
+            ['pressure', 'high'],
+            ['energy', 'low'],
+        ],
+    );
+    assert.deepEqual(buildPayload({ result: adultMax } as never).bands, [
+        { id: 'rest', band: 'low' },
+        { id: 'feelings', band: 'low' },
+        { id: 'pressure', band: 'high' },
+        { id: 'energy', band: 'low' },
+    ]);
+
+    const adultMin = calculate(adult, allChoices(adult, 'first'), emptyProfile);
+    assert.deepEqual(buildPayload({ result: adultMin } as never).bands, [
+        { id: 'rest', band: 'high' },
+        { id: 'feelings', band: 'high' },
+        { id: 'pressure', band: 'low' },
+        { id: 'energy', band: 'high' },
+    ]);
+    assert.ok(
+        adultMin.categories
+            .filter((c) => typeof c.tScore === 'number')
+            .every((c) => c.orientation),
+    );
 });
 
 test('MIRU_RELEASE_ID=miru-weekly-v1 routes 13-17 to pediatric, 18+ to adult, and serves paired /references', async () => {
