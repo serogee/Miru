@@ -1,0 +1,475 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdir, mkdtemp, rm } from 'node:fs/promises';
+import { join, resolve } from 'node:path';
+import { emptyProfile } from '../../shared/contracts.ts';
+import { calculate } from '../src/assessment.ts';
+import { loadRelease, loadReleaseTarget } from '../src/config.ts';
+import type { PromisSumTDimensionRule } from '../src/model.ts';
+import { createApp } from '../src/server.ts';
+
+const serverRoot = join(import.meta.dirname, '..');
+const testBase = resolve(serverRoot, '../.local/backend-tests');
+
+function expectPromisRule(rule: unknown, id: string): PromisSumTDimensionRule {
+    const dim = rule as PromisSumTDimensionRule;
+    assert.equal(dim.id, id);
+    assert.equal(dim.method, 'promis-sum-t@1');
+    return dim;
+}
+
+test('miru-weekly-demo-8 is the active default with required core items, hidden context scores, and placeholder references', async () => {
+    const previous = process.env.MIRU_RELEASE_ID;
+    delete process.env.MIRU_RELEASE_ID;
+    try {
+        const target = await loadReleaseTarget(serverRoot);
+        assert.equal(target.kind, 'single');
+        const { release } = target;
+        assert.equal(release.manifest.releaseId, 'miru-weekly-demo-8');
+        assert.equal(release.questions.schemaVersion, 3);
+        assert.equal(release.questions.questions.length, 28);
+        const coreIds = new Set(['rest', 'feelings', 'pressure', 'energy']);
+        for (const q of release.questions.questions) {
+            if (coreIds.has(q.categoryId)) {
+                assert.equal(q.allowNotSure, false);
+                assert.equal(
+                    q.choices.some((c) => c.kind === 'not-sure'),
+                    false,
+                );
+                assert.ok(q.stem);
+                assert.ok(q.referenceId);
+                assert.ok(q.citationText);
+            } else {
+                assert.equal(q.allowNotSure, true);
+                assert.equal(
+                    q.choices.some((c) => c.kind === 'not-sure'),
+                    true,
+                );
+            }
+        }
+        assert.equal(release.context?.hideScore, true);
+        assert.equal(release.references?.placeholder, true);
+        assert.equal(release.references?.entries.length, 4);
+
+        const answers = release.questions.questions.map((q) => ({
+            questionId: q.id,
+            choiceId: q.choices[2]!.id,
+        }));
+        const result = calculate(release, answers, emptyProfile);
+        assert.equal(result.status, 'complete');
+        for (const dim of result.dimensions) {
+            assert.equal(typeof dim.percentage, 'number');
+            assert.equal(dim.tScore, undefined);
+            assert.equal(dim.hideScore, undefined);
+        }
+        for (const ctx of result.contextDimensions) {
+            assert.equal(ctx.hideScore, true);
+        }
+    } finally {
+        if (previous !== undefined) process.env.MIRU_RELEASE_ID = previous;
+    }
+});
+
+test('miru-weekly-v1 pediatric and adult releases match exact PROMIS item IDs, stems, collapsed scores, and full raw-to-T tables', async () => {
+    const target = await loadReleaseTarget(serverRoot, 'miru-weekly-v1');
+    assert.equal(target.kind, 'pair');
+    const { pediatric, adult } = target;
+    assert.equal(pediatric.manifest.releaseId, 'miru-weekly-v1-pediatric');
+    assert.equal(adult.manifest.releaseId, 'miru-weekly-v1-adult');
+
+    for (const key of ['forms', 'bodyRules', 'reference'] as const) {
+        assert.equal(
+            pediatric.manifest.documents[key]!.sha256,
+            adult.manifest.documents[key]!.sha256,
+        );
+    }
+
+    // All 28 questions on both v1 releases are required (no Not sure)
+    for (const release of [pediatric, adult]) {
+        assert.equal(release.questions.schemaVersion, 3);
+        assert.equal(release.questions.questions.length, 28);
+        assert.equal(release.context?.hideScore, true);
+        assert.equal(release.references?.placeholder, false);
+        for (const q of release.questions.questions) {
+            assert.equal(q.allowNotSure, false);
+            assert.equal(
+                q.choices.some((c) => c.kind === 'not-sure'),
+                false,
+            );
+        }
+    }
+
+    // Pediatric items & tables
+    const pedRest = expectPromisRule(pediatric.rules.dimensions[0], 'rest');
+    assert.deepEqual(pedRest.questionIds, [
+        'w001c',
+        'w011c',
+        'w028c',
+        'w029c_r',
+    ]);
+    assert.equal(pedRest.direction, 'higher-worse');
+    assert.equal(pedRest.letterCut, 55);
+    assert.deepEqual(pedRest.letters, ['R', 'S']);
+    assert.deepEqual(pedRest.normBands, []);
+    assert.deepEqual(
+        pediatric.questions.questions
+            .find((q) => q.id === 'w029c_r')!
+            .choices.map((c) => c.score),
+        [1, 2, 3, 4, 4],
+    );
+    assert.deepEqual(pedRest.rawToT, {
+        '4': [38.3, 6.0],
+        '5': [44.7, 4.1],
+        '6': [47.8, 3.7],
+        '7': [50.6, 3.1],
+        '8': [52.9, 2.9],
+        '9': [55.1, 2.8],
+        '10': [57.2, 2.8],
+        '11': [59.5, 2.9],
+        '12': [61.9, 2.9],
+        '13': [64.1, 3.0],
+        '14': [66.1, 3.1],
+        '15': [68.4, 3.0],
+        '16': [70.7, 3.0],
+        '17': [73.0, 3.1],
+        '18': [75.7, 3.3],
+        '19': [79.6, 3.9],
+    });
+
+    const pedFeelings = expectPromisRule(
+        pediatric.rules.dimensions[1],
+        'feelings',
+    );
+    assert.deepEqual(pedFeelings.questionIds, [
+        'SWB_P_027R1',
+        'SWB_P_025R1',
+        'SWB_P_026R1',
+        'SWB_P_029R1',
+    ]);
+    assert.equal(pedFeelings.direction, 'higher-better');
+    assert.equal(pedFeelings.letterCut, 45);
+    assert.deepEqual(pedFeelings.letters, ['L', 'P']);
+    assert.deepEqual(pedFeelings.normBands, []);
+    assert.deepEqual(pedFeelings.rawToT, {
+        '4': [22.0, 3.6],
+        '5': [25.7, 2.7],
+        '6': [28.0, 2.5],
+        '7': [30.0, 2.5],
+        '8': [31.8, 2.4],
+        '9': [33.6, 2.5],
+        '10': [35.4, 2.5],
+        '11': [37.4, 2.5],
+        '12': [39.5, 2.5],
+        '13': [41.6, 2.5],
+        '14': [43.8, 2.6],
+        '15': [46.2, 2.6],
+        '16': [48.7, 2.7],
+        '17': [51.2, 2.6],
+        '18': [53.8, 2.6],
+        '19': [56.8, 3.0],
+        '20': [63.0, 5.3],
+    });
+
+    const pedPressure = expectPromisRule(
+        pediatric.rules.dimensions[2],
+        'pressure',
+    );
+    assert.deepEqual(pedPressure.questionIds, [
+        'EOS_P_011R1',
+        'EOS_P_064R1',
+        'EOS_P_067R1',
+        'EOS_P_112R1',
+    ]);
+    assert.equal(pedPressure.direction, 'higher-worse');
+    assert.equal(pedPressure.letterCut, 55);
+    assert.deepEqual(pedPressure.letters, ['C', 'T']);
+    assert.deepEqual(pedPressure.normBands, []);
+    assert.deepEqual(pedPressure.rawToT, {
+        '4': [39.5, 6.2],
+        '5': [46.2, 4.2],
+        '6': [49.4, 3.8],
+        '7': [52.0, 3.4],
+        '8': [54.2, 3.2],
+        '9': [56.2, 3.1],
+        '10': [58.0, 3.1],
+        '11': [59.8, 3.1],
+        '12': [61.6, 3.1],
+        '13': [63.3, 3.1],
+        '14': [65.0, 3.1],
+        '15': [66.8, 3.1],
+        '16': [68.5, 3.1],
+        '17': [70.4, 3.1],
+        '18': [72.4, 3.2],
+        '19': [74.8, 3.3],
+        '20': [78.4, 4.0],
+    });
+
+    const pedEnergy = expectPromisRule(pediatric.rules.dimensions[3], 'energy');
+    assert.deepEqual(pedEnergy.questionIds, [
+        '4239aR2r',
+        '2876R1r',
+        '4241R2r',
+        '4196R1r',
+    ]);
+    assert.equal(pedEnergy.direction, 'higher-worse');
+    assert.equal(pedEnergy.letterCut, 55);
+    assert.deepEqual(pedEnergy.letters, ['E', 'D']);
+    assert.equal(pedEnergy.normBands.length, 4);
+    assert.deepEqual(pedEnergy.rawToT, {
+        '4': [42.6, 6.6],
+        '5': [50.9, 3.5],
+        '6': [53.6, 3.1],
+        '7': [55.7, 2.8],
+        '8': [57.5, 2.6],
+        '9': [59.1, 2.6],
+        '10': [60.7, 2.6],
+        '11': [62.2, 2.6],
+        '12': [63.7, 2.6],
+        '13': [65.2, 2.6],
+        '14': [66.7, 2.5],
+        '15': [68.2, 2.5],
+        '16': [69.7, 2.5],
+        '17': [71.3, 2.6],
+        '18': [73.1, 2.7],
+        '19': [75.2, 2.9],
+        '20': [79.0, 3.7],
+    });
+
+    // Adult items & tables
+    const adultRest = expectPromisRule(adult.rules.dimensions[0], 'rest');
+    assert.deepEqual(adultRest.questionIds, [
+        'Sleep10',
+        'Sleep25',
+        'Sleep27',
+        'Sleep6',
+    ]);
+    assert.equal(adultRest.letterCut, 55);
+    assert.deepEqual(adultRest.letters, ['R', 'S']);
+    assert.deepEqual(adultRest.normBands, []);
+    assert.deepEqual(adultRest.rawToT, {
+        '4': [36.2, 6.2],
+        '5': [42.4, 4.6],
+        '6': [47.1, 3.6],
+        '7': [50.1, 3.3],
+        '8': [52.7, 3.1],
+        '9': [54.8, 3.0],
+        '10': [56.7, 2.9],
+        '11': [58.6, 2.9],
+        '12': [60.5, 2.8],
+        '13': [62.3, 2.7],
+        '14': [64.0, 2.7],
+        '15': [65.8, 2.7],
+        '16': [67.6, 2.7],
+        '17': [69.4, 2.7],
+        '18': [71.5, 2.8],
+        '19': [74.0, 3.1],
+        '20': [77.7, 3.8],
+    });
+
+    const adultFeelings = expectPromisRule(
+        adult.rules.dimensions[1],
+        'feelings',
+    );
+    assert.deepEqual(adultFeelings.questionIds, [
+        'EDDEP04',
+        'EDDEP06',
+        'EDDEP29',
+        'EDDEP41',
+    ]);
+    assert.equal(adultFeelings.direction, 'higher-worse');
+    assert.equal(adultFeelings.letterCut, 55);
+    assert.deepEqual(adultFeelings.letters, ['P', 'L']);
+    assert.deepEqual(adultFeelings.normBands, []);
+    assert.deepEqual(adultFeelings.rawToT, {
+        '4': [41.0, 6.2],
+        '5': [49.0, 3.2],
+        '6': [51.8, 2.7],
+        '7': [53.9, 2.4],
+        '8': [55.7, 2.3],
+        '9': [57.3, 2.3],
+        '10': [58.9, 2.3],
+        '11': [60.5, 2.3],
+        '12': [62.2, 2.3],
+        '13': [63.9, 2.3],
+        '14': [65.7, 2.3],
+        '15': [67.5, 2.3],
+        '16': [69.4, 2.3],
+        '17': [71.2, 2.4],
+        '18': [73.3, 2.4],
+        '19': [75.7, 2.6],
+        '20': [79.4, 2.6],
+    });
+
+    const adultPressure = expectPromisRule(
+        adult.rules.dimensions[2],
+        'pressure',
+    );
+    assert.deepEqual(adultPressure.questionIds, [
+        'EDANX01',
+        'EDANX40',
+        'EDANX41',
+        'EDANX53',
+    ]);
+    assert.equal(adultPressure.letterCut, 55);
+    assert.deepEqual(adultPressure.letters, ['C', 'T']);
+    assert.deepEqual(adultPressure.normBands, []);
+    assert.deepEqual(adultPressure.rawToT, {
+        '4': [40.3, 6.1],
+        '5': [48.0, 3.6],
+        '6': [51.2, 3.1],
+        '7': [53.7, 2.8],
+        '8': [55.8, 2.7],
+        '9': [57.7, 2.6],
+        '10': [59.5, 2.6],
+        '11': [61.4, 2.6],
+        '12': [63.4, 2.6],
+        '13': [65.3, 2.7],
+        '14': [67.3, 2.7],
+        '15': [69.3, 2.7],
+        '16': [71.2, 2.7],
+        '17': [73.3, 2.7],
+        '18': [75.4, 2.7],
+        '19': [77.9, 2.9],
+        '20': [81.6, 3.7],
+    });
+
+    const adultEnergy = expectPromisRule(adult.rules.dimensions[3], 'energy');
+    assert.deepEqual(adultEnergy.questionIds, [
+        'HI7',
+        'AN3',
+        'FATEXP41',
+        'FATEXP40',
+    ]);
+    assert.equal(adultEnergy.letterCut, 55);
+    assert.deepEqual(adultEnergy.letters, ['E', 'D']);
+    assert.equal(adultEnergy.normBands.length, 4);
+    assert.equal(
+        adult.questions.questions.find((q) => q.id === 'HI7')!.stem,
+        'During the past 7 days...',
+    );
+    assert.equal(
+        adult.questions.questions.find((q) => q.id === 'AN3')!.stem,
+        'During the past 7 days...',
+    );
+    assert.equal(
+        adult.questions.questions.find((q) => q.id === 'FATEXP41')!.stem,
+        'In the past 7 days...',
+    );
+    assert.equal(
+        adult.questions.questions.find((q) => q.id === 'FATEXP40')!.stem,
+        'In the past 7 days...',
+    );
+    assert.deepEqual(adultEnergy.rawToT, {
+        '4': [33.7, 4.9],
+        '5': [39.7, 3.1],
+        '6': [43.1, 2.7],
+        '7': [46.0, 2.6],
+        '8': [48.6, 2.5],
+        '9': [51.0, 2.5],
+        '10': [53.1, 2.4],
+        '11': [55.1, 2.4],
+        '12': [57.0, 2.3],
+        '13': [58.8, 2.3],
+        '14': [60.7, 2.3],
+        '15': [62.7, 2.4],
+        '16': [64.6, 2.4],
+        '17': [66.7, 2.4],
+        '18': [69.0, 2.5],
+        '19': [71.6, 2.7],
+        '20': [75.8, 3.9],
+    });
+});
+
+test('PROMIS v1 scoring applies 55/45 letterCut, collapsed w029c_r top score, and Fatigue-only normBands', async () => {
+    const pediatric = await loadRelease(serverRoot, 'miru-weekly-v1-pediatric');
+    const adult = await loadRelease(serverRoot, 'miru-weekly-v1-adult');
+
+    // Pediatric: all max choices -> Rest raw=19 (79.6 -> S), Feelings raw=20 (63.0 -> P), Pressure raw=20 (78.4 -> T), Energy raw=20 (79.0 -> D, Severe)
+    const pedAllMax = pediatric.questions.questions.map((q) => ({
+        questionId: q.id,
+        choiceId: q.choices.at(-1)!.id,
+    }));
+    const pedRes = calculate(pediatric, pedAllMax, emptyProfile);
+    assert.equal(pedRes.code, 'SPTD');
+    assert.equal(pedRes.dimensions[0]!.rawScore, 19);
+    assert.equal(pedRes.dimensions[0]!.tScore, 79.6);
+    assert.equal(pedRes.dimensions[0]!.normBand, null);
+    assert.equal(pedRes.dimensions[1]!.tScore, 63.0);
+    assert.equal(pedRes.dimensions[1]!.letter, 'P');
+    assert.equal(pedRes.dimensions[3]!.tScore, 79.0);
+    assert.equal(pedRes.dimensions[3]!.normBand, 'Severe');
+
+    // Adult: all min choices -> Rest 36.2 (R), Feelings 41.0 (P), Pressure 40.3 (C), Energy 33.7 (E, Within normal limits)
+    const adultAllMin = adult.questions.questions.map((q) => ({
+        questionId: q.id,
+        choiceId: q.choices[0]!.id,
+    }));
+    const adultRes = calculate(adult, adultAllMin, emptyProfile);
+    assert.equal(adultRes.code, 'RPCE');
+    assert.equal(adultRes.dimensions[1]!.tScore, 41.0);
+    assert.equal(adultRes.dimensions[1]!.letter, 'P');
+    assert.equal(adultRes.dimensions[1]!.normBand, null);
+    assert.equal(adultRes.dimensions[3]!.tScore, 33.7);
+    assert.equal(adultRes.dimensions[3]!.normBand, 'Within normal limits');
+});
+
+test('MIRU_RELEASE_ID=miru-weekly-v1 routes 13-17 to pediatric, 18+ to adult, and serves paired /references', async () => {
+    const previous = process.env.MIRU_RELEASE_ID;
+    process.env.MIRU_RELEASE_ID = 'miru-weekly-v1';
+    await mkdir(testBase, { recursive: true });
+    const tmp = await mkdtemp(join(testBase, 'promis-v1-routes-'));
+    const app = await createApp({
+        root: serverRoot,
+        dataFile: join(tmp, 'state.json'),
+    });
+    try {
+        const cfg = await app.inject({
+            method: 'GET',
+            url: '/api/v1/checkin-config',
+        });
+        assert.equal(cfg.statusCode, 200);
+        assert.deepEqual(cfg.json(), {
+            ageRouting: { enabled: true, minAge: 13, pediatricMaxAge: 17 },
+        });
+
+        const refs = await app.inject({
+            method: 'GET',
+            url: '/api/v1/references',
+        });
+        assert.equal(refs.statusCode, 200);
+        const refsBody = refs.json();
+        assert.equal(refsBody.mode, 'pair');
+        assert.equal(refsBody.groups.length, 2);
+        assert.equal(refsBody.groups[0].releaseId, 'miru-weekly-v1-pediatric');
+        assert.equal(refsBody.groups[1].releaseId, 'miru-weekly-v1-adult');
+
+        const missingAge = await app.inject({
+            method: 'POST',
+            url: '/api/v1/checkins',
+            payload: {},
+        });
+        assert.equal(missingAge.statusCode, 400);
+        assert.equal(missingAge.json().error.requiresAgeInput, true);
+
+        const teen = await app.inject({
+            method: 'POST',
+            url: '/api/v1/checkins',
+            payload: { ageYears: 15 },
+        });
+        assert.equal(teen.statusCode, 200);
+        assert.equal(teen.json().releaseId, 'miru-weekly-v1-pediatric');
+
+        const adult = await app.inject({
+            method: 'POST',
+            url: '/api/v1/checkins',
+            payload: { ageYears: 24 },
+        });
+        assert.equal(adult.statusCode, 200);
+        assert.equal(adult.json().releaseId, 'miru-weekly-v1-adult');
+    } finally {
+        await app.close();
+        await rm(tmp, { recursive: true, force: true });
+        if (previous === undefined) delete process.env.MIRU_RELEASE_ID;
+        else process.env.MIRU_RELEASE_ID = previous;
+    }
+});

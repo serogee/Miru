@@ -99,7 +99,7 @@ test('default auto-next saves one answer and help cancels pending navigation', a
     await expect(
         page.getByText('Question 3 of 28', { exact: true }),
     ).toBeVisible();
-    await page.getByRole('button', { name: 'Not sure', exact: true }).click();
+    await page.getByRole('radio', { name: 'Rarely', exact: true }).check();
     await expect
         .poll(
             async () =>
@@ -339,7 +339,7 @@ test('rapid choices save the latest answer and enabling auto-next affects future
     await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
 });
 
-test('Next leaves a skip blank and Finish records skips as Not sure', async ({
+test('Next leaves skips blank, Finish blocks missing required items, and optional skips become Not sure', async ({
     page,
 }) => {
     await page.goto('/checkin');
@@ -351,14 +351,6 @@ test('Next leaves a skip blank and Finish records skips as Not sure', async ({
     const id = new URL(page.url()).searchParams.get('session');
     let draft = await (await page.request.get('/api/v1/checkins/' + id)).json();
     expect(draft.answers).toEqual([]);
-    await page.getByRole('button', { name: 'Not sure', exact: true }).click();
-    await expect(
-        page.getByText('Question 3 of 28', { exact: true }),
-    ).toBeVisible();
-    draft = await (await page.request.get('/api/v1/checkins/' + id)).json();
-    expect(draft.answers).toEqual([
-        { questionId: 'rest-02', choiceId: 'not-sure' },
-    ]);
     await page
         .getByRole('navigation', { name: 'Check-in categories' })
         .getByRole('button', { name: /Access/ })
@@ -366,12 +358,56 @@ test('Next leaves a skip blank and Finish records skips as Not sure', async ({
     await expect(
         page.getByText('Question 25 of 28', { exact: true }),
     ).toBeVisible();
-    for (let number = 25; number < 28; number++) {
+    await page.getByRole('button', { name: 'Not sure', exact: true }).click();
+    await expect(
+        page.getByText('Question 26 of 28', { exact: true }),
+    ).toBeVisible();
+    draft = await (await page.request.get('/api/v1/checkins/' + id)).json();
+    expect(draft.answers).toEqual([
+        { questionId: 'access-01', choiceId: 'not-sure' },
+    ]);
+    for (let number = 26; number < 28; number++) {
         await page.getByRole('button', { name: 'Next', exact: true }).click();
         await expect(
             page.getByText(`Question ${number + 1} of 28`, { exact: true }),
         ).toBeVisible();
     }
+    await page.getByRole('button', { name: 'Finish', exact: true }).click();
+    await expect(
+        page.getByText('Question 1 of 28', { exact: true }),
+    ).toBeVisible();
+    await expect(
+        page.getByText('Answer every required question before finishing.'),
+    ).toBeVisible();
+
+    const latest = await (
+        await page.request.get('/api/v1/checkins/' + id)
+    ).json();
+    const coreAnswers = latest.questions
+        .slice(0, 16)
+        .map((q: { id: string }) => ({
+            questionId: q.id,
+            choiceId: 'sometimes',
+        }));
+    const put = await page.request.put('/api/v1/checkins/' + id + '/draft', {
+        data: {
+            answers: [
+                ...coreAnswers,
+                { questionId: 'access-01', choiceId: 'not-sure' },
+            ],
+            note: '',
+            expectedRevision: latest.revision,
+        },
+    });
+    expect(put.ok()).toBe(true);
+    await page.reload();
+    await expect(
+        page.getByText('Question 17 of 28', { exact: true }),
+    ).toBeVisible();
+    await page.locator('[data-question-progress]').nth(27).click();
+    await expect(
+        page.getByText('Question 28 of 28', { exact: true }),
+    ).toBeVisible();
     await expect(
         page.getByText(
             'Skipped questions will be recorded as Not sure when you finish.',
@@ -381,12 +417,13 @@ test('Next leaves a skip blank and Finish records skips as Not sure', async ({
         request.url().endsWith('/submit'),
     );
     await page.getByRole('button', { name: 'Finish', exact: true }).click();
-    expect((await submission).postDataJSON().answers).toEqual(
-        draft.questions.map((q: { id: string }) => ({
+    expect((await submission).postDataJSON().answers).toEqual([
+        ...coreAnswers,
+        ...draft.questions.slice(16).map((q: { id: string }) => ({
             questionId: q.id,
             choiceId: 'not-sure',
         })),
-    );
+    ]);
     await expect(page).toHaveURL(/dashboard.*preview=/);
 });
 

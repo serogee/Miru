@@ -3,12 +3,12 @@ import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { acknowledgeProfile, previewLogin, selectOption } from './setup';
 
-async function chooseWeek(page: Page, uncertain = false) {
+async function chooseWeek(page: Page, uncertainContext = false) {
     for (let i = 0; i < 28; i++) {
         await expect(
             page.getByText(`Question ${i + 1} of 28`, { exact: true }),
         ).toBeVisible();
-        if (uncertain)
+        if (uncertainContext && i >= 16)
             await page
                 .getByRole('button', { name: 'Not sure', exact: true })
                 .click();
@@ -134,6 +134,13 @@ test('guest draft, refresh, calculation, demo sign-in, save, export and retake r
     await expect(page.getByRole('radio')).toHaveCount(5);
     await page.getByRole('radio').nth(0).check();
     await page.getByRole('button', { name: 'Next', exact: true }).click();
+    for (let i = 1; i < 16; i++) {
+        await expect(
+            page.getByText(`Question ${i + 1} of 28`, { exact: true }),
+        ).toBeVisible();
+        await page.getByRole('radio').nth(2).check();
+        await page.getByRole('button', { name: 'Next', exact: true }).click();
+    }
     await page.getByRole('button', { name: 'Access', exact: false }).click();
     for (let i = 0; i < 4; i++)
         await page
@@ -182,28 +189,21 @@ test('Not sure remains unresolved and request failures retain selected answers',
             }),
         }),
     );
-    await page.getByRole('button', { name: 'Not sure', exact: true }).click();
+    await page.getByRole('radio').nth(2).check();
     await page.getByRole('button', { name: 'Next', exact: true }).click();
     await expect(page.getByRole('alert')).toContainText(
         'temporarily unavailable',
     );
     await page.getByRole('button', { name: 'Keep answering' }).click();
-    await expect(
-        page.getByRole('button', { name: 'Not sure', exact: true }),
-    ).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByRole('radio').nth(2)).toBeChecked();
     await page.unroute('**/api/v1/checkins/*/draft');
     await chooseWeek(page, true);
     await expect(
-        page
-            .getByText('Form unresolved | Context ???', { exact: true })
-            .filter({ visible: true }),
-    ).toBeVisible();
-    await expect(
-        page.getByText('At least one dimension', { exact: false }),
-    ).not.toBeVisible();
+        page.getByLabel('Weekly code').filter({ visible: true }),
+    ).toContainText('???');
     await page.getByRole('button', { name: 'About this result' }).click();
     await expect(
-        page.getByText('No complete form code', { exact: false }),
+        page.getByText('Not enough numeric answers', { exact: false }).first(),
     ).toBeVisible();
 });
 test('examples, trends, comparison, form filters and data controls work', async ({
@@ -232,16 +232,9 @@ test('examples, trends, comparison, form filters and data controls work', async 
     await page.keyboard.press('Escape');
     await page.getByRole('button', { name: 'Trends', exact: true }).click();
     await expect(page.locator('[data-trend-series]')).toHaveCount(1);
-    for (const name of [
-        'Feelings',
-        'Pressure',
-        'Energy',
-        'Movement',
-        'Food & drinks',
-        'Access',
-    ])
+    for (const name of ['Feelings', 'Pressure', 'Energy'])
         await page.getByRole('button', { name, exact: true }).click();
-    await expect(page.locator('[data-trend-series]')).toHaveCount(7);
+    await expect(page.locator('[data-trend-series]')).toHaveCount(4);
     expect(
         await page
             .locator('[data-trend-series]')
@@ -250,13 +243,13 @@ test('examples, trends, comparison, form filters and data controls work', async 
                     new Set(nodes.map((node) => node.getAttribute('stroke')))
                         .size,
             ),
-    ).toBe(7);
+    ).toBe(4);
     await expect(page.getByRole('dialog')).not.toContainText('undefined');
     expect(
         await page.locator('[data-trend-series="rest"] path').count(),
     ).toBeGreaterThan(1);
     await page.getByRole('button', { name: 'Rest', exact: true }).click();
-    await expect(page.locator('[data-trend-series]')).toHaveCount(6);
+    await expect(page.locator('[data-trend-series]')).toHaveCount(3);
     await page.getByRole('button', { name: 'Rest', exact: true }).click();
     await selectOption(
         page,

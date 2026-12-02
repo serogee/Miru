@@ -225,9 +225,10 @@ test('results and forms describe their Mimu rig, including saved weeks without o
             alt: displayCopy(rpce.artwork[variant].alt),
         });
     }
+    const demo7 = await loadRelease(serverRoot, 'miru-weekly-demo-7');
     const unresolved = calculate(
-        config,
-        answersFor(config).map((a) =>
+        demo7,
+        answersFor(demo7).map((a) =>
             a.questionId.startsWith('rest-')
                 ? { ...a, choiceId: 'not-sure' }
                 : a,
@@ -235,7 +236,7 @@ test('results and forms describe their Mimu rig, including saved weeks without o
         emptyProfile,
     );
     assert.equal(unresolved.rig!.code, null);
-    assert.equal(unresolved.rig!.alt, config.forms.unassigned.alt);
+    assert.equal(unresolved.rig!.alt, demo7.forms.unassigned.alt);
     const { rig: _rig, ...current } = result;
     const legacy = {
         ...current,
@@ -570,10 +571,16 @@ test('choice sub info is versioned with the day ranges', async () => {
 
 test('every published release still loads and draws its forms with the rig', async () => {
     const previous = await loadRelease(serverRoot, 'miru-weekly-demo-6');
+    const demo7 = await loadRelease(serverRoot, 'miru-weekly-demo-7');
     const current = await loadRelease(serverRoot);
-    assert.equal(current.manifest.releaseId, 'miru-weekly-demo-7');
-    for (let n = 1; n <= 7; n++) {
-        const release = await loadRelease(serverRoot, `miru-weekly-demo-${n}`);
+    assert.equal(current.manifest.releaseId, 'miru-weekly-demo-8');
+    const allIds = [
+        ...Array.from({ length: 8 }, (_, i) => `miru-weekly-demo-${i + 1}`),
+        'miru-weekly-v1-pediatric',
+        'miru-weekly-v1-adult',
+    ];
+    for (const id of allIds) {
+        const release = await loadRelease(serverRoot, id);
         for (const form of release.forms.forms)
             for (const variant of ['slender', 'medium', 'fuller'] as const) {
                 const shown = publicForm(release, form.code, variant)!;
@@ -585,10 +592,10 @@ test('every published release still loads and draws its forms with the rig', asy
                 });
             }
     }
-    for (const form of current.forms.forms) {
+    for (const form of demo7.forms.forms) {
         const answers = answersFor(previous, form.code);
         const before = calculate(previous, answers, emptyProfile);
-        const after = calculate(current, answers, emptyProfile);
+        const after = calculate(demo7, answers, emptyProfile);
         assert.deepEqual(after.dimensions, before.dimensions);
         assert.deepEqual(after.contextDimensions, before.contextDimensions);
         assert.deepEqual(after.body, before.body);
@@ -598,6 +605,6 @@ test('every published release still loads and draws its forms with the rig', asy
     }
     for (const [key, entry] of Object.entries(previous.manifest.documents)) {
         if (key !== 'forms')
-            assert.equal(current.manifest.documents[key].sha256, entry.sha256);
+            assert.equal(demo7.manifest.documents[key].sha256, entry.sha256);
     }
 });

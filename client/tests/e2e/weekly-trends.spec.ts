@@ -43,7 +43,7 @@ for (const viewport of [
             const readout = dialog.getByRole('region', {
                 name: 'Selected week values',
             });
-            await expect(categories.getByRole('button')).toHaveCount(7);
+            await expect(categories.getByRole('button')).toHaveCount(4);
             await expect(
                 categories.locator('[aria-pressed="true"]'),
             ).toHaveCount(1);
