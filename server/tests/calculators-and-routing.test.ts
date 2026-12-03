@@ -527,7 +527,7 @@ test('release and pair validators reject invalid methods, table mismatches, weig
     }
 });
 
-test('MIRU_RELEASE_ID suffix routing, checkin-config, references, create-after-age-gate, retakes, and sample seeding work end-to-end', async () => {
+test('MIRU_RELEASE_ID suffix routing, references, create-after-age-gate, retakes, and sample seeding work end-to-end', async () => {
     const env = await createSyntheticPairWorkspace('miru-weekly-pairtest');
     const prevEnv = process.env.MIRU_RELEASE_ID;
     try {
@@ -554,16 +554,7 @@ test('MIRU_RELEASE_ID suffix routing, checkin-config, references, create-after-a
         });
 
         try {
-            // Public catalog endpoints: checkin-config and references
-            const cfgRes = await app.inject({
-                method: 'GET',
-                url: '/api/v1/checkin-config',
-            });
-            assert.equal(cfgRes.statusCode, 200);
-            assert.deepEqual(cfgRes.json(), {
-                ageRouting: { enabled: true, minAge: 13, pediatricMaxAge: 17 },
-            });
-
+            // Public catalog endpoint: references
             const refsRes = await app.inject({
                 method: 'GET',
                 url: '/api/v1/references',
@@ -744,13 +735,6 @@ test('GET /api/v1/references is empty-safe on miru-weekly-demo-7', async () => {
             dataFile: join(root, 'state.json'),
         });
         try {
-            const cfgRes = await app.inject({
-                method: 'GET',
-                url: '/api/v1/checkin-config',
-            });
-            assert.equal(cfgRes.statusCode, 200);
-            assert.equal(cfgRes.json().ageRouting.enabled, false);
-
             const res = await app.inject({
                 method: 'GET',
                 url: '/api/v1/references',

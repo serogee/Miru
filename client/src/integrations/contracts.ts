@@ -3,7 +3,6 @@ import type {
     AiTarget,
     ApiError,
     AnswersResponse,
-    CheckinConfig,
     CheckinSession,
     DraftInput,
     HistoryPage,
@@ -68,7 +67,6 @@ export interface ApplicationServices {
     skipProfileSetup(expectedRevision: number): Promise<Account>;
     applyProfile(id: string, expectedRevision: number): Promise<CheckinSession>;
     savePreferences(value: Preferences): Promise<Preferences>;
-    getCheckinConfig(signal?: AbortSignal): Promise<CheckinConfig>;
     getReferences(
         signal?: AbortSignal,
         releaseId?: string,

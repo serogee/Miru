@@ -3,7 +3,6 @@ import {
     AccountSchema,
     AppErrorSchema,
     AnswersResponseSchema,
-    CheckinConfigSchema,
     FormSchema,
     HistoryPageSchema,
     PreferencesSchema,
@@ -328,14 +327,6 @@ export function createHttpServices(
             }),
         savePreferences: (preferences) =>
             request('PUT', '/preferences', PreferencesSchema, preferences),
-        getCheckinConfig: (signal) =>
-            request(
-                'GET',
-                '/checkin-config',
-                CheckinConfigSchema,
-                undefined,
-                signal,
-            ),
         getReferences: (signal, releaseId) =>
             request(
                 'GET',

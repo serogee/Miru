@@ -84,8 +84,7 @@ function isPublicCatalogRoute(pathname: string) {
     return (
         pathname === '/api/v1/forms' ||
         pathname.startsWith('/api/v1/forms/') ||
-        pathname === '/api/v1/references' ||
-        pathname === '/api/v1/checkin-config'
+        pathname === '/api/v1/references'
     );
 }
 

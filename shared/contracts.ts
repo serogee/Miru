@@ -344,17 +344,6 @@ export const ReferencesResponseSchema = z
             .strict(),
     })
     .strict();
-export const CheckinConfigSchema = z
-    .object({
-        ageRouting: z
-            .object({
-                enabled: z.boolean(),
-                minAge: z.number().int(),
-                pediatricMaxAge: z.number().int(),
-            })
-            .strict(),
-    })
-    .strict();
 export const AppErrorSchema = z
     .object({
         error: z
@@ -405,5 +394,4 @@ export type HistoryPage = z.infer<typeof HistoryPageSchema>;
 export type ReferenceEntry = z.infer<typeof ReferenceEntrySchema>;
 export type ReferencesGroup = z.infer<typeof ReferencesGroupSchema>;
 export type ReferencesResponse = z.infer<typeof ReferencesResponseSchema>;
-export type CheckinConfig = z.infer<typeof CheckinConfigSchema>;
 export type ApiError = z.infer<typeof AppErrorSchema>['error'];
