@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { Link, useLocation } from 'react-router';
+import { Link, useLocation, useSearchParams } from 'react-router';
 import { BookOpen, ExternalLink, Info, Scale, ShieldCheck } from 'lucide-react';
 import { useResource, useServices } from '../app/Services';
 import {
@@ -14,7 +14,12 @@ import clearingBanner from '../assets/images/home/clearing-base-wide.webp';
 export function ReferencesPage() {
     const { api, account } = useServices();
     const location = useLocation();
-    const data = useResource((signal) => api.getReferences(signal), [api]);
+    const [params] = useSearchParams();
+    const releaseId = params.get('release')?.trim() || undefined;
+    const data = useResource(
+        (signal) => api.getReferences(signal, releaseId),
+        [api, releaseId],
+    );
     const theme = account?.preferences.theme ?? 'light';
     const isDark = theme === 'dark';
 
@@ -67,11 +72,32 @@ export function ReferencesPage() {
                             reflection records the exact questionnaire release
                             and scoring method used when you completed it.
                         </p>
-                        <p className="mt-3 text-sm leading-relaxed text-[#c4d7c7]">
-                            This page lists the instruments, scoring manuals,
-                            rights-holder notices, and reflection thresholds
-                            currently active in Miru.
-                        </p>
+                        {releaseId ? (
+                            <p
+                                data-selected-release
+                                className="mt-3 text-sm leading-relaxed text-[#c4d7c7]"
+                            >
+                                This page lists the instruments, scoring
+                                manuals, rights-holder notices, and reflection
+                                thresholds for the questionnaire release{' '}
+                                <span className="font-mono text-cream">
+                                    {releaseId}
+                                </span>
+                                .{' '}
+                                <Link
+                                    to="/references"
+                                    className="text-mint underline underline-offset-4"
+                                >
+                                    See the current references
+                                </Link>
+                            </p>
+                        ) : (
+                            <p className="mt-3 text-sm leading-relaxed text-[#c4d7c7]">
+                                This page lists the instruments, scoring
+                                manuals, rights-holder notices, and reflection
+                                thresholds currently active in Miru.
+                            </p>
+                        )}
                         <div className="mt-5 flex flex-wrap gap-2.5 text-xs">
                             <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#496b60] bg-[#0d373b] px-3 py-1.5 text-[#d6e6d3]">
                                 <BookOpen
@@ -137,7 +163,9 @@ export function ReferencesPage() {
                                         isDark ? 'text-mint' : 'text-[#2d6254]'
                                     }`}
                                 >
-                                    Active Setup
+                                    {releaseId
+                                        ? 'Selected Setup'
+                                        : 'Active Setup'}
                                 </span>
                                 <span
                                     className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${
@@ -201,7 +229,9 @@ export function ReferencesPage() {
                 >
                     <div>
                         <p className="font-mono text-xs uppercase tracking-wider text-mint">
-                            // ACTIVE QUESTIONNAIRE SOURCES
+                            {releaseId
+                                ? '// SELECTED QUESTIONNAIRE SOURCES'
+                                : '// ACTIVE QUESTIONNAIRE SOURCES'}
                         </p>
                         <h2
                             id="instruments-heading"

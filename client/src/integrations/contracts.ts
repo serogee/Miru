@@ -69,7 +69,10 @@ export interface ApplicationServices {
     applyProfile(id: string, expectedRevision: number): Promise<CheckinSession>;
     savePreferences(value: Preferences): Promise<Preferences>;
     getCheckinConfig(signal?: AbortSignal): Promise<CheckinConfig>;
-    getReferences(signal?: AbortSignal): Promise<ReferencesResponse>;
+    getReferences(
+        signal?: AbortSignal,
+        releaseId?: string,
+    ): Promise<ReferencesResponse>;
     startCheckin(input: {
         weekDate?: string;
         retakeId?: string;
