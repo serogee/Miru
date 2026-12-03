@@ -1,6 +1,13 @@
-import { describe, expect, it } from 'vitest';
+// @vitest-environment jsdom
+import { createElement } from 'react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it } from 'vitest';
 import type { Reflection } from '../../../../shared/contracts';
 import {
+    WeeklyTrends,
+    recordScale,
+    trendPlotValue,
+    trendScale,
     trendSegments,
     trendValue,
     trendWeeks,
@@ -144,4 +151,130 @@ it('keeps form trends continuous and separates context trends at the release 5 l
     expect(trendSegments([older, newer], 'rest').map((s) => s.length)).toEqual([
         2,
     ]);
+});
+
+describe('T-scores, hideScore, and release/scale separation', () => {
+    afterEach(() => {
+        cleanup();
+    });
+
+    function tWeek(
+        date: string,
+        releaseId: string,
+        tScore: number,
+        normBand: string | null = null,
+    ): Reflection {
+        const record = week(date);
+        record.result.releaseId = releaseId;
+        record.result.dimensions[0] = {
+            id: 'rest',
+            label: 'Rest',
+            percentage: null,
+            letter: tScore < 55 ? 'R' : 'S',
+            answered: 4,
+            total: 4,
+            rawScore: 8,
+            tScore,
+            standardError: 2.9,
+            normBand,
+        };
+        record.result.contextDimensions[0].hideScore = true;
+        return record;
+    }
+
+    it('returns T-scores, hides hideScore dimensions, and breaks between pediatric and adult releases', () => {
+        const teen = tWeek('2026-11-02', 'miru-weekly-v1-pediatric', 52.9);
+        const adult = tWeek('2026-11-09', 'miru-weekly-v1-adult', 54.8);
+        expect(trendValue(teen, 'rest')).toBe(52.9);
+        expect(trendScale(teen, 'rest')).toBe('t-score');
+        expect(recordScale(teen)).toBe('t-score');
+        expect(trendValue(teen, 'movement')).toBeNull();
+        expect(trendScale(teen, 'movement')).toBeNull();
+        expect(
+            trendSegments([teen, adult], 'rest').map((s) => s.length),
+        ).toEqual([1, 1]);
+    });
+
+    it('separates percentage and T-score histories with a scale toggle and hides hideScore context categories', () => {
+        const legacy = week('2026-11-02');
+        legacy.result.releaseId = 'miru-weekly-demo-7';
+        const modern = tWeek(
+            '2026-11-09',
+            'miru-weekly-v1-adult',
+            57.2,
+            'Mild',
+        );
+
+        expect(
+            trendSegments([legacy, modern], 'rest', 't-score').map((s) =>
+                s.map((w) => w.id),
+            ),
+        ).toEqual([['2026-11-09']]);
+        expect(
+            trendSegments([legacy, modern], 'rest', 'percentage').map((s) =>
+                s.map((w) => w.id),
+            ),
+        ).toEqual([['2026-11-02']]);
+
+        render(
+            createElement(WeeklyTrends, {
+                items: [legacy, modern],
+                current: modern,
+                hasEarlier: false,
+                loadEarlier: async () => {},
+                busy: false,
+            }),
+        );
+
+        expect(screen.getByText('Weekly T-score trends')).toBeTruthy();
+        expect(screen.getByText('T 57 | S | Mild')).toBeTruthy();
+        expect(screen.queryByRole('button', { name: 'Movement' })).toBeNull();
+
+        fireEvent.click(screen.getByRole('button', { name: 'Percentages' }));
+        expect(screen.getByText('Weekly response trends')).toBeTruthy();
+        expect(screen.getByRole('button', { name: 'Movement' })).toBeTruthy();
+    });
+    it('plots T-scores so up points to the high letter, while text keeps the raw T', () => {
+        const adult = tWeek(
+            '2026-11-09',
+            'miru-weekly-v1-adult',
+            65,
+            'Moderate',
+        );
+        adult.result.dimensions[0].orientation = 'low';
+        const teen = tWeek('2026-11-02', 'miru-weekly-v1-pediatric', 62);
+        teen.result.dimensions[0] = {
+            ...teen.result.dimensions[0],
+            id: 'feelings',
+            label: 'Feelings',
+            letter: 'P',
+            orientation: 'high',
+        };
+        const unoriented = tWeek('2026-11-16', 'miru-weekly-v1-adult', 65);
+
+        expect(trendValue(adult, 'rest')).toBe(65);
+        expect(trendPlotValue(adult, 'rest')).toBe(35);
+        expect(trendPlotValue(teen, 'feelings')).toBe(62);
+        expect(trendPlotValue(unoriented, 'rest')).toBe(65);
+
+        const { container } = render(
+            createElement(WeeklyTrends, {
+                items: [adult],
+                current: adult,
+                hasEarlier: false,
+                loadEarlier: async () => {},
+                busy: false,
+            }),
+        );
+        const point = container.querySelector(
+            '[data-trend-series="rest"] circle',
+        )!;
+        // The average line sits at y 120, and larger y values are lower.
+        expect(Number(point.getAttribute('cy'))).toBe(180);
+        expect(point.querySelector('title')!.textContent).toContain('T 65');
+        expect(screen.getByText('T 65 | S | Moderate')).toBeTruthy();
+        expect(screen.getByText('+3 SD')).toBeTruthy();
+        expect(screen.getByText('average')).toBeTruthy();
+        expect(screen.getByText(/Up means more rested/)).toBeTruthy();
+    });
 });

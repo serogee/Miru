@@ -48,6 +48,7 @@ import {
 } from '../components/ui/primitives';
 import { weeklyCodeLabel } from './DashboardPanels';
 import { resultRig } from '../../../shared/presentation';
+import { orientedPoleText, orientedTScore } from '../../../shared/dimensions';
 
 type Tool = 'answers' | 'trends' | 'compare' | 'export' | 'details' | 'delete';
 type Props = {
@@ -174,37 +175,102 @@ function Statistics({
                                 {group.label}
                             </h3>
                             <dl className="grid">
-                                {group.values.map((d) => (
-                                    <div
-                                        key={d.id}
-                                        data-stat-row
-                                        className="grid min-h-6 grid-cols-[16px_1fr_auto] items-center gap-1 text-[11px] sm:text-xs [@media(max-height:650px)]:min-h-[22px] [@media(min-width:640px)_and_(max-height:520px)]:min-h-[18px] [@media(min-width:640px)_and_(max-height:520px)]:text-[10px] [@media(min-width:640px)_and_(max-height:420px)]:min-h-[15px] [@media(min-width:640px)_and_(max-height:420px)]:text-[9.5px]"
-                                    >
-                                        <CategoryIcon
-                                            id={d.id}
-                                            className="size-4 [@media(min-width:640px)_and_(max-height:520px)]:size-3.5"
-                                        />
-                                        <dt className="leading-tight">
-                                            {d.label}
-                                            <span
-                                                aria-hidden="true"
-                                                className="mt-1 block h-0.5 rounded bg-[#cbd5b6] [@media(min-width:640px)_and_(max-height:520px)]:mt-0.5"
+                                {group.values.map((d) => {
+                                    const isTScore =
+                                        !d.hideScore &&
+                                        typeof d.tScore === 'number';
+                                    const roundedT = isTScore
+                                        ? Math.round(d.tScore!)
+                                        : null;
+                                    const plottedT =
+                                        isTScore && d.orientation
+                                            ? orientedTScore(
+                                                  d.tScore!,
+                                                  d.orientation,
+                                              )
+                                            : d.tScore;
+                                    const pole =
+                                        isTScore && d.orientation
+                                            ? orientedPoleText(d.id, plottedT!)
+                                            : null;
+                                    const tCaption = isTScore
+                                        ? [
+                                              `T ${roundedT}`,
+                                              'average is 50',
+                                              pole,
+                                              d.normBand,
+                                          ]
+                                              .filter(Boolean)
+                                              .join(' | ')
+                                        : undefined;
+                                    const barWidth = isTScore
+                                        ? `${Math.max(0, Math.min(100, ((plottedT! - 20) / 65) * 100))}%`
+                                        : `${d.percentage ?? 0}%`;
+                                    const contextMeaning = d.hideScore
+                                        ? record.result.contextDimensions.find(
+                                              (item) => item.id === d.id,
+                                          )?.meaning
+                                        : null;
+                                    return (
+                                        <div
+                                            key={d.id}
+                                            data-stat-row
+                                            className="grid min-h-6 grid-cols-[16px_1fr_auto] items-center gap-1 text-[11px] sm:text-xs [@media(max-height:650px)]:min-h-[22px] [@media(min-width:640px)_and_(max-height:520px)]:min-h-[18px] [@media(min-width:640px)_and_(max-height:520px)]:text-[10px] [@media(min-width:640px)_and_(max-height:420px)]:min-h-[15px] [@media(min-width:640px)_and_(max-height:420px)]:text-[9.5px]"
+                                        >
+                                            <CategoryIcon
+                                                id={d.id}
+                                                className="size-4 [@media(min-width:640px)_and_(max-height:520px)]:size-3.5"
+                                            />
+                                            <dt className="min-w-0 leading-tight">
+                                                {d.label}
+                                                {d.hideScore ? (
+                                                    contextMeaning && (
+                                                        <span className="block truncate text-[10px] text-[#476650] [@media(min-width:640px)_and_(max-height:520px)]:hidden">
+                                                            {contextMeaning}
+                                                        </span>
+                                                    )
+                                                ) : (
+                                                    <span
+                                                        aria-hidden="true"
+                                                        className="mt-1 block h-0.5 rounded bg-[#cbd5b6] [@media(min-width:640px)_and_(max-height:520px)]:mt-0.5"
+                                                    >
+                                                        <span
+                                                            className="block h-full rounded bg-[#346757]"
+                                                            style={{
+                                                                width: barWidth,
+                                                            }}
+                                                        />
+                                                    </span>
+                                                )}
+                                            </dt>
+                                            <dd
+                                                className="text-right tabular-nums"
+                                                title={
+                                                    tCaption ||
+                                                    contextMeaning ||
+                                                    undefined
+                                                }
                                             >
-                                                <span
-                                                    className="block h-full rounded bg-[#346757]"
-                                                    style={{
-                                                        width: `${d.percentage ?? 0}%`,
-                                                    }}
-                                                />
-                                            </span>
-                                        </dt>
-                                        <dd className="text-right tabular-nums">
-                                            {d.percentage === null
-                                                ? '?'
-                                                : `${Math.round(d.percentage)}%`}
-                                        </dd>
-                                    </div>
-                                ))}
+                                                {d.hideScore ? (
+                                                    <span className="font-semibold">
+                                                        {d.letter || '?'}
+                                                    </span>
+                                                ) : isTScore ? (
+                                                    <>
+                                                        {`T ${roundedT}`}
+                                                        <span className="sr-only">
+                                                            {` (${tCaption})`}
+                                                        </span>
+                                                    </>
+                                                ) : d.percentage === null ? (
+                                                    '?'
+                                                ) : (
+                                                    `${Math.round(d.percentage)}%`
+                                                )}
+                                            </dd>
+                                        </div>
+                                    );
+                                })}
                             </dl>
                         </section>
                     ))}

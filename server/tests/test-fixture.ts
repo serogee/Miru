@@ -46,14 +46,29 @@ export function answersFor(config: Release, code = 'RPCE') {
                 questionId: question.id,
                 choiceId: question.choices[2].id,
             };
-        const high =
-            config.rules.dimensions[index].bands[1].letter === code[index];
+        const dimension = config.rules.dimensions[index]!;
+        if (dimension.method === 'promis-sum-t@1') {
+            const high = dimension.letters[1] === code[index];
+            const choices = question.choices
+                .filter(
+                    (c) => c.kind !== 'not-sure' && typeof c.score === 'number',
+                )
+                .sort((a, b) => a.score! - b.score!);
+            return {
+                questionId: question.id,
+                choiceId: (high ? choices.at(-1)! : choices[0]!).id,
+            };
+        }
+        const high = dimension.bands[1]!.letter === code[index];
         const choices = question.choices
-            .filter((c) => c.percentage !== null)
+            .filter(
+                (c) =>
+                    c.kind !== 'not-sure' && typeof c.percentage === 'number',
+            )
             .sort((a, b) => a.percentage! - b.percentage!);
         return {
             questionId: question.id,
-            choiceId: (high ? choices.at(-1)! : choices[0]).id,
+            choiceId: (high ? choices.at(-1)! : choices[0]!).id,
         };
     });
 }

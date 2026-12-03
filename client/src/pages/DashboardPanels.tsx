@@ -50,6 +50,9 @@ export function ContextStrip({ result }: { result: AssessmentResult }) {
 }
 export function ResultDetails({ record }: { record: Reflection }) {
     const { result } = record;
+    const tScoreDimensions = result.dimensions.filter(
+        (d) => typeof d.tScore === 'number',
+    );
     return (
         <div className="grid gap-6 text-sm leading-relaxed">
             <div className="grid grid-cols-[90px_1fr] items-center gap-4 sm:grid-cols-[140px_1fr]">
@@ -102,6 +105,29 @@ export function ResultDetails({ record }: { record: Reflection }) {
                           : 'This build comes from your measurement profile.'}{' '}
                     {result.body.reason}
                 </p>
+                {tScoreDimensions.length > 0 && (
+                    <dl
+                        data-tscore-details
+                        className="mt-4 grid gap-2 border-t border-[#b6c59b] pt-4 text-xs"
+                    >
+                        {tScoreDimensions.map((d) => {
+                            const rounded = Math.round(d.tScore!);
+                            return (
+                                <div
+                                    key={d.id}
+                                    className="flex flex-wrap items-baseline justify-between gap-2"
+                                >
+                                    <dt className="font-semibold">{d.label}</dt>
+                                    <dd className="tabular-nums">
+                                        {`T ${rounded} | average is 50`}
+                                        {d.normBand ? ` | ${d.normBand}` : ''}
+                                        {d.letter ? ` | ${d.letter}` : ''}
+                                    </dd>
+                                </div>
+                            );
+                        })}
+                    </dl>
+                )}
             </section>
             <section>
                 <h3 className="font-display text-xl">Weekly context</h3>
@@ -169,11 +195,33 @@ export function ResultDetails({ record }: { record: Reflection }) {
                             <dd>{version}</dd>
                         </div>
                     ))}
+                    {result.methods &&
+                        Object.keys(result.methods).length > 0 && (
+                            <div>
+                                <dt>Scoring methods</dt>
+                                <dd>
+                                    {Object.entries(result.methods)
+                                        .map(
+                                            ([dimension, method]) =>
+                                                `${dimension}: ${method}`,
+                                        )
+                                        .join(', ')}
+                                </dd>
+                            </div>
+                        )}
                 </dl>
             </details>
-            <Link className={quiet + ' justify-self-end'} to="/mimu-forms">
-                Read the form guide
-            </Link>
+            <div className="flex flex-wrap items-center justify-end gap-4">
+                <Link
+                    className={quiet}
+                    to={`/references?release=${encodeURIComponent(result.releaseId)}`}
+                >
+                    Scoring &amp; references
+                </Link>
+                <Link className={quiet} to="/mimu-forms">
+                    Read the form guide
+                </Link>
+            </div>
         </div>
     );
 }

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
     bandFor,
+    bandForTScore,
     BLOCKED_REPLY,
     blockedPatternCategory,
     buildChatPrompt,
@@ -118,6 +119,9 @@ test('buildPayload sends no personal data and derives minor flag', () => {
     assert.equal(payload.formCode, 'RPTE');
     assert.equal(payload.minorLikely, true);
     assert.equal(bandFor(30), 'low');
+    assert.equal(bandForTScore(45), 'low');
+    assert.equal(bandForTScore(50), 'mid');
+    assert.equal(bandForTScore(55), 'high');
     const json = JSON.stringify(payload);
     assert.ok(!json.includes('dateOfBirth'));
     assert.ok(!json.includes('height'));

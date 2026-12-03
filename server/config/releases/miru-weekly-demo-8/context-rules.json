@@ -1,0 +1,94 @@
+{
+    "version": "2.1.0-demo.1",
+    "disclosure": "Weekly context labels summarize your Miru-original context responses without changing Mimu’s form or build.",
+    "hideScore": true,
+    "dimensions": [
+        {
+            "id": "movement",
+            "label": "Movement",
+            "method": "weighted-mean@1",
+            "minimumAnswered": 1,
+            "questionIds": [
+                "movement-01",
+                "movement-02",
+                "movement-03",
+                "movement-04"
+            ],
+            "bands": [
+                {
+                    "min": 0,
+                    "max": 50,
+                    "maxInclusive": false,
+                    "letter": "H",
+                    "label": "Movement felt hard"
+                },
+                {
+                    "min": 50,
+                    "max": 100,
+                    "maxInclusive": true,
+                    "letter": "M",
+                    "label": "Movement felt manageable"
+                }
+            ],
+            "hideScore": true
+        },
+        {
+            "id": "food-drinks",
+            "label": "Food & drinks",
+            "method": "weighted-mean@1",
+            "minimumAnswered": 1,
+            "questionIds": [
+                "food-drinks-01",
+                "food-drinks-02",
+                "food-drinks-03",
+                "food-drinks-04"
+            ],
+            "bands": [
+                {
+                    "min": 0,
+                    "max": 50,
+                    "maxInclusive": false,
+                    "letter": "I",
+                    "label": "Food and drink routine was interrupted"
+                },
+                {
+                    "min": 50,
+                    "max": 100,
+                    "maxInclusive": true,
+                    "letter": "F",
+                    "label": "Food and drink routine flowed smoothly"
+                }
+            ],
+            "hideScore": true
+        },
+        {
+            "id": "access",
+            "label": "Access",
+            "method": "weighted-mean@1",
+            "minimumAnswered": 1,
+            "questionIds": [
+                "access-01",
+                "access-02",
+                "access-03",
+                "access-04"
+            ],
+            "bands": [
+                {
+                    "min": 0,
+                    "max": 50,
+                    "maxInclusive": false,
+                    "letter": "B",
+                    "label": "Access involved barriers"
+                },
+                {
+                    "min": 50,
+                    "max": 100,
+                    "maxInclusive": true,
+                    "letter": "A",
+                    "label": "Access felt available"
+                }
+            ],
+            "hideScore": true
+        }
+    ]
+}

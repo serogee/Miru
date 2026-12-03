@@ -1,4 +1,5 @@
 import type { Reflection } from '../../shared/contracts.ts';
+import { orientedTScore } from '../../shared/dimensions.ts';
 import {
     generalContext,
     IDENTITY_CONTEXT,
@@ -159,7 +160,10 @@ export function buildPayload(record: Reflection): SuggestionPayload {
         }));
     const bands = record.result.dimensions.slice(0, MAX_BANDS).map((d) => ({
         id: d.id,
-        band: bandFor(d.percentage),
+        band:
+            typeof d.tScore === 'number' && d.orientation
+                ? bandForTScore(orientedTScore(d.tScore, d.orientation))
+                : bandFor(d.percentage),
     }));
     const years = record.result.body.ageAtMeasurementYears;
     const minorLikely = years === null || years < 18;
@@ -179,6 +183,16 @@ export function bandFor(percentage: number | null): Band['band'] {
     if (percentage === null) return null;
     if (percentage < 40) return 'low';
     if (percentage >= 60) return 'high';
+    return 'mid';
+}
+
+/**
+ * Bands an oriented T-score, where higher always points to the high letter.
+ * The mid band spans 0.5 SD on each side of the reference mean of 50.
+ */
+export function bandForTScore(orientedT: number): Band['band'] {
+    if (orientedT <= 45) return 'low';
+    if (orientedT >= 55) return 'high';
     return 'mid';
 }
 

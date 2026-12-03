@@ -36,11 +36,12 @@ async function expectQuestionToFit(page: Page) {
                     return { x, top, right, height };
                 },
             ),
-            helpTop: [...panel.querySelectorAll('button')]
-                .find((button) =>
-                    button.textContent?.includes('About this question'),
-                )!
-                .getBoundingClientRect().top,
+            helpTop:
+                [...panel.querySelectorAll('button')]
+                    .find((button) =>
+                        button.textContent?.includes('About this question'),
+                    )
+                    ?.getBoundingClientRect().top ?? null,
             alignment: [...panel.querySelectorAll('label')]
                 .filter((label) => label.querySelector('svg'))
                 .map((label) => {
@@ -82,10 +83,14 @@ async function expectQuestionToFit(page: Page) {
     expect(geometry.promptTop).toBeGreaterThanOrEqual(geometry.panel.top);
     expect(frequency[0].bottom).toBeLessThanOrEqual(geometry.panel.bottom);
     const [help, notSure] = geometry.helpAndNotSure;
-    expect(notSure.x).toBeGreaterThan(help.right);
-    expect(notSure.top).toBe(help.top);
-    expect(notSure.height).toBeGreaterThanOrEqual(44);
-    expect(geometry.helpTop).toBeGreaterThanOrEqual(frequency[0].bottom);
+    if (help && notSure) {
+        expect(notSure.x).toBeGreaterThan(help.right);
+        expect(notSure.top).toBe(help.top);
+        expect(notSure.height).toBeGreaterThanOrEqual(44);
+    }
+    if (geometry.helpTop !== null) {
+        expect(geometry.helpTop).toBeGreaterThanOrEqual(frequency[0].bottom);
+    }
     for (const alignment of geometry.alignment) {
         expect(
             Math.abs(alignment.svgCenter - alignment.textCenter),

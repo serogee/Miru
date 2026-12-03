@@ -12,8 +12,12 @@ export const QuestionSchema = z
     .object({
         id: z.string(),
         categoryId: z.string(),
+        stem: z.string().nullable().optional(),
         prompt: z.string(),
         help: z.string().nullable().default(null),
+        allowNotSure: z.boolean().optional(),
+        referenceId: z.string().nullable().optional(),
+        citationText: z.string().nullable().optional(),
         choices: z.array(ChoiceSchema),
     })
     .strict();
@@ -129,6 +133,12 @@ export const DimensionSchema = z
         letter: z.string().nullable(),
         answered: z.number().int(),
         total: z.number().int(),
+        rawScore: z.number().int().nullable().optional(),
+        tScore: z.number().nullable().optional(),
+        standardError: z.number().nullable().optional(),
+        normBand: z.string().nullable().optional(),
+        orientation: z.enum(['high', 'low']).optional(),
+        hideScore: z.boolean().optional(),
     })
     .strict();
 export const BodySchema = z
@@ -165,6 +175,7 @@ export const ResultSchema = z
         rig: RigSchema.optional(),
         releaseId: z.string(),
         versions: z.record(z.string(), z.string()),
+        methods: z.record(z.string(), z.string()).optional(),
         profileRevision: z.number().int(),
         disclosure: z.string(),
     })
@@ -289,6 +300,50 @@ export const HistoryPageSchema = z
         nextCursor: z.string().nullable(),
     })
     .strict();
+export const ReferenceEntrySchema = z
+    .object({
+        id: z.string().min(1),
+        domain: z.string().min(1),
+        title: z.string().min(1),
+        shortTitle: z.string().min(1).optional(),
+        version: z.string().min(1).optional(),
+        ageRange: z.string().min(1).optional(),
+        recallWindow: z.string().min(1).optional(),
+        copyright: z.string().min(1),
+        tableSource: z.string().min(1).optional(),
+        notes: z.string().min(1).optional(),
+        url: z.string().url().optional(),
+    })
+    .strict();
+export const ReferencesGroupSchema = z
+    .object({
+        releaseId: z.string().min(1),
+        label: z.string().min(1),
+        ageRange: z.string().nullable(),
+        placeholder: z.boolean().default(false),
+        notice: z.string().nullable().default(null),
+        disclosure: z.string(),
+        scoringNotes: z.array(z.string()).default([]),
+        entries: z.array(ReferenceEntrySchema).default([]),
+    })
+    .strict();
+export const ReferencesResponseSchema = z
+    .object({
+        mode: z.enum(['single', 'pair']),
+        groups: z.array(ReferencesGroupSchema),
+        bodyReference: z
+            .object({
+                id: z.string(),
+                source: z.string().url(),
+                version: z.string(),
+                supportedAgeYears: z.tuple([
+                    z.number().int(),
+                    z.number().int(),
+                ]),
+            })
+            .strict(),
+    })
+    .strict();
 export const AppErrorSchema = z
     .object({
         error: z
@@ -314,6 +369,7 @@ export const AppErrorSchema = z
                     weekStart: true,
                     weekEnd: true,
                 }).optional(),
+                requiresAgeInput: z.boolean().optional(),
             })
             .strict(),
     })
@@ -335,4 +391,7 @@ export type ProfileResponse = z.infer<typeof ProfileResponseSchema>;
 export type Preview = z.infer<typeof PreviewSchema>;
 export type AnswersResponse = z.infer<typeof AnswersResponseSchema>;
 export type HistoryPage = z.infer<typeof HistoryPageSchema>;
+export type ReferenceEntry = z.infer<typeof ReferenceEntrySchema>;
+export type ReferencesGroup = z.infer<typeof ReferencesGroupSchema>;
+export type ReferencesResponse = z.infer<typeof ReferencesResponseSchema>;
 export type ApiError = z.infer<typeof AppErrorSchema>['error'];

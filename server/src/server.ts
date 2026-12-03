@@ -9,7 +9,12 @@ import {
     extractBearerToken,
     type ResolvedCaller,
 } from './auth/resolve.ts';
-import { activeReleaseId, loadRelease } from './config.ts';
+import {
+    activeReleaseId,
+    loadRelease,
+    loadReleaseTarget,
+    sharedRelease,
+} from './config.ts';
 import { createProviderFromEnv } from './connectors/registry.ts';
 import { createStubProvider } from './connectors/stub.ts';
 import { ServiceError } from './errors.ts';
@@ -20,7 +25,7 @@ import { registerCheckinRoutes } from './features/checkins.ts';
 import { newOwner, type ServerContext } from './features/context.ts';
 import { registerHistoryRoutes } from './features/history.ts';
 import { createClientStaticHandler } from './features/static.ts';
-import type { Release } from './model.ts';
+import type { Release, ReleaseTarget } from './model.ts';
 import { loadSampleRecipes } from './samples.ts';
 import { DemoStore } from './store/json.ts';
 import { createSupabaseLiveStore } from './store/supabase.ts';
@@ -44,7 +49,10 @@ type Options = {
     dataFile?: string;
     repository?: DemoRepository;
     liveStore?: LiveStore;
-    configuration?: { load(releaseId?: string): Promise<Release> };
+    configuration?: {
+        load(releaseId?: string): Promise<Release>;
+        loadTarget?(): Promise<ReleaseTarget>;
+    };
     now?: () => Date;
     trustProxy?: boolean;
     /** Optional built Vite client directory to serve alongside the API (single-service deploy). */
@@ -74,7 +82,9 @@ const HTTP_STATUS: Record<ApiError['code'], number> = {
 
 function isPublicCatalogRoute(pathname: string) {
     return (
-        pathname === '/api/v1/forms' || pathname.startsWith('/api/v1/forms/')
+        pathname === '/api/v1/forms' ||
+        pathname.startsWith('/api/v1/forms/') ||
+        pathname === '/api/v1/references'
     );
 }
 
@@ -135,15 +145,57 @@ export async function createApp(options: Options) {
         ));
 
     const releases = new Map<string, Release>();
+    const target = async (): Promise<ReleaseTarget> => {
+        if (options.configuration?.loadTarget) {
+            const loaded = await options.configuration.loadTarget();
+            if (loaded.kind === 'single') {
+                releases.set(loaded.release.manifest.releaseId, loaded.release);
+            } else {
+                releases.set(
+                    loaded.pediatric.manifest.releaseId,
+                    loaded.pediatric,
+                );
+                releases.set(loaded.adult.manifest.releaseId, loaded.adult);
+            }
+            return loaded;
+        }
+        if (options.configuration) {
+            const loaded = await options.configuration.load();
+            releases.set(loaded.manifest.releaseId, loaded);
+            return { kind: 'single', release: loaded };
+        }
+        const activeId = await activeReleaseId(root);
+        if (releases.has(activeId)) {
+            return { kind: 'single', release: releases.get(activeId)! };
+        }
+        const pedId = `${activeId}-pediatric`;
+        const adultId = `${activeId}-adult`;
+        if (releases.has(pedId) && releases.has(adultId)) {
+            return {
+                kind: 'pair',
+                id: activeId,
+                pediatric: releases.get(pedId)!,
+                adult: releases.get(adultId)!,
+            };
+        }
+        const loaded = await loadReleaseTarget(root, activeId);
+        if (loaded.kind === 'single') {
+            releases.set(loaded.release.manifest.releaseId, loaded.release);
+        } else {
+            releases.set(loaded.pediatric.manifest.releaseId, loaded.pediatric);
+            releases.set(loaded.adult.manifest.releaseId, loaded.adult);
+        }
+        return loaded;
+    };
     const release = async (id?: string) => {
-        if (!id && !options.configuration) id = await activeReleaseId(root);
-        if (id && releases.has(id)) return releases.get(id)!;
+        if (!id) return sharedRelease(await target());
+        if (releases.has(id)) return releases.get(id)!;
         const loaded = await (options.configuration?.load(id) ||
             loadRelease(root, id));
         releases.set(loaded.manifest.releaseId, loaded);
         return loaded;
     };
-    await release();
+    await target();
     const sampleRecipes = await loadSampleRecipes(root);
 
     const ctx: ServerContext = {
@@ -153,6 +205,7 @@ export async function createApp(options: Options) {
         store,
         liveStore,
         release,
+        target,
         sampleRecipes,
         aiProvider,
         verifyToken,
@@ -197,6 +250,9 @@ export async function createApp(options: Options) {
                         : {}),
                     ...(error.existingEntry
                         ? { existingEntry: error.existingEntry }
+                        : {}),
+                    ...(error.requiresAgeInput
+                        ? { requiresAgeInput: true }
                         : {}),
                 },
             });

@@ -40,6 +40,9 @@ export function Footer() {
                         <Link className={styles.footerLink} to="/about">
                             About the project
                         </Link>
+                        <Link className={styles.footerLink} to="/references">
+                            References
+                        </Link>
                         <Link className={styles.footerLink} to="/privacy">
                             Privacy
                         </Link>

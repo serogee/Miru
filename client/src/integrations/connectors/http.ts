@@ -8,6 +8,7 @@ import {
     PreferencesSchema,
     PreviewSchema,
     ProfileResponseSchema,
+    ReferencesResponseSchema,
     ReflectionSchema,
     SessionSchema,
     type AiTarget,
@@ -326,6 +327,16 @@ export function createHttpServices(
             }),
         savePreferences: (preferences) =>
             request('PUT', '/preferences', PreferencesSchema, preferences),
+        getReferences: (signal, releaseId) =>
+            request(
+                'GET',
+                releaseId
+                    ? `/references?releaseId=${encodeURIComponent(releaseId)}`
+                    : '/references',
+                ReferencesResponseSchema,
+                undefined,
+                signal,
+            ),
         startCheckin: (input) =>
             request('POST', '/checkins', SessionSchema, input),
         getCheckin: (key, signal) =>

@@ -1,20 +1,26 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { readFile, writeFile, mkdir, rename, cp, stat } from 'node:fs/promises';
 import { join } from 'node:path';
+import { resolveCalculator } from './calculators/index.ts';
 import {
     QuestionsFileSchema,
     FormRulesSchema,
     BodyRulesSchema,
     FormsFileSchema,
     ReferenceSchema,
+    ReferencesFileSchema,
     ManifestSchema,
     ContextRulesSchema,
     type Release,
+    type ReleaseTarget,
     type Manifest,
 } from './model.ts';
 
+export const RELEASE_ID_RE = /^[a-z0-9][a-z0-9.-]*$/;
+
 export const sha256 = (value: Uint8Array | string): string =>
     createHash('sha256').update(value).digest('hex');
+
 const documentSchemas = {
     questions: QuestionsFileSchema,
     rules: FormRulesSchema,
@@ -22,13 +28,17 @@ const documentSchemas = {
     forms: FormsFileSchema,
     reference: ReferenceSchema,
     context: ContextRulesSchema,
+    references: ReferencesFileSchema,
 };
+
 function unique(values: string[], label: string): void {
     if (new Set(values).size !== values.length)
         throw new Error(`Duplicate ${label}.`);
 }
+
 export function validateRelease(release: Release): void {
-    const { questions, rules, forms, reference, bodyRules } = release;
+    const { questions, rules, forms, reference, bodyRules, references } =
+        release;
     unique(
         questions.categories.map((c) => c.id),
         'category IDs',
@@ -47,6 +57,15 @@ export function validateRelease(release: Release): void {
         forms.forms.map((f) => f.code),
         'form codes',
     );
+    const referenceIds = new Set<string>();
+    if (references) {
+        unique(
+            references.entries.map((e) => e.id),
+            'reference IDs',
+        );
+        for (const entry of references.entries) referenceIds.add(entry.id);
+    }
+
     const categoryIds = new Set(questions.categories.map((c) => c.id));
     const byId = new Map(questions.questions.map((q) => [q.id, q]));
     for (const question of questions.questions) {
@@ -56,11 +75,21 @@ export function validateRelease(release: Release): void {
             question.choices.map((c) => c.id),
             'choice IDs',
         );
-        if (question.choices.filter((c) => c.kind === 'not-sure').length !== 1)
+        const notSureCount = question.choices.filter(
+            (c) => c.kind === 'not-sure',
+        ).length;
+        if (questions.schemaVersion < 3 && notSureCount !== 1) {
             throw new Error(
                 'Each question requires five numeric choices and Not sure.',
             );
+        }
+        if (question.referenceId && !referenceIds.has(question.referenceId)) {
+            throw new Error(
+                `Question "${question.id}" refers to an unknown reference "${question.referenceId}".`,
+            );
+        }
     }
+
     let codes = [''];
     const formQuestions = new Set(
         rules.dimensions.flatMap((d) => d.questionIds),
@@ -73,43 +102,29 @@ export function validateRelease(release: Release): void {
         const group = dimension.questionIds.map((id) => byId.get(id));
         if (group.some((q) => !q))
             throw new Error('Scoring refers to an unknown question.');
-        if (!group.some((q) => q!.weight > 0))
-            throw new Error('A dimension requires a positive question weight.');
+        const resolvedQuestions = group.map((q) => q!);
+        const calculator = resolveCalculator(dimension.method);
+        calculator.validateDimension(dimension, resolvedQuestions);
         if (
             'minimumAnswered' in dimension &&
             (typeof dimension.minimumAnswered !== 'number' ||
                 dimension.minimumAnswered >
-                    group.filter((q) => q!.weight > 0).length ||
+                    resolvedQuestions.filter((q) => q.weight > 0).length ||
                 !categoryIds.has(dimension.id) ||
-                group.some(
+                resolvedQuestions.some(
                     (q) =>
-                        q!.categoryId !== dimension.id ||
-                        formQuestions.has(q!.id),
+                        q.categoryId !== dimension.id ||
+                        formQuestions.has(q.id),
                 ))
         )
             throw new Error(
                 'Context rules require independent category questions and attainable coverage.',
             );
-        const [lower, upper] = dimension.bands;
-        if (
-            lower.min !== 0 ||
-            lower.max !== upper.min ||
-            upper.max !== 100 ||
-            lower.min >= lower.max ||
-            upper.min >= upper.max ||
-            lower.maxInclusive ||
-            !upper.maxInclusive
-        )
-            throw new Error(
-                'Result bands must cover 0 through 100 exactly once.',
-            );
-        unique(
-            dimension.bands.map((b) => b.letter),
-            'dimension letters',
-        );
+        const letters = calculator.dimensionLetters(dimension);
+        unique(letters, 'dimension letters');
         if (!('minimumAnswered' in dimension))
             codes = codes.flatMap((code) =>
-                dimension.bands.map((band) => code + band.letter),
+                letters.map((letter) => code + letter),
             );
     }
     if (codes.some((code) => !forms.forms.some((form) => form.code === code)))
@@ -141,6 +156,28 @@ export function validateRelease(release: Release): void {
             );
     }
 }
+
+export function validateReleasePair(pediatric: Release, adult: Release): void {
+    if (pediatric.manifest.releaseId === adult.manifest.releaseId) {
+        throw new Error(
+            'Pediatric and adult releases must have distinct release IDs.',
+        );
+    }
+    for (const key of ['forms', 'bodyRules', 'reference'] as const) {
+        const pedHash = pediatric.manifest.documents[key]?.sha256;
+        const adultHash = adult.manifest.documents[key]?.sha256;
+        if (!pedHash || pedHash !== adultHash) {
+            throw new Error(
+                `Age-routed release pair must share identical ${key} documents.`,
+            );
+        }
+    }
+}
+
+export function sharedRelease(target: ReleaseTarget): Release {
+    return target.kind === 'single' ? target.release : target.pediatric;
+}
+
 export async function readRelease(
     directory: string,
     verifyHashes = true,
@@ -153,6 +190,7 @@ export async function readRelease(
         const entry = manifest.documents[key];
         if (!entry) {
             if (key === 'context' && manifest.schemaVersion === 1) continue;
+            if (key === 'references') continue;
             throw new Error(`Missing document: ${key}`);
         }
         const bytes = await readFile(join(directory, entry.file));
@@ -164,23 +202,72 @@ export async function readRelease(
     validateRelease(release);
     return release;
 }
+
+async function hasManifest(directory: string): Promise<boolean> {
+    try {
+        await stat(join(directory, 'manifest.json'));
+        return true;
+    } catch (error) {
+        if ((error as NodeJS.ErrnoException).code === 'ENOENT') return false;
+        throw error;
+    }
+}
+
 export async function activeReleaseId(root: string): Promise<string> {
-    const releaseId = JSON.parse(
-        await readFile(join(root, 'config/active.json'), 'utf8'),
-    ).releaseId;
-    if (
-        typeof releaseId !== 'string' ||
-        !/^[a-z0-9][a-z0-9.-]*$/.test(releaseId)
-    )
+    const envOverride = process.env.MIRU_RELEASE_ID?.trim();
+    const releaseId =
+        envOverride ||
+        JSON.parse(await readFile(join(root, 'config/active.json'), 'utf8'))
+            .releaseId;
+    if (typeof releaseId !== 'string' || !RELEASE_ID_RE.test(releaseId))
         throw new Error('Invalid release ID.');
     return releaseId;
 }
-export async function loadRelease(root: string, id?: string): Promise<Release> {
-    const releaseId = id || (await activeReleaseId(root));
-    if (!/^[a-z0-9][a-z0-9.-]*$/.test(releaseId))
-        throw new Error('Invalid release ID.');
-    return readRelease(join(root, 'config/releases', releaseId));
+
+export async function loadReleaseTarget(
+    root: string,
+    id?: string,
+): Promise<ReleaseTarget> {
+    const targetId = id || (await activeReleaseId(root));
+    if (!RELEASE_ID_RE.test(targetId)) throw new Error('Invalid release ID.');
+    const releasesDir = join(root, 'config/releases');
+    const singleDir = join(releasesDir, targetId);
+    if (await hasManifest(singleDir)) {
+        return { kind: 'single', release: await readRelease(singleDir) };
+    }
+    const pediatricId = `${targetId}-pediatric`;
+    const adultId = `${targetId}-adult`;
+    const pediatricDir = join(releasesDir, pediatricId);
+    const adultDir = join(releasesDir, adultId);
+    const [hasPed, hasAdult] = await Promise.all([
+        hasManifest(pediatricDir),
+        hasManifest(adultDir),
+    ]);
+    if (hasPed && hasAdult) {
+        const [pediatric, adult] = await Promise.all([
+            readRelease(pediatricDir),
+            readRelease(adultDir),
+        ]);
+        validateReleasePair(pediatric, adult);
+        return { kind: 'pair', id: targetId, pediatric, adult };
+    }
+    if (hasPed || hasAdult) {
+        const missing = hasPed ? adultId : pediatricId;
+        throw new Error(
+            `Incomplete age-routed release pair for "${targetId}": missing "${missing}".`,
+        );
+    }
+    throw new Error(`Release "${targetId}" was not found.`);
 }
+
+export async function loadRelease(root: string, id?: string): Promise<Release> {
+    if (id) {
+        if (!RELEASE_ID_RE.test(id)) throw new Error('Invalid release ID.');
+        return readRelease(join(root, 'config/releases', id));
+    }
+    return sharedRelease(await loadReleaseTarget(root));
+}
+
 export async function publishRelease(
     root: string,
     draft: string,
