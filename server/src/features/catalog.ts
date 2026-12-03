@@ -1,7 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import {
-    CheckinConfigSchema,
     FormSchema,
     ReferencesResponseSchema,
 } from '../../../shared/contracts.ts';
@@ -69,17 +68,6 @@ export function registerCatalogRoutes(
     ctx: ServerContext,
 ) {
     app.get('/health', async () => ({ status: 'ok', mode: ctx.mode }));
-
-    app.get('/api/v1/checkin-config', async () => {
-        const active = await ctx.target();
-        return CheckinConfigSchema.parse({
-            ageRouting: {
-                enabled: active.kind === 'pair',
-                minAge: 13,
-                pediatricMaxAge: 17,
-            },
-        });
-    });
 
     app.get<{ Querystring: { releaseId?: string } }>(
         '/api/v1/references',

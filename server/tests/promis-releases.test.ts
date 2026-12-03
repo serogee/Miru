@@ -535,10 +535,7 @@ test('MIRU_RELEASE_ID=miru-weekly-v1 routes 13-17 to pediatric, 18+ to adult, an
             method: 'GET',
             url: '/api/v1/checkin-config',
         });
-        assert.equal(cfg.statusCode, 200);
-        assert.deepEqual(cfg.json(), {
-            ageRouting: { enabled: true, minAge: 13, pediatricMaxAge: 17 },
-        });
+        assert.equal(cfg.statusCode, 404);
 
         const refs = await app.inject({
             method: 'GET',
