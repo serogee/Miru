@@ -6,6 +6,7 @@ import type { Reflection } from '../../../../shared/contracts';
 import {
     WeeklyTrends,
     recordScale,
+    trendPlotValue,
     trendScale,
     trendSegments,
     trendValue,
@@ -232,5 +233,48 @@ describe('T-scores, hideScore, and release/scale separation', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Percentages' }));
         expect(screen.getByText('Weekly response trends')).toBeTruthy();
         expect(screen.getByRole('button', { name: 'Movement' })).toBeTruthy();
+    });
+    it('plots T-scores so up points to the high letter, while text keeps the raw T', () => {
+        const adult = tWeek(
+            '2026-11-09',
+            'miru-weekly-v1-adult',
+            65,
+            'Moderate',
+        );
+        adult.result.dimensions[0].orientation = 'low';
+        const teen = tWeek('2026-11-02', 'miru-weekly-v1-pediatric', 62);
+        teen.result.dimensions[0] = {
+            ...teen.result.dimensions[0],
+            id: 'feelings',
+            label: 'Feelings',
+            letter: 'P',
+            orientation: 'high',
+        };
+        const unoriented = tWeek('2026-11-16', 'miru-weekly-v1-adult', 65);
+
+        expect(trendValue(adult, 'rest')).toBe(65);
+        expect(trendPlotValue(adult, 'rest')).toBe(35);
+        expect(trendPlotValue(teen, 'feelings')).toBe(62);
+        expect(trendPlotValue(unoriented, 'rest')).toBe(65);
+
+        const { container } = render(
+            createElement(WeeklyTrends, {
+                items: [adult],
+                current: adult,
+                hasEarlier: false,
+                loadEarlier: async () => {},
+                busy: false,
+            }),
+        );
+        const point = container.querySelector(
+            '[data-trend-series="rest"] circle',
+        )!;
+        // The average line sits at y 120, and larger y values are lower.
+        expect(Number(point.getAttribute('cy'))).toBe(180);
+        expect(point.querySelector('title')!.textContent).toContain('T 65');
+        expect(screen.getByText('T 65 | S | Moderate')).toBeTruthy();
+        expect(screen.getByText('+3 SD')).toBeTruthy();
+        expect(screen.getByText('average')).toBeTruthy();
+        expect(screen.getByText(/Up means more rested/)).toBeTruthy();
     });
 });

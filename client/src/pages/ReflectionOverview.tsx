@@ -48,6 +48,7 @@ import {
 } from '../components/ui/primitives';
 import { weeklyCodeLabel } from './DashboardPanels';
 import { resultRig } from '../../../shared/presentation';
+import { orientedPoleText, orientedTScore } from '../../../shared/dimensions';
 
 type Tool = 'answers' | 'trends' | 'compare' | 'export' | 'details' | 'delete';
 type Props = {
@@ -181,13 +182,29 @@ function Statistics({
                                     const roundedT = isTScore
                                         ? Math.round(d.tScore!)
                                         : null;
+                                    const plottedT =
+                                        isTScore && d.orientation
+                                            ? orientedTScore(
+                                                  d.tScore!,
+                                                  d.orientation,
+                                              )
+                                            : d.tScore;
+                                    const pole =
+                                        isTScore && d.orientation
+                                            ? orientedPoleText(d.id, plottedT!)
+                                            : null;
                                     const tCaption = isTScore
-                                        ? d.normBand
-                                            ? `T ${roundedT} | average is 50 | ${d.normBand}`
-                                            : `T ${roundedT} | average is 50`
+                                        ? [
+                                              `T ${roundedT}`,
+                                              'average is 50',
+                                              pole,
+                                              d.normBand,
+                                          ]
+                                              .filter(Boolean)
+                                              .join(' | ')
                                         : undefined;
                                     const barWidth = isTScore
-                                        ? `${Math.max(0, Math.min(100, ((d.tScore! - 20) / 65) * 100))}%`
+                                        ? `${Math.max(0, Math.min(100, ((plottedT! - 20) / 65) * 100))}%`
                                         : `${d.percentage ?? 0}%`;
                                     const contextMeaning = d.hideScore
                                         ? record.result.contextDimensions.find(

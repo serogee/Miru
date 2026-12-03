@@ -1,6 +1,7 @@
 import { Select } from '../components/ui/Select';
 import { useId, useState, type PointerEvent } from 'react';
 import type { Reflection } from '../../../shared/contracts';
+import { orientedTScore } from '../../../shared/dimensions';
 import { CategoryIcon } from '../components/ui/CategoryIcon';
 import {
     inputStyle,
@@ -60,6 +61,16 @@ export function trendValue(record: Reflection, id: string) {
     if (typeof value.tScore === 'number') return value.tScore;
     return value.percentage;
 }
+/**
+ * The value a trend line plots: T-scores turn so that up always points to the
+ * dimension's high letter, while percentages plot as recorded.
+ */
+export function trendPlotValue(record: Reflection, id: string) {
+    const value = trendValue(record, id);
+    const point = metric(record, id);
+    if (value === null || typeof point?.tScore !== 'number') return value;
+    return point.orientation ? orientedTScore(value, point.orientation) : value;
+}
 function signature(record: Reflection, id: string) {
     const v = record.result.versions;
     const scale = trendScale(record, id) || 'none';
@@ -95,7 +106,13 @@ export function trendSegments(
 }
 
 const CORE_SERIES_IDS = new Set(['rest', 'feelings', 'pressure', 'energy']);
-const TSCORE_TICKS = [85, 65, 50, 35, 20] as const;
+const TSCORE_TICKS = [
+    { t: 80, label: '+3 SD' },
+    { t: 65, label: '+1.5 SD' },
+    { t: 50, label: 'average' },
+    { t: 35, label: '-1.5 SD' },
+    { t: 20, label: '-3 SD' },
+] as const;
 
 export function WeeklyTrends({
     items,
@@ -156,9 +173,9 @@ export function WeeklyTrends({
             ? 300
             : ((Date.parse(record.weekStart) - first) / (last - first)) * 600;
     const yForT = (value: number) =>
-        240 - ((Math.max(20, Math.min(85, value)) - 20) / 65) * 240;
+        240 - ((Math.max(20, Math.min(80, value)) - 20) / 60) * 240;
     const y = (record: Reflection, id: string) => {
-        const value = trendValue(record, id)!;
+        const value = trendPlotValue(record, id)!;
         return activeScale === 't-score' ? yForT(value) : 240 - value * 2.4;
     };
     const matchesScale = (record: Reflection, id: string) =>
@@ -212,7 +229,7 @@ export function WeeklyTrends({
             <div>
                 <p className="text-sm leading-relaxed">
                     {activeScale === 't-score'
-                        ? 'Start with Rest, then select other categories to compare across your loaded weeks. T-scores use 50 as the reference average (SD 10).'
+                        ? 'Start with Rest, then select other categories to compare across your loaded weeks. T-scores use 50 as the reference average (SD 10). Up means more rested, positive, tense or energized. Hover a point for its T-score.'
                         : 'Start with Rest, then select other categories to compare across your loaded weeks. Percentages describe responses. Higher Pressure reflects more reported pressure.'}
                 </p>
                 {hasTScore && hasPercentage && (
@@ -307,21 +324,23 @@ export function WeeklyTrends({
                         ? 'Weekly T-score trends'
                         : 'Weekly response trends'}
                 </figcaption>
-                <div className="relative pl-10">
+                <div
+                    className={`relative ${activeScale === 't-score' ? 'pl-12' : 'pl-10'}`}
+                >
                     {activeScale === 't-score' ? (
                         <div
                             aria-hidden="true"
-                            className="absolute inset-y-0 left-0 w-9 text-right text-[10px] tabular-nums"
+                            className="absolute inset-y-0 left-0 w-11 text-right text-[10px] tabular-nums"
                         >
                             {TSCORE_TICKS.map((tick) => (
                                 <span
-                                    key={tick}
-                                    className={`absolute right-0 -translate-y-1/2 ${tick === 50 ? 'font-semibold' : ''}`}
+                                    key={tick.t}
+                                    className={`absolute right-0 -translate-y-1/2 whitespace-nowrap ${tick.t === 50 ? 'font-semibold' : ''}`}
                                     style={{
-                                        top: `${((85 - tick) / 65) * 100}%`,
+                                        top: `${((80 - tick.t) / 60) * 100}%`,
                                     }}
                                 >
-                                    {`T ${tick}`}
+                                    {tick.label}
                                 </span>
                             ))}
                         </div>
@@ -345,7 +364,7 @@ export function WeeklyTrends({
                         onPointerDown={hover}
                     >
                         {activeScale === 't-score'
-                            ? TSCORE_TICKS.map((tick) => {
+                            ? TSCORE_TICKS.map(({ t: tick }) => {
                                   const pos = yForT(tick);
                                   return (
                                       <line

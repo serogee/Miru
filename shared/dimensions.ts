@@ -36,3 +36,23 @@ export function orientedTScore(
 ): number {
     return orientation === 'high' ? tScore : 100 - tScore;
 }
+
+/** The word for each core dimension's high letter, used in chart captions. */
+export const DIMENSION_HIGH_POLE: Readonly<Record<string, string>> = {
+    rest: 'rested',
+    feelings: 'positive',
+    pressure: 'tense',
+    energy: 'energized',
+};
+
+/**
+ * Describes an oriented T-score against the reference average in the words
+ * of the dimension's high letter, such as "less rested than average".
+ */
+export function orientedPoleText(id: string, orientedT: number): string | null {
+    const pole = DIMENSION_HIGH_POLE[id];
+    if (!pole) return null;
+    const rounded = Math.round(orientedT);
+    if (rounded === 50) return 'about average';
+    return `${rounded > 50 ? 'more' : 'less'} ${pole} than average`;
+}
