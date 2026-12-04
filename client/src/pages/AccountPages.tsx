@@ -454,6 +454,57 @@ const bodyProportions: {
     { value: 'stubby', label: 'Stubby' },
     { value: 'sprout', label: 'Sprout' },
 ];
+const FALLBACK_TIME_ZONES = [
+    'UTC',
+    'Pacific/Honolulu',
+    'America/Los_Angeles',
+    'America/Denver',
+    'America/Chicago',
+    'America/New_York',
+    'America/Sao_Paulo',
+    'Europe/London',
+    'Europe/Paris',
+    'Europe/Berlin',
+    'Asia/Dubai',
+    'Asia/Kolkata',
+    'Asia/Bangkok',
+    'Asia/Singapore',
+    'Asia/Manila',
+    'Asia/Tokyo',
+    'Asia/Seoul',
+    'Australia/Sydney',
+    'Pacific/Auckland',
+];
+
+function detectedBrowserTimeZone(): string {
+    try {
+        const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+        return typeof tz === 'string' && tz.length > 0 ? tz : 'UTC';
+    } catch {
+        return 'UTC';
+    }
+}
+
+function availableTimeZones(current: string | null): string[] {
+    let zones: string[];
+    try {
+        const supported = (
+            Intl as unknown as {
+                supportedValuesOf?: (key: string) => string[];
+            }
+        ).supportedValuesOf?.('timeZone');
+        zones =
+            Array.isArray(supported) && supported.length > 0
+                ? supported
+                : FALLBACK_TIME_ZONES;
+    } catch {
+        zones = FALLBACK_TIME_ZONES;
+    }
+    const set = new Set<string>(['UTC', detectedBrowserTimeZone(), ...zones]);
+    if (current) set.add(current);
+    return [...set].sort((a, b) => a.localeCompare(b));
+}
+
 function PreferencesEditor({ initial }: { initial: Preferences }) {
     const { api, account, setAccount } = useServices();
     const [draft, setDraft] = useState(initial);
@@ -521,6 +572,57 @@ function PreferencesEditor({ initial }: { initial: Preferences }) {
                                 </option>
                             ))}
                         </Select>
+                    </div>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-4 px-5 py-5 sm:px-7">
+                    <div className="max-w-sm">
+                        <label
+                            htmlFor="pref-time-zone"
+                            className="block text-sm font-semibold"
+                        >
+                            Time zone
+                        </label>
+                        <p className="mt-1 text-xs leading-relaxed text-[#4b6359]">
+                            Determines which calendar day counts as today for
+                            check-ins and edit locks. Detected:{' '}
+                            {detectedBrowserTimeZone()}.
+                        </p>
+                    </div>
+                    <div className="grid w-full gap-2 sm:w-64">
+                        <Select
+                            id="pref-time-zone"
+                            className={inputStyle}
+                            value={draft.timeZone ?? detectedBrowserTimeZone()}
+                            onChange={(event) => {
+                                setSaved(false);
+                                setDraft({
+                                    ...draft,
+                                    timeZone: event.target.value,
+                                });
+                            }}
+                        >
+                            {availableTimeZones(draft.timeZone).map((zone) => (
+                                <option key={zone} value={zone}>
+                                    {zone}
+                                </option>
+                            ))}
+                        </Select>
+                        <button
+                            type="button"
+                            className={
+                                quiet + ' min-h-8 justify-self-start px-0 py-1'
+                            }
+                            onClick={() => {
+                                setSaved(false);
+                                setDraft({
+                                    ...draft,
+                                    timeZone: detectedBrowserTimeZone(),
+                                });
+                            }}
+                        >
+                            Use browser time zone
+                        </button>
                     </div>
                 </div>
 

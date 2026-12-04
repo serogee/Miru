@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams, useNavigate } from 'react-router';
 import { History, LogIn } from 'lucide-react';
-import type { Reflection } from '../../../shared/contracts';
+import type { ApiError, Reflection } from '../../../shared/contracts';
+import { daysBetween, groupEntriesByWeek } from '../../../shared/dates';
 import { asError, useServices } from '../app/Services';
 import { ApiFailure } from '../integrations/contracts';
 import { clearGuestDraft, saveGuestDraft } from '../lib/draft';
@@ -18,6 +19,7 @@ import {
     quiet,
     secondary,
     SeatedMimu,
+    weekLabel,
 } from '../components/ui/primitives';
 import {
     AnswersPanel,
@@ -27,7 +29,7 @@ import {
     weeklyCodeLabel,
 } from './DashboardPanels';
 import { ReflectionOverview } from './ReflectionOverview';
-import { WeeklyTrends, weekProvenance } from './WeeklyTrends';
+import { ReflectionTrends, entryProvenance } from './ReflectionTrends';
 import trees from '../assets/images/home/distant-trees.webp';
 import clearing from '../assets/images/home/clearing-base-wide.webp';
 import { resultRig } from '../../../shared/presentation';
@@ -42,6 +44,7 @@ type Panel =
     | 'details'
     | 'login'
     | 'collision'
+    | 'rollover'
     | null;
 
 export function DashboardPage() {
@@ -65,8 +68,13 @@ export function DashboardPage() {
     const [loadError, setLoadError] = useState<Error | null>(null);
     const [actionError, setActionError] = useState<Error | null>(null);
     const [collision, setCollision] = useState<Reflection | null>(null);
+    const [rollover, setRollover] = useState<NonNullable<
+        ApiError['midnightRollover']
+    > | null>(null);
+    const [welcomeBackDismissed, setWelcomeBackDismissed] = useState(false);
     const saveKey = useRef(crypto.randomUUID()),
-        replaceKey = useRef(crypto.randomUUID());
+        replaceKey = useRef(crypto.randomUUID()),
+        rolloverKey = useRef(crypto.randomUUID());
     const accessEpoch = useRef(0);
     useEffect(() => {
         accessEpoch.current++;
@@ -214,9 +222,13 @@ export function DashboardPage() {
             });
         }
     }
-    async function save(replaceSample?: {
-        id: string;
-        expectedRevision: number;
+    async function save(options?: {
+        replaceSample?: {
+            id: string;
+            expectedRevision: number;
+        };
+        rolloverAction?: 'save-for-today' | 'update-today';
+        expectedTargetRevision?: number;
     }) {
         if (!sessionId || !previewId) return;
         if (!signedIn) {
@@ -257,20 +269,31 @@ export function DashboardPage() {
         try {
             const reflection = record;
             if (!reflection) throw new Error('No result to save.');
-            const saved = await api.save(
-                sessionId,
-                previewId,
-                replaceSample ? replaceKey.current : saveKey.current,
-                replaceSample,
-            );
+            const key = options?.rolloverAction
+                ? rolloverKey.current
+                : options?.replaceSample
+                  ? replaceKey.current
+                  : saveKey.current;
+            const saved = await api.save(sessionId, previewId, key, options);
             if (epoch !== accessEpoch.current) return;
             clearGuestDraft();
             setPanel(null);
             setCollision(null);
+            setRollover(null);
             setParams({ id: saved.id }, { replace: !isDemo });
             await fetchAndSetHistory();
         } catch (reason) {
             if (epoch !== accessEpoch.current) return;
+            if (
+                reason instanceof ApiFailure &&
+                reason.detail.code === 'CONFLICT' &&
+                reason.detail.midnightRollover
+            ) {
+                setRollover(reason.detail.midnightRollover);
+                rolloverKey.current = crypto.randomUUID();
+                setPanel('rollover');
+                return;
+            }
             if (
                 reason instanceof ApiFailure &&
                 reason.detail.code === 'CONFLICT' &&
@@ -338,56 +361,87 @@ export function DashboardPage() {
             </div>
         </section>
     );
+    const todayStr = localToday(account?.preferences.timeZone);
+    const weekStartsOn = account?.preferences.weekStartsOn ?? 1;
+    const weekGroups = groupEntriesByWeek(items, weekStartsOn);
+    const latestSaved = items[0];
+    const showWelcomeBack =
+        signedIn &&
+        !isPreview &&
+        !welcomeBackDismissed &&
+        Boolean(latestSaved) &&
+        daysBetween(latestSaved.entryDate, todayStr) > 7;
     const historyContent = (
         <>
-            <h2 className="font-display text-2xl">Past weeks</h2>
+            <h2 className="font-display text-2xl">Saved check-ins</h2>
             {historyLoading ? (
-                <Loading message="Loading weeks…" />
+                <Loading message="Loading check-ins…" />
             ) : historyError ? (
                 <Notice error={historyError} onRetry={fetchAndSetHistory} />
             ) : (
                 <>
-                    <ol className="mt-4 grid gap-2">
-                        {items.map((item) => (
-                            <li key={item.id}>
-                                <button
-                                    className={`w-full cursor-pointer rounded border px-3 py-3 text-left hover:border-mint ${!isPreview && item.id === selectedId ? 'border-mint bg-[#254f48] text-cream' : 'border-[#6e8975]'}`}
-                                    aria-label={`${entryDateLabel(item.entryDate)} | ${item.result.name} | ${weekProvenance(item)}`}
-                                    onClick={() => {
-                                        setParams({ id: item.id });
-                                        setPanel(null);
-                                        setLoadError(null);
-                                        setActionError(null);
-                                    }}
+                    <div className="mt-4 grid gap-4">
+                        {weekGroups.map((group) => (
+                            <section
+                                key={group.weekStart}
+                                aria-label={`Week of ${weekLabel(group.weekStart, group.weekEnd)}`}
+                            >
+                                <h3
+                                    data-week-group-header
+                                    className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-[#c4d7c7]"
                                 >
-                                    <span className="flex items-center gap-2">
-                                        <Portrait
-                                            rig={resultRig(item.result)}
-                                            className="h-14 w-12 shrink-0"
-                                        />
-                                        <span className="min-w-0">
-                                            <span className="block text-xs">
-                                                {entryDateLabel(item.entryDate)}
-                                            </span>
-                                            <span className="mt-1 block text-sm font-medium">
-                                                {item.result.name}
-                                            </span>
-                                            <span className="mt-1 block text-xs text-[#c4d7c7]">
-                                                {weeklyCodeLabel(item.result)}
-                                            </span>
-                                        </span>
-                                    </span>
-                                    <span className="mt-2 block text-xs">
-                                        {weekProvenance(item)}
-                                    </span>
-                                </button>
-                            </li>
+                                    {weekLabel(group.weekStart, group.weekEnd)}
+                                </h3>
+                                <ol className="grid gap-2">
+                                    {group.items.map((item) => (
+                                        <li key={item.id}>
+                                            <button
+                                                className={`w-full cursor-pointer rounded border px-3 py-3 text-left hover:border-mint ${!isPreview && item.id === selectedId ? 'border-mint bg-[#254f48] text-cream' : 'border-[#6e8975]'}`}
+                                                aria-label={`${entryDateLabel(item.entryDate)} | ${item.result.name} | ${entryProvenance(item)}`}
+                                                onClick={() => {
+                                                    setParams({ id: item.id });
+                                                    setPanel(null);
+                                                    setLoadError(null);
+                                                    setActionError(null);
+                                                }}
+                                            >
+                                                <span className="flex items-center gap-2">
+                                                    <Portrait
+                                                        rig={resultRig(
+                                                            item.result,
+                                                        )}
+                                                        className="h-14 w-12 shrink-0"
+                                                    />
+                                                    <span className="min-w-0">
+                                                        <span className="block text-xs">
+                                                            {entryDateLabel(
+                                                                item.entryDate,
+                                                            )}
+                                                        </span>
+                                                        <span className="mt-1 block text-sm font-medium">
+                                                            {item.result.name}
+                                                        </span>
+                                                        <span className="mt-1 block text-xs text-[#c4d7c7]">
+                                                            {weeklyCodeLabel(
+                                                                item.result,
+                                                            )}
+                                                        </span>
+                                                    </span>
+                                                </span>
+                                                <span className="mt-2 block text-xs">
+                                                    {entryProvenance(item)}
+                                                </span>
+                                            </button>
+                                        </li>
+                                    ))}
+                                </ol>
+                            </section>
                         ))}
-                    </ol>
+                    </div>
                     {!items.length && (
                         <p className="py-5 text-sm leading-relaxed">
-                            No saved weeks yet. Your check-ins will gather here
-                            when you choose to save them.
+                            No saved check-ins yet. Your entries will gather
+                            here when you choose to save them.
                         </p>
                     )}
                     {cursor && (
@@ -396,7 +450,9 @@ export function DashboardPage() {
                             disabled={earlierLoading}
                             onClick={() => void earlier()}
                         >
-                            {earlierLoading ? 'Loading…' : 'Load earlier weeks'}
+                            {earlierLoading
+                                ? 'Loading…'
+                                : 'Load earlier entries'}
                         </button>
                     )}
                 </>
@@ -405,16 +461,19 @@ export function DashboardPage() {
     );
     const headings: Record<Exclude<Panel, null>, string> = {
         answers: 'Your answers',
-        trends: 'Weeks over time',
-        compare: 'Compare two weeks',
+        trends: 'Reflection trends',
+        compare: 'Compare two entries',
         export: 'Export this check-in',
-        history: 'Past weeks',
-        delete: 'Delete this week?',
+        history: 'Saved check-ins',
+        delete: 'Delete this entry?',
         details: record?.sample ? 'About this example' : 'About this result',
-        login: 'Your weeks, saved',
+        login: 'Your check-ins, saved',
         collision: collision?.sample
-            ? 'Replace this sample week?'
-            : 'This week is already saved',
+            ? 'Replace this sample entry?'
+            : 'Today already has an entry',
+        rollover: rollover?.existingEntry
+            ? 'Today already has a saved entry'
+            : 'Save this draft for today?',
     };
     return (
         <div
@@ -445,8 +504,8 @@ export function DashboardPage() {
                                 quiet +
                                 ' size-11 px-0 hover:text-mint lg:hidden'
                             }
-                            aria-label="Past weeks"
-                            title="Past weeks"
+                            aria-label="Saved check-ins"
+                            title="Saved check-ins"
                             onClick={() => open('history')}
                         >
                             <History className="size-4" aria-hidden="true" />
@@ -476,7 +535,7 @@ export function DashboardPage() {
                 <main
                     id="main"
                     tabIndex={-1}
-                    className="flex min-h-0 min-w-0 flex-1 overflow-hidden px-3 py-3 sm:px-6 lg:px-8 [@media(max-height:520px)]:py-2"
+                    className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden px-3 py-3 sm:px-6 lg:px-8 [@media(max-height:520px)]:py-2"
                 >
                     {accountError ? (
                         <div className="m-auto max-w-md">
@@ -516,21 +575,46 @@ export function DashboardPage() {
                       selectedId ? (
                         <Loading message="Finding your clearing…" />
                     ) : record ? (
-                        <ReflectionOverview
-                            record={record}
-                            preview={isPreview}
-                            signedIn={signedIn}
-                            sessionId={sessionId}
-                            busy={actionBusy}
-                            buildChanged={params.get('buildChanged') === '1'}
-                            canUpdate={
-                                !isPreview &&
-                                record.entryDate ===
-                                    localToday(account?.preferences.timeZone)
-                            }
-                            save={() => save()}
-                            open={open}
-                        />
+                        <>
+                            {showWelcomeBack && (
+                                <div
+                                    data-welcome-back
+                                    role="status"
+                                    className="mx-auto mb-2 flex w-full max-w-[1130px] shrink-0 flex-wrap items-center justify-between gap-2 rounded border border-[#6e8975] bg-[#123d3e]/95 px-4 py-2 text-xs text-cream"
+                                >
+                                    <p className="leading-relaxed">
+                                        Welcome back. It has been a little while
+                                        since your last check-in. You can pick
+                                        up whenever you feel ready, with no
+                                        catch-up needed.
+                                    </p>
+                                    <button
+                                        type="button"
+                                        className={quiet + ' min-h-8 py-1'}
+                                        onClick={() =>
+                                            setWelcomeBackDismissed(true)
+                                        }
+                                    >
+                                        Dismiss
+                                    </button>
+                                </div>
+                            )}
+                            <ReflectionOverview
+                                record={record}
+                                preview={isPreview}
+                                signedIn={signedIn}
+                                sessionId={sessionId}
+                                busy={actionBusy}
+                                buildChanged={
+                                    params.get('buildChanged') === '1'
+                                }
+                                canUpdate={
+                                    !isPreview && record.entryDate === todayStr
+                                }
+                                save={() => save()}
+                                open={open}
+                            />
+                        </>
                     ) : (
                         <div className="m-auto grid max-w-lg justify-items-center text-center">
                             <SeatedMimu className="h-[min(24dvh,180px)] w-40" />
@@ -618,9 +702,11 @@ export function DashboardPage() {
                                         disabled={actionBusy}
                                         onClick={() =>
                                             void save({
-                                                id: collision.id,
-                                                expectedRevision:
-                                                    collision.revision,
+                                                replaceSample: {
+                                                    id: collision.id,
+                                                    expectedRevision:
+                                                        collision.revision,
+                                                },
                                             })
                                         }
                                     >
@@ -633,7 +719,7 @@ export function DashboardPage() {
                                         className={primary}
                                         to={`/checkin?retake=${encodeURIComponent(collision.id)}`}
                                     >
-                                        Open the existing week’s Update flow
+                                        Update today&apos;s entry
                                     </Link>
                                 )}
                                 <button
@@ -641,6 +727,64 @@ export function DashboardPage() {
                                     onClick={() => setPanel(null)}
                                 >
                                     Keep reviewing my preview
+                                </button>
+                            </DialogActions>
+                        </>
+                    ) : panel === 'rollover' && signedIn && rollover ? (
+                        <>
+                            <p className="text-sm leading-relaxed">
+                                {rollover.existingEntry
+                                    ? `It is now ${entryDateLabel(rollover.targetDate)}, which already has a saved entry. Choose whether to update today's entry with these answers or discard this draft. Nothing is overwritten unless you choose to update.`
+                                    : `It is now ${entryDateLabel(rollover.targetDate)}. Would you like to save this draft as today's entry or discard it?`}
+                            </p>
+                            <DialogActions>
+                                {rollover.existingEntry ? (
+                                    <button
+                                        type="button"
+                                        className={primary}
+                                        disabled={actionBusy}
+                                        onClick={() =>
+                                            void save({
+                                                rolloverAction: 'update-today',
+                                                expectedTargetRevision:
+                                                    rollover.existingEntry!
+                                                        .revision,
+                                            })
+                                        }
+                                    >
+                                        {actionBusy
+                                            ? 'Saving…'
+                                            : "Update today's entry"}
+                                    </button>
+                                ) : (
+                                    <button
+                                        type="button"
+                                        className={primary}
+                                        disabled={actionBusy}
+                                        onClick={() =>
+                                            void save({
+                                                rolloverAction:
+                                                    'save-for-today',
+                                            })
+                                        }
+                                    >
+                                        {actionBusy
+                                            ? 'Saving…'
+                                            : 'Save for today'}
+                                    </button>
+                                )}
+                                <button
+                                    type="button"
+                                    className={secondary}
+                                    disabled={actionBusy}
+                                    onClick={() => {
+                                        clearGuestDraft();
+                                        setRollover(null);
+                                        setPanel(null);
+                                        setParams({}, { replace: true });
+                                    }}
+                                >
+                                    Discard draft
                                 </button>
                             </DialogActions>
                         </>
@@ -672,7 +816,7 @@ export function DashboardPage() {
                             }
                         />
                     ) : record && panel === 'trends' && signedIn ? (
-                        <WeeklyTrends
+                        <ReflectionTrends
                             items={items}
                             current={record}
                             hasEarlier={!!cursor}
@@ -732,13 +876,13 @@ export function DashboardPage() {
                                 >
                                     {actionBusy
                                         ? 'Deleting…'
-                                        : 'Delete this week'}
+                                        : 'Delete this entry'}
                                 </button>
                                 <button
                                     className={secondary}
                                     onClick={() => setPanel(null)}
                                 >
-                                    Keep this week
+                                    Keep this entry
                                 </button>
                             </DialogActions>
                         </>
