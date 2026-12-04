@@ -131,6 +131,13 @@ export type ActiveCheckinFilter = {
     nowMs: number;
 };
 
+export type SaveCheckinOptions = {
+    /** Target row id when updating an existing canonical entry. */
+    targetId?: string;
+    /** When set, updates an existing row only if its current revision matches. */
+    expectedRevision?: number;
+};
+
 /**
  * Per-user Supabase store for live mode.
  * All user reads, profile/settings edits, check-in draft sessions, and deletes
@@ -200,5 +207,9 @@ export interface LiveStore {
         accessToken: string,
         nowIso: string,
     ): Promise<void>;
-    saveCheckin(userId: string, record: StoredReflection): Promise<Reflection>;
+    saveCheckin(
+        userId: string,
+        record: StoredReflection,
+        options?: SaveCheckinOptions,
+    ): Promise<Reflection>;
 }

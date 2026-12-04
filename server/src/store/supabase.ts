@@ -18,6 +18,7 @@ import {
     type ActiveCheckinFilter,
     type CheckinRecord,
     type LiveStore,
+    type SaveCheckinOptions,
     type StoredReflection,
 } from './types.ts';
 
@@ -36,6 +37,7 @@ export type SupabaseStoreConfig = SupabaseReadConfig & {
 type CheckinRow = {
     id: string;
     entry_date: string;
+    revision?: number;
     created_at: string;
     updated_at: string;
     result: unknown;
@@ -71,12 +73,18 @@ type CheckinSessionRow = {
 const SubmissionsMapSchema = z.record(z.string(), CheckinSubmissionSchema);
 
 function mapCheckinRow(row: CheckinRow): Reflection {
+    const revision =
+        typeof row.revision === 'number' &&
+        Number.isInteger(row.revision) &&
+        row.revision >= 1
+            ? row.revision
+            : 1;
     return ReflectionSchema.parse({
         id: row.id,
         entryDate: row.entry_date,
         createdAt: row.created_at,
         updatedAt: row.updated_at,
-        revision: 1,
+        revision,
         sample: false,
         sampleEdited: false,
         result: row.result,
@@ -296,7 +304,7 @@ export async function listLiveReflections(
         );
     const query = new URLSearchParams({
         user_id: `eq.${userId}`,
-        select: 'id,entry_date,created_at,updated_at,result',
+        select: 'id,entry_date,revision,created_at,updated_at,result',
         order: 'entry_date.desc,id.asc',
         limit: String(input.limit + 1),
     });
@@ -341,7 +349,7 @@ export async function readLiveReflection(
         const url =
             `${rest.base}/rest/v1/weekly_checkins` +
             `?id=eq.${encodeURIComponent(id)}&user_id=eq.${encodeURIComponent(userId)}` +
-            `&select=id,entry_date,created_at,updated_at,result&limit=1`;
+            `&select=id,entry_date,revision,created_at,updated_at,result&limit=1`;
         const response = await fetch(url, {
             headers: userHeaders(accessToken, rest.anonKey),
             signal: AbortSignal.timeout(8000),
@@ -370,7 +378,7 @@ export async function findLiveReflectionByDate(
         const url =
             `${rest.base}/rest/v1/weekly_checkins` +
             `?user_id=eq.${encodeURIComponent(userId)}&entry_date=eq.${encodeURIComponent(entryDate)}` +
-            `&select=id,entry_date,created_at,updated_at,result&limit=1`;
+            `&select=id,entry_date,revision,created_at,updated_at,result&limit=1`;
         const response = await fetch(url, {
             headers: userHeaders(accessToken, rest.anonKey),
             signal: AbortSignal.timeout(8000),
@@ -399,7 +407,7 @@ export async function readLiveStoredReflection(
         const url =
             `${rest.base}/rest/v1/weekly_checkins` +
             `?id=eq.${encodeURIComponent(id)}&user_id=eq.${encodeURIComponent(userId)}` +
-            `&select=id,entry_date,release_version,answers,note,result,created_at,updated_at&limit=1`;
+            `&select=id,entry_date,revision,release_version,answers,note,result,created_at,updated_at&limit=1`;
         const response = await fetch(url, {
             headers: userHeaders(accessToken, rest.anonKey),
             signal: AbortSignal.timeout(8000),
@@ -657,6 +665,7 @@ export async function writeCanonicalCheckin(
         supabaseUrl: process.env.SUPABASE_URL,
         supabaseServiceRoleKey: process.env.SUPABASE_SERVICE_ROLE_KEY,
     },
+    options?: SaveCheckinOptions,
 ): Promise<Reflection> {
     const supabaseUrl = config.supabaseUrl?.trim();
     const serviceRoleKey = config.supabaseServiceRoleKey?.trim();
@@ -665,9 +674,9 @@ export async function writeCanonicalCheckin(
             'UNAVAILABLE',
             'Live check-in storage is not configured on this server.',
         );
-    const body = {
-        user_id: userId,
-        entry_date: record.summary.entryDate,
+    const base = supabaseUrl.replace(/\/$/, '');
+    const isUpdate = options?.expectedRevision !== undefined;
+    const sharedFields = {
         release_version: record.summary.result.releaseId,
         answers: record.answers,
         note: record.note,
@@ -679,38 +688,66 @@ export async function writeCanonicalCheckin(
         },
         updated_at: new Date().toISOString(),
     };
+    const body = isUpdate
+        ? {
+              ...sharedFields,
+              revision: options.expectedRevision! + 1,
+          }
+        : {
+              user_id: userId,
+              entry_date: record.summary.entryDate,
+              revision: 1,
+              ...sharedFields,
+          };
     // Supabase's new `sb_secret_*` keys are non-JWT API keys and must be sent
     // only via `apikey` (sending `Authorization: Bearer sb_secret_*` fails JWT
     // parsing on PostgREST). Legacy JWT `service_role` keys use both headers.
     const headers: Record<string, string> = {
         Accept: 'application/json',
         'Content-Type': 'application/json',
-        Prefer: 'resolution=merge-duplicates,return=representation',
+        Prefer: 'return=representation',
         apikey: serviceRoleKey,
     };
     if (!serviceRoleKey.startsWith('sb_secret_')) {
         headers.Authorization = `Bearer ${serviceRoleKey}`;
     }
-    const response = await fetch(
-        `${supabaseUrl.replace(/\/$/, '')}/rest/v1/weekly_checkins?on_conflict=user_id,entry_date`,
-        {
-            method: 'POST',
-            headers,
-            body: JSON.stringify(body),
-            signal: AbortSignal.timeout(8000),
-        },
-    );
+    const targetId = options?.targetId ?? record.summary.id;
+    const url = isUpdate
+        ? `${base}/rest/v1/weekly_checkins` +
+          `?id=eq.${encodeURIComponent(targetId)}` +
+          `&user_id=eq.${encodeURIComponent(userId)}` +
+          `&revision=eq.${encodeURIComponent(String(options.expectedRevision))}`
+        : `${base}/rest/v1/weekly_checkins`;
+    const response = await fetch(url, {
+        method: isUpdate ? 'PATCH' : 'POST',
+        headers,
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(8000),
+    });
+    if (response.status === 409)
+        throw new ServiceError(
+            'CONFLICT',
+            isUpdate
+                ? "Today's entry was updated elsewhere. Review it before replacing."
+                : 'Today already has a saved entry.',
+        );
     if (!response.ok)
         throw new ServiceError(
             'UNAVAILABLE',
             'Your check-in could not be saved right now. Please try again.',
         );
     const rows = (await response.json()) as CheckinRow[];
-    if (!Array.isArray(rows) || !rows[0])
+    if (!Array.isArray(rows) || !rows[0]) {
+        if (isUpdate)
+            throw new ServiceError(
+                'CONFLICT',
+                "Today's entry was updated elsewhere. Review it before replacing.",
+            );
         throw new ServiceError(
             'UNEXPECTED',
             'The saved check-in response was incomplete.',
         );
+    }
     return mapCheckinRow(rows[0]);
 }
 
@@ -755,8 +792,8 @@ export function createSupabaseLiveStore(
                 nowIso,
                 config,
             ),
-        saveCheckin: (userId, record) =>
-            writeCanonicalCheckin(userId, record, config),
+        saveCheckin: (userId, record, options) =>
+            writeCanonicalCheckin(userId, record, config, options),
     };
 }
 

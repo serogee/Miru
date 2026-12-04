@@ -6,6 +6,7 @@ import {
     emptyProfile,
     SampleReplacementSchema,
     SubmitInputSchema,
+    type Reflection,
 } from '../../../shared/contracts.ts';
 import {
     answerRows,
@@ -888,30 +889,33 @@ export function registerCheckinRoutes(
                         { editLocked: true },
                     );
                 const toSave = structuredClone(submitted);
-                if (
-                    record.retakeId === null &&
-                    record.entryDate !== localToday
-                ) {
+                let saveOptions:
+                    | { targetId?: string; expectedRevision?: number }
+                    | undefined;
+                const buildRolloverMeta = (existing: Reflection | null) => ({
+                    midnightRollover: {
+                        targetDate: localToday,
+                        ...(existing
+                            ? {
+                                  existingEntry: {
+                                      id: existing.id,
+                                      entryDate: existing.entryDate,
+                                      revision: existing.revision,
+                                  },
+                              }
+                            : {}),
+                    },
+                });
+                const crossedMidnight =
+                    record.retakeId === null && record.entryDate !== localToday;
+                if (crossedMidnight) {
                     const existingToday =
-                        await ctx.liveStore.findReflectionByDate?.(
+                        (await ctx.liveStore.findReflectionByDate?.(
                             liveCaller.userId,
                             liveCaller.token,
                             localToday,
-                        );
-                    const rolloverMeta = {
-                        midnightRollover: {
-                            targetDate: localToday,
-                            ...(existingToday
-                                ? {
-                                      existingEntry: {
-                                          id: existingToday.id,
-                                          entryDate: existingToday.entryDate,
-                                          revision: existingToday.revision,
-                                      },
-                                  }
-                                : {}),
-                        },
-                    };
+                        )) ?? null;
+                    const rolloverMeta = buildRolloverMeta(existingToday);
                     if (!input.rolloverAction)
                         throw new ServiceError(
                             'CONFLICT',
@@ -945,7 +949,7 @@ export function registerCheckinRoutes(
                                 rolloverMeta,
                             );
                         if (
-                            input.expectedTargetRevision !== undefined &&
+                            input.expectedTargetRevision === undefined ||
                             existingToday.revision !==
                                 input.expectedTargetRevision
                         )
@@ -961,8 +965,39 @@ export function registerCheckinRoutes(
                         toSave.summary.entryDate = localToday;
                         toSave.summary.createdAt = existingToday.createdAt;
                         toSave.summary.revision = existingToday.revision + 1;
+                        saveOptions = {
+                            targetId: existingToday.id,
+                            expectedRevision: existingToday.revision,
+                        };
                     }
-                } else if (!record.retakeId) {
+                } else if (record.retakeId) {
+                    const existingRetake = await ctx.liveStore.readReflection(
+                        record.retakeId,
+                        liveCaller.userId,
+                        liveCaller.token,
+                    );
+                    if (!existingRetake)
+                        throw new ServiceError(
+                            'CONFLICT',
+                            'This saved entry was removed.',
+                        );
+                    if (
+                        record.retakeRevision !== null &&
+                        existingRetake.revision !== record.retakeRevision
+                    )
+                        throw new ServiceError(
+                            'CONFLICT',
+                            'This day was updated elsewhere. Its newer result is retained.',
+                        );
+                    toSave.summary.id = existingRetake.id;
+                    toSave.summary.entryDate = existingRetake.entryDate;
+                    toSave.summary.createdAt = existingRetake.createdAt;
+                    toSave.summary.revision = existingRetake.revision + 1;
+                    saveOptions = {
+                        targetId: existingRetake.id,
+                        expectedRevision: existingRetake.revision,
+                    };
+                } else {
                     const duplicate =
                         await ctx.liveStore.findReflectionByDate?.(
                             liveCaller.userId,
@@ -988,11 +1023,58 @@ export function registerCheckinRoutes(
                             target.liveUserId = liveCaller.userId;
                     });
                 }
-                const saved = await ctx.liveStore.saveCheckin(
-                    liveCaller.userId,
-                    toSave,
-                );
-                return reflectionDto(saved);
+                try {
+                    const saved = await ctx.liveStore.saveCheckin(
+                        liveCaller.userId,
+                        toSave,
+                        saveOptions,
+                    );
+                    return reflectionDto(saved);
+                } catch (reason) {
+                    if (
+                        reason instanceof ServiceError &&
+                        reason.code === 'CONFLICT'
+                    ) {
+                        if (crossedMidnight) {
+                            const latestToday =
+                                (await ctx.liveStore.findReflectionByDate?.(
+                                    liveCaller.userId,
+                                    liveCaller.token,
+                                    localToday,
+                                )) ?? null;
+                            throw new ServiceError(
+                                'CONFLICT',
+                                latestToday
+                                    ? "Today's entry was updated elsewhere. Review it before replacing."
+                                    : `Today (${localToday}) no longer has a saved entry. Confirm to save this draft for today.`,
+                                undefined,
+                                undefined,
+                                undefined,
+                                buildRolloverMeta(latestToday),
+                            );
+                        }
+                        if (!record.retakeId) {
+                            const duplicate =
+                                await ctx.liveStore.findReflectionByDate?.(
+                                    liveCaller.userId,
+                                    liveCaller.token,
+                                    record.entryDate,
+                                );
+                            if (duplicate)
+                                throw new ServiceError(
+                                    'CONFLICT',
+                                    'Today already has a saved entry.',
+                                    undefined,
+                                    {
+                                        id: duplicate.id,
+                                        entryDate: duplicate.entryDate,
+                                        revision: duplicate.revision,
+                                    },
+                                );
+                        }
+                    }
+                    throw reason;
+                }
             }
             if (ctx.mode === 'live')
                 throw new ServiceError(
