@@ -39,6 +39,7 @@ create table weekly_checkins (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users on delete cascade,
   entry_date date not null,
+  revision integer not null default 1 check (revision >= 1),
   release_version text not null,
   answers jsonb not null,
   note text not null default '',
