@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createApp } from '../src/server.ts';
+import { ServiceError } from '../src/errors.ts';
 import { fixture, answersFor } from './test-fixture.ts';
 import {
     emptyProfile,
@@ -1169,6 +1170,160 @@ test('writeCanonicalCheckin supports both sb_secret keys and legacy JWT service_
         assert.equal(
             seenHeaders[1]!.Authorization,
             'Bearer eyJhbGciOiJIUzI1NiJ9.legacy',
+        );
+    } finally {
+        globalThis.fetch = originalFetch;
+    }
+});
+
+test('writeCanonicalCheckin enforces non-merging insert and revision-checked conditional PATCH updates', async () => {
+    const originalFetch = globalThis.fetch;
+    const calls: Array<{
+        url: string;
+        method?: string;
+        prefer?: string;
+        body?: Record<string, unknown>;
+    }> = [];
+    const sampleRecord = {
+        ownerId: 'user-a',
+        profileId: '',
+        selections: [],
+        answers: [],
+        note: 'updated',
+        summary: {
+            id: 'row-1',
+            entryDate: '2026-11-16',
+            createdAt: '2026-11-20T00:00:00Z',
+            updatedAt: '2026-11-20T00:00:00Z',
+            revision: 2,
+            sample: false,
+            sampleEdited: false,
+            result: {
+                status: 'complete',
+                code: 'RPTE',
+                name: 'Zippy Mimu',
+                description: 'Desc',
+                dimensions: [],
+                categories: [],
+                contextDimensions: [],
+                contextCode: 'MFA',
+                weeklyCode: 'RPTE-MFA',
+                body: {
+                    variant: 'medium',
+                    source: 'default',
+                    reason: null,
+                    bmi: null,
+                    ageAtMeasurementDays: null,
+                    ageAtMeasurementMonths: null,
+                    ageAtMeasurementYears: null,
+                    ageMethod: 'date-of-birth',
+                    referenceId: 'who-2007',
+                },
+                artwork: {
+                    url: '/media/v2/rpte-medium.png',
+                    width: 1,
+                    height: 1,
+                    alt: 'Zippy Mimu',
+                },
+                releaseId: 'miru-weekly-demo-7',
+                versions: {},
+                profileRevision: 0,
+                disclosure: 'Reflection only.',
+            },
+        },
+    } as unknown as StoredReflection;
+
+    let mode: 'insert-ok' | 'insert-409' | 'patch-ok' | 'patch-empty' =
+        'insert-ok';
+    globalThis.fetch = (async (url: string, init?: RequestInit) => {
+        const headers = (init?.headers ?? {}) as Record<string, string>;
+        calls.push({
+            url,
+            method: init?.method,
+            prefer: headers.Prefer,
+            body:
+                typeof init?.body === 'string'
+                    ? (JSON.parse(init.body) as Record<string, unknown>)
+                    : undefined,
+        });
+        if (mode === 'insert-409') {
+            return new Response(JSON.stringify({ code: '23505' }), {
+                status: 409,
+                headers: { 'Content-Type': 'application/json' },
+            });
+        }
+        if (mode === 'patch-empty') {
+            return new Response(JSON.stringify([]), {
+                status: 200,
+                headers: { 'Content-Type': 'application/json' },
+            });
+        }
+        return new Response(
+            JSON.stringify([
+                {
+                    id: 'row-1',
+                    entry_date: '2026-11-16',
+                    revision: mode === 'patch-ok' ? 2 : 1,
+                    created_at: '2026-11-20T00:00:00Z',
+                    updated_at: '2026-11-20T01:00:00Z',
+                    result: sampleRecord.summary.result,
+                },
+            ]),
+            {
+                status: mode === 'patch-ok' ? 200 : 201,
+                headers: { 'Content-Type': 'application/json' },
+            },
+        );
+    }) as typeof fetch;
+
+    const cfg = {
+        supabaseUrl: 'https://example.supabase.co',
+        supabaseServiceRoleKey: 'sb_secret_test_key',
+    };
+
+    try {
+        const inserted = await writeCanonicalCheckin(
+            'user-a',
+            sampleRecord,
+            cfg,
+        );
+        assert.equal(inserted.revision, 1);
+        assert.equal(calls[0]!.method, 'POST');
+        assert.equal(calls[0]!.prefer, 'return=representation');
+        assert.equal(calls[0]!.body?.revision, 1);
+
+        mode = 'insert-409';
+        await assert.rejects(
+            () => writeCanonicalCheckin('user-a', sampleRecord, cfg),
+            (err: unknown) =>
+                err instanceof ServiceError && err.code === 'CONFLICT',
+        );
+
+        mode = 'patch-ok';
+        const updated = await writeCanonicalCheckin(
+            'user-a',
+            sampleRecord,
+            cfg,
+            { targetId: 'row-1', expectedRevision: 1 },
+        );
+        assert.equal(updated.revision, 2);
+        const patchCall = calls[2]!;
+        assert.equal(patchCall.method, 'PATCH');
+        assert.match(
+            patchCall.url,
+            /\/rest\/v1\/weekly_checkins\?id=eq\.row-1&user_id=eq\.user-a&revision=eq\.1$/,
+        );
+        assert.equal(patchCall.body?.revision, 2);
+
+        mode = 'patch-empty';
+        await assert.rejects(
+            () =>
+                writeCanonicalCheckin('user-a', sampleRecord, cfg, {
+                    targetId: 'row-1',
+                    expectedRevision: 1,
+                }),
+            (err: unknown) =>
+                err instanceof ServiceError && err.code === 'CONFLICT',
         );
     } finally {
         globalThis.fetch = originalFetch;

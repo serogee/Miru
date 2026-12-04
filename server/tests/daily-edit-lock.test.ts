@@ -5,9 +5,20 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { FastifyInstance } from 'fastify';
 import { createApp } from '../src/server.ts';
+import { ServiceError } from '../src/errors.ts';
 import { DemoStore } from '../src/store/json.ts';
+import type {
+    CheckinRecord,
+    LiveStore,
+    SaveCheckinOptions,
+    StoredReflection,
+} from '../src/store/types.ts';
 import { fixture, answersFor } from './test-fixture.ts';
-import type { Reflection } from '../../shared/contracts.ts';
+import {
+    emptyProfile,
+    type Preferences,
+    type Reflection,
+} from '../../shared/contracts.ts';
 
 async function demoClient(
     app: FastifyInstance,
@@ -439,4 +450,258 @@ test('DemoStore resets legacy schemaVersion 1 JSON state cleanly while still rej
     const corruptFile = join(dir, 'corrupt.json');
     await writeFile(corruptFile, '{ not valid json', 'utf8');
     await assert.rejects(() => DemoStore.open(corruptFile));
+});
+
+test('live midnight-rollover update-today requires matching expectedTargetRevision and propagates conditional write conflicts', async (t) => {
+    const f = await fixture('miru-weekly-demo-2');
+    t.after(f.cleanup);
+
+    let currentTime = new Date('2026-11-16T23:55:00Z');
+    const liveSessions = new Map<string, CheckinRecord>();
+    const liveReflections = new Map<string, StoredReflection>();
+    const seenSaveOptions: Array<SaveCheckinOptions | undefined> = [];
+    let simulateConcurrentBump = false;
+    const settings: Preferences = {
+        weekStartsOn: 1,
+        reducedMotion: false,
+        suggestions: false,
+        autoAdvance: true,
+        bodyProportion: 'original',
+        theme: 'light',
+        timeZone: 'UTC',
+    };
+
+    const liveStore: LiveStore = {
+        readProfile: async () => emptyProfile,
+        writeProfile: async (_u, _t, p) => p,
+        readSettings: async () => settings,
+        writeSettings: async (_u, _t, p) => p,
+        listReflections: async () => ({
+            items: [...liveReflections.values()].map((r) => r.summary),
+            nextCursor: null,
+        }),
+        readReflection: async (id) => liveReflections.get(id)?.summary ?? null,
+        findReflectionByDate: async (_u, _t, entryDate) =>
+            [...liveReflections.values()].find(
+                (r) => r.summary.entryDate === entryDate,
+            )?.summary ?? null,
+        readStoredReflection: async (id) => liveReflections.get(id) ?? null,
+        deleteReflection: async (id) => liveReflections.delete(id),
+        clearUserData: async () => {
+            liveReflections.clear();
+            liveSessions.clear();
+        },
+        readCheckin: async (id) => {
+            const item = liveSessions.get(id);
+            return item ? structuredClone(item) : null;
+        },
+        findActiveCheckin: async (_u, _t, filter) => {
+            for (const item of liveSessions.values()) {
+                if (
+                    item.entryDate === filter.entryDate &&
+                    item.retakeId === filter.retakeId &&
+                    item.retakeRevision === filter.retakeRevision &&
+                    item.expiresAt > filter.nowMs &&
+                    Object.keys(item.submissions).length === 0
+                )
+                    return structuredClone(item);
+            }
+            return null;
+        },
+        saveCheckinSession: async (_u, _t, record) => {
+            liveSessions.set(record.id, structuredClone(record));
+            return structuredClone(record);
+        },
+        saveCheckin: async (userId, record, options) => {
+            seenSaveOptions.push(options);
+            if (options?.expectedRevision !== undefined) {
+                const targetId = options.targetId ?? record.summary.id;
+                const current = liveReflections.get(targetId);
+                if (simulateConcurrentBump && current) {
+                    simulateConcurrentBump = false;
+                    current.summary.revision += 1;
+                    throw new ServiceError(
+                        'CONFLICT',
+                        "Today's entry was updated elsewhere. Review it before replacing.",
+                    );
+                }
+                if (
+                    !current ||
+                    current.summary.revision !== options.expectedRevision
+                ) {
+                    throw new ServiceError(
+                        'CONFLICT',
+                        "Today's entry was updated elsewhere. Review it before replacing.",
+                    );
+                }
+                const nextSummary: Reflection = {
+                    ...record.summary,
+                    id: targetId,
+                    revision: current.summary.revision + 1,
+                };
+                liveReflections.set(targetId, {
+                    ...structuredClone(record),
+                    ownerId: userId,
+                    summary: nextSummary,
+                });
+                return nextSummary;
+            }
+            const dup = [...liveReflections.values()].find(
+                (r) => r.summary.entryDate === record.summary.entryDate,
+            );
+            if (dup)
+                throw new ServiceError(
+                    'CONFLICT',
+                    'Today already has a saved entry.',
+                );
+            const nextSummary: Reflection = {
+                ...record.summary,
+                id: `live-${record.summary.entryDate}`,
+                revision: 1,
+            };
+            liveReflections.set(nextSummary.id, {
+                ...structuredClone(record),
+                ownerId: userId,
+                summary: nextSummary,
+            });
+            return nextSummary;
+        },
+    };
+
+    const app = await createApp({
+        root: f.root,
+        mode: 'live',
+        now: () => currentTime,
+        liveStore,
+        ai: {
+            verify: async (token) => (token === 'token-a' ? 'user-a' : null),
+        },
+    });
+    t.after(() => app.close());
+
+    const liveCall = (
+        method: 'GET' | 'POST' | 'PUT' | 'DELETE',
+        url: string,
+        payload?: object,
+    ) =>
+        app.inject({
+            method,
+            url,
+            headers: { authorization: 'Bearer token-a' },
+            ...(payload ? { payload } : {}),
+        });
+
+    // 1. Start and submit a draft on 2026-11-16 (not saved yet).
+    const draft16 = (await liveCall('POST', '/api/v1/checkins', {})).json();
+    assert.equal(draft16.entryDate, '2026-11-16');
+    const preview16 = (
+        await liveCall('POST', `/api/v1/checkins/${draft16.id}/submit`, {
+            answers: answersFor(f.release),
+            note: 'late night draft',
+            expectedRevision: 0,
+            idempotencyKey: 'live-rollover-submit-16',
+        })
+    ).json();
+
+    // 2. Cross midnight into 2026-11-17 and save a separate entry for 2026-11-17 (revision 1).
+    currentTime = new Date('2026-11-17T00:10:00Z');
+    const draft17 = (await liveCall('POST', '/api/v1/checkins', {})).json();
+    assert.equal(draft17.entryDate, '2026-11-17');
+    const preview17 = (
+        await liveCall('POST', `/api/v1/checkins/${draft17.id}/submit`, {
+            answers: answersFor(f.release),
+            note: 'today entry',
+            expectedRevision: 0,
+            idempotencyKey: 'live-rollover-submit-17',
+        })
+    ).json();
+    const saved17Res = await liveCall(
+        'POST',
+        `/api/v1/checkins/${draft17.id}/save`,
+        {
+            previewId: preview17.previewId,
+            idempotencyKey: 'live-rollover-save-17',
+        },
+    );
+    assert.equal(saved17Res.statusCode, 200, saved17Res.body);
+    const saved17 = saved17Res.json() as Reflection;
+    assert.equal(saved17.revision, 1);
+
+    // 3. Omitting expectedTargetRevision on live update-today MUST fail with 409.
+    const missingRev = await liveCall(
+        'POST',
+        `/api/v1/checkins/${draft16.id}/save`,
+        {
+            previewId: preview16.previewId,
+            idempotencyKey: 'live-rollover-missing-rev',
+            rolloverAction: 'update-today',
+        },
+    );
+    assert.equal(missingRev.statusCode, 409);
+    assert.deepEqual(missingRev.json().error.midnightRollover, {
+        targetDate: '2026-11-17',
+        existingEntry: {
+            id: saved17.id,
+            entryDate: '2026-11-17',
+            revision: 1,
+        },
+    });
+
+    // 4. Stale expectedTargetRevision MUST fail with 409.
+    const staleRev = await liveCall(
+        'POST',
+        `/api/v1/checkins/${draft16.id}/save`,
+        {
+            previewId: preview16.previewId,
+            idempotencyKey: 'live-rollover-stale-rev',
+            rolloverAction: 'update-today',
+            expectedTargetRevision: 99,
+        },
+    );
+    assert.equal(staleRev.statusCode, 409);
+    assert.equal(
+        staleRev.json().error.midnightRollover.existingEntry.revision,
+        1,
+    );
+
+    // 5. Matching expectedTargetRevision succeeds and increments revision to 2 via conditional update.
+    const okUpdate = await liveCall(
+        'POST',
+        `/api/v1/checkins/${draft16.id}/save`,
+        {
+            previewId: preview16.previewId,
+            idempotencyKey: 'live-rollover-ok-rev',
+            rolloverAction: 'update-today',
+            expectedTargetRevision: 1,
+        },
+    );
+    assert.equal(okUpdate.statusCode, 200, okUpdate.body);
+    assert.equal(okUpdate.json().id, saved17.id);
+    assert.equal(okUpdate.json().revision, 2);
+    assert.deepEqual(seenSaveOptions.at(-1), {
+        targetId: saved17.id,
+        expectedRevision: 1,
+    });
+
+    // 6. A concurrent update racing with saveCheckin returns 409 with refreshed revision 3.
+    simulateConcurrentBump = true;
+    const raced = await liveCall(
+        'POST',
+        `/api/v1/checkins/${draft16.id}/save`,
+        {
+            previewId: preview16.previewId,
+            idempotencyKey: 'live-rollover-raced-rev',
+            rolloverAction: 'update-today',
+            expectedTargetRevision: 2,
+        },
+    );
+    assert.equal(raced.statusCode, 409);
+    assert.deepEqual(raced.json().error.midnightRollover, {
+        targetDate: '2026-11-17',
+        existingEntry: {
+            id: saved17.id,
+            entryDate: '2026-11-17',
+            revision: 3,
+        },
+    });
 });
