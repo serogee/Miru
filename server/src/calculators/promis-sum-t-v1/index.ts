@@ -155,20 +155,22 @@ export const promisSumTV1: DimensionCalculator<PromisSumTDimensionRule> = {
             );
         }
         const [tScore, standardError] = entry;
+        const roundedT = Math.round(tScore);
         const letter =
-            tScore < dimension.letterCut
+            roundedT < dimension.letterCut
                 ? dimension.letters[0]
                 : dimension.letters[1];
         const normBand =
             dimension.normBands.find((band) => {
-                const aboveMin = band.min === null || tScore >= band.min;
+                const aboveMin = band.min === null || roundedT >= band.min;
                 const belowMax =
                     band.max === null ||
                     (band.maxInclusive
-                        ? tScore <= band.max
-                        : tScore < band.max);
+                        ? roundedT <= band.max
+                        : roundedT < band.max);
                 return aboveMin && belowMax;
             })?.label ?? null;
+        const nearCut = Math.abs(tScore - dimension.letterCut) <= standardError;
         return {
             id: dimension.id,
             label: dimension.label,
@@ -180,6 +182,7 @@ export const promisSumTV1: DimensionCalculator<PromisSumTDimensionRule> = {
             tScore,
             standardError,
             normBand,
+            nearCut,
             ...(orientation ? { orientation } : {}),
         };
     },

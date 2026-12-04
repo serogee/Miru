@@ -17,6 +17,7 @@ export type ScoredDimension = {
     tScore?: number | null;
     standardError?: number | null;
     normBand?: string | null;
+    nearCut?: boolean;
     orientation?: ScoreOrientation;
     hideScore?: boolean;
 };
