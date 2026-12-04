@@ -8,7 +8,7 @@
         },
         "rules": {
             "file": "rules.json",
-            "sha256": "19fe0d4999be8f01ab94ddbf5e2048b4f51da16150e11485fc852a94470b7777"
+            "sha256": "4631611d7c49335679ab100905e7a6e49c9ca249c414d5bff1fcb9a08a628665"
         },
         "bodyRules": {
             "file": "body-rules.json",
@@ -28,7 +28,7 @@
         },
         "references": {
             "file": "references.json",
-            "sha256": "25d15c5261d53ea3a7a5c9b8317ae85d4589908b163641278672dacefeef6180"
+            "sha256": "803584c5189e7555e3d6edf69e294ab6a75a475129ab161cb665c270c701e931"
         }
     },
     "assets": {}
