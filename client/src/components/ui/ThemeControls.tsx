@@ -1,5 +1,5 @@
 import { Monitor, Moon, Sun } from 'lucide-react';
-import type { Theme } from '../../../shared/contracts';
+import type { Theme } from '../../../../shared/contracts';
 import { useTheme } from '../../lib/theme';
 
 const OPTIONS: readonly {
