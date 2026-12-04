@@ -64,6 +64,8 @@ describe('ContactPage', () => {
 
     beforeEach(() => {
         vi.resetModules();
+        localStorage.clear();
+        delete document.documentElement.dataset.theme;
     });
 
     afterEach(() => {
@@ -75,13 +77,13 @@ describe('ContactPage', () => {
         });
     });
 
-    it('renders Quiet Correspondence layout, Mimu Desk rail, and light theme by default', async () => {
+    it('renders Quiet Correspondence layout, Mimu Desk rail, and system-dark default', async () => {
         mockServices(false);
         const { ContactPage } = await import('../../../src/pages/ContactPage');
         render(createElement(MemoryRouter, null, createElement(ContactPage)));
 
         const main = screen.getByRole('main');
-        expect(main.getAttribute('data-contact-theme')).toBe('light');
+        expect(main.getAttribute('data-contact-theme')).toBe('dark');
         expect(main.textContent).not.toMatch(/[\u2014\u2013\u00B7]/);
         expect(
             screen.getByRole('heading', { name: 'Write to the clearing.' }),
@@ -171,7 +173,7 @@ describe('ContactPage', () => {
         expect(screen.queryByRole('button', { name: 'Copied' })).toBeNull();
     });
 
-    it('renders dark theme across both form and rail when account preference is dark', async () => {
+    it('renders semantic token surfaces across both form and rail when account preference is dark', async () => {
         mockServices(false, 'dark');
         const { ContactPage } = await import('../../../src/pages/ContactPage');
         render(createElement(MemoryRouter, null, createElement(ContactPage)));
@@ -181,10 +183,10 @@ describe('ContactPage', () => {
         ).toBe('dark');
         expect(
             screen.getByText('Mimu Desk').closest('aside')?.className,
-        ).toContain('bg-[#0d373b]');
+        ).toContain('bg-paper-sunken');
         expect(
             screen.getByRole('heading', { name: 'Your note' }).closest('form')
                 ?.className,
-        ).toContain('bg-[#0b3135]');
+        ).toContain('bg-paper');
     });
 });

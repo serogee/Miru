@@ -1,15 +1,90 @@
 import { expect, test } from '@playwright/test';
 import { previewLogin } from './setup';
 
-test('saving Dark mode in settings persists across reload and themes /about, /privacy, and /contact', async ({
+test('guests can switch themes without an account, reload without flashing, and follow system preference', async ({
     page,
 }) => {
+    await page.emulateMedia({ colorScheme: 'light' });
+    await page.goto('/about');
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+    await expect(page.getByRole('main')).toHaveAttribute(
+        'data-about-theme',
+        'light',
+    );
+
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    await expect(page.getByRole('main')).toHaveAttribute(
+        'data-about-theme',
+        'dark',
+    );
+
+    await page.locator('[data-theme-toggle]').click();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+    await expect(page.getByRole('main')).toHaveAttribute(
+        'data-about-theme',
+        'light',
+    );
+
+    await page.addInitScript(() => {
+        const record = () => {
+            if (document.readyState === 'interactive') {
+                (
+                    window as unknown as { __initialTheme?: string | null }
+                ).__initialTheme =
+                    document.documentElement.getAttribute('data-theme');
+            }
+        };
+        document.addEventListener('readystatechange', record);
+    });
+    await page.reload();
+    const initialTheme = await page.evaluate(
+        () =>
+            (window as unknown as { __initialTheme?: string | null })
+                .__initialTheme,
+    );
+    expect(initialTheme).toBe('light');
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+});
+
+test('saving theme in settings persists across reload and applies site-wide across main pages', async ({
+    page,
+}) => {
+    await page.emulateMedia({ colorScheme: 'light' });
     await previewLogin(page);
+
+    await page.goto('/settings');
+    const systemRadio = page.getByRole('radio', { name: 'System' });
+    const darkRadio = page.getByRole('radio', { name: 'Dark' });
+    const lightRadio = page.getByRole('radio', { name: 'Light' });
+    await expect(systemRadio).toHaveAttribute('aria-checked', 'true');
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+
+    await darkRadio.click();
+    await expect(darkRadio).toHaveAttribute('aria-checked', 'true');
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    await page.getByRole('button', { name: 'Save preferences' }).click();
+    await expect(page.getByRole('status')).toContainText('Preferences saved');
+
+    await page.reload();
+    await expect(darkRadio).toHaveAttribute('aria-checked', 'true');
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    expect(
+        (await (await page.request.get('/api/v1/account')).json()).preferences
+            .theme,
+    ).toBe('dark');
+
+    await page.goto('/dashboard');
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    const darkCardBg = await page
+        .locator('[aria-label="Overview statistics"]')
+        .evaluate((el) => getComputedStyle(el).backgroundColor);
+    expect(darkCardBg).toBe('rgb(13, 55, 59)');
 
     await page.goto('/about');
     await expect(page.getByRole('main')).toHaveAttribute(
         'data-about-theme',
-        'light',
+        'dark',
     );
     await expect(
         page.getByText('28 check-in questions', { exact: true }),
@@ -20,27 +95,6 @@ test('saving Dark mode in settings persists across reload and themes /about, /pr
     await expect(page.getByRole('link', { name: '@serogee' })).toBeVisible();
     await expect(page.getByRole('link', { name: '@lazyroldy' })).toBeVisible();
     await expect(page.getByRole('link', { name: '@FrnzV' })).toBeVisible();
-
-    await page.goto('/settings');
-    const toggle = page.getByRole('switch', { name: /Dark mode/i });
-    await expect(toggle).not.toBeChecked();
-    await toggle.click();
-    await expect(toggle).toBeChecked();
-    await page.getByRole('button', { name: 'Save preferences' }).click();
-    await expect(page.getByRole('status')).toContainText('Preferences saved');
-
-    await page.reload();
-    await expect(toggle).toBeChecked();
-    expect(
-        (await (await page.request.get('/api/v1/account')).json()).preferences
-            .theme,
-    ).toBe('dark');
-
-    await page.goto('/about');
-    await expect(page.getByRole('main')).toHaveAttribute(
-        'data-about-theme',
-        'dark',
-    );
 
     await page.goto('/privacy');
     await expect(page.getByRole('main')).toHaveAttribute(
@@ -83,6 +137,7 @@ test('saving Dark mode in settings persists across reload and themes /about, /pr
         'href',
         /mailto:miru\.mimu\.dev@gmail\.com\?subject=%5BMiru%20-%20General%5D/,
     );
+
     await page.goto('/references');
     await expect(page.getByRole('main')).toHaveAttribute(
         'data-references-theme',
@@ -100,6 +155,18 @@ test('saving Dark mode in settings persists across reload and themes /about, /pr
     ).toBeVisible();
     await expect(page.locator('[data-methodology-boundary]')).toBeVisible();
     await expect(page.locator('[data-permission-note]')).toBeVisible();
+
+    await page.goto('/settings');
+    await lightRadio.click();
+    await page.getByRole('button', { name: 'Save preferences' }).click();
+    await expect(page.getByRole('status')).toContainText('Preferences saved');
+
+    await page.goto('/dashboard');
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+    const lightCardBg = await page
+        .locator('[aria-label="Overview statistics"]')
+        .evaluate((el) => getComputedStyle(el).backgroundColor);
+    expect(lightCardBg).toBe('rgb(244, 243, 223)');
 });
 
 test.describe('mobile info pages', () => {

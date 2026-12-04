@@ -42,19 +42,21 @@ function mockServices(isDemo: boolean, theme?: 'light' | 'dark') {
 describe('PrivacyPage', () => {
     beforeEach(() => {
         vi.resetModules();
+        localStorage.clear();
+        delete document.documentElement.dataset.theme;
     });
     afterEach(() => {
         cleanup();
         vi.doUnmock('../../../src/app/Services');
     });
 
-    it('renders live mode heading, three separate highlight containers, sticky index, light theme, and AI privacy split', async () => {
+    it('renders live mode heading, three separate highlight containers, sticky index, system-dark default, and AI privacy split', async () => {
         mockServices(false);
         const { PrivacyPage } = await import('../../../src/pages/PrivacyPage');
         render(createElement(MemoryRouter, null, createElement(PrivacyPage)));
 
         const main = screen.getByRole('main');
-        expect(main.getAttribute('data-privacy-theme')).toBe('light');
+        expect(main.getAttribute('data-privacy-theme')).toBe('dark');
         expect(main.textContent).not.toMatch(/[\u2014\u2013\u00B7]/);
         expect(
             screen.getByRole('heading', { name: 'About your data.' }),
@@ -113,7 +115,7 @@ describe('PrivacyPage', () => {
         expect(screen.getByText(/local development demo/i)).toBeTruthy();
     });
 
-    it('renders dark theme across sections and AI comparison cards when account preference is dark', async () => {
+    it('renders semantic token surfaces across sections and AI comparison cards when account preference is dark', async () => {
         mockServices(false, 'dark');
         const { PrivacyPage } = await import('../../../src/pages/PrivacyPage');
         render(createElement(MemoryRouter, null, createElement(PrivacyPage)));
@@ -124,15 +126,14 @@ describe('PrivacyPage', () => {
         const summaryHeading = screen.getByRole('heading', {
             name: '1. The short version',
         });
-        expect(summaryHeading.closest('section')?.className).toContain(
-            'bg-[#0d373b]',
+        expect(summaryHeading.closest('article')?.className).toContain(
+            'bg-paper',
         );
         const sentCard = screen.getByText('Sent to Mimu AI').closest('div');
-        expect(sentCard?.className).toContain('bg-[#124347]');
-        expect(sentCard?.className).not.toContain('bg-cream');
+        expect(sentCard?.className).toContain('bg-paper-accent');
         const neverCard = screen
             .getByText('Never sent to Mimu AI')
             .closest('div');
-        expect(neverCard?.className).toContain('bg-[#2a2322]');
+        expect(neverCard?.className).toContain('bg-paper-warn');
     });
 });
