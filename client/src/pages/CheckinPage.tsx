@@ -660,11 +660,11 @@ export function CheckinPage() {
             data-checkin-date
             title={dateText}
             className={
-                'rounded-[4px] border border-[#6e8975] bg-[#123d3e] px-3 py-2 text-xs leading-relaxed text-cream ' +
+                'flex items-center rounded-[4px] border border-[#6e8975] bg-[#123d3e] px-3 py-2 text-xs leading-relaxed text-cream ' +
                 className
             }
         >
-            <span className="min-w-0 truncate">{dateText}</span>
+            <span className="block min-w-0 truncate">{dateText}</span>
         </p>
     );
     return (
