@@ -39,6 +39,10 @@ export const MIGRATIONS: readonly MigrationDefinition[] = [
         version: '20261205000000',
         filename: '20261205000000_destructive_reset_daily_entry_date.sql',
     },
+    {
+        version: '20261205010000',
+        filename: '20261205010000_add_weekly_checkins_revision.sql',
+    },
 ] as const;
 
 export const BASELINE_VERSION = MIGRATIONS[0]!.version;
