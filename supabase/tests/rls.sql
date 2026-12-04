@@ -23,16 +23,16 @@ begin
     (user_b, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'b@example.test', '', now(), now(), now());
 
   -- Seed one row for each user as privileged role (representing server write).
-  insert into weekly_checkins (user_id, week_start, week_end, release_version, answers, result)
+  insert into weekly_checkins (user_id, entry_date, release_version, answers, result)
   values
-    (user_a, '2026-11-16', '2026-11-22', 'test', '[]'::jsonb, '{}'::jsonb),
-    (user_b, '2026-11-16', '2026-11-22', 'test', '[]'::jsonb, '{}'::jsonb);
+    (user_a, '2026-11-16', 'test', '[]'::jsonb, '{}'::jsonb),
+    (user_b, '2026-11-17', 'test', '[]'::jsonb, '{}'::jsonb);
 
   -- Seed one checkin_session per user as privileged role.
-  insert into checkin_sessions (id, user_id, week_start, week_end, release_id, expires_at)
+  insert into checkin_sessions (id, user_id, entry_date, release_id, expires_at)
   values
-    (gen_random_uuid(), user_a, '2026-11-16', '2026-11-22', 'test', now() + interval '1 day'),
-    (gen_random_uuid(), user_b, '2026-11-16', '2026-11-22', 'test', now() + interval '1 day');
+    (gen_random_uuid(), user_a, '2026-11-16', 'test', now() + interval '1 day'),
+    (gen_random_uuid(), user_b, '2026-11-17', 'test', now() + interval '1 day');
 
   -- As user A, only A's weekly_checkins and checkin_sessions rows are visible.
   perform set_config('request.jwt.claim.sub', user_a::text, true);
@@ -48,8 +48,8 @@ begin
 
   -- As user A, direct INSERT into weekly_checkins is denied even for own user_id.
   begin
-    insert into weekly_checkins (user_id, week_start, week_end, release_version, answers, result)
-    values (user_a, '2026-11-23', '2026-11-29', 'forged', '[]'::jsonb, '{"code":"RPCE"}'::jsonb);
+    insert into weekly_checkins (user_id, entry_date, release_version, answers, result)
+    values (user_a, '2026-11-23', 'forged', '[]'::jsonb, '{"code":"RPCE"}'::jsonb);
   exception when insufficient_privilege then
     insert_blocked := true;
   end;
