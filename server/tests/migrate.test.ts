@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -127,6 +127,19 @@ test('every registered migration file exists under supabase/migrations in ascend
             );
         }
     }
+});
+
+test('every SQL file under supabase/migrations is registered in MIGRATIONS', () => {
+    const dir = resolveMigrationsDir(serverRoot);
+    const registered = new Set(MIGRATIONS.map((m) => m.filename));
+    const unregistered = readdirSync(dir)
+        .filter((name) => name.endsWith('.sql'))
+        .filter((name) => !registered.has(name));
+    assert.deepEqual(
+        unregistered,
+        [],
+        `register these migrations in server/src/db/migrate.ts: ${unregistered.join(', ')}`,
+    );
 });
 
 test('fresh database applies all migrations in per-migration transactions with advisory lock', async () => {
