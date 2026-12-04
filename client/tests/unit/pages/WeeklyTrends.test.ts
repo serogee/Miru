@@ -227,7 +227,8 @@ describe('T-scores, hideScore, and release/scale separation', () => {
         );
 
         expect(screen.getByText('Weekly T-score trends')).toBeTruthy();
-        expect(screen.getByText('T 57 | S | Mild')).toBeTruthy();
+        expect(screen.getByText('T 57 (± 3 SE) | S')).toBeTruthy();
+        expect(screen.queryByText(/Mild/)).toBeNull();
         expect(screen.queryByRole('button', { name: 'Movement' })).toBeNull();
 
         fireEvent.click(screen.getByRole('button', { name: 'Percentages' }));
@@ -272,7 +273,8 @@ describe('T-scores, hideScore, and release/scale separation', () => {
         // The average line sits at y 120, and larger y values are lower.
         expect(Number(point.getAttribute('cy'))).toBe(180);
         expect(point.querySelector('title')!.textContent).toContain('T 65');
-        expect(screen.getByText('T 65 | S | Moderate')).toBeTruthy();
+        expect(screen.getByText('T 65 (± 3 SE) | S')).toBeTruthy();
+        expect(screen.queryByText(/Moderate/)).toBeNull();
         expect(screen.getByText('+3 SD')).toBeTruthy();
         expect(screen.getByText('average')).toBeTruthy();
         expect(screen.getByText(/Up means more rested/)).toBeTruthy();

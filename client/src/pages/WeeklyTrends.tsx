@@ -187,8 +187,11 @@ export function WeeklyTrends({
         if (value === null || trendScale(record, id) !== activeScale)
             return null;
         if (activeScale === 't-score') {
-            const band = point?.normBand ? ` | ${point.normBand}` : '';
-            return `T ${Math.round(value)} | ${point?.letter}${band}`;
+            const se =
+                typeof point?.standardError === 'number'
+                    ? ` (± ${Math.round(point.standardError)} SE)`
+                    : '';
+            return `T ${Math.round(value)}${se} | ${point?.letter}`;
         }
         const meaning =
             point && 'meaning' in point && point.meaning

@@ -20,6 +20,69 @@ import { CategoryIcon } from '../components/ui/CategoryIcon';
 import { weekProvenance } from './WeeklyTrends';
 import { resultRig } from '../../../shared/presentation';
 
+export const MEANINGFUL_TSCORE_CHANGE = 4;
+export const MIN_COMPARE_DAYS = 7;
+
+export type TScoreComparison =
+    | { kind: 'too-close' }
+    | {
+          kind: 'ready';
+          rows: Array<{
+              id: string;
+              label: string;
+              fromT: number;
+              toT: number;
+              delta: number;
+              likelyRealShift: boolean;
+          }>;
+      };
+
+export function compareTScoreShifts(
+    current: Reflection,
+    other: Reflection,
+): TScoreComparison | null {
+    if (current.result.releaseId !== other.result.releaseId) return null;
+    const rows: Array<{
+        id: string;
+        label: string;
+        fromT: number;
+        toT: number;
+        delta: number;
+        likelyRealShift: boolean;
+    }> = [];
+    for (const dim of current.result.dimensions) {
+        const prior = other.result.dimensions.find((d) => d.id === dim.id);
+        if (
+            typeof dim.tScore !== 'number' ||
+            typeof prior?.tScore !== 'number'
+        ) {
+            continue;
+        }
+        const toT = Math.round(dim.tScore);
+        const fromT = Math.round(prior.tScore);
+        const delta = toT - fromT;
+        rows.push({
+            id: dim.id,
+            label: dim.label,
+            fromT,
+            toT,
+            delta,
+            likelyRealShift: Math.abs(delta) >= MEANINGFUL_TSCORE_CHANGE,
+        });
+    }
+    if (rows.length === 0) return null;
+    const currentMs = Date.parse(`${current.weekStart}T00:00:00Z`);
+    const otherMs = Date.parse(`${other.weekStart}T00:00:00Z`);
+    if (
+        !Number.isFinite(currentMs) ||
+        !Number.isFinite(otherMs) ||
+        Math.abs(currentMs - otherMs) < MIN_COMPARE_DAYS * 86_400_000
+    ) {
+        return { kind: 'too-close' };
+    }
+    return { kind: 'ready', rows };
+}
+
 export function weeklyCodeLabel(result: AssessmentResult) {
     return (
         result.weeklyCode ||
@@ -112,6 +175,10 @@ export function ResultDetails({ record }: { record: Reflection }) {
                     >
                         {tScoreDimensions.map((d) => {
                             const rounded = Math.round(d.tScore!);
+                            const se =
+                                typeof d.standardError === 'number'
+                                    ? ` (± ${Math.round(d.standardError)} SE)`
+                                    : '';
                             return (
                                 <div
                                     key={d.id}
@@ -119,7 +186,7 @@ export function ResultDetails({ record }: { record: Reflection }) {
                                 >
                                     <dt className="font-semibold">{d.label}</dt>
                                     <dd className="tabular-nums">
-                                        {`T ${rounded} | average is 50`}
+                                        {`T ${rounded}${se} | average is 50`}
                                         {d.normBand ? ` | ${d.normBand}` : ''}
                                         {d.letter ? ` | ${d.letter}` : ''}
                                     </dd>
@@ -331,6 +398,7 @@ export function ComparePanel({
     );
     const [otherId, setOtherId] = useState(options[0]?.id || '');
     const other = options.find((item) => item.id === otherId) || options[0];
+    const comparison = other ? compareTScoreShifts(current, other) : null;
     return !other ? (
         <div className="grid gap-3">
             <p className="text-sm">
@@ -402,6 +470,57 @@ export function ComparePanel({
                     </section>
                 ))}
             </div>
+            {comparison?.kind === 'ready' && (
+                <section
+                    data-tscore-comparison
+                    aria-label="T-score comparison"
+                    className="mt-5 rounded border border-[#b6c59b] bg-[#e9edd9] p-4"
+                >
+                    <h3 className="font-display text-lg">T-score shifts</h3>
+                    <dl className="mt-3 grid gap-2 text-xs">
+                        {comparison.rows.map((row) => {
+                            const signed =
+                                row.delta > 0
+                                    ? `+${row.delta} T`
+                                    : `${row.delta} T`;
+                            return (
+                                <div
+                                    key={row.id}
+                                    className="flex flex-wrap items-baseline justify-between gap-2"
+                                >
+                                    <dt className="font-semibold">
+                                        {row.label}
+                                    </dt>
+                                    <dd className="tabular-nums">
+                                        {`T ${row.fromT} to T ${row.toT} (${signed})`}
+                                        {row.likelyRealShift
+                                            ? ' | Likely a real shift'
+                                            : ''}
+                                    </dd>
+                                </div>
+                            );
+                        })}
+                    </dl>
+                    <p className="mt-3 text-xs leading-relaxed text-[#385247]">
+                        Short 4-item PROMIS forms carry a standard error of
+                        about 3 to 5 points. Across entries at least{' '}
+                        {MIN_COMPARE_DAYS} days apart on the same release, a
+                        change of {MEANINGFUL_TSCORE_CHANGE} or more T-score
+                        points is likely a real shift, while smaller differences
+                        are usually within typical measurement error.
+                    </p>
+                </section>
+            )}
+            {comparison?.kind === 'too-close' && (
+                <p
+                    data-tscore-comparison-gap
+                    className="mt-4 text-xs leading-relaxed text-[#385247]"
+                >
+                    T-score shift notes appear for entries at least{' '}
+                    {MIN_COMPARE_DAYS} days apart so their 7-day recall windows
+                    do not overlap.
+                </p>
+            )}
             <p className="mt-4 text-xs leading-relaxed">
                 Each result keeps its own assessment and profile versions.
                 Differences can reflect a different release or measurement
