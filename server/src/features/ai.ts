@@ -126,7 +126,7 @@ export function registerAiRoutes(app: FastifyInstance, ctx: ServerContext) {
                     formName: record.summary.result.name,
                     formDescription: record.summary.result.description,
                     minorLikely,
-                    isCurrentWeek: isEntryCurrent(
+                    isCurrentEntry: isEntryCurrent(
                         record.summary.entryDate,
                         ctx.store.snapshot().owners[caller.userId]?.preferences
                             .timeZone,
@@ -163,7 +163,7 @@ export function registerAiRoutes(app: FastifyInstance, ctx: ServerContext) {
                 formName: found.result.name,
                 formDescription: found.result.description,
                 minorLikely,
-                isCurrentWeek: isEntryCurrent(
+                isCurrentEntry: isEntryCurrent(
                     found.entryDate,
                     liveSettings?.timeZone,
                 ),
@@ -213,7 +213,10 @@ export function registerAiRoutes(app: FastifyInstance, ctx: ServerContext) {
             formName: catalog.formName,
             formDescription: catalog.formDescription,
             minorLikely,
-            isCurrentWeek: isEntryCurrent(preview.summary.entryDate, previewTz),
+            isCurrentEntry: isEntryCurrent(
+                preview.summary.entryDate,
+                previewTz,
+            ),
             questionCount: catalog.questionCount,
         };
     };
@@ -247,11 +250,11 @@ export function registerAiRoutes(app: FastifyInstance, ctx: ServerContext) {
             parsed.data.target,
         );
         const minorFlag = resolvedTarget.minorLikely ? '1' : '0';
-        const weekFlag = resolvedTarget.isCurrentWeek ? '1' : '0';
+        const dayFlag = resolvedTarget.isCurrentEntry ? '1' : '0';
         const cacheKey =
             parsed.data.target.kind === 'reflection'
-                ? `${caller.userId}:reflection:${parsed.data.target.id}:r${resolvedTarget.reflection.revision}:m${minorFlag}:w${weekFlag}`
-                : `${caller.userId}:preview:${parsed.data.target.checkinId}:${parsed.data.target.previewId}:m${minorFlag}:w${weekFlag}`;
+                ? `${caller.userId}:reflection:${parsed.data.target.id}:r${resolvedTarget.reflection.revision}:m${minorFlag}:d${dayFlag}`
+                : `${caller.userId}:preview:${parsed.data.target.checkinId}:${parsed.data.target.previewId}:m${minorFlag}:d${dayFlag}`;
         const cached = suggestionCache.get(cacheKey);
         if (cached) return cached;
         const pending = inFlightSuggestions.get(cacheKey);
@@ -277,7 +280,7 @@ export function registerAiRoutes(app: FastifyInstance, ctx: ServerContext) {
                 const payload = {
                     ...buildPayload(resolvedTarget.reflection),
                     minorLikely: resolvedTarget.minorLikely,
-                    isCurrentWeek: resolvedTarget.isCurrentWeek,
+                    isCurrentEntry: resolvedTarget.isCurrentEntry,
                 };
                 const resolved = personaFor(payload.formCode);
                 const raw = await ctx.aiProvider!({
@@ -288,7 +291,7 @@ export function registerAiRoutes(app: FastifyInstance, ctx: ServerContext) {
                         {
                             formName: resolvedTarget.formName,
                             formDescription: resolvedTarget.formDescription,
-                            isCurrentWeek: resolvedTarget.isCurrentWeek,
+                            isCurrentEntry: resolvedTarget.isCurrentEntry,
                         },
                     ),
                     user: buildUserMessage(payload),
@@ -421,7 +424,7 @@ export function registerAiRoutes(app: FastifyInstance, ctx: ServerContext) {
                 const payload = {
                     ...buildPayload(resolvedTarget.reflection),
                     minorLikely: resolvedTarget.minorLikely,
-                    isCurrentWeek: resolvedTarget.isCurrentWeek,
+                    isCurrentEntry: resolvedTarget.isCurrentEntry,
                 };
                 const prompt = buildChatPrompt(payload, safeTurns, {
                     formName: resolvedTarget.formName,

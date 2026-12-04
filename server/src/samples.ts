@@ -23,11 +23,12 @@ const SampleRecipesSchema = z
                 })
                 .strict(),
         ),
-        weeks: z
+        entries: z
             .array(
                 z
                     .object({
                         id: z.string().min(1),
+                        daysAgo: z.number().int().positive(),
                         profile: z.string(),
                         targets: z.record(
                             z.string(),
@@ -137,12 +138,13 @@ export function seedSampleWeeks(
             .map((c) => c.entryDate),
     ]);
     const currentDay = today(date, owner.preferences.timeZone);
-    let offset = 0;
-    for (const recipe of recipes.weeks) {
-        let entryDate: string;
-        do {
-            entryDate = addDays(currentDay, --offset * 7);
-        } while (reserved.has(entryDate));
+    for (const recipe of recipes.entries) {
+        let offset = recipe.daysAgo;
+        let entryDate = addDays(currentDay, -offset);
+        while (reserved.has(entryDate)) {
+            offset++;
+            entryDate = addDays(currentDay, -offset);
+        }
         reserved.add(entryDate);
         const template = recipes.profiles[recipe.profile];
         if (!template)
