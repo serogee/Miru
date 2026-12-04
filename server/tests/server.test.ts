@@ -494,12 +494,21 @@ test('the theme preference persists, keeps legacy updates and rejects unknown th
             headers: { cookie },
             payload,
         });
-    assert.equal(first.json().preferences.theme, 'light');
+    assert.equal(first.json().preferences.theme, 'system');
     const chosen = { ...first.json().preferences, theme: 'dark' };
     assert.equal((await put(chosen)).json().theme, 'dark');
     const { theme, ...legacy } = chosen;
     assert.equal(theme, 'dark');
     assert.equal((await put(legacy)).json().theme, 'dark');
+    assert.equal(
+        (await put({ ...chosen, theme: 'light' })).json().theme,
+        'light',
+    );
+    assert.equal(
+        (await put({ ...chosen, theme: 'system' })).json().theme,
+        'system',
+    );
+    assert.equal((await put(chosen)).json().theme, 'dark');
     const account = await app.inject({
         url: '/api/v1/account',
         headers: { cookie },
@@ -753,7 +762,7 @@ test('live mode calculates with Supabase profile, persists drafts in liveStore a
     assert.equal(updatedPrefs.json().weekStartsOn, 0);
     assert.equal(updatedPrefs.json().reducedMotion, true);
     assert.equal(updatedPrefs.json().bodyProportion, 'original');
-    assert.equal(updatedPrefs.json().theme, 'light');
+    assert.equal(updatedPrefs.json().theme, 'system');
 
     // User A starts, edits draft, and submits -> stored in liveStore (checkin_sessions), not state.json.
     const started = await app.inject({

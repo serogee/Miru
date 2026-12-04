@@ -43,6 +43,10 @@ export const MIGRATIONS: readonly MigrationDefinition[] = [
         version: '20261205010000',
         filename: '20261205010000_add_weekly_checkins_revision.sql',
     },
+    {
+        version: '20261205020000',
+        filename: '20261205020000_add_system_theme.sql',
+    },
 ] as const;
 
 export const BASELINE_VERSION = MIGRATIONS[0]!.version;
