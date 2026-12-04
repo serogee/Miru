@@ -27,6 +27,7 @@ export function Header() {
         saveDemoHeaderAccount(null);
         clearStoredAiSuggestions();
         setDemoAccount(null);
+        window.dispatchEvent(new Event('miru-demo-account-change'));
         if (liveUser && auth) {
             await auth.signOut();
             return;
@@ -112,7 +113,7 @@ export function Header() {
                     data-header-checkin
                 >
                     <span className="checkin-label-desktop compact:hidden">
-                        Start my check-in
+                        {signedIn ? 'New check-in' : 'Start my check-in'}
                     </span>
                     <span className="checkin-label-mobile hidden compact:inline">
                         Check-in
