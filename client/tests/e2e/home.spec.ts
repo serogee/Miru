@@ -182,11 +182,13 @@ test('login, gallery and footer controls reach their implemented destinations', 
         ['.footer-links a[href="/about"]', '/about'],
         ['.footer-links a[href="/privacy"]', '/privacy'],
         ['.footer-links a[href="/contact"]', '/contact'],
-        ['.footer-links .login-trigger', '/login'],
     ];
     for (const [selector, route] of links) {
         await page.goto('/');
         await ready(page);
+        await expect(page.locator('.footer-links .login-trigger')).toHaveCount(
+            0,
+        );
         await page.locator(selector).click();
         await expect(page).toHaveURL(new RegExp(`${route}$`));
         await expectDestination(page);
