@@ -573,7 +573,7 @@ test('every published release still loads and draws its forms with the rig', asy
     const previous = await loadRelease(serverRoot, 'miru-weekly-demo-6');
     const demo7 = await loadRelease(serverRoot, 'miru-weekly-demo-7');
     const current = await loadRelease(serverRoot);
-    assert.equal(current.manifest.releaseId, 'miru-weekly-demo-8');
+    assert.equal(current.manifest.releaseId, 'miru-weekly-v1-pediatric');
     const allIds = [
         ...Array.from({ length: 8 }, (_, i) => `miru-weekly-demo-${i + 1}`),
         'miru-weekly-v1-pediatric',

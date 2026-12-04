@@ -20,11 +20,26 @@ function expectPromisRule(rule: unknown, id: string): PromisSumTDimensionRule {
     return dim;
 }
 
-test('miru-weekly-demo-8 is the active default with required core items, hidden context scores, and placeholder references', async () => {
+test('miru-weekly-v1 is the active default pair while miru-weekly-demo-8 remains loadable by ID', async () => {
     const previous = process.env.MIRU_RELEASE_ID;
     delete process.env.MIRU_RELEASE_ID;
     try {
-        const target = await loadReleaseTarget(serverRoot);
+        const defaultTarget = await loadReleaseTarget(serverRoot);
+        assert.equal(defaultTarget.kind, 'pair');
+        assert.equal(defaultTarget.id, 'miru-weekly-v1');
+        assert.equal(
+            defaultTarget.pediatric.manifest.releaseId,
+            'miru-weekly-v1-pediatric',
+        );
+        assert.equal(
+            defaultTarget.adult.manifest.releaseId,
+            'miru-weekly-v1-adult',
+        );
+
+        const target = await loadReleaseTarget(
+            serverRoot,
+            'miru-weekly-demo-8',
+        );
         assert.equal(target.kind, 'single');
         const { release } = target;
         assert.equal(release.manifest.releaseId, 'miru-weekly-demo-8');

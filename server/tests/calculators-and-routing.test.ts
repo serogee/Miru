@@ -772,9 +772,22 @@ test('GET /api/v1/references serves a named release or pair and rejects unknown 
                 });
 
             const active = (await get('')).json();
-            assert.equal(active.mode, 'single');
-            assert.equal(active.groups[0].releaseId, 'miru-weekly-demo-8');
-            assert.equal(active.groups[0].placeholder, true);
+            assert.equal(active.mode, 'pair');
+            assert.deepEqual(
+                active.groups.map((g: { releaseId: string }) => g.releaseId),
+                ['miru-weekly-v1-pediatric', 'miru-weekly-v1-adult'],
+            );
+            assert.equal(active.groups[0].placeholder, false);
+            assert.equal(active.groups[1].placeholder, false);
+
+            const demo8 = await get('?releaseId=miru-weekly-demo-8');
+            assert.equal(demo8.statusCode, 200);
+            assert.equal(demo8.json().mode, 'single');
+            assert.equal(
+                demo8.json().groups[0].releaseId,
+                'miru-weekly-demo-8',
+            );
+            assert.equal(demo8.json().groups[0].placeholder, true);
 
             const adult = await get('?releaseId=miru-weekly-v1-adult');
             assert.equal(adult.statusCode, 200);
