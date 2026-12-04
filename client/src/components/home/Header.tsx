@@ -9,6 +9,7 @@ import {
 import { clearStoredAiSuggestions } from '../../lib/chat-session';
 import { AccountMenu, AccountMenuContent } from '../ui/AccountMenu';
 import { AppTabs, MobileTabLinks, SiteHeader } from '../ui/SiteHeader';
+import { ThemeChoiceRow, ThemeToggle } from '../ui/ThemeControls';
 import { homeAssets } from './assets';
 import { Icon } from './Icons';
 
@@ -64,6 +65,7 @@ export function Header() {
                     className="ml-[60px] below-wide:ml-[10px]"
                 />
             }
+            themeButton={<ThemeToggle className="hidden expanded:flex" />}
             actions={
                 !signedIn ? (
                     <Link className={styles.textButton} to="/login">
@@ -133,6 +135,14 @@ export function Header() {
                         isHome
                         onSelect={() => setMenuOpen(false)}
                     />
+                    {!signedIn && (
+                        <div className="mt-2 border-t border-[var(--line)] pt-3">
+                            <p className="pb-2 text-[10px] font-semibold uppercase tracking-wider text-sage">
+                                Theme
+                            </p>
+                            <ThemeChoiceRow tone="dark" />
+                        </div>
+                    )}
                     {signedIn ? (
                         <div
                             data-mobile-account-menu

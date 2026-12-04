@@ -1,4 +1,5 @@
 import { Select } from '../components/ui/Select';
+import { ThemeChoiceRow } from '../components/ui/ThemeControls';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, NavLink, useNavigate, useSearchParams } from 'react-router';
 import { ArrowLeft, Settings, UserRound } from 'lucide-react';
@@ -174,7 +175,8 @@ export function LoginPage() {
                             <>
                                 <button
                                     className={
-                                        secondary + ' mt-7 w-full bg-[#fffef4]'
+                                        secondary +
+                                        ' mt-7 w-full bg-paper-raised'
                                     }
                                     disabled={busy}
                                     onClick={() => void handleGoogleSignIn()}
@@ -242,7 +244,7 @@ function SettingsNav() {
     const tabClass = ({ isActive }: { isActive: boolean }) =>
         'relative inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-t-xl border border-b-0 px-2.5 py-2.5 text-xs transition-colors sm:gap-2 sm:px-4 ' +
         (isActive
-            ? '-mb-px z-10 border-[#b6c59b] bg-cream font-semibold text-ink'
+            ? '-mb-px z-10 border-paper-border bg-paper font-semibold text-paper-ink'
             : 'border-[#496b60] bg-[#0d373b] font-medium text-[#c4d7c7] hover:bg-[#123c3f] hover:text-cream');
 
     return (
@@ -329,7 +331,7 @@ export function ProfilePage() {
         >
             <div>
                 {!signedIn ? (
-                    <section className="rounded-b-xl rounded-tr-xl border border-[#b6c59b] bg-cream p-5 text-ink sm:p-7">
+                    <section className="rounded-b-xl rounded-tr-xl border border-paper-border bg-paper p-5 text-paper-ink sm:p-7">
                         <h2 className="font-display text-2xl">
                             Your profile starts after sign-in.
                         </h2>
@@ -346,11 +348,11 @@ export function ProfilePage() {
                         </Link>
                     </section>
                 ) : loading ? (
-                    <section className="rounded-b-xl rounded-tr-xl border border-[#b6c59b] bg-cream text-ink">
+                    <section className="rounded-b-xl rounded-tr-xl border border-paper-border bg-paper text-paper-ink">
                         <Loading />
                     </section>
                 ) : loadError ? (
-                    <section className="rounded-b-xl rounded-tr-xl border border-[#b6c59b] bg-cream p-5 text-ink sm:p-7">
+                    <section className="rounded-b-xl rounded-tr-xl border border-paper-border bg-paper p-5 text-paper-ink sm:p-7">
                         <Notice error={loadError} />
                     </section>
                 ) : (
@@ -513,7 +515,7 @@ function PreferencesEditor({ initial }: { initial: Preferences }) {
     const [error, setError] = useState<Error | null>(null);
     return (
         <form
-            className="overflow-hidden rounded-b-xl rounded-tl-xl rounded-tr-xl border border-[#b6c59b] bg-cream text-ink shadow-sm"
+            className="overflow-hidden rounded-b-xl rounded-tl-xl rounded-tr-xl border border-paper-border bg-paper text-paper-ink shadow-sm"
             onSubmit={async (event) => {
                 event.preventDefault();
                 setBusy(true);
@@ -531,7 +533,10 @@ function PreferencesEditor({ initial }: { initial: Preferences }) {
                 }
             }}
         >
-            <fieldset className="divide-y divide-[#b6c59b]/60" disabled={busy}>
+            <fieldset
+                className="divide-y divide-paper-border/60"
+                disabled={busy}
+            >
                 <div className="flex flex-wrap items-center justify-between gap-4 px-5 py-5 sm:px-7">
                     <div className="max-w-sm">
                         <label
@@ -540,7 +545,7 @@ function PreferencesEditor({ initial }: { initial: Preferences }) {
                         >
                             Start my week on
                         </label>
-                        <p className="mt-1 text-xs leading-relaxed text-[#4b6359]">
+                        <p className="mt-1 text-xs leading-relaxed text-paper-muted">
                             Controls how saved check-ins are grouped into weeks
                             in your history.
                         </p>
@@ -583,7 +588,7 @@ function PreferencesEditor({ initial }: { initial: Preferences }) {
                         >
                             Time zone
                         </label>
-                        <p className="mt-1 text-xs leading-relaxed text-[#4b6359]">
+                        <p className="mt-1 text-xs leading-relaxed text-paper-muted">
                             Determines which calendar day counts as today for
                             check-ins and edit locks. Detected:{' '}
                             {detectedBrowserTimeZone()}.
@@ -626,13 +631,13 @@ function PreferencesEditor({ initial }: { initial: Preferences }) {
                     </div>
                 </div>
 
-                <div className="divide-y divide-[#b6c59b]/40 px-5 sm:px-7">
+                <div className="divide-y divide-paper-border/40 px-5 sm:px-7">
                     <label className="relative flex min-h-16 cursor-pointer items-center justify-between gap-4 py-4">
                         <span className="min-w-0">
                             <span className="block text-sm font-semibold">
                                 Move to the next question after choosing
                             </span>
-                            <span className="mt-0.5 block text-xs text-[#4b6359]">
+                            <span className="mt-0.5 block text-xs text-paper-muted">
                                 Automatically advances during your check-in
                                 after picking a choice.
                             </span>
@@ -652,10 +657,10 @@ function PreferencesEditor({ initial }: { initial: Preferences }) {
                         />
                         <span
                             aria-hidden="true"
-                            className="flex h-6 w-11 shrink-0 items-center rounded-full bg-[#c7d1b6] p-0.5 transition-colors peer-checked:justify-end peer-checked:bg-ink peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ink"
+                            className="flex h-6 w-11 shrink-0 items-center rounded-full bg-bar-track p-0.5 transition-colors peer-checked:justify-end peer-checked:bg-paper-primary peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-paper-accent-ink"
                         >
                             <span
-                                className={`size-5 rounded-full shadow-sm transition-colors ${draft.autoAdvance ? 'bg-mint' : 'bg-[#faf9ed]'}`}
+                                className={`size-5 rounded-full shadow-sm transition-colors ${draft.autoAdvance ? 'bg-paper-primary-ink' : 'bg-paper-raised'}`}
                             />
                         </span>
                     </label>
@@ -665,7 +670,7 @@ function PreferencesEditor({ initial }: { initial: Preferences }) {
                             <span className="block text-sm font-semibold">
                                 Reduce interface motion
                             </span>
-                            <span className="mt-0.5 block text-xs text-[#4b6359]">
+                            <span className="mt-0.5 block text-xs text-paper-muted">
                                 Your system’s reduced-motion preference is
                                 always respected.
                             </span>
@@ -686,49 +691,34 @@ function PreferencesEditor({ initial }: { initial: Preferences }) {
                         />
                         <span
                             aria-hidden="true"
-                            className="flex h-6 w-11 shrink-0 items-center rounded-full bg-[#c7d1b6] p-0.5 transition-colors peer-checked:justify-end peer-checked:bg-ink peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ink"
+                            className="flex h-6 w-11 shrink-0 items-center rounded-full bg-bar-track p-0.5 transition-colors peer-checked:justify-end peer-checked:bg-paper-primary peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-paper-accent-ink"
                         >
                             <span
-                                className={`size-5 rounded-full shadow-sm transition-colors ${draft.reducedMotion ? 'bg-mint' : 'bg-[#faf9ed]'}`}
+                                className={`size-5 rounded-full shadow-sm transition-colors ${draft.reducedMotion ? 'bg-paper-primary-ink' : 'bg-paper-raised'}`}
                             />
                         </span>
                     </label>
-                    <label className="relative flex min-h-16 cursor-pointer items-center justify-between gap-4 py-4">
+                    <div className="flex flex-wrap items-center justify-between gap-4 py-4">
                         <span className="min-w-0">
                             <span className="block text-sm font-semibold">
-                                Dark mode
+                                Theme
                             </span>
-                            <span className="mt-0.5 block text-xs text-[#4b6359]">
-                                Switch the Privacy, About, and Contact pages
-                                between Light (cream) and Dark (deep pine)
-                                themes.
+                            <span className="mt-0.5 block text-xs text-paper-muted">
+                                Light keeps the cream cards. Dark turns every
+                                card deep pine. System follows your device.
                             </span>
                         </span>
-                        <input
-                            type="checkbox"
-                            role="switch"
-                            aria-checked={draft.theme === 'dark'}
-                            className="peer absolute inset-0 z-10 size-full cursor-pointer opacity-0"
-                            checked={draft.theme === 'dark'}
-                            onChange={(event) => {
-                                setSaved(false);
-                                setDraft({
-                                    ...draft,
-                                    theme: event.target.checked
-                                        ? 'dark'
-                                        : 'light',
-                                });
-                            }}
-                        />
-                        <span
-                            aria-hidden="true"
-                            className="flex h-6 w-11 shrink-0 items-center rounded-full bg-[#c7d1b6] p-0.5 transition-colors peer-checked:justify-end peer-checked:bg-ink peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ink"
-                        >
-                            <span
-                                className={`size-5 rounded-full shadow-sm transition-colors ${draft.theme === 'dark' ? 'bg-mint' : 'bg-[#faf9ed]'}`}
+                        <div className="w-full sm:w-72">
+                            <ThemeChoiceRow
+                                tone="paper"
+                                value={draft.theme}
+                                onSelect={(theme) => {
+                                    setSaved(false);
+                                    setDraft({ ...draft, theme });
+                                }}
                             />
-                        </span>
-                    </label>
+                        </div>
+                    </div>
                 </div>
 
                 <div className="px-5 py-5 sm:px-7">
@@ -736,7 +726,7 @@ function PreferencesEditor({ initial }: { initial: Preferences }) {
                         <legend className="text-sm font-semibold">
                             Mimu body shape
                         </legend>
-                        <p className="mt-1 text-xs leading-relaxed text-[#4b6359]">
+                        <p className="mt-1 text-xs leading-relaxed text-paper-muted">
                             Changes how every Mimu is drawn for you. Your form
                             and build stay the same.
                         </p>
@@ -744,7 +734,7 @@ function PreferencesEditor({ initial }: { initial: Preferences }) {
                             {bodyProportions.map(({ value, label }) => (
                                 <label
                                     key={value}
-                                    className="grid cursor-pointer justify-items-center gap-1.5 rounded-lg border border-[#b6c59b] bg-[#faf9ed] p-2.5 text-xs font-medium transition-colors hover:border-[#73866a] has-[:checked]:border-ink has-[:checked]:bg-[#dce8c8]/80 has-[:checked]:ring-1 has-[:checked]:ring-ink has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ink"
+                                    className="grid cursor-pointer justify-items-center gap-1.5 rounded-lg border border-paper-border bg-paper-raised p-2.5 text-xs font-medium transition-colors hover:border-paper-input has-[:checked]:border-paper-accent-ink has-[:checked]:bg-paper-accent has-[:checked]:ring-1 has-[:checked]:ring-paper-accent-ink has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-paper-accent-ink"
                                 >
                                     <input
                                         type="radio"
@@ -776,8 +766,8 @@ function PreferencesEditor({ initial }: { initial: Preferences }) {
                     </fieldset>
                 </div>
 
-                <div className="bg-[#ebe9d0]/60 px-5 py-4 sm:px-7">
-                    <p className="text-xs leading-relaxed text-[#4b6359]">
+                <div className="bg-paper-sunken/60 px-5 py-4 sm:px-7">
+                    <p className="text-xs leading-relaxed text-paper-muted">
                         Signed-in accounts can view AI wellbeing suggestions and
                         chat on the dashboard.
                     </p>
@@ -802,11 +792,11 @@ export function SettingsPage() {
         >
             <div>
                 {authLoading ? (
-                    <section className="rounded-b-xl rounded-tl-xl rounded-tr-xl border border-[#b6c59b] bg-cream text-ink">
+                    <section className="rounded-b-xl rounded-tl-xl rounded-tr-xl border border-paper-border bg-paper text-paper-ink">
                         <Loading />
                     </section>
                 ) : !signedIn ? (
-                    <section className="rounded-b-xl rounded-tl-xl rounded-tr-xl border border-[#b6c59b] bg-cream p-5 text-ink sm:p-7">
+                    <section className="rounded-b-xl rounded-tl-xl rounded-tr-xl border border-paper-border bg-paper p-5 text-paper-ink sm:p-7">
                         <h2 className="font-display text-2xl">
                             Preferences start after sign-in.
                         </h2>
@@ -824,7 +814,7 @@ export function SettingsPage() {
                 ) : account ? (
                     <PreferencesEditor initial={account.preferences} />
                 ) : (
-                    <section className="rounded-b-xl rounded-tl-xl rounded-tr-xl border border-[#b6c59b] bg-cream text-ink">
+                    <section className="rounded-b-xl rounded-tl-xl rounded-tr-xl border border-paper-border bg-paper text-paper-ink">
                         <Loading />
                     </section>
                 )}

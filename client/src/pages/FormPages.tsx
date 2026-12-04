@@ -213,7 +213,7 @@ export function FormDetailPage() {
                                 {form.value.traits.map((t, index) => (
                                     <div
                                         key={t.label}
-                                        className="border-t border-[#b6c59b] pt-3 text-sm"
+                                        className="border-t border-paper-border pt-3 text-sm"
                                     >
                                         <dt className="mb-2 flex items-center gap-2 text-xs">
                                             <CategoryIcon

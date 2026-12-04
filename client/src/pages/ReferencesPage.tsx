@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router';
 import { BookOpen, ExternalLink, Info, Scale, ShieldCheck } from 'lucide-react';
 import { useResource, useServices } from '../app/Services';
+import { useResolvedTheme } from '../lib/theme';
 import {
     Header,
     Loading,
@@ -107,8 +108,7 @@ export function ReferencesPage() {
         (signal) => api.getReferences(signal, releaseId),
         [api, releaseId],
     );
-    const theme = account?.preferences.theme ?? 'light';
-    const isDark = theme === 'dark';
+    const theme = useResolvedTheme(account?.preferences.theme);
 
     useEffect(() => {
         if (!data.value || !location.hash) return;
@@ -120,14 +120,10 @@ export function ReferencesPage() {
         }
     }, [data.value, location.hash]);
 
-    const cardSurface = isDark
-        ? 'border-[#496b60] bg-[#0d373b] text-cream'
-        : 'border-[#b6c59b] bg-cream text-ink';
-    const mutedText = isDark ? 'text-[#c4d7c7]' : 'text-[#385247]';
-    const valueText = isDark ? 'text-cream' : 'text-ink';
-    const chipSurface = isDark
-        ? 'border-[#496b60] bg-[#124347] text-[#d6e6d3]'
-        : 'border-[#c6d3ae] bg-[#e8edd9] text-[#385247]';
+    const cardSurface = 'border-paper-border bg-paper text-paper-ink';
+    const mutedText = 'text-paper-muted';
+    const valueText = 'text-paper-ink';
+    const chipSurface = 'border-paper-subtle bg-paper-sunken text-paper-muted';
 
     return (
         <>
@@ -213,11 +209,7 @@ export function ReferencesPage() {
                     <aside
                         className={`overflow-hidden rounded-xl border shadow-lg ${cardSurface}`}
                     >
-                        <div
-                            className={`relative h-44 overflow-hidden border-b bg-[#07282c] ${
-                                isDark ? 'border-[#496b60]' : 'border-[#b6c59b]'
-                            }`}
-                        >
+                        <div className="relative h-44 overflow-hidden border-b border-paper-border bg-[#07282c]">
                             <img
                                 src={clearingBanner}
                                 alt=""
@@ -238,29 +230,13 @@ export function ReferencesPage() {
                             </p>
                         </div>
                         <div className="p-4 sm:p-5">
-                            <div
-                                className={`flex items-center justify-between border-b pb-2.5 ${
-                                    isDark
-                                        ? 'border-[#496b60]/80'
-                                        : 'border-[#b6c59b]/80'
-                                }`}
-                            >
-                                <span
-                                    className={`font-mono text-xs font-semibold uppercase tracking-wider ${
-                                        isDark ? 'text-mint' : 'text-[#2d6254]'
-                                    }`}
-                                >
+                            <div className="flex items-center justify-between border-b border-paper-border/80 pb-2.5">
+                                <span className="font-mono text-xs font-semibold uppercase tracking-wider text-paper-accent-ink">
                                     {releaseId
                                         ? 'Selected Setup'
                                         : 'Active Setup'}
                                 </span>
-                                <span
-                                    className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${
-                                        isDark
-                                            ? 'bg-[#124347] text-mint'
-                                            : 'bg-[#e3edda] text-[#264b3f]'
-                                    }`}
-                                >
+                                <span className="rounded-full bg-paper-accent px-2.5 py-0.5 text-xs font-medium text-paper-accent-ink">
                                     {data.value?.mode === 'pair'
                                         ? 'Age-matched pair'
                                         : 'Single release'}
@@ -374,14 +350,10 @@ export function ReferencesPage() {
                                         <div
                                             role="note"
                                             data-placeholder-notice
-                                            className={`flex items-start gap-3 rounded-xl border p-4 text-xs leading-relaxed ${
-                                                isDark
-                                                    ? 'border-[#8fa57e] bg-[#104246] text-cream'
-                                                    : 'border-[#9db494] bg-[#eaf0dc] text-ink'
-                                            }`}
+                                            className="flex items-start gap-3 rounded-xl border border-paper-border bg-paper-accent p-4 text-xs leading-relaxed text-paper-ink"
                                         >
                                             <Info
-                                                className="mt-0.5 size-4 shrink-0 text-[#2d6254]"
+                                                className="mt-0.5 size-4 shrink-0 text-paper-accent-ink"
                                                 aria-hidden="true"
                                             />
                                             <p>
@@ -505,11 +477,7 @@ export function ReferencesPage() {
                                                                 href={entry.url}
                                                                 target="_blank"
                                                                 rel="noreferrer"
-                                                                className={`inline-flex items-center gap-1 font-medium underline underline-offset-4 ${
-                                                                    isDark
-                                                                        ? 'text-mint'
-                                                                        : 'text-[#2d6254]'
-                                                                }`}
+                                                                className="inline-flex items-center gap-1 font-medium text-paper-accent-ink underline underline-offset-4"
                                                             >
                                                                 Source
                                                                 <ExternalLink
@@ -554,9 +522,7 @@ export function ReferencesPage() {
 
                     <div className="mt-4 grid gap-4 md:grid-cols-2">
                         <article
-                            className={`rounded-xl border border-t-4 p-5 shadow-sm ${cardSurface} ${
-                                isDark ? 'border-t-mint' : 'border-t-[#2d6254]'
-                            }`}
+                            className={`rounded-xl border border-t-4 border-t-paper-accent-ink p-5 shadow-sm ${cardSurface}`}
                         >
                             <h3 className="text-sm font-semibold">
                                 T-scores &amp; Miru’s 55 / 45 letter cut
@@ -585,9 +551,7 @@ export function ReferencesPage() {
                         </article>
 
                         <article
-                            className={`rounded-xl border border-t-4 p-5 shadow-sm ${cardSurface} ${
-                                isDark ? 'border-t-mint' : 'border-t-[#2d6254]'
-                            }`}
+                            className={`rounded-xl border border-t-4 border-t-paper-accent-ink p-5 shadow-sm ${cardSurface}`}
                         >
                             <h3 className="text-sm font-semibold">
                                 Teen (13-17) vs. Adult (18+) constructs
@@ -659,9 +623,7 @@ export function ReferencesPage() {
                                     href={data.value.bodyReference.source}
                                     target="_blank"
                                     rel="noreferrer"
-                                    className={`mt-2 inline-flex items-center gap-1 text-xs font-medium underline underline-offset-4 ${
-                                        isDark ? 'text-mint' : 'text-[#2d6254]'
-                                    }`}
+                                    className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-paper-accent-ink underline underline-offset-4"
                                 >
                                     WHO reference source
                                     <ExternalLink
@@ -700,9 +662,7 @@ export function ReferencesPage() {
                     <div className="mt-4 grid gap-4 lg:grid-cols-2">
                         <article
                             data-boundary-group="official-promis"
-                            className={`rounded-xl border border-t-4 p-5 shadow-sm ${cardSurface} ${
-                                isDark ? 'border-t-mint' : 'border-t-[#2d6254]'
-                            }`}
+                            className={`rounded-xl border border-t-4 border-t-paper-accent-ink p-5 shadow-sm ${cardSurface}`}
                         >
                             <div className="flex flex-wrap items-center justify-between gap-2">
                                 <h3 className="text-sm font-semibold">
@@ -732,11 +692,7 @@ export function ReferencesPage() {
 
                         <article
                             data-boundary-group="miru-choices"
-                            className={`rounded-xl border border-t-4 p-5 shadow-sm ${cardSurface} ${
-                                isDark
-                                    ? 'border-t-[#c6e6a8]'
-                                    : 'border-t-[#6e8a62]'
-                            }`}
+                            className={`rounded-xl border border-t-4 border-t-paper-border p-5 shadow-sm ${cardSurface}`}
                         >
                             <div className="flex flex-wrap items-center justify-between gap-2">
                                 <h3 className="text-sm font-semibold">
@@ -791,16 +747,10 @@ export function ReferencesPage() {
                     <div
                         role="note"
                         data-permission-note
-                        className={`mt-4 flex items-start gap-3 rounded-xl border p-4 text-xs leading-relaxed ${
-                            isDark
-                                ? 'border-[#8fa57e] bg-[#104246] text-cream'
-                                : 'border-[#9db494] bg-[#eaf0dc] text-ink'
-                        }`}
+                        className="mt-4 flex items-start gap-3 rounded-xl border border-paper-border bg-paper-accent p-4 text-xs leading-relaxed text-paper-ink"
                     >
                         <ShieldCheck
-                            className={`mt-0.5 size-4 shrink-0 ${
-                                isDark ? 'text-mint' : 'text-[#2d6254]'
-                            }`}
+                            className="mt-0.5 size-4 shrink-0 text-paper-accent-ink"
                             aria-hidden="true"
                         />
                         <p>
@@ -826,11 +776,7 @@ export function ReferencesPage() {
                                     <span className="flex items-center justify-between gap-2 font-semibold">
                                         <span>{resource.label}</span>
                                         <ExternalLink
-                                            className={`size-3.5 shrink-0 ${
-                                                isDark
-                                                    ? 'text-mint'
-                                                    : 'text-[#2d6254]'
-                                            }`}
+                                            className="size-3.5 shrink-0 text-paper-accent-ink"
                                             aria-hidden="true"
                                         />
                                     </span>
