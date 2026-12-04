@@ -32,6 +32,88 @@
     --font-display: 'Fraunces', Georgia, serif;
 }
 
+@theme inline {
+    --color-paper: var(--surface-paper);
+    --color-paper-raised: var(--surface-raised);
+    --color-paper-sunken: var(--surface-sunken);
+    --color-paper-accent: var(--surface-accent);
+    --color-paper-warn: var(--surface-warn);
+    --color-paper-ink: var(--ink-primary);
+    --color-paper-muted: var(--ink-muted);
+    --color-paper-accent-ink: var(--ink-accent);
+    --color-paper-warn-ink: var(--ink-warn);
+    --color-paper-border: var(--border-paper);
+    --color-paper-subtle: var(--border-subtle);
+    --color-paper-input: var(--border-input);
+    --color-paper-warn-border: var(--border-warn);
+    --color-bar-track: var(--track-bar);
+    --color-bar-fill: var(--fill-bar);
+    --color-paper-primary: var(--fill-primary);
+    --color-paper-primary-ink: var(--ink-on-primary);
+}
+
+:root {
+    --surface-paper: #f4f3df;
+    --surface-raised: #faf9ed;
+    --surface-sunken: #e8edd9;
+    --surface-accent: #e3ecce;
+    --surface-warn: #fff1e2;
+    --ink-primary: #153d3c;
+    --ink-muted: #385247;
+    --ink-accent: #215149;
+    --ink-warn: #703d2d;
+    --border-paper: #b6c59b;
+    --border-subtle: #c6d3ae;
+    --border-input: #73866a;
+    --border-warn: #a96751;
+    --track-bar: #d9e5cf;
+    --fill-bar: #346757;
+    --fill-primary: #2d6254;
+    --ink-on-primary: #f4f3df;
+    --dot-grid:
+        radial-gradient(
+            circle at 50% 45%,
+            rgba(45, 98, 84, 0.1),
+            transparent 70%
+        ),
+        radial-gradient(rgba(21, 61, 60, 0.16) 1px, transparent 1px);
+}
+
+[data-theme='dark'] {
+    color-scheme: dark;
+    --surface-paper: #0d373b;
+    --surface-raised: #07282c;
+    --surface-sunken: #124347;
+    --surface-accent: #185154;
+    --surface-warn: #2b1a18;
+    --ink-primary: #f4f3df;
+    --ink-muted: #c4d7c7;
+    --ink-accent: #c6e6a8;
+    --ink-warn: #f6cfc2;
+    --border-paper: #496b60;
+    --border-subtle: #3a5d54;
+    --border-input: #496b60;
+    --border-warn: #c78671;
+    --track-bar: #1a4b4c;
+    --fill-bar: #9fcf8f;
+    --fill-primary: #c6e6a8;
+    --ink-on-primary: #153d3c;
+    --dot-grid:
+        radial-gradient(
+            circle at 50% 45%,
+            rgba(198, 230, 168, 0.14),
+            transparent 70%
+        ),
+        radial-gradient(rgba(198, 230, 168, 0.16) 1px, transparent 1px);
+}
+
+.paper-dot-grid {
+    background-image: var(--dot-grid);
+    background-size:
+        100% 100%,
+        10px 10px;
+}
+
 @font-face {
     font-family: DM Sans;
     src: url('./assets/fonts/dm-sans.woff2') format('woff2');

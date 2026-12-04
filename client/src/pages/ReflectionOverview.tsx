@@ -133,7 +133,7 @@ function Statistics({
     return (
         <section
             aria-label="Overview statistics"
-            className={`shrink-0 rounded-[7px] border border-[#b6c59b] bg-cream text-ink ${
+            className={`shrink-0 rounded-[7px] border border-paper-border bg-paper text-paper-ink ${
                 open
                     ? 'p-3 sm:p-4 lg:p-5 [@media(max-height:650px)]:p-3 [@media(min-width:640px)_and_(max-height:520px)]:px-2 [@media(min-width:640px)_and_(max-height:520px)]:py-1.5 [@media(min-width:640px)_and_(max-height:420px)]:py-1'
                     : 'px-3 py-2 [@media(min-width:640px)_and_(max-height:520px)]:py-1'
@@ -156,11 +156,11 @@ function Statistics({
                             : 'Expand form and context'
                     }
                     onClick={onToggle}
-                    className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-md text-left transition-colors hover:text-[#1d4d40] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+                    className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-md text-left transition-colors hover:text-paper-accent-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-paper-accent-ink"
                 >
                     <span>Form &amp; context</span>
                     <ChevronDown
-                        className={`size-4 shrink-0 text-[#476650] transition-transform duration-150 ${open ? 'rotate-180' : ''}`}
+                        className={`size-4 shrink-0 text-paper-muted transition-transform duration-150 ${open ? 'rotate-180' : ''}`}
                         aria-hidden="true"
                     />
                 </button>
@@ -172,7 +172,7 @@ function Statistics({
                             key={group.label}
                             aria-label={group.label + ' statistics'}
                         >
-                            <h3 className="mb-1 border-b border-[#bac6a4] pb-1 text-[10px] font-semibold uppercase tracking-wider [@media(min-width:640px)_and_(max-height:520px)]:mb-0.5 [@media(min-width:640px)_and_(max-height:520px)]:pb-0.5 [@media(min-width:640px)_and_(max-height:520px)]:text-[9px]">
+                            <h3 className="mb-1 border-b border-paper-border pb-1 text-[10px] font-semibold uppercase tracking-wider [@media(min-width:640px)_and_(max-height:520px)]:mb-0.5 [@media(min-width:640px)_and_(max-height:520px)]:pb-0.5 [@media(min-width:640px)_and_(max-height:520px)]:text-[9px]">
                                 {group.label}
                             </h3>
                             <dl className="grid">
@@ -225,17 +225,17 @@ function Statistics({
                                                 {d.label}
                                                 {d.hideScore ? (
                                                     contextMeaning && (
-                                                        <span className="block truncate text-[10px] text-[#476650] [@media(min-width:640px)_and_(max-height:520px)]:hidden">
+                                                        <span className="block truncate text-[10px] text-paper-muted [@media(min-width:640px)_and_(max-height:520px)]:hidden">
                                                             {contextMeaning}
                                                         </span>
                                                     )
                                                 ) : (
                                                     <span
                                                         aria-hidden="true"
-                                                        className="mt-1 block h-0.5 rounded bg-[#cbd5b6] [@media(min-width:640px)_and_(max-height:520px)]:mt-0.5"
+                                                        className="mt-1 block h-0.5 rounded bg-bar-track [@media(min-width:640px)_and_(max-height:520px)]:mt-0.5"
                                                     >
                                                         <span
-                                                            className="block h-full rounded bg-[#346757]"
+                                                            className="block h-full rounded bg-bar-fill"
                                                             style={{
                                                                 width: barWidth,
                                                             }}
@@ -470,7 +470,7 @@ function AiStatus({
     return (
         <section
             aria-label="AI features"
-            className={`rounded-[10px] border border-[#b6c59b] bg-cream px-3 py-2.5 text-ink shadow-[0_6px_18px_rgba(5,31,34,0.16)] [@media(min-width:640px)_and_(max-height:520px)]:px-2.5 [@media(min-width:640px)_and_(max-height:520px)]:py-1.5 ${
+            className={`rounded-[10px] border border-paper-border bg-paper px-3 py-2.5 text-paper-ink shadow-[0_6px_18px_rgba(5,31,34,0.16)] [@media(min-width:640px)_and_(max-height:520px)]:px-2.5 [@media(min-width:640px)_and_(max-height:520px)]:py-1.5 ${
                 open
                     ? 'flex shrink-0 flex-col sm:min-h-0 sm:flex-1 sm:shrink sm:overflow-hidden'
                     : 'shrink-0'
@@ -486,9 +486,9 @@ function AiStatus({
                             open ? 'Collapse AI panel' : 'Expand AI panel'
                         }
                         onClick={onToggle}
-                        className="flex w-full min-w-0 cursor-pointer items-center gap-2 rounded-md text-left transition-colors hover:text-[#1d4d40] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink after:absolute after:inset-0 after:content-['']"
+                        className="flex w-full min-w-0 cursor-pointer items-center gap-2 rounded-md text-left transition-colors hover:text-paper-accent-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-paper-accent-ink after:absolute after:inset-0 after:content-['']"
                     >
-                        <span className="grid size-6 shrink-0 place-items-center rounded-full border border-[#b6c59b] bg-[#e8f0db] [@media(min-width:640px)_and_(max-height:520px)]:size-5">
+                        <span className="grid size-6 shrink-0 place-items-center rounded-full border border-paper-border bg-paper-accent [@media(min-width:640px)_and_(max-height:520px)]:size-5">
                             <MimuMiniAvatar className="size-4 [@media(min-width:640px)_and_(max-height:520px)]:size-3.5" />
                         </span>
                         <span className="truncate">
@@ -506,7 +506,7 @@ function AiStatus({
                                         type="button"
                                         onClick={resetChat}
                                         aria-label="Start new chat"
-                                        className="inline-flex min-h-7 cursor-pointer items-center gap-1 rounded-full border border-[#b6c59b] bg-[#faf9ee] px-2 py-1 text-[11px] font-medium leading-4 text-[#346757] transition-colors hover:border-[#526553] hover:bg-[#e6edd8] hover:text-ink sm:min-h-6 sm:px-2 sm:py-0.5 sm:text-[10px]"
+                                        className="inline-flex min-h-7 cursor-pointer items-center gap-1 rounded-full border border-paper-border bg-paper-raised px-2 py-1 text-[11px] font-medium leading-4 text-paper-accent-ink transition-colors hover:border-paper-accent-ink hover:bg-paper-accent hover:text-paper-ink sm:min-h-6 sm:px-2 sm:py-0.5 sm:text-[10px]"
                                     >
                                         <RotateCcw
                                             className="size-2.5"
@@ -519,7 +519,7 @@ function AiStatus({
                                     type="button"
                                     onClick={closeChat}
                                     aria-label="Close chat"
-                                    className="inline-flex min-h-7 cursor-pointer items-center gap-1 rounded-full border border-[#526553] bg-[#faf9ee] px-2.5 py-1 text-[11px] font-semibold leading-4 text-ink transition-colors hover:bg-[#e6edd8] sm:min-h-6 sm:px-2 sm:py-0.5 sm:text-[10px]"
+                                    className="inline-flex min-h-7 cursor-pointer items-center gap-1 rounded-full border border-paper-input bg-paper-raised px-2.5 py-1 text-[11px] font-semibold leading-4 text-paper-ink transition-colors hover:bg-paper-accent sm:min-h-6 sm:px-2 sm:py-0.5 sm:text-[10px]"
                                 >
                                     <ArrowLeft
                                         className="size-2.5"
@@ -533,7 +533,7 @@ function AiStatus({
                                 type="button"
                                 data-ai-chat-pill
                                 onClick={() => openChat()}
-                                className="relative z-10 inline-flex min-h-7 cursor-pointer items-center gap-1 rounded-full bg-[#215149] px-2.5 py-1 text-[11px] font-semibold leading-4 text-cream shadow-xs transition-colors hover:bg-[#194039] sm:min-h-6 sm:py-0.5 sm:text-[10px]"
+                                className="relative z-10 inline-flex min-h-7 cursor-pointer items-center gap-1 rounded-full bg-paper-primary px-2.5 py-1 text-[11px] font-semibold leading-4 text-paper-primary-ink shadow-xs transition-opacity hover:opacity-90 sm:min-h-6 sm:py-0.5 sm:text-[10px]"
                             >
                                 <MessageCircle
                                     className="size-2.5"
@@ -549,36 +549,36 @@ function AiStatus({
                             </button>
                         ))}
                     <ChevronDown
-                        className={`pointer-events-none size-4 shrink-0 text-[#476650] transition-transform duration-150 ${open ? 'rotate-180' : ''}`}
+                        className={`pointer-events-none size-4 shrink-0 text-paper-muted transition-transform duration-150 ${open ? 'rotate-180' : ''}`}
                         aria-hidden="true"
                     />
                 </div>
             </div>
             {open && (
                 <>
-                    <p className="mt-1 shrink-0 text-[10px] leading-snug text-[#476650] [@media(min-width:640px)_and_(max-height:520px)]:mt-0.5 [@media(min-width:640px)_and_(max-height:520px)]:text-[9px]">
+                    <p className="mt-1 shrink-0 text-[10px] leading-snug text-paper-muted [@media(min-width:640px)_and_(max-height:520px)]:mt-0.5 [@media(min-width:640px)_and_(max-height:520px)]:text-[9px]">
                         Reflection tool, not a diagnosis. AI, not a clinician.
                     </p>
                     {!signedIn ? (
-                        <div className="mt-2 rounded-lg border border-[#cbd5b6] bg-[#faf9ee] p-3 text-xs text-ink">
+                        <div className="mt-2 rounded-lg border border-paper-subtle bg-paper-raised p-3 text-xs text-paper-ink">
                             <p>Log in to get suggestions for this result.</p>
                         </div>
                     ) : state.kind === 'loading' ? (
                         <div role="status" className="mt-2 grid gap-2">
-                            <p className="text-[11px] font-medium text-[#346757]">
+                            <p className="text-[11px] font-medium text-paper-accent-ink">
                                 Finding a few gentle ideas…
                             </p>
                             <div aria-hidden="true" className="grid gap-1.5">
-                                <div className="h-7 animate-pulse rounded-md bg-[#e4ebd4]" />
-                                <div className="h-7 animate-pulse rounded-md bg-[#e4ebd4]" />
+                                <div className="h-7 animate-pulse rounded-md bg-paper-sunken" />
+                                <div className="h-7 animate-pulse rounded-md bg-paper-sunken" />
                             </div>
                         </div>
                     ) : state.kind === 'error' ? (
-                        <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#cfa18f] bg-[#fff4e8] px-3 py-2 text-[11px] text-[#703d2d]">
+                        <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-paper-warn-border bg-paper-warn px-3 py-2 text-[11px] text-paper-warn-ink">
                             <p>{state.message}</p>
                             <button
                                 type="button"
-                                className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-[#a96751] px-2 py-0.5 text-[10px] font-semibold hover:bg-[#fde8d4]"
+                                className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-paper-warn-border px-2 py-0.5 text-[10px] font-semibold hover:bg-paper-warn-border/20"
                                 onClick={() => setNonce((n) => n + 1)}
                             >
                                 <RotateCcw
@@ -589,11 +589,11 @@ function AiStatus({
                             </button>
                         </div>
                     ) : state.kind === 'reported' ? (
-                        <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#cbd5b6] bg-[#faf9ee] px-3 py-2 text-[11px]">
+                        <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-paper-subtle bg-paper-raised px-3 py-2 text-[11px]">
                             <p>{REPORTED_MESSAGE}</p>
                             <button
                                 type="button"
-                                className="cursor-pointer font-medium text-[#346757] underline"
+                                className="cursor-pointer font-medium text-paper-accent-ink underline"
                                 onClick={() =>
                                     setState({
                                         kind: 'ready',
@@ -615,7 +615,7 @@ function AiStatus({
                                     role="log"
                                     aria-label="AI chat messages"
                                     data-ai-transcript
-                                    className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto rounded-lg border border-[#cbd5b6] bg-[#eef2df]/75 p-2.5 sm:p-3 [@media(min-width:640px)_and_(max-height:520px)]:gap-1.5 [@media(min-width:640px)_and_(max-height:520px)]:p-2"
+                                    className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto rounded-lg border border-paper-subtle bg-paper-sunken/75 p-2.5 sm:p-3 [@media(min-width:640px)_and_(max-height:520px)]:gap-1.5 [@media(min-width:640px)_and_(max-height:520px)]:p-2"
                                 >
                                     {transcript.map((turn, index) => {
                                         const isUser = turn.role === 'user';
@@ -640,7 +640,7 @@ function AiStatus({
                                                     {!isUser && (
                                                         <span
                                                             aria-hidden="true"
-                                                            className="mb-0.5 grid size-5 shrink-0 place-items-center rounded-full border border-[#b6c59b] bg-[#e8f0db]"
+                                                            className="mb-0.5 grid size-5 shrink-0 place-items-center rounded-full border border-paper-border bg-paper-accent"
                                                         >
                                                             <MimuMiniAvatar className="size-3.5" />
                                                         </span>
@@ -656,14 +656,14 @@ function AiStatus({
                                                         }
                                                         className={`whitespace-pre-line break-words px-3 py-2 text-xs leading-relaxed [@media(min-width:640px)_and_(max-height:520px)]:px-2.5 [@media(min-width:640px)_and_(max-height:520px)]:py-1.5 [@media(min-width:640px)_and_(max-height:520px)]:text-[11px] ${
                                                             isUser
-                                                                ? 'rounded-2xl rounded-tr-sm bg-[#215149] text-cream shadow-[0_1px_3px_rgba(21,61,60,0.16)]'
+                                                                ? 'rounded-2xl rounded-tr-sm bg-paper-primary text-paper-primary-ink shadow-[0_1px_3px_rgba(21,61,60,0.16)]'
                                                                 : turn.tone ===
                                                                     'crisis'
-                                                                  ? 'rounded-xl border border-[#cfa18f] bg-[#fff6eb] text-[#5e3322] shadow-[0_1px_3px_rgba(94,51,34,0.08)]'
+                                                                  ? 'rounded-xl border border-paper-warn-border bg-paper-warn text-paper-warn-ink shadow-[0_1px_3px_rgba(94,51,34,0.08)]'
                                                                   : turn.tone ===
                                                                       'support'
-                                                                    ? 'rounded-xl border border-[#9db490] bg-[#f7f9ef] text-ink shadow-[0_1px_3px_rgba(21,61,60,0.08)]'
-                                                                    : 'rounded-2xl rounded-tl-sm border border-[#cbd5b6] bg-white text-ink shadow-[0_1px_2px_rgba(21,61,60,0.06)]'
+                                                                    ? 'rounded-xl border border-paper-border bg-paper-accent text-paper-ink shadow-[0_1px_3px_rgba(21,61,60,0.08)]'
+                                                                    : 'rounded-2xl rounded-tl-sm border border-paper-subtle bg-paper-raised text-paper-ink shadow-[0_1px_2px_rgba(21,61,60,0.06)]'
                                                         }`}
                                                     >
                                                         {turn.tone && (
@@ -671,8 +671,8 @@ function AiStatus({
                                                                 className={`mb-1 text-[10px] font-semibold uppercase tracking-wider ${
                                                                     turn.tone ===
                                                                     'crisis'
-                                                                        ? 'text-[#7c3f2a]'
-                                                                        : 'text-[#346757]'
+                                                                        ? 'text-paper-warn-ink'
+                                                                        : 'text-paper-accent-ink'
                                                                 }`}
                                                             >
                                                                 {turn.tone ===
@@ -684,10 +684,10 @@ function AiStatus({
                                                         {lines &&
                                                         lines.length > 1 ? (
                                                             <div>
-                                                                <p className="font-medium text-ink">
+                                                                <p className="font-medium text-paper-ink">
                                                                     {lines[0]}
                                                                 </p>
-                                                                <ul className="mt-1.5 grid gap-1 text-[11px] text-[#284f44]">
+                                                                <ul className="mt-1.5 grid gap-1 text-[11px] text-paper-muted">
                                                                     {lines
                                                                         .slice(
                                                                             1,
@@ -705,7 +705,7 @@ function AiStatus({
                                                                                 >
                                                                                     <span
                                                                                         aria-hidden="true"
-                                                                                        className="mt-1.5 size-1 shrink-0 rounded-full bg-[#476650]"
+                                                                                        className="mt-1.5 size-1 shrink-0 rounded-full bg-bar-fill"
                                                                                     />
                                                                                     <span>
                                                                                         {
@@ -722,7 +722,7 @@ function AiStatus({
                                                         )}
                                                         {turn.tone ===
                                                             'crisis' && (
-                                                            <p className="mt-1.5 border-t border-[#e4c4b6] pt-1.5 text-[11px] text-[#703d2d]">
+                                                            <p className="mt-1.5 border-t border-paper-warn-border/60 pt-1.5 text-[11px] text-paper-warn-ink">
                                                                 If you are in
                                                                 immediate
                                                                 danger, contact
@@ -740,13 +740,13 @@ function AiStatus({
                                                     (reportedTurns.includes(
                                                         index,
                                                     ) ? (
-                                                        <p className="mt-0.5 pl-7 text-[10px] text-[#526553]">
+                                                        <p className="mt-0.5 pl-7 text-[10px] text-paper-muted">
                                                             {REPORTED_MESSAGE}
                                                         </p>
                                                     ) : (
                                                         <button
                                                             type="button"
-                                                            className="mt-0.5 inline-flex cursor-pointer items-center gap-1 pl-7 text-[10px] text-[#526553] opacity-75 transition-opacity hover:text-ink hover:opacity-100"
+                                                            className="mt-0.5 inline-flex cursor-pointer items-center gap-1 pl-7 text-[10px] text-paper-muted opacity-75 transition-opacity hover:text-paper-ink hover:opacity-100"
                                                             onClick={() =>
                                                                 setReportedTurns(
                                                                     [
@@ -770,28 +770,28 @@ function AiStatus({
                                         <div className="flex items-end gap-1.5">
                                             <span
                                                 aria-hidden="true"
-                                                className="mb-0.5 grid size-5 shrink-0 place-items-center rounded-full border border-[#b6c59b] bg-[#e8f0db]"
+                                                className="mb-0.5 grid size-5 shrink-0 place-items-center rounded-full border border-paper-border bg-paper-accent"
                                             >
                                                 <MimuMiniAvatar className="size-3.5" />
                                             </span>
                                             <p
                                                 role="status"
-                                                className="inline-flex items-center gap-1 rounded-2xl rounded-tl-sm border border-[#cbd5b6] bg-white px-3 py-2.5 text-[11px] text-[#526553] shadow-[0_1px_2px_rgba(21,61,60,0.06)]"
+                                                className="inline-flex items-center gap-1 rounded-2xl rounded-tl-sm border border-paper-subtle bg-paper-raised px-3 py-2.5 text-[11px] text-paper-muted shadow-[0_1px_2px_rgba(21,61,60,0.06)]"
                                             >
                                                 <span className="sr-only">
                                                     Thinking…
                                                 </span>
                                                 <span
                                                     aria-hidden="true"
-                                                    className="size-1.5 rounded-full bg-[#346757] [animation:miru-dot-bounce_1.1s_infinite_ease-in-out]"
+                                                    className="size-1.5 rounded-full bg-bar-fill [animation:miru-dot-bounce_1.1s_infinite_ease-in-out]"
                                                 />
                                                 <span
                                                     aria-hidden="true"
-                                                    className="size-1.5 rounded-full bg-[#346757] [animation:miru-dot-bounce_1.1s_0.16s_infinite_ease-in-out]"
+                                                    className="size-1.5 rounded-full bg-bar-fill [animation:miru-dot-bounce_1.1s_0.16s_infinite_ease-in-out]"
                                                 />
                                                 <span
                                                     aria-hidden="true"
-                                                    className="size-1.5 rounded-full bg-[#346757] [animation:miru-dot-bounce_1.1s_0.32s_infinite_ease-in-out]"
+                                                    className="size-1.5 rounded-full bg-bar-fill [animation:miru-dot-bounce_1.1s_0.32s_infinite_ease-in-out]"
                                                 />
                                             </p>
                                         </div>
@@ -812,7 +812,7 @@ function AiStatus({
                                                         chip,
                                                     )
                                                 }
-                                                className="min-h-8 shrink-0 cursor-pointer whitespace-nowrap rounded-full border border-[#b6c59b] bg-[#faf9ee] px-2.5 py-1 text-[11px] font-medium text-[#215149] transition-colors hover:border-[#346757] hover:bg-[#e8f0db] sm:min-h-0 sm:text-[10px]"
+                                                className="min-h-8 shrink-0 cursor-pointer whitespace-nowrap rounded-full border border-paper-border bg-paper-raised px-2.5 py-1 text-[11px] font-medium text-paper-accent-ink transition-colors hover:border-paper-accent-ink hover:bg-paper-accent sm:min-h-0 sm:text-[10px]"
                                             >
                                                 {chip}
                                             </button>
@@ -822,7 +822,7 @@ function AiStatus({
                                 {chatError && (
                                     <div
                                         role="alert"
-                                        className="mt-1.5 flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-md border border-[#cfa18f] bg-[#fff4e8] px-2.5 py-1.5 text-[11px] text-[#703d2d]"
+                                        className="mt-1.5 flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-md border border-paper-warn-border bg-paper-warn px-2.5 py-1.5 text-[11px] text-paper-warn-ink"
                                     >
                                         <span>{chatError}</span>
                                         {draft.trim() && !chatBusy && (
@@ -834,7 +834,7 @@ function AiStatus({
                                                         draft,
                                                     )
                                                 }
-                                                className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-[#a96751] px-2 py-0.5 text-[10px] font-semibold hover:bg-[#fde8d4]"
+                                                className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-paper-warn-border px-2 py-0.5 text-[10px] font-semibold hover:bg-paper-warn-border/20"
                                             >
                                                 <RotateCcw
                                                     className="size-2.5"
@@ -849,7 +849,7 @@ function AiStatus({
                                     <div
                                         role="note"
                                         data-chat-boundary
-                                        className="mt-1.5 flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-lg border border-[#b6c59b] bg-[#f7f9ef] px-2.5 py-2 text-[11px] text-[#284f44]"
+                                        className="mt-1.5 flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-lg border border-paper-border bg-paper-accent px-2.5 py-2 text-[11px] text-paper-ink"
                                     >
                                         <p className="min-w-0 flex-1 leading-snug">
                                             This chat reached its{' '}
@@ -862,7 +862,7 @@ function AiStatus({
                                         <button
                                             type="button"
                                             onClick={resetChat}
-                                            className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full border border-[#526553] bg-white px-2.5 py-1 text-[10px] font-semibold text-ink transition-colors hover:bg-[#e6edd8]"
+                                            className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full border border-paper-input bg-paper-raised px-2.5 py-1 text-[10px] font-semibold text-paper-ink transition-colors hover:bg-paper-sunken"
                                         >
                                             <RotateCcw
                                                 className="size-2.5"
@@ -884,12 +884,12 @@ function AiStatus({
                                             maxLength={MAX_CHAT_MESSAGE_CHARS}
                                             aria-label="Message the AI"
                                             placeholder="Ask Mimu a gentle follow-up…"
-                                            className="min-h-10 min-w-0 flex-1 rounded-full border border-[#b6c59b] bg-white px-3 py-2 text-xs text-ink outline-none transition-colors placeholder:text-[#6b806d] focus:border-[#346757] sm:min-h-0 sm:py-1.5 [@media(min-width:640px)_and_(max-height:520px)]:py-0.5 [@media(min-width:640px)_and_(max-height:520px)]:text-[11px]"
+                                            className="min-h-10 min-w-0 flex-1 rounded-full border border-paper-border bg-paper-raised px-3 py-2 text-xs text-paper-ink outline-none transition-colors placeholder:text-paper-muted/80 focus:border-paper-accent-ink sm:min-h-0 sm:py-1.5 [@media(min-width:640px)_and_(max-height:520px)]:py-0.5 [@media(min-width:640px)_and_(max-height:520px)]:text-[11px]"
                                         />
                                         {userTurnCount > 0 && (
                                             <span
                                                 aria-label="Messages sent"
-                                                className="shrink-0 text-[10px] tabular-nums text-[#526553]"
+                                                className="shrink-0 text-[10px] tabular-nums text-paper-muted"
                                             >
                                                 {userTurnCount}/
                                                 {MAX_CHAT_USER_TURNS}
@@ -899,7 +899,7 @@ function AiStatus({
                                             type="submit"
                                             disabled={chatBusy || !draft.trim()}
                                             aria-label="Send message"
-                                            className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-full bg-[#215149] text-cream transition-colors hover:bg-[#194039] disabled:cursor-not-allowed disabled:opacity-45 sm:size-8 [@media(min-width:640px)_and_(max-height:520px)]:size-6"
+                                            className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-full bg-paper-primary text-paper-primary-ink transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45 sm:size-8 [@media(min-width:640px)_and_(max-height:520px)]:size-6"
                                         >
                                             <Send
                                                 className="size-3.5 [@media(min-width:640px)_and_(max-height:520px)]:size-3"
@@ -914,7 +914,7 @@ function AiStatus({
                                 className="mt-1.5 flex flex-col gap-2 text-xs sm:min-h-0 sm:flex-1 sm:overflow-y-auto [@media(min-width:640px)_and_(max-height:520px)]:mt-1 [@media(min-width:640px)_and_(max-height:520px)]:gap-1 [@media(min-width:640px)_and_(max-height:520px)]:text-[10px] [@media(min-width:640px)_and_(max-height:520px)]:leading-tight"
                                 data-ai-suggestions
                             >
-                                <p className="font-medium leading-relaxed text-[#21473d]">
+                                <p className="font-medium leading-relaxed text-paper-ink">
                                     {state.value.intro}
                                 </p>
                                 <div className="grid gap-1.5 [@media(min-width:640px)_and_(max-height:520px)]:gap-1">
@@ -928,18 +928,18 @@ function AiStatus({
                                                         `Can you tell me more about: ${item}`,
                                                     )
                                                 }
-                                                className="group flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg border border-[#cbd5b6] bg-[#faf9ee] px-2.5 py-2 text-left text-[11px] leading-snug text-ink transition-colors hover:border-[#346757] hover:bg-[#eef4e2] [@media(min-width:640px)_and_(max-height:520px)]:px-2 [@media(min-width:640px)_and_(max-height:520px)]:py-1 [@media(min-width:640px)_and_(max-height:520px)]:text-[10px]"
+                                                className="group flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg border border-paper-subtle bg-paper-raised px-2.5 py-2 text-left text-[11px] leading-snug text-paper-ink transition-colors hover:border-paper-accent-ink hover:bg-paper-accent [@media(min-width:640px)_and_(max-height:520px)]:px-2 [@media(min-width:640px)_and_(max-height:520px)]:py-1 [@media(min-width:640px)_and_(max-height:520px)]:text-[10px]"
                                             >
                                                 <span className="flex min-w-0 items-start gap-2">
                                                     <Sparkles
-                                                        className="mt-0.5 size-3 shrink-0 text-[#476650] transition-colors group-hover:text-[#215149]"
+                                                        className="mt-0.5 size-3 shrink-0 text-paper-muted transition-colors group-hover:text-paper-accent-ink"
                                                         aria-hidden="true"
                                                     />
                                                     <span className="min-w-0">
                                                         {item}
                                                     </span>
                                                 </span>
-                                                <span className="inline-flex shrink-0 items-center gap-0.5 text-[10px] font-semibold text-[#346757] opacity-80 group-hover:opacity-100">
+                                                <span className="inline-flex shrink-0 items-center gap-0.5 text-[10px] font-semibold text-paper-accent-ink opacity-80 group-hover:opacity-100">
                                                     Ask
                                                     <ArrowUpRight
                                                         className="size-3"
@@ -951,14 +951,14 @@ function AiStatus({
                                     )}
                                 </div>
                                 {state.value.status === 'fallback' && (
-                                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[#d6dec4] bg-[#eef2df]/75 px-2.5 py-1.5 text-[10px] text-[#526553]">
+                                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-paper-subtle bg-paper-sunken/75 px-2.5 py-1.5 text-[10px] text-paper-muted">
                                         <p>
                                             Live suggestions are unavailable
                                             right now. These are general ideas.
                                         </p>
                                         <button
                                             type="button"
-                                            className="cursor-pointer font-semibold text-[#215149] underline"
+                                            className="cursor-pointer font-semibold text-paper-accent-ink underline"
                                             onClick={() =>
                                                 setNonce((n) => n + 1)
                                             }
@@ -970,7 +970,7 @@ function AiStatus({
                                 <div className="mt-auto flex items-center justify-end pt-0.5">
                                     <button
                                         type="button"
-                                        className="inline-flex cursor-pointer items-center gap-1 text-[10px] text-[#526553] opacity-80 transition-opacity hover:text-ink hover:opacity-100"
+                                        className="inline-flex cursor-pointer items-center gap-1 text-[10px] text-paper-muted opacity-80 transition-opacity hover:text-paper-ink hover:opacity-100"
                                         onClick={() =>
                                             setState({
                                                 kind: 'reported',

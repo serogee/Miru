@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { Calendar, Heart, ShieldCheck, Sparkles } from 'lucide-react';
 import { useServices } from '../app/Services';
+import { useResolvedTheme } from '../lib/theme';
 import { MimuDoll } from '../components/mimu/MimuDoll';
 import { Header, SeatedMimu, title } from '../components/ui/primitives';
 import clearingBanner from '../assets/images/home/clearing-base-wide.webp';
@@ -184,25 +185,7 @@ const BUILT_WITH: readonly StackItem[] = [
     },
 ];
 
-const DOT_GRID_DARK = {
-    backgroundImage:
-        'radial-gradient(circle at 50% 45%, rgba(198, 230, 168, 0.14), transparent 70%), radial-gradient(rgba(198, 230, 168, 0.22) 1px, transparent 1px)',
-    backgroundSize: '100% 100%, 10px 10px',
-} as const;
-
-const DOT_GRID_LIGHT = {
-    backgroundImage:
-        'radial-gradient(circle at 50% 45%, rgba(45, 98, 84, 0.1), transparent 70%), radial-gradient(rgba(21, 61, 60, 0.16) 1px, transparent 1px)',
-    backgroundSize: '100% 100%, 10px 10px',
-} as const;
-
-function ContributorAvatar({
-    member,
-    isDark,
-}: {
-    member: Contributor;
-    isDark: boolean;
-}) {
+function ContributorAvatar({ member }: { member: Contributor }) {
     const [failed, setFailed] = useState(false);
 
     if (!failed) {
@@ -215,9 +198,7 @@ function ContributorAvatar({
                 loading="lazy"
                 referrerPolicy="no-referrer"
                 onError={() => setFailed(true)}
-                className={`size-16 rounded-lg border object-cover shadow-sm ${
-                    isDark ? 'border-[#496b60]' : 'border-[#b6c59b]'
-                }`}
+                className="size-16 rounded-lg border border-paper-border object-cover shadow-sm"
             />
         );
     }
@@ -225,11 +206,7 @@ function ContributorAvatar({
     return (
         <span
             aria-label={`${member.handle} initials`}
-            className={`flex size-16 items-center justify-center rounded-lg border font-mono text-base font-semibold ${
-                isDark
-                    ? 'border-[#496b60] bg-[#124347] text-mint'
-                    : 'border-[#b6c59b] bg-[#faf9ed] text-[#264b3f]'
-            }`}
+            className="flex size-16 items-center justify-center rounded-lg border border-paper-border bg-paper-raised font-mono text-base font-semibold text-paper-accent-ink"
         >
             {member.initials}
         </span>
@@ -238,14 +215,11 @@ function ContributorAvatar({
 
 export function AboutPage() {
     const { isDemo, account } = useServices();
-    const theme = account?.preferences.theme ?? 'light';
-    const isDark = theme === 'dark';
+    const theme = useResolvedTheme(account?.preferences.theme);
 
-    const cardSurface = isDark
-        ? 'border-[#496b60] bg-[#0d373b] text-cream'
-        : 'border-[#b6c59b] bg-cream text-ink';
-    const mutedText = isDark ? 'text-[#c4d7c7]' : 'text-[#385247]';
-    const valueText = isDark ? 'text-cream' : 'text-ink';
+    const cardSurface = 'border-paper-border bg-paper text-paper-ink';
+    const mutedText = 'text-paper-muted';
+    const valueText = 'text-paper-ink';
 
     return (
         <>
@@ -310,11 +284,7 @@ export function AboutPage() {
                     <aside
                         className={`overflow-hidden rounded-xl border shadow-lg ${cardSurface}`}
                     >
-                        <div
-                            className={`relative h-44 overflow-hidden border-b bg-[#07282c] ${
-                                isDark ? 'border-[#496b60]' : 'border-[#b6c59b]'
-                            }`}
-                        >
+                        <div className="relative h-44 overflow-hidden border-b border-paper-border bg-[#07282c]">
                             <img
                                 src={clearingBanner}
                                 alt=""
@@ -335,27 +305,11 @@ export function AboutPage() {
                             </p>
                         </div>
                         <div className="p-4 sm:p-5">
-                            <div
-                                className={`flex items-center justify-between border-b pb-2.5 ${
-                                    isDark
-                                        ? 'border-[#496b60]/80'
-                                        : 'border-[#b6c59b]/80'
-                                }`}
-                            >
-                                <span
-                                    className={`font-mono text-xs font-semibold uppercase tracking-wider ${
-                                        isDark ? 'text-mint' : 'text-[#2d6254]'
-                                    }`}
-                                >
+                            <div className="flex items-center justify-between border-b border-paper-border/80 pb-2.5">
+                                <span className="font-mono text-xs font-semibold uppercase tracking-wider text-paper-accent-ink">
                                     Project Notes
                                 </span>
-                                <span
-                                    className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${
-                                        isDark
-                                            ? 'bg-[#124347] text-mint'
-                                            : 'bg-[#e3edda] text-[#264b3f]'
-                                    }`}
-                                >
+                                <span className="rounded-full bg-paper-accent px-2.5 py-0.5 text-xs font-medium text-paper-accent-ink">
                                     {isDemo
                                         ? 'Demo preview'
                                         : 'v1.0 Reflection'}
@@ -412,21 +366,8 @@ export function AboutPage() {
                         </h2>
                     </div>
 
-                    <article
-                        className={`mt-4 flex flex-col items-start gap-4 rounded-xl border-2 p-5 shadow-md sm:flex-row sm:items-center sm:gap-5 ${
-                            isDark
-                                ? 'border-mint/70 bg-[#0d373b] bg-gradient-to-r from-[#0d373b] via-[#104246] to-[#0d373b] text-cream'
-                                : 'border-[#2d6254] bg-gradient-to-r from-[#faf9ed] via-[#f4f3df] to-[#eaf0dc] text-ink ring-1 ring-[#2d6254]/15'
-                        }`}
-                    >
-                        <div
-                            style={isDark ? DOT_GRID_DARK : DOT_GRID_LIGHT}
-                            className={`flex size-24 shrink-0 items-center justify-center overflow-hidden rounded-xl border ${
-                                isDark
-                                    ? 'border-mint/50 bg-[#07282c]'
-                                    : 'border-[#9db494] bg-[#e3edda]'
-                            }`}
-                        >
+                    <article className="mt-4 flex flex-col items-start gap-4 rounded-xl border-2 border-paper-accent-ink/70 bg-paper p-5 text-paper-ink shadow-md sm:flex-row sm:items-center sm:gap-5">
+                        <div className="paper-dot-grid flex size-24 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-paper-border bg-paper-sunken">
                             <MimuDoll
                                 rig={{
                                     code: null,
@@ -442,13 +383,7 @@ export function AboutPage() {
                                 <span className="font-mono text-sm font-semibold">
                                     @mimu
                                 </span>
-                                <span
-                                    className={`rounded-full border px-2.5 py-0.5 text-xs font-medium ${
-                                        isDark
-                                            ? 'border-mint/60 bg-[#124347] text-mint'
-                                            : 'border-[#9db494] bg-[#e3edda] text-[#264b3f]'
-                                    }`}
-                                >
+                                <span className="rounded-full border border-paper-border bg-paper-accent px-2.5 py-0.5 text-xs font-medium text-paper-accent-ink">
                                     Team Mascot
                                 </span>
                             </div>
@@ -459,13 +394,7 @@ export function AboutPage() {
                                 days.
                             </p>
                         </div>
-                        <span
-                            className={`hidden shrink-0 rounded-lg border px-3 py-1.5 font-mono text-[11px] sm:inline-flex ${
-                                isDark
-                                    ? 'border-[#496b60] bg-[#07282c]/80 text-mint'
-                                    : 'border-[#b6c59b] bg-[#faf9ed] text-[#2d6254]'
-                            }`}
-                        >
+                        <span className="hidden shrink-0 rounded-lg border border-paper-border bg-paper-raised px-3 py-1.5 font-mono text-[11px] text-paper-accent-ink sm:inline-flex">
                             16 pixel forms
                         </span>
                     </article>
@@ -477,22 +406,8 @@ export function AboutPage() {
                                 className={`flex flex-col gap-4 rounded-xl border p-5 shadow-sm ${cardSurface}`}
                             >
                                 <div className="flex items-center gap-3.5">
-                                    <div
-                                        style={
-                                            isDark
-                                                ? DOT_GRID_DARK
-                                                : DOT_GRID_LIGHT
-                                        }
-                                        className={`flex size-20 shrink-0 items-center justify-center rounded-xl border p-1.5 ${
-                                            isDark
-                                                ? 'border-[#496b60]/80 bg-[#07282c]'
-                                                : 'border-[#b6c59b] bg-[#e8edd9]'
-                                        }`}
-                                    >
-                                        <ContributorAvatar
-                                            member={member}
-                                            isDark={isDark}
-                                        />
+                                    <div className="paper-dot-grid flex size-20 shrink-0 items-center justify-center rounded-xl border border-paper-border bg-paper-sunken p-1.5">
+                                        <ContributorAvatar member={member} />
                                     </div>
                                     <div className="min-w-0">
                                         <a
@@ -503,13 +418,7 @@ export function AboutPage() {
                                         >
                                             {member.handle}
                                         </a>
-                                        <span
-                                            className={`mt-1.5 inline-block rounded-full border px-2.5 py-0.5 text-xs font-medium ${
-                                                isDark
-                                                    ? 'border-[#496b60] bg-[#124347] text-[#d6e6d3]'
-                                                    : 'border-[#c6d3ae] bg-[#e8edd9] text-[#385247]'
-                                            }`}
-                                        >
+                                        <span className="mt-1.5 inline-block rounded-full border border-paper-subtle bg-paper-sunken px-2.5 py-0.5 text-xs font-medium text-paper-muted">
                                             {member.role}
                                         </span>
                                     </div>
@@ -542,30 +451,16 @@ export function AboutPage() {
                             return (
                                 <article
                                     key={item.num}
-                                    className={`rounded-xl border border-t-4 p-5 shadow-sm ${cardSurface} ${
-                                        isDark
-                                            ? 'border-t-mint'
-                                            : 'border-t-[#2d6254]'
-                                    }`}
+                                    className={`rounded-xl border border-t-4 border-t-paper-accent-ink p-5 shadow-sm ${cardSurface}`}
                                 >
                                     <div className="flex items-center justify-between gap-2">
                                         <span
                                             aria-hidden="true"
-                                            className={`inline-flex size-8 items-center justify-center rounded-full ${
-                                                isDark
-                                                    ? 'bg-[#1a565b] text-mint'
-                                                    : 'bg-[#d9e5cf] text-[#264b3f]'
-                                            }`}
+                                            className="inline-flex size-8 items-center justify-center rounded-full bg-paper-accent text-paper-accent-ink"
                                         >
                                             <Icon className="size-4" />
                                         </span>
-                                        <span
-                                            className={`font-mono text-xs font-semibold ${
-                                                isDark
-                                                    ? 'text-mint'
-                                                    : 'text-[#2d6254]'
-                                            }`}
-                                        >
+                                        <span className="font-mono text-xs font-semibold text-paper-accent-ink">
                                             {item.num}
                                         </span>
                                     </div>
@@ -587,11 +482,7 @@ export function AboutPage() {
                     aria-label="Built with"
                     className={`mt-9 flex flex-wrap items-center justify-between gap-4 rounded-xl border px-5 py-4 ${cardSurface}`}
                 >
-                    <span
-                        className={`font-mono text-xs ${
-                            isDark ? 'text-mint' : 'text-[#2d6254]'
-                        }`}
-                    >
+                    <span className="font-mono text-xs text-paper-accent-ink">
                         // BUILT WITH
                     </span>
                     <ul
@@ -605,21 +496,13 @@ export function AboutPage() {
                                     role="img"
                                     aria-label={tech.name}
                                     title={tech.name}
-                                    className={`inline-flex size-10 items-center justify-center rounded-lg border transition-colors ${
-                                        isDark
-                                            ? 'border-[#496b60] bg-[#124347] text-mint hover:border-mint hover:bg-[#1a565b]'
-                                            : 'border-[#c6d3ae] bg-[#e8edd9] text-[#264b3f] hover:border-[#2d6254] hover:bg-[#d9e5cf]'
-                                    }`}
+                                    className="inline-flex size-10 items-center justify-center rounded-lg border border-paper-subtle bg-paper-sunken text-paper-accent-ink transition-colors hover:border-paper-accent-ink hover:bg-paper-accent"
                                 >
                                     {tech.icon}
                                 </span>
                                 <span
                                     aria-hidden="true"
-                                    className={`pointer-events-none absolute -top-8 left-1/2 -translate-x-1/2 whitespace-nowrap rounded px-2 py-0.5 font-mono text-[11px] opacity-0 shadow-sm transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 ${
-                                        isDark
-                                            ? 'border border-[#496b60] bg-[#07282c] text-cream'
-                                            : 'bg-ink text-cream'
-                                    }`}
+                                    className="pointer-events-none absolute -top-8 left-1/2 -translate-x-1/2 whitespace-nowrap rounded border border-[#496b60] bg-[#07282c] px-2 py-0.5 font-mono text-[11px] text-cream opacity-0 shadow-sm transition-opacity group-hover:opacity-100 group-focus-within:opacity-100"
                                 >
                                     {tech.name}
                                 </span>

@@ -4,12 +4,48 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#092f33" />
-    <meta name="description" content="A little check-in. A little self-discovery. Reflect on your week with Mimu, your shapeshifting slime companion." />
-    <link rel="icon" href="/src/assets/icons/favicon-reflection.svg" type="image/svg+xml" />
-    <link rel="preload" href="/src/assets/fonts/dm-sans.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="preload" href="/src/assets/fonts/fraunces.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="preload" href="/src/assets/fonts/fraunces-italic.woff2" as="font" type="font/woff2" crossorigin />
+    <meta
+      name="description"
+      content="A little check-in. A little self-discovery. Reflect on your week with Mimu, your shapeshifting slime companion."
+    />
+    <link
+      rel="icon"
+      href="/src/assets/icons/favicon-reflection.svg"
+      type="image/svg+xml"
+    />
+    <link
+      rel="preload"
+      href="/src/assets/fonts/dm-sans.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link
+      rel="preload"
+      href="/src/assets/fonts/fraunces.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link
+      rel="preload"
+      href="/src/assets/fonts/fraunces-italic.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
     <title>Miru</title>
+    <script>
+      try {
+        var c = localStorage.getItem('miru-theme') || 'system';
+        var l =
+          c === 'light' ||
+          (c === 'system' &&
+            typeof matchMedia === 'function' &&
+            matchMedia('(prefers-color-scheme: light)').matches);
+        document.documentElement.dataset.theme = l ? 'light' : 'dark';
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="app"></div>

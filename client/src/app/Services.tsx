@@ -22,6 +22,7 @@ import {
     type AuthUser,
 } from '../lib/auth';
 import { clearStoredAiSuggestions } from '../lib/chat-session';
+import { setStoredTheme } from '../lib/theme';
 
 type ContextValue = {
     api: ApplicationServices;
@@ -123,6 +124,18 @@ function ServicesInner({
             active = false;
         };
     }, [accountLoading, signedIn, account, liveUserId, api]);
+
+    const syncedThemeKey = useRef<string | null>(null);
+    useEffect(() => {
+        if (accountLoading || !signedIn || !account) {
+            syncedThemeKey.current = null;
+            return;
+        }
+        const key = `${liveUserId ?? 'demo'}:${account.preferences.theme}`;
+        if (syncedThemeKey.current === key) return;
+        syncedThemeKey.current = key;
+        setStoredTheme(account.preferences.theme);
+    }, [accountLoading, signedIn, account, liveUserId]);
 
     useEffect(() => {
         if (isDemo && account?.signedIn) {

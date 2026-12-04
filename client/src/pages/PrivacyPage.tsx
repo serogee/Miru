@@ -13,6 +13,7 @@ import {
     X,
 } from 'lucide-react';
 import { useServices } from '../app/Services';
+import { useResolvedTheme } from '../lib/theme';
 import {
     Header,
     primary,
@@ -63,8 +64,7 @@ const NEVER_SENT_TO_AI = [
 
 export function PrivacyPage() {
     const { isDemo, account } = useServices();
-    const theme = account?.preferences.theme ?? 'light';
-    const isDark = theme === 'dark';
+    const theme = useResolvedTheme(account?.preferences.theme);
     const [activeId, setActiveId] = useState<SectionId>('summary');
 
     useEffect(() => {
@@ -92,21 +92,11 @@ export function PrivacyPage() {
         return () => observer.disconnect();
     }, []);
 
-    const sectionCardClass = isDark
-        ? 'scroll-mt-8 rounded-xl border border-[#496b60] bg-[#0d373b] p-5 text-cream shadow-sm sm:p-8'
-        : 'scroll-mt-8 p-5 sm:p-8';
-
-    const headingClass = isDark
-        ? 'font-display text-2xl tracking-[-0.03em] text-cream'
-        : 'font-display text-2xl tracking-[-0.03em] text-ink';
-
-    const sectionIconClass = isDark
-        ? 'size-5 shrink-0 text-mint'
-        : 'size-5 shrink-0 text-[#2d6254]';
-
-    const bodyMutedClass = isDark
-        ? 'mt-3 text-sm leading-relaxed text-[#d6e6d3]'
-        : 'mt-3 text-sm leading-relaxed';
+    const sectionCardClass = 'scroll-mt-8 p-5 sm:p-8';
+    const headingClass =
+        'font-display text-2xl tracking-[-0.03em] text-paper-ink';
+    const sectionIconClass = 'size-5 shrink-0 text-paper-accent-ink';
+    const bodyMutedClass = 'mt-3 text-sm leading-relaxed text-paper-muted';
 
     return (
         <>
@@ -244,13 +234,7 @@ export function PrivacyPage() {
                         </div>
                     </aside>
 
-                    <article
-                        className={
-                            isDark
-                                ? 'grid gap-5'
-                                : 'divide-y divide-[#b6c59b]/70 rounded-xl border border-[#b6c59b] bg-cream text-ink shadow-sm'
-                        }
-                    >
+                    <article className="divide-y divide-paper-border/70 rounded-xl border border-paper-border bg-paper text-paper-ink shadow-sm">
                         <section
                             id="summary"
                             aria-labelledby="heading-summary"
@@ -264,12 +248,10 @@ export function PrivacyPage() {
                                     ? 'You are viewing the local development demo of Miru. It works without external login credentials and keeps demo data on this demo server.'
                                     : 'Miru is a personal reflection space, not a medical service or health record. We only store what is needed to save your check-ins and preferences.'}
                             </p>
-                            <ul
-                                className={`mt-4 grid gap-2 text-sm leading-relaxed ${isDark ? 'text-[#d6e6d3]' : ''}`}
-                            >
+                            <ul className="mt-4 grid gap-2 text-sm leading-relaxed text-paper-ink">
                                 <li className="flex items-start gap-2.5">
                                     <Check
-                                        className={`mt-0.5 size-4 shrink-0 ${isDark ? 'text-mint' : 'text-[#2d6254]'}`}
+                                        className="mt-0.5 size-4 shrink-0 text-paper-accent-ink"
                                         aria-hidden="true"
                                     />
                                     <span>
@@ -280,7 +262,7 @@ export function PrivacyPage() {
                                 </li>
                                 <li className="flex items-start gap-2.5">
                                     <Check
-                                        className={`mt-0.5 size-4 shrink-0 ${isDark ? 'text-mint' : 'text-[#2d6254]'}`}
+                                        className="mt-0.5 size-4 shrink-0 text-paper-accent-ink"
                                         aria-hidden="true"
                                     />
                                     <span>
@@ -291,7 +273,7 @@ export function PrivacyPage() {
                                 </li>
                                 <li className="flex items-start gap-2.5">
                                     <Check
-                                        className={`mt-0.5 size-4 shrink-0 ${isDark ? 'text-mint' : 'text-[#2d6254]'}`}
+                                        className="mt-0.5 size-4 shrink-0 text-paper-accent-ink"
                                         aria-hidden="true"
                                     />
                                     <span>
@@ -331,31 +313,19 @@ export function PrivacyPage() {
                                     return (
                                         <div
                                             key={item.title}
-                                            className={
-                                                isDark
-                                                    ? 'flex items-start gap-3.5 rounded-lg border border-[#496b60] bg-[#124347] p-3.5'
-                                                    : 'flex items-start gap-3.5 rounded-lg border border-[#c6d3ae] border-l-4 border-l-[#2d6254] bg-[#faf9ed] p-3.5'
-                                            }
+                                            className="flex items-start gap-3.5 rounded-lg border border-paper-subtle border-l-4 border-l-paper-accent-ink bg-paper-raised p-3.5"
                                         >
                                             <span
                                                 aria-hidden="true"
-                                                className={
-                                                    isDark
-                                                        ? 'mt-0.5 inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-[#1a565b] text-mint'
-                                                        : 'mt-0.5 inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-[#d9e5cf] text-[#264b3f]'
-                                                }
+                                                className="mt-0.5 inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-paper-accent text-paper-accent-ink"
                                             >
                                                 <Icon className="size-4" />
                                             </span>
                                             <div className="min-w-0">
-                                                <dt
-                                                    className={`font-semibold ${isDark ? 'text-cream' : 'text-ink'}`}
-                                                >
+                                                <dt className="font-semibold text-paper-ink">
                                                     {item.title}
                                                 </dt>
-                                                <dd
-                                                    className={`mt-1 text-xs leading-relaxed ${isDark ? 'text-[#c4d7c7]' : 'text-[#385247]'}`}
-                                                >
+                                                <dd className="mt-1 text-xs leading-relaxed text-paper-muted">
                                                     {item.detail}
                                                 </dd>
                                             </div>
@@ -389,92 +359,47 @@ export function PrivacyPage() {
                                 browser never talks directly to the AI model
                                 provider.
                             </p>
-                            {isDark ? (
-                                <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                                    <div className="rounded-lg border border-[#496b60] bg-[#124347] p-4">
-                                        <h3 className="text-xs font-semibold uppercase tracking-wider text-mint">
-                                            Sent to Mimu AI
-                                        </h3>
-                                        <ul className="mt-2 grid gap-1.5 text-xs leading-relaxed text-[#d6e6d3]">
-                                            {SENT_TO_AI.map((item) => (
-                                                <li
-                                                    key={item}
-                                                    className="flex items-start gap-2"
-                                                >
-                                                    <Check
-                                                        className="mt-0.5 size-3.5 shrink-0 text-mint"
-                                                        aria-hidden="true"
-                                                    />
-                                                    <span>{item}</span>
-                                                </li>
-                                            ))}
-                                        </ul>
-                                    </div>
-                                    <div className="rounded-lg border border-[#7c5347] bg-[#2a2322] p-4">
-                                        <h3 className="text-xs font-semibold uppercase tracking-wider text-[#f1b8a7]">
-                                            Never sent to Mimu AI
-                                        </h3>
-                                        <ul className="mt-2 grid gap-1.5 text-xs leading-relaxed text-[#e8d5ce]">
-                                            {NEVER_SENT_TO_AI.map((item) => (
-                                                <li
-                                                    key={item}
-                                                    className="flex items-start gap-2"
-                                                >
-                                                    <X
-                                                        className="mt-0.5 size-3.5 shrink-0 text-[#f1b8a7]"
-                                                        aria-hidden="true"
-                                                    />
-                                                    <span>{item}</span>
-                                                </li>
-                                            ))}
-                                        </ul>
-                                    </div>
+                            <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                                <div className="rounded-lg border border-paper-border bg-paper-accent p-4">
+                                    <h3 className="text-xs font-semibold uppercase tracking-wider text-paper-accent-ink">
+                                        Sent to Mimu AI
+                                    </h3>
+                                    <ul className="mt-2 grid gap-1.5 text-xs leading-relaxed text-paper-ink">
+                                        {SENT_TO_AI.map((item) => (
+                                            <li
+                                                key={item}
+                                                className="flex items-start gap-2"
+                                            >
+                                                <Check
+                                                    className="mt-0.5 size-3.5 shrink-0 text-paper-accent-ink"
+                                                    aria-hidden="true"
+                                                />
+                                                <span>{item}</span>
+                                            </li>
+                                        ))}
+                                    </ul>
                                 </div>
-                            ) : (
-                                <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                                    <div className="rounded-lg border border-[#9db494] bg-[#e3edda] p-4">
-                                        <h3 className="text-xs font-semibold uppercase tracking-wider text-[#264b3f]">
-                                            Sent to Mimu AI
-                                        </h3>
-                                        <ul className="mt-2 grid gap-1.5 text-xs leading-relaxed text-[#213e36]">
-                                            {SENT_TO_AI.map((item) => (
-                                                <li
-                                                    key={item}
-                                                    className="flex items-start gap-2"
-                                                >
-                                                    <Check
-                                                        className="mt-0.5 size-3.5 shrink-0 text-[#2d6254]"
-                                                        aria-hidden="true"
-                                                    />
-                                                    <span>{item}</span>
-                                                </li>
-                                            ))}
-                                        </ul>
-                                    </div>
-                                    <div className="rounded-lg border border-[#d6b7ad] bg-[#f4e7e2] p-4">
-                                        <h3 className="text-xs font-semibold uppercase tracking-wider text-[#6d3b2b]">
-                                            Never sent to Mimu AI
-                                        </h3>
-                                        <ul className="mt-2 grid gap-1.5 text-xs leading-relaxed text-[#4f342c]">
-                                            {NEVER_SENT_TO_AI.map((item) => (
-                                                <li
-                                                    key={item}
-                                                    className="flex items-start gap-2"
-                                                >
-                                                    <X
-                                                        className="mt-0.5 size-3.5 shrink-0 text-[#8a3b3b]"
-                                                        aria-hidden="true"
-                                                    />
-                                                    <span>{item}</span>
-                                                </li>
-                                            ))}
-                                        </ul>
-                                    </div>
+                                <div className="rounded-lg border border-paper-warn-border bg-paper-warn p-4">
+                                    <h3 className="text-xs font-semibold uppercase tracking-wider text-paper-warn-ink">
+                                        Never sent to Mimu AI
+                                    </h3>
+                                    <ul className="mt-2 grid gap-1.5 text-xs leading-relaxed text-paper-warn-ink">
+                                        {NEVER_SENT_TO_AI.map((item) => (
+                                            <li
+                                                key={item}
+                                                className="flex items-start gap-2"
+                                            >
+                                                <X
+                                                    className="mt-0.5 size-3.5 shrink-0 text-paper-warn-ink"
+                                                    aria-hidden="true"
+                                                />
+                                                <span>{item}</span>
+                                            </li>
+                                        ))}
+                                    </ul>
                                 </div>
-                            )}
-                            <p
-                                className={`mt-3 text-xs leading-relaxed ${isDark ? 'text-[#c4d7c7]' : 'text-[#425c51]'}`}
-                            >
+                            </div>
+                            <p className="mt-3 text-xs leading-relaxed text-paper-muted">
                                 Chat transcripts are never stored in Miru’s
                                 database. Saved-entry threads stay only in your
                                 current browser tab’s sessionStorage (excluding
@@ -507,27 +432,18 @@ export function PrivacyPage() {
                                 your session working, never ad cookies or
                                 third-party analytics.
                             </p>
-                            <ul
-                                className={`mt-4 grid gap-2.5 text-xs leading-relaxed ${isDark ? 'text-[#c4d7c7]' : 'text-[#385247]'}`}
-                            >
+                            <ul className="mt-4 grid gap-2.5 text-xs leading-relaxed text-paper-muted">
                                 <li>
-                                    <strong
-                                        className={
-                                            isDark ? 'text-cream' : 'text-ink'
-                                        }
-                                    >
+                                    <strong className="text-paper-ink">
                                         localStorage:
                                     </strong>{' '}
                                     Saves an unsaved guest draft briefly so it
-                                    survives sign-in redirects, plus your
-                                    Supabase sign-in session in live mode.
+                                    survives sign-in redirects, your theme
+                                    choice, and your Supabase sign-in session in
+                                    live mode.
                                 </li>
                                 <li>
-                                    <strong
-                                        className={
-                                            isDark ? 'text-cream' : 'text-ink'
-                                        }
-                                    >
+                                    <strong className="text-paper-ink">
                                         sessionStorage:
                                     </strong>{' '}
                                     Caches AI suggestions and non-crisis chat
@@ -537,21 +453,11 @@ export function PrivacyPage() {
                                     after login.
                                 </li>
                                 <li>
-                                    <strong
-                                        className={
-                                            isDark ? 'text-cream' : 'text-ink'
-                                        }
-                                    >
+                                    <strong className="text-paper-ink">
                                         Cookies:
                                     </strong>{' '}
                                     Uses a single essential{' '}
-                                    <code
-                                        className={
-                                            isDark
-                                                ? 'rounded border border-[#496b60] bg-[#124347] px-1 py-0.5 font-mono text-[11px] text-mint'
-                                                : 'rounded bg-[#e8edd9] px-1 py-0.5 font-mono text-[11px] text-ink'
-                                        }
-                                    >
+                                    <code className="rounded border border-paper-subtle bg-paper-sunken px-1 py-0.5 font-mono text-[11px] text-paper-accent-ink">
                                         miru-demo
                                     </code>{' '}
                                     HttpOnly cookie (24-hour expiry) for guest
@@ -580,7 +486,7 @@ export function PrivacyPage() {
                                 preferences, and saved check-ins from{' '}
                                 <Link
                                     to="/account-settings"
-                                    className={`font-semibold underline underline-offset-4 ${isDark ? 'text-mint' : 'text-[#215149]'}`}
+                                    className="font-semibold text-paper-accent-ink underline underline-offset-4"
                                 >
                                     Account settings
                                 </Link>

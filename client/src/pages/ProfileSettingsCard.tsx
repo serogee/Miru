@@ -153,9 +153,9 @@ export function ProfileSettingsCard({
     );
 
     const rowClass =
-        'flex items-center justify-between gap-4 px-5 py-4 transition-colors hover:bg-[#ebe9d0]/45 sm:px-7';
+        'flex items-center justify-between gap-4 px-5 py-4 transition-colors hover:bg-paper-sunken/55 sm:px-7';
     const editButtonClass =
-        'inline-grid size-11 shrink-0 cursor-pointer place-items-center rounded-lg border border-transparent text-ink transition-colors hover:border-[#8fa57e] hover:bg-[#dce8c8]/75 disabled:cursor-not-allowed disabled:opacity-45';
+        'inline-grid size-11 shrink-0 cursor-pointer place-items-center rounded-lg border border-transparent text-paper-ink transition-colors hover:border-paper-border hover:bg-paper-accent disabled:cursor-not-allowed disabled:opacity-45';
 
     const modalTitle: Record<Exclude<EditField, null>, string> = {
         displayName: 'Edit display name',
@@ -170,16 +170,16 @@ export function ProfileSettingsCard({
         <>
             <section
                 aria-labelledby="profile-card-heading"
-                className="overflow-hidden rounded-b-xl rounded-tr-xl border border-[#b6c59b] bg-cream text-ink shadow-sm"
+                className="overflow-hidden rounded-b-xl rounded-tr-xl border border-paper-border bg-paper text-paper-ink shadow-sm"
             >
-                <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#b6c59b]/70 bg-[#ebe9d0]/70 px-5 py-4 sm:px-7">
+                <div className="flex flex-wrap items-center justify-between gap-4 border-b border-paper-border/70 bg-paper-sunken/70 px-5 py-4 sm:px-7">
                     <div className="flex min-w-0 items-center gap-3.5">
                         <UserAvatar
                             avatarUrl={authUser?.avatarUrl}
                             displayName={identityName}
                             email={authUser?.email}
                             size="lg"
-                            className="ring-2 ring-[#8fa57e]"
+                            className="ring-2 ring-paper-border"
                         />
                         <div className="min-w-0">
                             <h2
@@ -188,21 +188,21 @@ export function ProfileSettingsCard({
                             >
                                 Your profile
                             </h2>
-                            <p className="mt-0.5 truncate text-xs text-[#4b6359]">
+                            <p className="mt-0.5 truncate text-xs text-paper-muted">
                                 {identitySub}
                             </p>
                         </div>
                     </div>
-                    <p className="max-w-xs text-xs leading-relaxed text-[#4b6359]">
+                    <p className="max-w-xs text-xs leading-relaxed text-paper-muted">
                         Fields stay locked until you choose a pencil button to
                         edit them.
                     </p>
                 </div>
 
-                <dl className="divide-y divide-[#b6c59b]/60">
+                <dl className="divide-y divide-paper-border/60">
                     <div className={rowClass}>
                         <div className="min-w-0">
-                            <dt className="text-[11px] font-semibold uppercase tracking-wider text-[#556e62]">
+                            <dt className="text-[11px] font-semibold uppercase tracking-wider text-paper-muted">
                                 Display name
                             </dt>
                             <dd className="mt-1 text-sm font-medium">
@@ -223,13 +223,13 @@ export function ProfileSettingsCard({
 
                     <div className={rowClass}>
                         <div className="min-w-0">
-                            <dt className="text-[11px] font-semibold uppercase tracking-wider text-[#556e62]">
+                            <dt className="text-[11px] font-semibold uppercase tracking-wider text-paper-muted">
                                 Date of birth
                             </dt>
                             <dd className="mt-1 text-sm font-medium">
                                 {formatDate(profile.dateOfBirth)}
                                 {ageYears !== null && (
-                                    <span className="ml-2 text-xs font-normal text-[#556e62]">
+                                    <span className="ml-2 text-xs font-normal text-paper-muted">
                                         Last saved age: {ageYears} years.
                                     </span>
                                 )}
@@ -249,7 +249,7 @@ export function ProfileSettingsCard({
 
                     <div className={rowClass}>
                         <div className="min-w-0">
-                            <dt className="text-[11px] font-semibold uppercase tracking-wider text-[#556e62]">
+                            <dt className="text-[11px] font-semibold uppercase tracking-wider text-paper-muted">
                                 WHO reference sex
                             </dt>
                             <dd className="mt-1 text-sm font-medium">
@@ -270,10 +270,10 @@ export function ProfileSettingsCard({
 
                     <div className={rowClass}>
                         <div className="min-w-0">
-                            <dt className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-[#556e62]">
+                            <dt className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-paper-muted">
                                 Height
                                 {heightSummary.unit && (
-                                    <span className="rounded bg-[#dce8c8] px-1.5 py-0.5 text-[10px] font-semibold normal-case text-ink">
+                                    <span className="rounded bg-paper-accent px-1.5 py-0.5 text-[10px] font-semibold normal-case text-paper-ink">
                                         {heightSummary.unit}
                                     </span>
                                 )}
@@ -296,10 +296,10 @@ export function ProfileSettingsCard({
 
                     <div className={rowClass}>
                         <div className="min-w-0">
-                            <dt className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-[#556e62]">
+                            <dt className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-paper-muted">
                                 Weight
                                 {weightSummary.unit && (
-                                    <span className="rounded bg-[#dce8c8] px-1.5 py-0.5 text-[10px] font-semibold normal-case text-ink">
+                                    <span className="rounded bg-paper-accent px-1.5 py-0.5 text-[10px] font-semibold normal-case text-paper-ink">
                                         {weightSummary.unit}
                                     </span>
                                 )}
@@ -322,7 +322,7 @@ export function ProfileSettingsCard({
 
                     <div className={rowClass}>
                         <div className="min-w-0">
-                            <dt className="text-[11px] font-semibold uppercase tracking-wider text-[#556e62]">
+                            <dt className="text-[11px] font-semibold uppercase tracking-wider text-paper-muted">
                                 Measurement date &amp; source
                             </dt>
                             <dd className="mt-1 text-sm font-medium">
@@ -345,8 +345,8 @@ export function ProfileSettingsCard({
                     </div>
                 </dl>
 
-                <div className="border-t border-[#b6c59b]/70 bg-[#ebe9d0]/50 px-5 py-4 sm:px-7">
-                    <p className="text-xs leading-relaxed text-[#4b6359]">
+                <div className="border-t border-paper-border/70 bg-paper-sunken/50 px-5 py-4 sm:px-7">
+                    <p className="text-xs leading-relaxed text-paper-muted">
                         {initial.measurementGuidance} Date of birth stays in
                         your profile and is left out of results and exports.
                         Profile changes apply to new check-ins; saved entries

@@ -287,12 +287,12 @@ export function ReflectionTrends({
                         <div
                             role="group"
                             aria-label="Trend scale"
-                            className="inline-flex rounded border border-[#73866a] bg-[#faf9ed] p-0.5 text-xs"
+                            className="inline-flex rounded border border-paper-input bg-paper-raised p-0.5 text-xs"
                         >
                             <button
                                 type="button"
                                 aria-pressed={activeScale === 't-score'}
-                                className={`min-h-9 cursor-pointer rounded px-2.5 py-1 font-medium ${activeScale === 't-score' ? 'bg-forest text-cream' : 'text-ink'}`}
+                                className={`min-h-9 cursor-pointer rounded px-2.5 py-1 font-medium ${activeScale === 't-score' ? 'bg-paper-primary text-paper-primary-ink' : 'text-paper-ink'}`}
                                 onClick={() => setSelectedScale('t-score')}
                             >
                                 T-scores
@@ -300,7 +300,7 @@ export function ReflectionTrends({
                             <button
                                 type="button"
                                 aria-pressed={activeScale === 'percentage'}
-                                className={`min-h-9 cursor-pointer rounded px-2.5 py-1 font-medium ${activeScale === 'percentage' ? 'bg-forest text-cream' : 'text-ink'}`}
+                                className={`min-h-9 cursor-pointer rounded px-2.5 py-1 font-medium ${activeScale === 'percentage' ? 'bg-paper-primary text-paper-primary-ink' : 'text-paper-ink'}`}
                                 onClick={() => setSelectedScale('percentage')}
                             >
                                 Percentages
@@ -332,7 +332,7 @@ export function ReflectionTrends({
                             key={series.id}
                             type="button"
                             aria-pressed={active}
-                            className={`inline-flex min-h-11 cursor-pointer items-center gap-2 rounded border px-3 py-1 text-xs font-medium ${active ? 'border-ink bg-[#eef3de] text-ink' : 'border-[#8fa57e] opacity-65'}`}
+                            className={`inline-flex min-h-11 cursor-pointer items-center gap-2 rounded border px-3 py-1 text-xs font-medium ${active ? 'border-paper-accent-ink bg-paper-accent text-paper-ink' : 'border-paper-border opacity-65'}`}
                             onClick={() => toggle(series.id)}
                         >
                             <span
@@ -349,7 +349,7 @@ export function ReflectionTrends({
             <figure
                 aria-labelledby={labelId}
                 aria-describedby={descriptionId}
-                className="rounded border border-[#a7b98f] bg-[#f4f3df] p-4"
+                className="rounded border border-paper-border bg-paper p-4"
             >
                 <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs">
                     <figcaption id={labelId} className="font-semibold">
@@ -371,7 +371,7 @@ export function ReflectionTrends({
                             <span className="inline-flex items-center gap-1.5">
                                 <span
                                     aria-hidden="true"
-                                    className="size-2.5 rounded-full border-2 border-forest bg-[#f4f3df]"
+                                    className="size-2.5 rounded-full border-2 border-paper-accent-ink bg-paper"
                                 />
                                 Sample entries
                             </span>
@@ -555,7 +555,7 @@ export function ReflectionTrends({
                 </Notice>
             )}
             <section
-                className="rounded border border-[#a7b98f] p-4"
+                className="rounded border border-paper-border p-4"
                 aria-label="Selected entry values"
             >
                 <label className="grid gap-2 text-sm">
@@ -605,7 +605,7 @@ export function ReflectionTrends({
                     })}
                 </dl>
             </section>
-            <details className="border-t border-[#b6c59b] pt-2">
+            <details className="border-t border-paper-border pt-2">
                 <summary className="min-h-11 cursor-pointer py-3 text-sm hover:underline">
                     View data table
                 </summary>
@@ -635,7 +635,7 @@ export function ReflectionTrends({
                             {entries.map((record) => (
                                 <tr
                                     key={record.id}
-                                    className="border-t border-[#b6c59b]"
+                                    className="border-t border-paper-border"
                                 >
                                     <th className="p-2 font-normal">
                                         {entryDateLabel(record.entryDate)}

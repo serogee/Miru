@@ -11,6 +11,8 @@ import {
 } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router';
+import type { Theme } from '../../../../shared/contracts';
+import { ThemeChoiceRow } from './ThemeControls';
 
 export function UserAvatar({
     avatarUrl,
@@ -71,6 +73,7 @@ export function AccountMenuContent({
     onSignOut,
     onError,
     onNavigate,
+    onThemeSelect,
 }: {
     showCheckin?: boolean;
     signedIn: boolean;
@@ -82,6 +85,7 @@ export function AccountMenuContent({
     onSignOut: () => Promise<void>;
     onError?: (error: Error) => void;
     onNavigate: () => void;
+    onThemeSelect?: (theme: Theme) => void;
 }) {
     const resolvedName =
         displayName?.trim() || (isDemo ? 'Demo account' : 'Miru account');
@@ -180,6 +184,13 @@ export function AccountMenuContent({
             </div>
 
             <div className="my-1.5 border-t border-[#496b60]/70" />
+            <p className="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-sage">
+                Theme
+            </p>
+            <div className="px-1 pb-1.5">
+                <ThemeChoiceRow tone="dark" onSelect={onThemeSelect} />
+            </div>
+            <div className="my-1.5 border-t border-[#496b60]/70" />
 
             {signedIn ? (
                 <button
@@ -223,6 +234,7 @@ export function AccountMenu({
     loginHref,
     onSignOut,
     onError,
+    onThemeSelect,
     className = '',
 }: {
     showCheckin?: boolean;
@@ -234,6 +246,7 @@ export function AccountMenu({
     loginHref: string;
     onSignOut: () => Promise<void>;
     onError?: (error: Error) => void;
+    onThemeSelect?: (theme: Theme) => void;
     className?: string;
 }) {
     const [open, setOpen] = useState(false);
@@ -322,6 +335,7 @@ export function AccountMenu({
                         onSignOut={onSignOut}
                         onError={onError}
                         onNavigate={() => setOpen(false)}
+                        onThemeSelect={onThemeSelect}
                     />
                 </nav>
             )}
