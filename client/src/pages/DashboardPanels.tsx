@@ -624,7 +624,7 @@ export function ExportPanel({
                         checked={answers}
                         onChange={(e) => setAnswers(e.target.checked)}
                     />
-                    Answers and weekly note
+                    Answers and check-in note
                 </label>
                 <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm">
                     <input

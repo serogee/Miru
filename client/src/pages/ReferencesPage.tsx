@@ -154,10 +154,10 @@ export function ReferencesPage() {
                             References &amp; scoring.
                         </h1>
                         <p className="mt-4 text-sm leading-relaxed text-[#d6e6d3]">
-                            Miru is a personal weekly reflection tool, not a
-                            medical or diagnostic service. Every weekly
-                            reflection records the exact questionnaire release
-                            and scoring method used when you completed it.
+                            Miru is a personal reflection tool, not a medical or
+                            diagnostic service. Every check-in records the exact
+                            questionnaire release and scoring method used when
+                            you completed it.
                         </p>
                         {releaseId ? (
                             <p
@@ -299,7 +299,7 @@ export function ReferencesPage() {
                                 </div>
                                 <div className="flex items-center justify-between gap-3">
                                     <dt className={mutedText}>
-                                        Weekly context
+                                        Everyday context
                                     </dt>
                                     <dd
                                         className={`font-semibold ${valueText}`}
@@ -548,7 +548,7 @@ export function ReferencesPage() {
                             id="scoring-heading"
                             className="mt-0.5 font-display text-2xl tracking-[-0.03em] text-cream"
                         >
-                            T-scores, Mimu letters &amp; weekly context
+                            T-scores, Mimu letters &amp; everyday context
                         </h2>
                     </div>
 
@@ -618,17 +618,17 @@ export function ReferencesPage() {
                             className={`rounded-xl border p-5 shadow-sm ${cardSurface}`}
                         >
                             <h3 className="text-sm font-semibold">
-                                Miru-original weekly context
+                                Miru-original everyday context
                             </h3>
                             <p
                                 className={`mt-2 text-xs leading-relaxed ${mutedText}`}
                             >
                                 Movement, Food &amp; drinks, and Access are
-                                Miru-original weekly reflection prompts. They
-                                add everyday context beside your Mimu form
-                                without changing the four-letter form code or
-                                artwork build. On current releases they display
-                                as plain-English labels rather than numeric
+                                Miru-original 7-day reflection prompts. They add
+                                everyday context beside your Mimu form without
+                                changing the four-letter form code or artwork
+                                build. On current releases they display as
+                                plain-English labels rather than numeric
                                 percentages.
                             </p>
                         </article>
@@ -847,7 +847,7 @@ export function ReferencesPage() {
 
                 <footer className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-[#496b60]/70 pt-5 text-xs text-[#c4d7c7]">
                     <span>
-                        Made with care for quieter weeks by{' '}
+                        Made with care for quieter days by{' '}
                         <strong className="font-semibold text-cream">
                             miru.
                         </strong>

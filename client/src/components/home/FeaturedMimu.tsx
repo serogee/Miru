@@ -128,7 +128,7 @@ export function FeaturedMimu() {
                 </div>
                 <div className="gallery-bottom block mt-[16px] text-center">
                     <p className="text-[length:var(--text-sm)] [color:rgb(102,_119,_95)] leading-[1.8] m-0">
-                        16 forms. Plenty of room for a mixed week.
+                        16 forms. Plenty of room for mixed days.
                         <br />
                         <span className="[color:rgb(47,_83,_69)]">
                             There’s no best slime to be.

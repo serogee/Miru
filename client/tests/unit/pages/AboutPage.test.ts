@@ -61,7 +61,7 @@ describe('AboutPage', () => {
         expect(
             screen.getByRole('heading', { name: 'About the project.' }),
         ).toBeTruthy();
-        expect(screen.getByText('28 weekly questions')).toBeTruthy();
+        expect(screen.getByText('28 check-in questions')).toBeTruthy();
         expect(screen.getByText('DOSSIER #001')).toBeTruthy();
         expect(screen.getByText('Mimu Clearing')).toBeTruthy();
         expect(

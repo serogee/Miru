@@ -24,12 +24,12 @@ import { getLiveAccessToken } from '../../lib/auth';
 import { isSupabaseConfigured } from '../../lib/supabase';
 
 const STATIC_AI_FALLBACK = {
-    intro: 'Here are a few gentle ideas for your week.',
+    intro: 'Here are a few gentle ideas for the days ahead.',
     suggestions: [
         'Try a short, steady wind-down before bed.',
         'Step outside for a few minutes if you can.',
         'Keep meals and drinks at regular times.',
-        'Reach out to someone you trust if the week feels heavy.',
+        'Reach out to someone you trust if things feel heavy.',
     ],
 };
 

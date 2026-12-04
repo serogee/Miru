@@ -156,7 +156,7 @@ test.describe('mobile responsiveness regressions', () => {
                     )!
                     .getBoundingClientRect();
                 const note = [...document.querySelectorAll('button')]
-                    .find((b) => b.textContent?.includes('Add a weekly note'))
+                    .find((b) => b.textContent?.includes('Add a check-in note'))
                     ?.getBoundingClientRect();
                 const footer = document
                     .querySelector('footer')!

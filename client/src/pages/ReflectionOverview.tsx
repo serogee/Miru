@@ -86,7 +86,7 @@ function Identity({ record, open }: { record: Reflection; open: () => void }) {
             >
                 <p
                     className="text-[11px] font-semibold leading-5"
-                    aria-label="Weekly code"
+                    aria-label="Check-in code"
                 >
                     {weeklyCodeLabel(record.result)}
                     {!record.result.contextCode && (
@@ -492,9 +492,7 @@ function AiStatus({
                             <MimuMiniAvatar className="size-4 [@media(min-width:640px)_and_(max-height:520px)]:size-3.5" />
                         </span>
                         <span className="truncate">
-                            {chatOpen
-                                ? 'Chat with Mimu'
-                                : 'Mimu’s weekly ideas'}
+                            {chatOpen ? 'Chat with Mimu' : 'Mimu’s ideas'}
                         </span>
                     </button>
                 </h2>

@@ -147,7 +147,7 @@ for (const viewport of [
             ).toBeInViewport({ ratio: 1 });
             const infoAlignment = await identity.evaluate((header) => {
                 const code = header
-                    .querySelector('[aria-label="Weekly code"]')!
+                    .querySelector('[aria-label="Check-in code"]')!
                     .getBoundingClientRect();
                 const icon = header
                     .querySelector('button svg')!
@@ -400,7 +400,7 @@ for (const viewport of [
             await page
                 .getByRole('button', { name: 'Export', exact: true })
                 .click();
-            await page.getByLabel('Answers and weekly note').uncheck();
+            await page.getByLabel('Answers and check-in note').uncheck();
             await selectOption(page, page.getByLabel('File format'), {
                 label: 'JSON',
             });

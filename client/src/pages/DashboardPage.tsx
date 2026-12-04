@@ -343,14 +343,14 @@ export function DashboardPage() {
                 {reason === 'history'
                     ? 'see your history'
                     : reason === 'trends'
-                      ? 'follow your weeks over time'
-                      : 'compare your weeks'}
+                      ? 'follow your check-ins over time'
+                      : 'compare your check-ins'}
                 .
             </h2>
             <p className="mt-3 text-sm leading-relaxed">
                 {isDemo
-                    ? 'Your current result is available as a guest. A test account lets you save weeks and try the full dashboard with editable sample history.'
-                    : 'Your current result is available as a guest. Log in with Google to save your weeks and view history, trends, and comparisons.'}
+                    ? 'Your current result is available as a guest. A test account lets you save check-ins and try the full dashboard with sample history.'
+                    : 'Your current result is available as a guest. Log in with Google to save your check-ins and view history, trends, and comparisons.'}
             </p>
             <div
                 className={panel === 'login' ? 'mt-5 flex justify-end' : 'mt-5'}
@@ -556,7 +556,7 @@ export function DashboardPage() {
                             />
                             <p className="mt-3 text-sm">
                                 If an older saved link has changed, open your
-                                history to choose a week.
+                                history to choose an entry.
                             </p>
                             <button
                                 className={secondary + ' mt-4'}
@@ -620,15 +620,15 @@ export function DashboardPage() {
                             <SeatedMimu className="h-[min(24dvh,180px)] w-40" />
                             <h1 className="font-display text-3xl">
                                 {signedIn
-                                    ? 'Room for your next week.'
+                                    ? 'Room for your next check-in.'
                                     : params.has('id')
-                                      ? 'Log in to open your saved week.'
-                                      : 'A little space for this week.'}
+                                      ? 'Log in to open your saved check-in.'
+                                      : 'A little space for today.'}
                             </h1>
                             <p className="mt-3 text-sm leading-relaxed">
                                 {signedIn
-                                    ? 'Start a check-in to add a week to your clearing.'
-                                    : 'Answer the check-in to meet this week’s Mimu. You can see your result before logging in.'}
+                                    ? 'Start a check-in to add an entry to your clearing.'
+                                    : 'Answer the check-in to meet today’s Mimu. You can see your result before logging in.'}
                             </p>
                             <div className="mt-4 flex flex-wrap justify-center gap-3">
                                 <Link className={primary} to="/checkin">

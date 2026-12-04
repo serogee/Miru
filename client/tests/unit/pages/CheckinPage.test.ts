@@ -277,7 +277,7 @@ describe('CheckinPage', () => {
             name: 'I moved my body in ways that felt good',
         });
 
-        expect(screen.getByText('Think about this past week.')).toBeTruthy();
+        expect(screen.getByText('Think about your past 7 days.')).toBeTruthy();
         expect(
             screen.getByRole('button', { name: /About this question/i }),
         ).toBeTruthy();

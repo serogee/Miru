@@ -12,7 +12,7 @@ test('saving Dark mode in settings persists across reload and themes /about, /pr
         'light',
     );
     await expect(
-        page.getByText('28 weekly questions', { exact: true }),
+        page.getByText('28 check-in questions', { exact: true }),
     ).toBeVisible();
     await expect(
         page.getByRole('img', { name: 'Animated blue Mimu mascot.' }),
