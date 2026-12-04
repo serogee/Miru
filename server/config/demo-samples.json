@@ -1,5 +1,5 @@
 {
-    "version": "1.0.0",
+    "version": "2.0.0",
     "profiles": {
         "slender": {
             "ageYears": 15,
@@ -20,9 +20,10 @@
             "weightKg": 84
         }
     },
-    "weeks": [
+    "entries": [
         {
-            "id": "week-01",
+            "id": "entry-01",
+            "daysAgo": 1,
             "profile": "medium",
             "targets": {
                 "rest": 100,
@@ -33,10 +34,11 @@
                 "food-drinks": 100,
                 "access": 75
             },
-            "note": "Sample data for trying the weekly check-in."
+            "note": "Sample data for trying Miru's 7-day check-in."
         },
         {
-            "id": "week-02",
+            "id": "entry-02",
+            "daysAgo": 2,
             "profile": "slender",
             "targets": {
                 "rest": 75,
@@ -47,10 +49,11 @@
                 "food-drinks": 25,
                 "access": 25
             },
-            "note": "Sample data for trying the weekly check-in."
+            "note": "Sample data for trying Miru's 7-day check-in."
         },
         {
-            "id": "week-03",
+            "id": "entry-03",
+            "daysAgo": 4,
             "profile": "fuller",
             "targets": {
                 "rest": 75,
@@ -61,10 +64,11 @@
                 "food-drinks": 25,
                 "access": 75
             },
-            "note": "Sample data for trying the weekly check-in."
+            "note": "Sample data for trying Miru's 7-day check-in."
         },
         {
-            "id": "week-04",
+            "id": "entry-04",
+            "daysAgo": 6,
             "profile": "medium",
             "targets": {
                 "rest": 25,
@@ -75,10 +79,11 @@
                 "food-drinks": 75,
                 "access": 75
             },
-            "note": "Sample data for trying the weekly check-in."
+            "note": "Sample data for trying Miru's 7-day check-in."
         },
         {
-            "id": "week-05",
+            "id": "entry-05",
+            "daysAgo": 8,
             "profile": "slender",
             "targets": {
                 "rest": 50,
@@ -89,10 +94,11 @@
                 "food-drinks": 75,
                 "access": 25
             },
-            "note": "Sample data for trying the weekly check-in."
+            "note": "Sample data for trying Miru's 7-day check-in."
         },
         {
-            "id": "week-06",
+            "id": "entry-06",
+            "daysAgo": 10,
             "profile": "fuller",
             "targets": {
                 "rest": 25,
@@ -103,10 +109,11 @@
                 "food-drinks": null,
                 "access": 100
             },
-            "note": "Sample data for trying the weekly check-in."
+            "note": "Sample data for trying Miru's 7-day check-in."
         },
         {
-            "id": "week-07",
+            "id": "entry-07",
+            "daysAgo": 12,
             "profile": "medium",
             "targets": {
                 "rest": 75,
@@ -117,10 +124,11 @@
                 "food-drinks": 50,
                 "access": 50
             },
-            "note": "Sample data for trying the weekly check-in."
+            "note": "Sample data for trying Miru's 7-day check-in."
         },
         {
-            "id": "week-08",
+            "id": "entry-08",
+            "daysAgo": 23,
             "profile": "slender",
             "targets": {
                 "rest": 25,
@@ -131,10 +139,11 @@
                 "food-drinks": 25,
                 "access": 0
             },
-            "note": "Sample data for trying the weekly check-in."
+            "note": "Sample data for trying Miru's 7-day check-in."
         },
         {
-            "id": "week-09",
+            "id": "entry-09",
+            "daysAgo": 25,
             "profile": "fuller",
             "targets": {
                 "rest": 25,
@@ -145,10 +154,11 @@
                 "food-drinks": 100,
                 "access": 75
             },
-            "note": "Sample data for trying the weekly check-in."
+            "note": "Sample data for trying Miru's 7-day check-in."
         },
         {
-            "id": "week-10",
+            "id": "entry-10",
+            "daysAgo": 28,
             "profile": "medium",
             "targets": {
                 "rest": 75,
@@ -159,10 +169,11 @@
                 "food-drinks": 75,
                 "access": 25
             },
-            "note": "Sample data for trying the weekly check-in."
+            "note": "Sample data for trying Miru's 7-day check-in."
         },
         {
-            "id": "week-11",
+            "id": "entry-11",
+            "daysAgo": 31,
             "profile": "slender",
             "targets": {
                 "rest": 25,
@@ -173,10 +184,11 @@
                 "food-drinks": 50,
                 "access": 50
             },
-            "note": "Sample data for trying the weekly check-in."
+            "note": "Sample data for trying Miru's 7-day check-in."
         },
         {
-            "id": "week-12",
+            "id": "entry-12",
+            "daysAgo": 35,
             "profile": "fuller",
             "targets": {
                 "rest": 100,
@@ -187,7 +199,7 @@
                 "food-drinks": 25,
                 "access": 100
             },
-            "note": "Sample data for trying the weekly check-in."
+            "note": "Sample data for trying Miru's 7-day check-in."
         }
     ]
 }

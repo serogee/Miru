@@ -90,9 +90,12 @@ export function registerAiRoutes(app: FastifyInstance, ctx: ServerContext) {
         }
     };
 
-    const isWeekCurrent = (weekStart: string, weekEnd: string): boolean => {
-        const currentDay = today(ctx.now());
-        return currentDay >= weekStart && currentDay <= weekEnd;
+    const isEntryCurrent = (
+        entryDate: string,
+        timeZone?: string | null,
+    ): boolean => {
+        const currentDay = today(ctx.now(), timeZone);
+        return entryDate === currentDay;
     };
 
     const resolveAiTarget = async (
@@ -123,9 +126,10 @@ export function registerAiRoutes(app: FastifyInstance, ctx: ServerContext) {
                     formName: record.summary.result.name,
                     formDescription: record.summary.result.description,
                     minorLikely,
-                    isCurrentWeek: isWeekCurrent(
-                        record.summary.weekStart,
-                        record.summary.weekEnd,
+                    isCurrentEntry: isEntryCurrent(
+                        record.summary.entryDate,
+                        ctx.store.snapshot().owners[caller.userId]?.preferences
+                            .timeZone,
                     ),
                     questionCount: await questionCountFor(
                         record.summary.result.releaseId,
@@ -142,6 +146,13 @@ export function registerAiRoutes(app: FastifyInstance, ctx: ServerContext) {
                     'NOT_FOUND',
                     'That saved check-in was not found.',
                 );
+            const liveSettings =
+                typeof ctx.liveStore.readSettings === 'function'
+                    ? await ctx.liveStore.readSettings(
+                          caller.userId,
+                          caller.token,
+                      )
+                    : null;
             const years = found.result.body.ageAtMeasurementYears;
             const snapshotMinor = years === null || years < 18;
             const minorLikely = found.sample
@@ -152,7 +163,10 @@ export function registerAiRoutes(app: FastifyInstance, ctx: ServerContext) {
                 formName: found.result.name,
                 formDescription: found.result.description,
                 minorLikely,
-                isCurrentWeek: isWeekCurrent(found.weekStart, found.weekEnd),
+                isCurrentEntry: isEntryCurrent(
+                    found.entryDate,
+                    liveSettings?.timeZone,
+                ),
                 questionCount: await questionCountFor(found.result.releaseId),
             };
         }
@@ -179,6 +193,16 @@ export function registerAiRoutes(app: FastifyInstance, ctx: ServerContext) {
                 'That unsaved result is no longer available.',
             );
         const minorLikely = await resolveMinorLikely(caller);
+        const previewTz =
+            caller.kind === 'live'
+                ? (
+                      await ctx.liveStore.readSettings(
+                          caller.userId,
+                          caller.token,
+                      )
+                  )?.timeZone
+                : ctx.store.snapshot().owners[caller.userId]?.preferences
+                      .timeZone;
         const code =
             preview.summary.result.code ||
             preview.summary.result.weeklyCode ||
@@ -189,9 +213,9 @@ export function registerAiRoutes(app: FastifyInstance, ctx: ServerContext) {
             formName: catalog.formName,
             formDescription: catalog.formDescription,
             minorLikely,
-            isCurrentWeek: isWeekCurrent(
-                preview.summary.weekStart,
-                preview.summary.weekEnd,
+            isCurrentEntry: isEntryCurrent(
+                preview.summary.entryDate,
+                previewTz,
             ),
             questionCount: catalog.questionCount,
         };
@@ -226,11 +250,11 @@ export function registerAiRoutes(app: FastifyInstance, ctx: ServerContext) {
             parsed.data.target,
         );
         const minorFlag = resolvedTarget.minorLikely ? '1' : '0';
-        const weekFlag = resolvedTarget.isCurrentWeek ? '1' : '0';
+        const dayFlag = resolvedTarget.isCurrentEntry ? '1' : '0';
         const cacheKey =
             parsed.data.target.kind === 'reflection'
-                ? `${caller.userId}:reflection:${parsed.data.target.id}:r${resolvedTarget.reflection.revision}:m${minorFlag}:w${weekFlag}`
-                : `${caller.userId}:preview:${parsed.data.target.checkinId}:${parsed.data.target.previewId}:m${minorFlag}:w${weekFlag}`;
+                ? `${caller.userId}:reflection:${parsed.data.target.id}:r${resolvedTarget.reflection.revision}:m${minorFlag}:d${dayFlag}`
+                : `${caller.userId}:preview:${parsed.data.target.checkinId}:${parsed.data.target.previewId}:m${minorFlag}:d${dayFlag}`;
         const cached = suggestionCache.get(cacheKey);
         if (cached) return cached;
         const pending = inFlightSuggestions.get(cacheKey);
@@ -256,7 +280,7 @@ export function registerAiRoutes(app: FastifyInstance, ctx: ServerContext) {
                 const payload = {
                     ...buildPayload(resolvedTarget.reflection),
                     minorLikely: resolvedTarget.minorLikely,
-                    isCurrentWeek: resolvedTarget.isCurrentWeek,
+                    isCurrentEntry: resolvedTarget.isCurrentEntry,
                 };
                 const resolved = personaFor(payload.formCode);
                 const raw = await ctx.aiProvider!({
@@ -267,7 +291,7 @@ export function registerAiRoutes(app: FastifyInstance, ctx: ServerContext) {
                         {
                             formName: resolvedTarget.formName,
                             formDescription: resolvedTarget.formDescription,
-                            isCurrentWeek: resolvedTarget.isCurrentWeek,
+                            isCurrentEntry: resolvedTarget.isCurrentEntry,
                         },
                     ),
                     user: buildUserMessage(payload),
@@ -400,7 +424,7 @@ export function registerAiRoutes(app: FastifyInstance, ctx: ServerContext) {
                 const payload = {
                     ...buildPayload(resolvedTarget.reflection),
                     minorLikely: resolvedTarget.minorLikely,
-                    isCurrentWeek: resolvedTarget.isCurrentWeek,
+                    isCurrentEntry: resolvedTarget.isCurrentEntry,
                 };
                 const prompt = buildChatPrompt(payload, safeTurns, {
                     formName: resolvedTarget.formName,

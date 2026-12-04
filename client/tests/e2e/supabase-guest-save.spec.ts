@@ -6,8 +6,7 @@ const USER_ID = '11111111-1111-1111-1111-111111111111';
 
 type SavedReflection = {
     id: string;
-    weekStart: string;
-    weekEnd: string;
+    entryDate: string;
     createdAt: string;
     updatedAt: string;
     revision: number;
@@ -158,10 +157,10 @@ test('guest result survives Google redirect, saves and loads history only throug
     await page.getByRole('button', { name: 'Save this check-in' }).click();
     await expect(page).toHaveURL(/\/dashboard\?id=/);
     await expect(page.locator('[data-stat-row]')).toHaveCount(7);
-    await expect(page.getByText('Past weeks').first()).toBeVisible();
+    await expect(page.getByText('Saved check-ins').first()).toBeVisible();
     expect(directRestCalls()).toBe(0);
     expect(saveAuthHeader).toBe('Bearer fake-access-token');
     expect(savedItems).toHaveLength(1);
-    expect(savedItems[0]!.weekStart).toBe(session.weekStart);
+    expect(savedItems[0]!.entryDate).toBe(session.entryDate);
     expect(savedItems[0]!.result).toEqual(preview.reflection.result);
 });

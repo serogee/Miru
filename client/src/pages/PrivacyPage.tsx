@@ -34,8 +34,8 @@ type SectionId = (typeof SECTIONS)[number]['id'];
 const SAVED_ITEMS = [
     {
         icon: CalendarCheck2,
-        title: 'Weekly check-ins & temporary drafts',
-        detail: 'Your 28 check-in answers, optional weekly note, and calculated Mimu result. Unfinished drafts are kept temporarily with an expiration time until saved or cleared.',
+        title: 'Check-ins & temporary drafts',
+        detail: 'Your 28 check-in answers, optional check-in note, and calculated Mimu result. Unfinished drafts are kept temporarily with an expiration time until saved or cleared.',
     },
     {
         icon: UserRound,
@@ -58,7 +58,7 @@ const SENT_TO_AI = [
 const NEVER_SENT_TO_AI = [
     'Name, email, or user ID',
     'Date of birth, height, weight, or BMI',
-    'Your weekly notes',
+    'Your check-in notes',
 ] as const;
 
 export function PrivacyPage() {
@@ -262,7 +262,7 @@ export function PrivacyPage() {
                             <p className={bodyMutedClass}>
                                 {isDemo
                                     ? 'You are viewing the local development demo of Miru. It works without external login credentials and keeps demo data on this demo server.'
-                                    : 'Miru is a personal weekly reflection space, not a medical service or health record. We only store what is needed to save your check-ins and preferences.'}
+                                    : 'Miru is a personal reflection space, not a medical service or health record. We only store what is needed to save your check-ins and preferences.'}
                             </p>
                             <ul
                                 className={`mt-4 grid gap-2 text-sm leading-relaxed ${isDark ? 'text-[#d6e6d3]' : ''}`}
@@ -273,8 +273,8 @@ export function PrivacyPage() {
                                         aria-hidden="true"
                                     />
                                     <span>
-                                        You can answer the weekly check-in and
-                                        view your Mimu form as a guest without
+                                        You can answer the check-in and view
+                                        your Mimu form as a guest without
                                         signing in.
                                     </span>
                                 </li>
@@ -295,9 +295,9 @@ export function PrivacyPage() {
                                         aria-hidden="true"
                                     />
                                     <span>
-                                        You can export, delete individual weeks,
-                                        or clear all of your data whenever you
-                                        want.
+                                        You can export, delete individual
+                                        entries, or clear all of your data
+                                        whenever you want.
                                     </span>
                                 </li>
                             </ul>
@@ -383,11 +383,11 @@ export function PrivacyPage() {
                                 </h2>
                             </div>
                             <p className={bodyMutedClass}>
-                                Signed-in users can request gentle weekly
-                                suggestions and chat with Mimu on the dashboard.
-                                Requests are routed through Miru’s server, so
-                                your browser never talks directly to the AI
-                                model provider.
+                                Signed-in users can request gentle suggestions
+                                and chat with Mimu on the dashboard. Requests
+                                are routed through Miru’s server, so your
+                                browser never talks directly to the AI model
+                                provider.
                             </p>
                             {isDark ? (
                                 <div className="mt-4 grid gap-3 sm:grid-cols-2">
@@ -476,12 +476,12 @@ export function PrivacyPage() {
                                 className={`mt-3 text-xs leading-relaxed ${isDark ? 'text-[#c4d7c7]' : 'text-[#425c51]'}`}
                             >
                                 Chat transcripts are never stored in Miru’s
-                                database. Saved-week threads stay only in your
+                                database. Saved-entry threads stay only in your
                                 current browser tab’s sessionStorage (excluding
                                 crisis exchanges) and clear on sign-out or when
-                                you clear data. Generated weekly suggestions may
-                                be cached temporarily in server memory so
-                                switching past weeks stays fast.
+                                you clear data. Generated suggestions may be
+                                cached temporarily in server memory so switching
+                                past entries stays fast.
                             </p>
                         </section>
 
@@ -531,10 +531,10 @@ export function PrivacyPage() {
                                         sessionStorage:
                                     </strong>{' '}
                                     Caches AI suggestions and non-crisis chat
-                                    threads for saved weeks during your browser
-                                    tab session (cleared on sign-out or clearing
-                                    data) and remembers where to return after
-                                    login.
+                                    threads for saved entries during your
+                                    browser tab session (cleared on sign-out or
+                                    clearing data) and remembers where to return
+                                    after login.
                                 </li>
                                 <li>
                                     <strong
@@ -576,7 +576,7 @@ export function PrivacyPage() {
                                 JSON from your dashboard. Exports leave out your
                                 date of birth, body measurements, and AI
                                 replies. You can delete any individual saved
-                                week on your dashboard, or wipe your profile,
+                                entry on your dashboard, or wipe your profile,
                                 preferences, and saved check-ins from{' '}
                                 <Link
                                     to="/account-settings"

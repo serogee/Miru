@@ -31,7 +31,32 @@
             },
             "letterCut": 55,
             "letters": ["R", "S"],
-            "normBands": []
+            "normBands": [
+                {
+                    "min": null,
+                    "max": 55,
+                    "maxInclusive": false,
+                    "label": "Within normal limits"
+                },
+                {
+                    "min": 55,
+                    "max": 60,
+                    "maxInclusive": false,
+                    "label": "Mild"
+                },
+                {
+                    "min": 60,
+                    "max": 70,
+                    "maxInclusive": false,
+                    "label": "Moderate"
+                },
+                {
+                    "min": 70,
+                    "max": null,
+                    "maxInclusive": true,
+                    "label": "Severe"
+                }
+            ]
         },
         {
             "id": "feelings",
@@ -62,7 +87,32 @@
             },
             "letterCut": 55,
             "letters": ["P", "L"],
-            "normBands": []
+            "normBands": [
+                {
+                    "min": null,
+                    "max": 55,
+                    "maxInclusive": false,
+                    "label": "Within normal limits"
+                },
+                {
+                    "min": 55,
+                    "max": 60,
+                    "maxInclusive": false,
+                    "label": "Mild"
+                },
+                {
+                    "min": 60,
+                    "max": 70,
+                    "maxInclusive": false,
+                    "label": "Moderate"
+                },
+                {
+                    "min": 70,
+                    "max": null,
+                    "maxInclusive": true,
+                    "label": "Severe"
+                }
+            ]
         },
         {
             "id": "pressure",
@@ -93,7 +143,32 @@
             },
             "letterCut": 55,
             "letters": ["C", "T"],
-            "normBands": []
+            "normBands": [
+                {
+                    "min": null,
+                    "max": 55,
+                    "maxInclusive": false,
+                    "label": "Within normal limits"
+                },
+                {
+                    "min": 55,
+                    "max": 60,
+                    "maxInclusive": false,
+                    "label": "Mild"
+                },
+                {
+                    "min": 60,
+                    "max": 70,
+                    "maxInclusive": false,
+                    "label": "Moderate"
+                },
+                {
+                    "min": 70,
+                    "max": null,
+                    "maxInclusive": true,
+                    "label": "Severe"
+                }
+            ]
         },
         {
             "id": "energy",

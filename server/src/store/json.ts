@@ -17,6 +17,15 @@ export class DemoStore implements DemoRepository {
     static async open(file: string): Promise<DemoStore> {
         try {
             const raw = JSON.parse(await readFile(file, 'utf8'));
+            // Reset legacy weekly schemaVersion 1 demo state cleanly instead of backfilling.
+            if (
+                raw &&
+                typeof raw === 'object' &&
+                !Array.isArray(raw) &&
+                (raw as { schemaVersion?: unknown }).schemaVersion === 1
+            ) {
+                return new DemoStore(file, newState());
+            }
             const state = StateSchema.parse(raw);
             for (const owner of Object.values(state.owners)) {
                 if (!state.profiles[owner.profileId])

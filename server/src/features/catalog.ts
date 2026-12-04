@@ -84,8 +84,8 @@ export function registerCatalogRoutes(
                           buildReferenceGroup(
                               active.release,
                               releaseId
-                                  ? 'Selected weekly questionnaire'
-                                  : 'Active weekly questionnaire',
+                                  ? 'Selected check-in questionnaire'
+                                  : 'Active check-in questionnaire',
                               null,
                           ),
                       ]

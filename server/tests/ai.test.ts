@@ -1590,8 +1590,7 @@ test('saved reflection AI preserves historical form copy and stored measurement 
     const f = await fixture();
     const historicalReflection = {
         id: 'refl-old-1',
-        weekStart: '2026-01-05',
-        weekEnd: '2026-01-11',
+        entryDate: '2026-01-05',
         createdAt: '2026-01-10T00:00:00Z',
         updatedAt: '2026-01-10T00:00:00Z',
         revision: 1,
@@ -2194,8 +2193,7 @@ test('sample reflection viewed by a minor account still enforces minor safeguard
     const f = await fixture();
     const adultSample = {
         id: 'sample-adult-1',
-        weekStart: '2026-11-16',
-        weekEnd: '2026-11-22',
+        entryDate: '2026-11-16',
         createdAt: '2026-11-20T00:00:00Z',
         updatedAt: '2026-11-20T00:00:00Z',
         revision: 1,
@@ -2277,8 +2275,7 @@ test('AI routes pass past-week temporal framing and native multi-turn messages f
     const f = await fixture();
     const pastReflection = {
         id: 'refl-past-1',
-        weekStart: '2026-01-05',
-        weekEnd: '2026-01-11',
+        entryDate: '2026-01-05',
         createdAt: '2026-01-10T00:00:00Z',
         updatedAt: '2026-01-10T00:00:00Z',
         revision: 1,
@@ -2338,8 +2335,8 @@ test('AI routes pass past-week temporal framing and native multi-turn messages f
         );
         assert.equal(sug.statusCode, 200);
         assert.match(captured[0]!.system, /Legacy Zippy Name/);
-        assert.match(captured[0]!.system, /revisiting a past saved week/i);
-        assert.match(captured[0]!.user, /Past week's form: RPTE/);
+        assert.match(captured[0]!.system, /revisiting a past saved entry/i);
+        assert.match(captured[0]!.user, /Past entry's form: RPTE/);
 
         const chat = await chatRequest(
             app,
@@ -2353,14 +2350,14 @@ test('AI routes pass past-week temporal framing and native multi-turn messages f
             'live-token',
         );
         assert.equal(chat.statusCode, 200);
-        assert.match(captured[1]!.system, /revisiting a past saved week/i);
+        assert.match(captured[1]!.system, /revisiting a past saved entry/i);
         assert.deepEqual(
             captured[1]!.messages?.map((m) => m.role),
             ['user', 'model', 'user'],
         );
         assert.match(
             captured[1]!.messages?.[0]?.text ?? '',
-            /Past week's form: RPTE/,
+            /Past entry's form: RPTE/,
         );
     } finally {
         await app.close();

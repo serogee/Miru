@@ -18,7 +18,10 @@ test('a late history response does not reopen a dialog after logout', async ({
     expect(saved.ok()).toBe(true);
     await page.goto('/dashboard');
     await expect(
-        page.getByRole('button', { name: 'Load earlier weeks', exact: true }),
+        page.getByRole('button', {
+            name: 'Load earlier entries',
+            exact: true,
+        }),
     ).toBeVisible();
     let release!: () => void;
     let requested!: () => void;
@@ -46,7 +49,7 @@ test('a late history response does not reopen a dialog after logout', async ({
         });
     });
     await page
-        .getByRole('button', { name: 'Load earlier weeks', exact: true })
+        .getByRole('button', { name: 'Load earlier entries', exact: true })
         .click();
     await started;
     await page.getByRole('button', { name: 'Account menu' }).click();
@@ -83,7 +86,7 @@ test('a late history response does not reopen a dialog after logout', async ({
 test('first-login measurements update the unsaved build while preserving the guest week and answers', async ({
     page,
 }) => {
-    const { session, preview, url } = await createPreview(page, '2026-10-28');
+    const { session, preview, url } = await createPreview(page);
     await page.goto(url);
     await page.getByRole('button', { name: 'Log in to save' }).click();
     await page.getByRole('button', { name: 'Continue with Google' }).click();
@@ -112,7 +115,7 @@ test('first-login measurements update the unsaved build while preserving the gue
     const params = new URL(page.url()).searchParams;
     const path = `/api/v1/checkins/${params.get('session')}/previews/${params.get('preview')}`;
     const updated = (await (await page.request.get(path)).json()).reflection;
-    expect(updated.weekStart).toBe(session.weekStart);
+    expect(updated.entryDate).toBe(session.entryDate);
     expect(updated.result.releaseId).toBe(preview.reflection.result.releaseId);
     expect(updated.result.weeklyCode).toBe(
         preview.reflection.result.weeklyCode,
@@ -133,8 +136,8 @@ test('first-login measurements update the unsaved build while preserving the gue
     expect(history).toHaveLength(12);
     expect(
         history.every(
-            (record: { sample: boolean; weekStart: string }) =>
-                record.sample && record.weekStart !== session.weekStart,
+            (record: { sample: boolean; entryDate: string }) =>
+                record.sample && record.entryDate !== session.entryDate,
         ),
     ).toBe(true);
     await expect(
@@ -142,67 +145,39 @@ test('first-login measurements update the unsaved build while preserving the gue
     ).toBeVisible();
 });
 
-test('a replacement failure stays in its confirmation dialog and can be retried', async ({
+test('a guest preview colliding with today opens the collision dialog without silently overwriting', async ({
     page,
 }) => {
     await previewLogin(page);
-    const sample = (
-        await (await page.request.get('/api/v1/reflections?limit=50')).json()
-    ).items[0];
+    const first = await createPreview(page);
+    const savedToday = await (
+        await page.request.post(`/api/v1/checkins/${first.session.id}/save`, {
+            data: {
+                previewId: first.preview.previewId,
+                idempotencyKey: 'collision-today-initial',
+            },
+        })
+    ).json();
     await page.request.post('/api/v1/auth/signout');
-    const { url } = await createPreview(page, sample.weekStart);
+    const { url } = await createPreview(page);
     await previewLogin(page, 'returning');
     await page.goto(url);
     await page
         .getByRole('button', { name: 'Save this check-in', exact: true })
         .click();
     await expect(
-        page.getByRole('heading', {
-            name: 'Replace this sample week?',
+        page.getByRole('dialog').getByRole('heading', {
+            name: 'Today already has an entry',
             exact: true,
         }),
     ).toBeVisible();
-    await page.route('**/api/v1/checkins/*/save', (route) =>
-        route.fulfill({
-            status: 503,
-            contentType: 'application/json',
-            body: JSON.stringify({
-                error: {
-                    code: 'UNAVAILABLE',
-                    message:
-                        'The demo could not save this replacement. Try again.',
-                    retryable: true,
-                },
-            }),
-        }),
-    );
-    await page
-        .getByRole('button', { name: 'Replace sample with my check-in' })
-        .click();
-    await expect(page.getByRole('dialog')).toHaveCount(1);
-    await expect(page.getByRole('dialog').getByRole('alert')).toContainText(
-        'could not save this replacement',
-    );
-    expect(
-        (
-            await (
-                await page.request.get(`/api/v1/reflections/${sample.id}`)
-            ).json()
-        ).sample,
-    ).toBe(true);
-    await page.unroute('**/api/v1/checkins/*/save');
-    await page
-        .getByRole('button', { name: 'Replace sample with my check-in' })
-        .click();
-    await expect(page).toHaveURL(new RegExp(`/dashboard\\?id=${sample.id}$`));
     await expect(
-        page.locator('[data-reflection-date]').filter({ hasText: '(Saved)' }),
+        page.getByRole('link', {
+            name: /Update today's entry/i,
+        }),
     ).toBeVisible();
-    expect(
-        (
-            await (
-                await page.request.get(`/api/v1/reflections/${sample.id}`)
-            ).json()
-        ).revision,
-    ).toBe(2);
+    const after = await (
+        await page.request.get(`/api/v1/reflections/${savedToday.id}`)
+    ).json();
+    expect(after.revision).toBe(1);
 });

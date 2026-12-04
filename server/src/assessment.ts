@@ -251,7 +251,7 @@ export function calculate(
         contextDimensions,
         contextCode,
         weeklyCode: code && contextCode ? `${code}-${contextCode}` : null,
-        name: form?.name || 'Your Mimu this week',
+        name: form?.name || 'Your Mimu for this check-in',
         description:
             form?.description ||
             'Some dimensions have no numeric responses. Your selected answers are retained without assigning a complete form.',

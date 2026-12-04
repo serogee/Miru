@@ -1,12 +1,11 @@
 import { expect, test } from '@playwright/test';
-import { previewLogin } from './setup';
+import { openAgeGatedCheckin, previewLogin } from './setup';
 
 test('a late questionnaire preference response cannot restore signed-in UI after logout', async ({
     page,
 }) => {
     await previewLogin(page);
-    await page.goto('/checkin');
-    await expect(page.getByRole('radio')).toHaveCount(5);
+    await openAgeGatedCheckin(page);
     let release!: () => void;
     let requested!: () => void;
     const held = new Promise<void>((resolve) => {

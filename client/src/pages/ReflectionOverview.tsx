@@ -41,10 +41,10 @@ import type { AiTarget, Reflection } from '../../../shared/contracts';
 import { MimuMiniAvatar } from '../components/mimu/MimuMiniAvatar';
 import { CategoryIcon } from '../components/ui/CategoryIcon';
 import {
+    entryDateLabel,
     Portrait,
     primary,
     secondary,
-    weekLabel,
 } from '../components/ui/primitives';
 import { weeklyCodeLabel } from './DashboardPanels';
 import { resultRig } from '../../../shared/presentation';
@@ -58,6 +58,7 @@ type Props = {
     sessionId: string | null;
     busy: boolean;
     buildChanged: boolean;
+    canUpdate?: boolean;
     save: () => Promise<void>;
     open: (tool: Tool) => void;
 };
@@ -85,7 +86,7 @@ function Identity({ record, open }: { record: Reflection; open: () => void }) {
             >
                 <p
                     className="text-[11px] font-semibold leading-5"
-                    aria-label="Weekly code"
+                    aria-label="Check-in code"
                 >
                     {weeklyCodeLabel(record.result)}
                     {!record.result.contextCode && (
@@ -198,7 +199,6 @@ function Statistics({
                                               `T ${roundedT}`,
                                               'average is 50',
                                               pole,
-                                              d.normBand,
                                           ]
                                               .filter(Boolean)
                                               .join(' | ')
@@ -492,9 +492,7 @@ function AiStatus({
                             <MimuMiniAvatar className="size-4 [@media(min-width:640px)_and_(max-height:520px)]:size-3.5" />
                         </span>
                         <span className="truncate">
-                            {chatOpen
-                                ? 'Chat with Mimu'
-                                : 'Mimu’s weekly ideas'}
+                            {chatOpen ? 'Chat with Mimu' : 'Mimu’s ideas'}
                         </span>
                     </button>
                 </h2>
@@ -1190,6 +1188,7 @@ export function ReflectionOverview({
     sessionId,
     busy,
     buildChanged,
+    canUpdate = true,
     save,
     open,
 }: Props) {
@@ -1205,13 +1204,13 @@ export function ReflectionOverview({
                     data-reflection-date
                     className="mb-1 text-[10px] text-[#c4d7c7] sm:text-[11px] [@media(min-width:640px)_and_(max-height:420px)]:mb-0"
                 >
-                    {weekLabel(record.weekStart, record.weekEnd)} (
+                    {entryDateLabel(record.entryDate)} (
                     {preview
                         ? 'Unsaved'
                         : record.sample
                           ? record.sampleEdited
-                              ? 'Edited Sample Week'
-                              : 'Sample Week'
+                              ? 'Edited sample'
+                              : 'Sample entry'
                           : 'Saved'}
                     ){buildChanged && <span> | Build updated</span>}
                 </p>
@@ -1258,7 +1257,7 @@ export function ReflectionOverview({
                         className={secondary + ' bg-forest'}
                         onClick={() => open('delete')}
                     >
-                        Delete this week
+                        Delete this entry
                     </button>
                 )}
                 <ReflectionTools
@@ -1277,13 +1276,15 @@ export function ReflectionOverview({
                               ? 'Save this check-in'
                               : 'Log in to save'}
                     </button>
-                ) : (
+                ) : canUpdate ? (
                     <Link
                         className={secondary + ' bg-forest'}
                         to={`/checkin?retake=${encodeURIComponent(record.id)}`}
                     >
-                        Update this week
+                        Update today&apos;s entry
                     </Link>
+                ) : (
+                    <span className="hidden sm:block" aria-hidden="true" />
                 )}
             </footer>
         </div>

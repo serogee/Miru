@@ -492,7 +492,7 @@ export function ContactPage() {
 
                 <footer className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-[#496b60]/70 pt-5 text-xs text-[#c4d7c7]">
                     <span>
-                        Made with care for quieter weeks by{' '}
+                        Made with care for quieter days by{' '}
                         <strong className="font-semibold text-cream">
                             miru.
                         </strong>

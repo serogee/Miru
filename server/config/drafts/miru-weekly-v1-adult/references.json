@@ -6,7 +6,8 @@
     "scoringNotes": [
         "All four core domains use official PROMIS Adult 4a raw-sum-to-T-score conversion tables (reference mean 50, SD 10).",
         "Mimu form letters use Miru’s own 0.5 SD reflection cut (T 55) on all four adult symptom scales.",
-        "Official PROMIS normative severity labels are shown only for Fatigue, as published in the PROMIS Fatigue Scoring Manual."
+        "All four adult domains store official HealthMeasures Adult Score Cut Points (Feb 2025), shown only in Result Details and exports, never on the overview or Mimu.",
+        "Used under HealthMeasures Support confirmation (4 Dec 2026) for non-commercial use, including academic demonstration; HealthMeasures Electronic Administration Permission (HEAP) licensing applies if commercialized."
     ],
     "entries": [
         {
@@ -18,8 +19,8 @@
             "ageRange": "18+",
             "recallWindow": "In the past 7 days",
             "copyright": "© 2008-2022 PROMIS Health Organization (PHO)",
-            "tableSource": "PROMIS-Sleep-Scoring-Manual 2023-12-05 p.11 (raw 4-20)",
-            "url": "https://www.healthmeasures.net"
+            "tableSource": "PROMIS-Sleep-Scoring-Manual 2023-12-05 p.11 (raw 4-20); HealthMeasures Adult SRI cut points (Feb 2025: 55/60/70)",
+            "url": "https://healthmeasures.net/select-measures/measure-library/"
         },
         {
             "id": "promis-adult-dep-4a",
@@ -30,9 +31,9 @@
             "ageRange": "18+",
             "recallWindow": "In the past 7 days",
             "copyright": "© 2008-2022 PROMIS Health Organization (PHO)",
-            "tableSource": "PROMIS-Depression-Scoring-Manual 2023-12-05 p.5 (raw 4-20)",
+            "tableSource": "PROMIS-Depression-Scoring-Manual 2023-12-05 p.5 (raw 4-20); HealthMeasures Adult Depression cut points (Feb 2025: 55/60/70)",
             "notes": "Higher T-scores indicate more depressive symptoms (inverted for Mimu letter: T < 55 maps to P; T >= 55 maps to L).",
-            "url": "https://www.healthmeasures.net"
+            "url": "https://healthmeasures.net/select-measures/measure-library/"
         },
         {
             "id": "promis-adult-anx-4a",
@@ -43,8 +44,8 @@
             "ageRange": "18+",
             "recallWindow": "In the past 7 days",
             "copyright": "© 2008-2016 PROMIS Health Organization (PHO)",
-            "tableSource": "PROMIS-Anxiety-Scoring-Manual 2023-09-08 p.5 (raw 4-20)",
-            "url": "https://www.healthmeasures.net"
+            "tableSource": "PROMIS-Anxiety-Scoring-Manual 2023-09-08 p.5 (raw 4-20); HealthMeasures Adult Anxiety cut points (Feb 2025: 55/60/70)",
+            "url": "https://healthmeasures.net/select-measures/measure-library/"
         },
         {
             "id": "promis-adult-fatigue-4a",
@@ -55,8 +56,8 @@
             "ageRange": "18+",
             "recallWindow": "During / In the past 7 days",
             "copyright": "© 2008-2018 PROMIS Health Organization (PHO)",
-            "tableSource": "PROMIS-Fatigue-User-Manual-and-Scoring-Instructions 2026-11-06 p.19 (raw 4-20); severity bands p.13",
-            "url": "https://www.healthmeasures.net"
+            "tableSource": "PROMIS-Fatigue-User-Manual-and-Scoring-Instructions 2026-11-06 p.19 (raw 4-20); HealthMeasures Adult Fatigue cut points (Feb 2025: 55/60/70)",
+            "url": "https://healthmeasures.net/select-measures/measure-library/"
         }
     ]
 }

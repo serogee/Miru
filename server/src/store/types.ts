@@ -18,6 +18,7 @@ export const defaultPreferences: Preferences = {
     autoAdvance: true,
     bodyProportion: 'original',
     theme: 'light',
+    timeZone: null,
 };
 
 export const OwnerSchema = z
@@ -40,6 +41,7 @@ export const BrowserSessionSchema = z
         signedIn: z.boolean(),
         firstLoginSetupPending: z.boolean().default(false),
         lastAccountId: z.string().nullable(),
+        timeZone: z.string().min(1).nullable().default(null),
         expiresAt: z.number(),
     })
     .strict();
@@ -70,8 +72,7 @@ export const CheckinSchema = z
         profileId: z.string(),
         profileRevision: z.number().int(),
         releaseId: z.string(),
-        weekStart: z.string(),
-        weekEnd: z.string(),
+        entryDate: z.string(),
         revision: z.number().int(),
         answers: z.array(AnswerSchema),
         note: z.string(),
@@ -85,7 +86,7 @@ export const CheckinSchema = z
 
 export const StateSchema = z
     .object({
-        schemaVersion: z.literal(1),
+        schemaVersion: z.literal(2),
         owners: z.record(z.string(), OwnerSchema),
         profiles: z.record(z.string(), ProfileSchema),
         browserSessions: z.record(z.string(), BrowserSessionSchema),
@@ -107,7 +108,7 @@ export type StoredReflection = z.infer<typeof StoredReflectionSchema>;
 export type CheckinRecord = z.infer<typeof CheckinSchema>;
 
 export const newState = (): State => ({
-    schemaVersion: 1,
+    schemaVersion: 2,
     owners: {},
     profiles: {},
     browserSessions: {},
@@ -124,10 +125,17 @@ export interface DemoRepository {
 }
 
 export type ActiveCheckinFilter = {
-    weekStart: string;
+    entryDate: string;
     retakeId: string | null;
     retakeRevision: number | null;
     nowMs: number;
+};
+
+export type SaveCheckinOptions = {
+    /** Target row id when updating an existing canonical entry. */
+    targetId?: string;
+    /** When set, updates an existing row only if its current revision matches. */
+    expectedRevision?: number;
 };
 
 /**
@@ -163,10 +171,10 @@ export interface LiveStore {
         userId: string,
         accessToken: string,
     ): Promise<Reflection | null>;
-    findReflectionByWeek?(
+    findReflectionByDate?(
         userId: string,
         accessToken: string,
-        weekStart: string,
+        entryDate: string,
     ): Promise<Reflection | null>;
     readStoredReflection(
         id: string,
@@ -199,5 +207,9 @@ export interface LiveStore {
         accessToken: string,
         nowIso: string,
     ): Promise<void>;
-    saveCheckin(userId: string, record: StoredReflection): Promise<Reflection>;
+    saveCheckin(
+        userId: string,
+        record: StoredReflection,
+        options?: SaveCheckinOptions,
+    ): Promise<Reflection>;
 }

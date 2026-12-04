@@ -1,5 +1,4 @@
-import { manualQuestions } from './setup';
-import { selectOption } from './setup';
+import { manualQuestions, openAgeGatedCheckin, selectOption } from './setup';
 import { expect, test, type Page } from '@playwright/test';
 
 async function expectQuestionToFit(page: Page) {
@@ -126,22 +125,7 @@ for (const viewport of [
             page,
         }, testInfo) => {
             test.slow();
-            await page.goto('/checkin');
-            await expect(page.getByRole('radio')).toHaveCount(5);
-            for (const [index, range] of [
-                '0 days',
-                '1-2 days',
-                '3-4 days',
-                '5-6 days',
-                '7 days',
-            ].entries()) {
-                await expect(
-                    page.getByText(range, { exact: true }),
-                ).toBeVisible();
-                await expect(
-                    page.getByRole('radio').nth(index),
-                ).toHaveAccessibleDescription(range);
-            }
+            await openAgeGatedCheckin(page);
             await expectQuestionToFit(page);
             const groups = await page
                 .locator('[data-progress-group]')
@@ -196,11 +180,7 @@ for (const viewport of [
             await expectQuestionToFit(page);
             const sidebar = page.getByRole('complementary');
             if (await sidebar.isVisible()) {
-                const date = sidebar
-                    .getByRole('button', {
-                        name: /Change check-in week/,
-                    })
-                    .locator('span');
+                const date = sidebar.locator('[data-checkin-date] span');
                 expect(
                     await date.evaluate((node) => ({
                         wrap: getComputedStyle(node).whiteSpace,
@@ -243,11 +223,6 @@ for (const viewport of [
             ).toBeVisible();
             for (let number = 1; number <= 28; number++) {
                 await expectQuestionToFit(page);
-                await expect(
-                    page.getByRole('radio', { name: 'Rarely', exact: true }),
-                ).toHaveAccessibleDescription(
-                    [1, 5, 9, 13, 28].includes(number) ? '1-2 days' : '',
-                );
                 if (number === 28) break;
                 await page.getByRole('radio').nth(2).check();
                 await page
@@ -260,26 +235,12 @@ for (const viewport of [
                 ).toBeVisible();
             }
             const note = page.getByRole('button', {
-                name: 'Add a weekly note',
+                name: 'Add a check-in note',
             });
-            const skipped = page.getByText(
-                'Skipped questions will be recorded as Not sure when you finish.',
-            );
             await expect(note).toBeVisible();
-            await expect(skipped).toBeVisible();
             const noteBounds = (await note.boundingBox())!;
-            const skippedBounds = (await skipped.boundingBox())!;
             const footerBounds = (await page.locator('footer').boundingBox())!;
-            expect(noteBounds.x + noteBounds.width).toBeLessThan(
-                skippedBounds.x,
-            );
-            expect(noteBounds.y).toBeLessThan(
-                skippedBounds.y + skippedBounds.height,
-            );
             expect(noteBounds.y + noteBounds.height).toBeLessThanOrEqual(
-                footerBounds.y,
-            );
-            expect(skippedBounds.y + skippedBounds.height).toBeLessThanOrEqual(
                 footerBounds.y,
             );
             await page.getByRole('radio').nth(2).check();

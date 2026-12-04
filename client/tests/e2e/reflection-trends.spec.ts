@@ -41,7 +41,7 @@ for (const viewport of [
             });
             const series = dialog.locator('[data-trend-series]');
             const readout = dialog.getByRole('region', {
-                name: 'Selected week values',
+                name: 'Selected entry values',
             });
             await expect(categories.getByRole('button')).toHaveCount(4);
             await expect(
@@ -50,13 +50,18 @@ for (const viewport of [
             await expect(rest).toHaveAttribute('aria-pressed', 'true');
             await expect(series).toHaveCount(1);
             await expect(series).toHaveAttribute('data-trend-series', 'rest');
+            await expect(
+                dialog.locator(
+                    '[data-trend-series="rest"] path[data-trend-segment="gap"]',
+                ),
+            ).toHaveCount(1);
             await expect(dialog.getByRole('img')).toHaveAccessibleName(
-                /^Rest by week\./,
+                /^Rest by date\./,
             );
             await expect(readout.locator('dt')).toHaveText(['Rest']);
             await dialog.getByText('View data table', { exact: true }).click();
             await expect(dialog.locator('thead th')).toHaveText([
-                'Week',
+                'Date',
                 'Rest',
             ]);
             await expect(dialog.locator('tbody tr')).toHaveCount(12);
@@ -91,13 +96,13 @@ for (const viewport of [
             await pressure.focus();
             await page.keyboard.press('Space');
             await expect(series).toHaveCount(2);
-            const week = dialog.getByRole('combobox', {
-                name: 'Week',
+            const entryDate = dialog.getByRole('combobox', {
+                name: 'Date',
                 exact: true,
             });
-            await selectOption(page, week, { index: 5 });
-            await week.focus();
-            await expect(week).toBeFocused();
+            await selectOption(page, entryDate, { index: 5 });
+            await entryDate.focus();
+            await expect(entryDate).toBeFocused();
             await expect(pressure).toHaveAttribute('aria-pressed', 'true');
             await expect(readout.locator('dt')).toHaveText([
                 'Rest',
@@ -105,7 +110,7 @@ for (const viewport of [
             ]);
             await dialog.getByText('View data table', { exact: true }).click();
             await expect(dialog.locator('thead th')).toHaveText([
-                'Week',
+                'Date',
                 'Rest',
                 'Pressure',
             ]);
@@ -119,7 +124,7 @@ for (const viewport of [
                 /^No categories selected\./,
             );
             await expect(readout.locator('dt')).toHaveCount(0);
-            await expect(dialog.locator('thead th')).toHaveText(['Week']);
+            await expect(dialog.locator('thead th')).toHaveText(['Date']);
             await pressure.click();
             await expect(series).toHaveCount(1);
             await expect(series).toHaveAttribute(

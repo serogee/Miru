@@ -41,6 +41,7 @@ describe('SettingsPage preferences', () => {
                 autoAdvance: true,
                 bodyProportion: 'original' as const,
                 theme: 'light' as const,
+                timeZone: 'UTC',
             },
             setupStatus: 'completed' as const,
             needsProfileSetup: false,
@@ -72,18 +73,30 @@ describe('SettingsPage preferences', () => {
         fireEvent.click(toggle);
         expect(toggle.getAttribute('aria-checked')).toBe('true');
 
+        const tzSelect = screen.getByLabelText('Time zone');
+        expect(tzSelect.getAttribute('data-value')).toBe('UTC');
+        fireEvent.click(tzSelect);
+        fireEvent.click(screen.getByRole('option', { name: 'Asia/Manila' }));
+        expect(tzSelect.getAttribute('data-value')).toBe('Asia/Manila');
+
         fireEvent.click(
             screen.getByRole('button', { name: 'Save preferences' }),
         );
 
         await waitFor(() => {
             expect(savePreferences).toHaveBeenCalledWith(
-                expect.objectContaining({ theme: 'dark' }),
+                expect.objectContaining({
+                    theme: 'dark',
+                    timeZone: 'Asia/Manila',
+                }),
             );
         });
         expect(setAccount).toHaveBeenCalledWith(
             expect.objectContaining({
-                preferences: expect.objectContaining({ theme: 'dark' }),
+                preferences: expect.objectContaining({
+                    theme: 'dark',
+                    timeZone: 'Asia/Manila',
+                }),
             }),
         );
     });

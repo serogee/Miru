@@ -4,11 +4,11 @@
     "documents": {
         "questions": {
             "file": "questions.json",
-            "sha256": "42d3cdeee00c56b8c0b32af2c79b97f2248112b885bf8369b074cf84a9b6c431"
+            "sha256": "9b6b93ead3d02ec32a6781874dcc1c7e490cc338edaafd440c6f897385a1ee23"
         },
         "rules": {
             "file": "rules.json",
-            "sha256": "2dc2b4b9616bbaa3e091116a336bc213b2723c1acf5240c737de1d374fddd8b0"
+            "sha256": "c609aaf6e405e8c667591a8312e43195175f4eb24d02b60e6a2ac9dad0d645fe"
         },
         "bodyRules": {
             "file": "body-rules.json",
@@ -24,11 +24,11 @@
         },
         "context": {
             "file": "context-rules.json",
-            "sha256": "067e3c795ec3739673672f87d15aa63f427972d52d30fbcee86bd6e7aaeee76c"
+            "sha256": "3f76c07c721cc4fd756bd310759116aec664353698e668b1a70d060431c57cce"
         },
         "references": {
             "file": "references.json",
-            "sha256": "c61d872c8f0573f7b11ac21147b78410ea231848f490a709e8f7afa6f302837d"
+            "sha256": "2456d3904cd4e658871e8c2a4e978b11388d68802d001275655cda6a0994a079"
         }
     },
     "assets": {}

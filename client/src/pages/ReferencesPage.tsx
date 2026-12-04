@@ -11,6 +11,93 @@ import {
 } from '../components/ui/primitives';
 import clearingBanner from '../assets/images/home/clearing-base-wide.webp';
 
+const HEALTHMEASURES_RESOURCES = [
+    {
+        label: 'HealthMeasures Measure Library',
+        href: 'https://healthmeasures.net/select-measures/measure-library/',
+        summary:
+            'Official repository of PROMIS pediatric and adult short forms.',
+    },
+    {
+        label: 'Manual Scoring Resources',
+        href: 'https://healthmeasures.net/implement/scoring/manual-scoring-resources/',
+        summary:
+            'Official raw-sum-to-T-score conversion tables and standard errors.',
+    },
+    {
+        label: 'Score Cut Points',
+        href: 'https://healthmeasures.net/interpret-scores/score-cut-points/',
+        summary:
+            'Published Feb 2025 age-specific pediatric and adult interpretation bands.',
+    },
+    {
+        label: 'Meaningful Change',
+        href: 'https://healthmeasures.net/interpret-scores/meaningful-change/',
+        summary:
+            'Guidance on interpreting T-score differences over time (typically 2-6 points).',
+    },
+    {
+        label: 'T-Score Maps',
+        href: 'https://healthmeasures.net/interpret-scores/t-score-maps/',
+        summary:
+            'Visual guides linking PROMIS T-scores to everyday item response levels.',
+    },
+] as const;
+
+const OFFICIAL_PROMIS_PARTS = [
+    {
+        title: 'Verbatim 4a short-form items & 7-day recall stems',
+        detail: 'Question prompts, response options, and recall stems follow the published PROMIS Pediatric and Adult 4a PDFs, including the top-category collapse (1, 2, 3, 4, 4) on Pediatric Sleep-Related Impairment item w029c_r.',
+    },
+    {
+        title: 'Raw-sum-to-T-score & SE lookup tables',
+        detail: 'Raw sums convert directly to standardized T-scores (reference average 50, SD 10) and standard errors (SE) from the official scoring manuals. Miru evaluates Mimu letters and cut-point bands on the rounded whole-number T-score (Math.round(T)) so displayed integers always match their letter and band.',
+    },
+    {
+        title: 'Age-specific Score Cut Points (Feb 2025)',
+        detail: 'Each domain uses its own published HealthMeasures chart without borrowing adult cut points for teens: pediatric Rest uses 54 / 59 / 65, pediatric Positive Affect and Psychological Stress use 30 / 40 / 60 / 70, pediatric Fatigue uses 55 / 60 / 70, and all four adult scales use 55 / 60 / 70.',
+    },
+    {
+        title: 'Meaningful Change & T-Score Maps guidance',
+        detail: 'HealthMeasures documents meaningful change as typically 2-6 T-score points across PROMIS domains and publishes T-Score Maps to anchor scores to concrete item responses.',
+    },
+] as const;
+
+const MIRU_DESIGN_CHOICES = [
+    {
+        title: 'T 55 / T 45 Mimu letter split (0.5 SD) on rounded T-scores',
+        why: 'Symptom scales bunch near the low end (for example, a single mild answer on Adult Depression lifts T above 50). Setting the split 0.5 SD from average (T 55 on higher-is-more-strain scales, T 45 on Positive Affect) keeps minor variation from flipping a Mimu letter, and evaluating both the letter and official cut-point band on Math.round(T) keeps displayed whole numbers consistent with the labels shown.',
+    },
+    {
+        title: '"Near the cut" 1-SE cue in Result Details',
+        why: 'Four-item short forms carry an SE of roughly 2.3 to 6.0 T points. When an unrounded T-score falls within 1 SE of the letter split (|T - cut| <= SE), Result Details adds a quiet "Near the cut" cue so you know a small wobble could cross the line, without adding noise to the overview or Mimu.',
+    },
+    {
+        title: 'Daily check-ins with 7-day recall and dotted > 7-day trend gaps',
+        why: 'You can check in on any day as an independent snapshot of your past 7 days, with no streaks or catch-up pressure. Only today’s local entry can be updated while past entries stay locked and deletable. Trends plot only days with an entry on a real date axis and draw dotted lines across gaps longer than 7 days to show those days were not recorded.',
+    },
+    {
+        title: '4-point likely-shift cutoff',
+        why: 'Four T-score points sits in the middle of HealthMeasures’ 2-6 point meaningful-change range while accounting for the ~3-5 point standard error of 4-item short forms, so Compare frames 4+ point shifts gently as "likely a real shift" rather than a certainty.',
+    },
+    {
+        title: '7-day comparison rule',
+        why: 'PROMIS 4a items ask about the past 7 days. Comparing entries fewer than 7 days apart overlaps most of the same recall window and turns daily wobble into noise, so Compare defaults to the most recent same-release entry at least 7 days apart and shows shift notes only when entries are at least 7 days apart.',
+    },
+    {
+        title: 'Cut points shown only in Result Details & exports',
+        why: 'Clinical words such as "Moderate" or "Severe" feel heavy on an everyday reflection overview or beside Mimu, especially for teens. Official bands are stored for every domain with a published chart, but kept inside Result Details and exports when you choose to view them.',
+    },
+    {
+        title: 'Miru-original everyday context with hidden percentages',
+        why: 'Keeping Movement, Food & drinks, and Access as Miru-original 7-day prompts preserves symmetry between teen and adult forms and presents everyday context as plain-English cues rather than graded scores.',
+    },
+    {
+        title: 'Age-matched routing (13-17 vs. 18+) & unsaved guest age gate',
+        why: 'Routing by age pairs each respondent with age-validated PROMIS forms while letting guests open a check-in without storing their age.',
+    },
+] as const;
+
 export function ReferencesPage() {
     const { api, account } = useServices();
     const location = useLocation();
@@ -67,10 +154,10 @@ export function ReferencesPage() {
                             References &amp; scoring.
                         </h1>
                         <p className="mt-4 text-sm leading-relaxed text-[#d6e6d3]">
-                            Miru is a personal weekly reflection tool, not a
-                            medical or diagnostic service. Every weekly
-                            reflection records the exact questionnaire release
-                            and scoring method used when you completed it.
+                            Miru is a personal reflection tool, not a medical or
+                            diagnostic service. Every check-in records the exact
+                            questionnaire release and scoring method used when
+                            you completed it.
                         </p>
                         {releaseId ? (
                             <p
@@ -202,7 +289,17 @@ export function ReferencesPage() {
                                 </div>
                                 <div className="flex items-center justify-between gap-3">
                                     <dt className={mutedText}>
-                                        Weekly context
+                                        Likely-shift rule
+                                    </dt>
+                                    <dd
+                                        className={`font-semibold ${valueText}`}
+                                    >
+                                        4+ T points (&gt;= 7 days apart)
+                                    </dd>
+                                </div>
+                                <div className="flex items-center justify-between gap-3">
+                                    <dt className={mutedText}>
+                                        Everyday context
                                     </dt>
                                     <dd
                                         className={`font-semibold ${valueText}`}
@@ -451,7 +548,7 @@ export function ReferencesPage() {
                             id="scoring-heading"
                             className="mt-0.5 font-display text-2xl tracking-[-0.03em] text-cream"
                         >
-                            T-scores, Mimu letters &amp; weekly context
+                            T-scores, Mimu letters &amp; everyday context
                         </h2>
                     </div>
 
@@ -480,9 +577,10 @@ export function ReferencesPage() {
                             >
                                 This 55 / 45 split is Miru’s own reflection
                                 threshold rather than a clinical cut-off.
-                                Official severity band words appear only where
-                                published in the official scoring manual
-                                (Fatigue).
+                                Official age-specific HealthMeasures cut-point
+                                bands are stored for every domain with a
+                                published chart and shown only in Result Details
+                                and exports, never on the overview or Mimu.
                             </p>
                         </article>
 
@@ -520,17 +618,17 @@ export function ReferencesPage() {
                             className={`rounded-xl border p-5 shadow-sm ${cardSurface}`}
                         >
                             <h3 className="text-sm font-semibold">
-                                Miru-original weekly context
+                                Miru-original everyday context
                             </h3>
                             <p
                                 className={`mt-2 text-xs leading-relaxed ${mutedText}`}
                             >
                                 Movement, Food &amp; drinks, and Access are
-                                Miru-original weekly reflection prompts. They
-                                add everyday context beside your Mimu form
-                                without changing the four-letter form code or
-                                artwork build. On current releases they display
-                                as plain-English labels rather than numeric
+                                Miru-original 7-day reflection prompts. They add
+                                everyday context beside your Mimu form without
+                                changing the four-letter form code or artwork
+                                build. On current releases they display as
+                                plain-English labels rather than numeric
                                 percentages.
                             </p>
                         </article>
@@ -576,9 +674,180 @@ export function ReferencesPage() {
                     </div>
                 </section>
 
+                <section
+                    className="mt-11"
+                    aria-labelledby="boundary-heading"
+                    data-methodology-boundary
+                >
+                    <div>
+                        <p className="font-mono text-xs uppercase tracking-wider text-mint">
+                            // OFFICIAL PROMIS VS. MIRU CHOICES
+                        </p>
+                        <h2
+                            id="boundary-heading"
+                            className="mt-0.5 font-display text-2xl tracking-[-0.03em] text-cream"
+                        >
+                            Where official PROMIS ends &amp; Miru begins
+                        </h2>
+                        <p className="mt-2 max-w-3xl text-xs leading-relaxed text-[#c4d7c7]">
+                            To make evaluation clear for readers and reviewers,
+                            Miru separates published HealthMeasures / PROMIS
+                            standards from Miru’s own reflection design choices
+                            and documents why each choice was made.
+                        </p>
+                    </div>
+
+                    <div className="mt-4 grid gap-4 lg:grid-cols-2">
+                        <article
+                            data-boundary-group="official-promis"
+                            className={`rounded-xl border border-t-4 p-5 shadow-sm ${cardSurface} ${
+                                isDark ? 'border-t-mint' : 'border-t-[#2d6254]'
+                            }`}
+                        >
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                <h3 className="text-sm font-semibold">
+                                    Official PROMIS / HealthMeasures
+                                </h3>
+                                <span
+                                    className={`rounded-full border px-2.5 py-0.5 font-mono text-[11px] font-semibold ${chipSurface}`}
+                                >
+                                    Published standard
+                                </span>
+                            </div>
+                            <dl className="mt-3 grid gap-3 text-xs leading-relaxed">
+                                {OFFICIAL_PROMIS_PARTS.map((item) => (
+                                    <div key={item.title}>
+                                        <dt
+                                            className={`font-semibold ${valueText}`}
+                                        >
+                                            {item.title}
+                                        </dt>
+                                        <dd className={`mt-0.5 ${mutedText}`}>
+                                            {item.detail}
+                                        </dd>
+                                    </div>
+                                ))}
+                            </dl>
+                        </article>
+
+                        <article
+                            data-boundary-group="miru-choices"
+                            className={`rounded-xl border border-t-4 p-5 shadow-sm ${cardSurface} ${
+                                isDark
+                                    ? 'border-t-[#c6e6a8]'
+                                    : 'border-t-[#6e8a62]'
+                            }`}
+                        >
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                <h3 className="text-sm font-semibold">
+                                    Miru’s own design choices (and why)
+                                </h3>
+                                <span
+                                    className={`rounded-full border px-2.5 py-0.5 font-mono text-[11px] font-semibold ${chipSurface}`}
+                                >
+                                    Miru choice
+                                </span>
+                            </div>
+                            <dl className="mt-3 grid gap-3 text-xs leading-relaxed">
+                                {MIRU_DESIGN_CHOICES.map((item) => (
+                                    <div key={item.title}>
+                                        <dt
+                                            className={`font-semibold ${valueText}`}
+                                        >
+                                            {item.title}
+                                        </dt>
+                                        <dd className={`mt-0.5 ${mutedText}`}>
+                                            <span
+                                                className={`font-medium ${valueText}`}
+                                            >
+                                                Why:{' '}
+                                            </span>
+                                            {item.why}
+                                        </dd>
+                                    </div>
+                                ))}
+                            </dl>
+                        </article>
+                    </div>
+                </section>
+
+                <section
+                    className="mt-11"
+                    aria-labelledby="healthmeasures-resources-heading"
+                    data-healthmeasures-resources
+                >
+                    <div>
+                        <p className="font-mono text-xs uppercase tracking-wider text-mint">
+                            // HEALTHMEASURES RESOURCES &amp; PERMISSION
+                        </p>
+                        <h2
+                            id="healthmeasures-resources-heading"
+                            className="mt-0.5 font-display text-2xl tracking-[-0.03em] text-cream"
+                        >
+                            Official manuals, cut points &amp; attribution
+                        </h2>
+                    </div>
+
+                    <div
+                        role="note"
+                        data-permission-note
+                        className={`mt-4 flex items-start gap-3 rounded-xl border p-4 text-xs leading-relaxed ${
+                            isDark
+                                ? 'border-[#8fa57e] bg-[#104246] text-cream'
+                                : 'border-[#9db494] bg-[#eaf0dc] text-ink'
+                        }`}
+                    >
+                        <ShieldCheck
+                            className={`mt-0.5 size-4 shrink-0 ${
+                                isDark ? 'text-mint' : 'text-[#2d6254]'
+                            }`}
+                            aria-hidden="true"
+                        />
+                        <p>
+                            PROMIS short forms and scoring manuals are used in
+                            Miru under written confirmation from HealthMeasures
+                            Support (4 Dec 2026) for non-commercial use,
+                            including academic demonstration. If Miru is ever
+                            commercialized, HealthMeasures Electronic
+                            Administration Permission (HEAP) licensing applies.
+                        </p>
+                    </div>
+
+                    <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                        {HEALTHMEASURES_RESOURCES.map((resource) => (
+                            <a
+                                key={resource.href}
+                                href={resource.href}
+                                target="_blank"
+                                rel="noreferrer"
+                                className={`group flex flex-col justify-between gap-2 rounded-xl border p-4 text-xs shadow-sm transition-colors ${cardSurface}`}
+                            >
+                                <div>
+                                    <span className="flex items-center justify-between gap-2 font-semibold">
+                                        <span>{resource.label}</span>
+                                        <ExternalLink
+                                            className={`size-3.5 shrink-0 ${
+                                                isDark
+                                                    ? 'text-mint'
+                                                    : 'text-[#2d6254]'
+                                            }`}
+                                            aria-hidden="true"
+                                        />
+                                    </span>
+                                    <p
+                                        className={`mt-1.5 leading-relaxed ${mutedText}`}
+                                    >
+                                        {resource.summary}
+                                    </p>
+                                </div>
+                            </a>
+                        ))}
+                    </div>
+                </section>
+
                 <footer className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-[#496b60]/70 pt-5 text-xs text-[#c4d7c7]">
                     <span>
-                        Made with care for quieter weeks by{' '}
+                        Made with care for quieter days by{' '}
                         <strong className="font-semibold text-cream">
                             miru.
                         </strong>

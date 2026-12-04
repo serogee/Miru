@@ -18,7 +18,9 @@ for (const viewport of [
             page,
         }, testInfo) => {
             const session = await (
-                await page.request.post('/api/v1/checkins', { data: {} })
+                await page.request.post('/api/v1/checkins', {
+                    data: { ageYears: 16 },
+                })
             ).json();
             const preview = await (
                 await page.request.post(
@@ -145,7 +147,7 @@ for (const viewport of [
             ).toBeInViewport({ ratio: 1 });
             const infoAlignment = await identity.evaluate((header) => {
                 const code = header
-                    .querySelector('[aria-label="Weekly code"]')!
+                    .querySelector('[aria-label="Check-in code"]')!
                     .getBoundingClientRect();
                 const icon = header
                     .querySelector('button svg')!
@@ -385,7 +387,7 @@ for (const viewport of [
                 .click();
             await expect(
                 page.getByRole('dialog').getByRole('heading', {
-                    name: 'Weekly context',
+                    name: 'Everyday context',
                     exact: true,
                 }),
             ).toBeVisible();
@@ -398,7 +400,7 @@ for (const viewport of [
             await page
                 .getByRole('button', { name: 'Export', exact: true })
                 .click();
-            await page.getByLabel('Answers and weekly note').uncheck();
+            await page.getByLabel('Answers and check-in note').uncheck();
             await selectOption(page, page.getByLabel('File format'), {
                 label: 'JSON',
             });
@@ -423,7 +425,10 @@ for (const viewport of [
             ).toBeVisible();
             if (viewport.width < 1024) {
                 await page
-                    .getByRole('button', { name: 'Past weeks', exact: true })
+                    .getByRole('button', {
+                        name: 'Saved check-ins',
+                        exact: true,
+                    })
                     .click();
                 await expect(
                     page.getByRole('dialog').getByRole('link', {
@@ -434,7 +439,7 @@ for (const viewport of [
                 await page.keyboard.press('Escape');
                 await expect(
                     page.getByRole('button', {
-                        name: 'Past weeks',
+                        name: 'Saved check-ins',
                         exact: true,
                     }),
                 ).toBeFocused();
@@ -501,7 +506,7 @@ test.describe('signed-in mobile dashboard regressions', () => {
                 .querySelector('header a[aria-label="Miru homepage"]')!
                 .getBoundingClientRect();
             const history = document
-                .querySelector('header button[aria-label="Past weeks"]')!
+                .querySelector('header button[aria-label="Saved check-ins"]')!
                 .getBoundingClientRect();
             return {
                 brandRight: brand.right,

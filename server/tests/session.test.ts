@@ -90,7 +90,7 @@ test('profile setup, unsaved profile replacement and preview exports preserve pr
     assert.notEqual(replacement.id, original.id);
     assert.deepEqual(replacement.answers, answersFor(f.release));
     assert.equal(replacement.note, 'Private weekly note');
-    assert.equal(replacement.weekStart, original.weekStart);
+    assert.equal(replacement.entryDate, original.entryDate);
     assert.equal(replacement.releaseId, original.releaseId);
     assert.equal(
         (

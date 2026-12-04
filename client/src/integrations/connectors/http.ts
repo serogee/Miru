@@ -24,12 +24,12 @@ import { getLiveAccessToken } from '../../lib/auth';
 import { isSupabaseConfigured } from '../../lib/supabase';
 
 const STATIC_AI_FALLBACK = {
-    intro: 'Here are a few gentle ideas for your week.',
+    intro: 'Here are a few gentle ideas for the days ahead.',
     suggestions: [
         'Try a short, steady wind-down before bed.',
         'Step outside for a few minutes if you can.',
         'Keep meals and drinks at regular times.',
-        'Reach out to someone you trust if the week feels heavy.',
+        'Reach out to someone you trust if things feel heavy.',
     ],
 };
 
@@ -42,6 +42,15 @@ type StreamEvent = {
         : never;
 };
 
+function browserTimeZone(): string | null {
+    try {
+        const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+        return typeof tz === 'string' && tz.length > 0 ? tz : null;
+    } catch {
+        return null;
+    }
+}
+
 export function createHttpServices(
     base = import.meta.env.VITE_API_BASE_URL || '/api/v1',
     getAccessToken: () => Promise<string | null> = getLiveAccessToken,
@@ -52,8 +61,10 @@ export function createHttpServices(
 
     async function authHeaders(extra?: Record<string, string>) {
         const token = await getAccessToken();
+        const tz = !token ? browserTimeZone() : null;
         return {
             ...(token ? { Authorization: `Bearer ${token}` } : {}),
+            ...(tz ? { 'X-Miru-Timezone': tz } : {}),
             ...extra,
         };
     }
@@ -372,12 +383,31 @@ export function createHttpServices(
                 undefined,
                 signal,
             ),
-        save: (key, previewId, idempotencyKey, replaceSample) =>
-            request('POST', `/checkins/${id(key)}/save`, ReflectionSchema, {
+        save: (key, previewId, idempotencyKey, options) => {
+            const payload: Record<string, unknown> = {
                 previewId,
                 idempotencyKey,
-                ...(replaceSample ? { replaceSample } : {}),
-            }),
+            };
+            if (options) {
+                if ('id' in options) {
+                    payload.replaceSample = options;
+                } else {
+                    if (options.replaceSample)
+                        payload.replaceSample = options.replaceSample;
+                    if (options.rolloverAction)
+                        payload.rolloverAction = options.rolloverAction;
+                    if (options.expectedTargetRevision !== undefined)
+                        payload.expectedTargetRevision =
+                            options.expectedTargetRevision;
+                }
+            }
+            return request(
+                'POST',
+                `/checkins/${id(key)}/save`,
+                ReflectionSchema,
+                payload,
+            );
+        },
         listHistory: (input = {}, signal) => {
             const query = new URLSearchParams();
             Object.entries(input).forEach(([key, value]) => {

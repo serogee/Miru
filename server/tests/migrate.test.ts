@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -228,4 +228,25 @@ test('shouldUseSsl enables SSL for remote Supabase hosts and disables for localh
         ),
         false,
     );
+});
+
+test('destructive daily entry_date migration clears check-in tables without backfilling week_start', () => {
+    const dir = resolveMigrationsDir(serverRoot);
+    const entry = MIGRATIONS.find((m) =>
+        m.filename.includes('destructive_reset_daily_entry_date'),
+    );
+    assert.ok(
+        entry,
+        'destructive daily entry_date migration must be registered',
+    );
+    const sql = readFileSync(join(dir, entry.filename), 'utf8');
+    assert.match(sql, /DESTRUCTIVE MIGRATION/i);
+    assert.match(sql, /delete from (?:public\.)?checkin_sessions/i);
+    assert.match(sql, /delete from (?:public\.)?weekly_checkins/i);
+    assert.match(sql, /drop column if exists week_start/i);
+    assert.match(sql, /drop column if exists week_end/i);
+    assert.match(sql, /add column if not exists entry_date date not null/i);
+    assert.match(sql, /unique \(user_id, entry_date\)/i);
+    assert.match(sql, /add column if not exists time_zone text/i);
+    assert.doesNotMatch(sql, /set entry_date = week_start/i);
 });

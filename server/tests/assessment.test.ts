@@ -389,7 +389,11 @@ test('DOB and measurement dates determine age without a midpoint or timezone dep
             .ageAtMeasurementYears,
         16,
     );
-    assert.equal(today(new Date('2026-11-14T17:00:00Z')), '2026-11-15');
+    assert.equal(
+        today(new Date('2026-11-14T17:00:00Z'), 'Asia/Manila'),
+        '2026-11-15',
+    );
+    assert.equal(today(new Date('2026-11-14T17:00:00Z')), '2026-11-14');
     assert.equal(calendarDay('2024-03-01') - calendarDay('2024-02-28'), 2);
     assert.throws(() => calendarDay('2025-02-29'));
     assert.throws(() =>
@@ -573,7 +577,7 @@ test('every published release still loads and draws its forms with the rig', asy
     const previous = await loadRelease(serverRoot, 'miru-weekly-demo-6');
     const demo7 = await loadRelease(serverRoot, 'miru-weekly-demo-7');
     const current = await loadRelease(serverRoot);
-    assert.equal(current.manifest.releaseId, 'miru-weekly-demo-8');
+    assert.equal(current.manifest.releaseId, 'miru-weekly-v1-pediatric');
     const allIds = [
         ...Array.from({ length: 8 }, (_, i) => `miru-weekly-demo-${i + 1}`),
         'miru-weekly-v1-pediatric',

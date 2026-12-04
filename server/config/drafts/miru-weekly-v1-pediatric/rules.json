@@ -30,7 +30,32 @@
             },
             "letterCut": 55,
             "letters": ["R", "S"],
-            "normBands": []
+            "normBands": [
+                {
+                    "min": null,
+                    "max": 54,
+                    "maxInclusive": false,
+                    "label": "Within normal limits"
+                },
+                {
+                    "min": 54,
+                    "max": 59,
+                    "maxInclusive": false,
+                    "label": "Mild"
+                },
+                {
+                    "min": 59,
+                    "max": 65,
+                    "maxInclusive": false,
+                    "label": "Moderate"
+                },
+                {
+                    "min": 65,
+                    "max": null,
+                    "maxInclusive": true,
+                    "label": "Severe"
+                }
+            ]
         },
         {
             "id": "feelings",
@@ -66,7 +91,38 @@
             },
             "letterCut": 45,
             "letters": ["L", "P"],
-            "normBands": []
+            "normBands": [
+                {
+                    "min": null,
+                    "max": 30,
+                    "maxInclusive": false,
+                    "label": "Very low"
+                },
+                {
+                    "min": 30,
+                    "max": 40,
+                    "maxInclusive": false,
+                    "label": "Low"
+                },
+                {
+                    "min": 40,
+                    "max": 60,
+                    "maxInclusive": false,
+                    "label": "Average"
+                },
+                {
+                    "min": 60,
+                    "max": 70,
+                    "maxInclusive": false,
+                    "label": "High"
+                },
+                {
+                    "min": 70,
+                    "max": null,
+                    "maxInclusive": true,
+                    "label": "Very high"
+                }
+            ]
         },
         {
             "id": "pressure",
@@ -102,7 +158,38 @@
             },
             "letterCut": 55,
             "letters": ["C", "T"],
-            "normBands": []
+            "normBands": [
+                {
+                    "min": null,
+                    "max": 30,
+                    "maxInclusive": false,
+                    "label": "Very low"
+                },
+                {
+                    "min": 30,
+                    "max": 40,
+                    "maxInclusive": false,
+                    "label": "Low"
+                },
+                {
+                    "min": 40,
+                    "max": 60,
+                    "maxInclusive": false,
+                    "label": "Average"
+                },
+                {
+                    "min": 60,
+                    "max": 70,
+                    "maxInclusive": false,
+                    "label": "High"
+                },
+                {
+                    "min": 70,
+                    "max": null,
+                    "maxInclusive": true,
+                    "label": "Very high"
+                }
+            ]
         },
         {
             "id": "energy",

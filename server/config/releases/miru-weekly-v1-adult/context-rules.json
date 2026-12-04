@@ -1,6 +1,6 @@
 {
     "version": "2.1.0",
-    "disclosure": "Weekly context labels summarize your Miru-original context responses without changing Mimu’s form or build.",
+    "disclosure": "Everyday context labels summarize your Miru-original context responses over the past 7 days without changing Mimu’s form or build.",
     "hideScore": true,
     "dimensions": [
         {

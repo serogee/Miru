@@ -122,23 +122,9 @@ export function LoginPage() {
         setBusy(true);
         setError(null);
         try {
-            let requested = destination ? returnDestination(destination) : null;
-            if (requested && !currentAccount?.signedIn) {
-                const targetUrl = new URL(requested, window.location.origin);
-                if (
-                    targetUrl.pathname === '/checkin' &&
-                    targetUrl.searchParams.has('week') &&
-                    !targetUrl.searchParams.has('session') &&
-                    !targetUrl.searchParams.has('retake')
-                ) {
-                    const draft = await api.startCheckin({
-                        weekDate: targetUrl.searchParams.get('week')!,
-                    });
-                    targetUrl.searchParams.set('session', draft.id);
-                    requested =
-                        targetUrl.pathname + targetUrl.search + targetUrl.hash;
-                }
-            }
+            const requested = destination
+                ? returnDestination(destination)
+                : null;
             const account = await api.signIn(mode);
             restored.current = true;
             setAccount(account);
@@ -349,7 +335,7 @@ export function ProfilePage() {
                         </h2>
                         <p className="mt-3 text-sm leading-relaxed">
                             You can answer the check-in and see your result as a
-                            guest. Log in when you want to save weeks or add
+                            guest. Log in when you want to save check-ins or add
                             optional profile details.
                         </p>
                         <Link
@@ -386,7 +372,7 @@ export function ProfilePage() {
                         {isDemo
                             ? 'You are using a local demo account.'
                             : signedIn
-                              ? 'Your profile and saved weeks are stored with your account.'
+                              ? 'Your profile and saved check-ins are stored with your account.'
                               : 'You are browsing as a guest.'}{' '}
                         Clear your profile, settings and saved check-ins.
                     </p>
@@ -468,6 +454,57 @@ const bodyProportions: {
     { value: 'stubby', label: 'Stubby' },
     { value: 'sprout', label: 'Sprout' },
 ];
+const FALLBACK_TIME_ZONES = [
+    'UTC',
+    'Pacific/Honolulu',
+    'America/Los_Angeles',
+    'America/Denver',
+    'America/Chicago',
+    'America/New_York',
+    'America/Sao_Paulo',
+    'Europe/London',
+    'Europe/Paris',
+    'Europe/Berlin',
+    'Asia/Dubai',
+    'Asia/Kolkata',
+    'Asia/Bangkok',
+    'Asia/Singapore',
+    'Asia/Manila',
+    'Asia/Tokyo',
+    'Asia/Seoul',
+    'Australia/Sydney',
+    'Pacific/Auckland',
+];
+
+function detectedBrowserTimeZone(): string {
+    try {
+        const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+        return typeof tz === 'string' && tz.length > 0 ? tz : 'UTC';
+    } catch {
+        return 'UTC';
+    }
+}
+
+function availableTimeZones(current: string | null): string[] {
+    let zones: string[];
+    try {
+        const supported = (
+            Intl as unknown as {
+                supportedValuesOf?: (key: string) => string[];
+            }
+        ).supportedValuesOf?.('timeZone');
+        zones =
+            Array.isArray(supported) && supported.length > 0
+                ? supported
+                : FALLBACK_TIME_ZONES;
+    } catch {
+        zones = FALLBACK_TIME_ZONES;
+    }
+    const set = new Set<string>(['UTC', detectedBrowserTimeZone(), ...zones]);
+    if (current) set.add(current);
+    return [...set].sort((a, b) => a.localeCompare(b));
+}
+
 function PreferencesEditor({ initial }: { initial: Preferences }) {
     const { api, account, setAccount } = useServices();
     const [draft, setDraft] = useState(initial);
@@ -504,8 +541,8 @@ function PreferencesEditor({ initial }: { initial: Preferences }) {
                             Start my week on
                         </label>
                         <p className="mt-1 text-xs leading-relaxed text-[#4b6359]">
-                            Applies to new check-ins. Existing weeks keep their
-                            dates. Time zone: Asia/Manila.
+                            Controls how saved check-ins are grouped into weeks
+                            in your history.
                         </p>
                     </div>
                     <div className="w-full sm:w-48">
@@ -538,6 +575,57 @@ function PreferencesEditor({ initial }: { initial: Preferences }) {
                     </div>
                 </div>
 
+                <div className="flex flex-wrap items-center justify-between gap-4 px-5 py-5 sm:px-7">
+                    <div className="max-w-sm">
+                        <label
+                            htmlFor="pref-time-zone"
+                            className="block text-sm font-semibold"
+                        >
+                            Time zone
+                        </label>
+                        <p className="mt-1 text-xs leading-relaxed text-[#4b6359]">
+                            Determines which calendar day counts as today for
+                            check-ins and edit locks. Detected:{' '}
+                            {detectedBrowserTimeZone()}.
+                        </p>
+                    </div>
+                    <div className="grid w-full gap-2 sm:w-64">
+                        <Select
+                            id="pref-time-zone"
+                            className={inputStyle}
+                            value={draft.timeZone ?? detectedBrowserTimeZone()}
+                            onChange={(event) => {
+                                setSaved(false);
+                                setDraft({
+                                    ...draft,
+                                    timeZone: event.target.value,
+                                });
+                            }}
+                        >
+                            {availableTimeZones(draft.timeZone).map((zone) => (
+                                <option key={zone} value={zone}>
+                                    {zone}
+                                </option>
+                            ))}
+                        </Select>
+                        <button
+                            type="button"
+                            className={
+                                quiet + ' min-h-8 justify-self-start px-0 py-1'
+                            }
+                            onClick={() => {
+                                setSaved(false);
+                                setDraft({
+                                    ...draft,
+                                    timeZone: detectedBrowserTimeZone(),
+                                });
+                            }}
+                        >
+                            Use browser time zone
+                        </button>
+                    </div>
+                </div>
+
                 <div className="divide-y divide-[#b6c59b]/40 px-5 sm:px-7">
                     <label className="relative flex min-h-16 cursor-pointer items-center justify-between gap-4 py-4">
                         <span className="min-w-0">
@@ -545,8 +633,8 @@ function PreferencesEditor({ initial }: { initial: Preferences }) {
                                 Move to the next question after choosing
                             </span>
                             <span className="mt-0.5 block text-xs text-[#4b6359]">
-                                Automatically advances during your weekly
-                                check-in after picking a choice.
+                                Automatically advances during your check-in
+                                after picking a choice.
                             </span>
                         </span>
                         <input
@@ -649,8 +737,8 @@ function PreferencesEditor({ initial }: { initial: Preferences }) {
                             Mimu body shape
                         </legend>
                         <p className="mt-1 text-xs leading-relaxed text-[#4b6359]">
-                            Changes how every Mimu is drawn for you. Your weekly
-                            form and build stay the same.
+                            Changes how every Mimu is drawn for you. Your form
+                            and build stay the same.
                         </p>
                         <div className="mt-3 grid grid-cols-3 gap-2.5 sm:grid-cols-5">
                             {bodyProportions.map(({ value, label }) => (
@@ -710,7 +798,7 @@ export function SettingsPage() {
     return (
         <AccountLayout
             heading="Your preferences"
-            caption="A few choices for your weekly space."
+            caption="A few choices for your reflection space."
         >
             <div>
                 {authLoading ? (

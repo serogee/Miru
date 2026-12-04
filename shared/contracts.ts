@@ -106,6 +106,7 @@ export const PreferencesSchema = z
         autoAdvance: z.boolean().default(true),
         bodyProportion: BodyProportionSchema.default('original'),
         theme: ThemeSchema.default('light'),
+        timeZone: z.string().min(1).nullable().default(null),
     })
     .strict();
 export const AnswerSchema = z
@@ -137,6 +138,7 @@ export const DimensionSchema = z
         tScore: z.number().nullable().optional(),
         standardError: z.number().nullable().optional(),
         normBand: z.string().nullable().optional(),
+        nearCut: z.boolean().optional(),
         orientation: z.enum(['high', 'low']).optional(),
         hideScore: z.boolean().optional(),
     })
@@ -183,8 +185,7 @@ export const ResultSchema = z
 export const ReflectionSchema = z
     .object({
         id: z.string(),
-        weekStart: z.string(),
-        weekEnd: z.string(),
+        entryDate: z.string(),
         createdAt: z.string(),
         updatedAt: z.string(),
         revision: z.number().int(),
@@ -209,8 +210,7 @@ export const SessionSchema = z
         id: z.string(),
         releaseId: z.string(),
         questionnaireVersion: z.string(),
-        weekStart: z.string(),
-        weekEnd: z.string(),
+        entryDate: z.string(),
         revision: z.number().int(),
         retakeId: z.string().nullable(),
         categories: z.array(CategorySchema),
@@ -366,9 +366,27 @@ export const AppErrorSchema = z
                 fieldErrors: z.record(z.string(), z.string()).optional(),
                 existingEntry: ReflectionSchema.pick({
                     id: true,
-                    weekStart: true,
-                    weekEnd: true,
-                }).optional(),
+                    entryDate: true,
+                })
+                    .extend({
+                        revision: z.number().int().optional(),
+                    })
+                    .optional(),
+                midnightRollover: z
+                    .object({
+                        targetDate: z.string(),
+                        existingEntry: z
+                            .object({
+                                id: z.string(),
+                                entryDate: z.string(),
+                                revision: z.number().int(),
+                            })
+                            .strict()
+                            .optional(),
+                    })
+                    .strict()
+                    .optional(),
+                editLocked: z.boolean().optional(),
                 requiresAgeInput: z.boolean().optional(),
             })
             .strict(),

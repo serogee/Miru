@@ -43,7 +43,8 @@ export function FormsPage() {
                     </a>
                     <p className="mt-5 max-w-sm text-sm leading-relaxed text-[#c4d7c7]">
                         The same blue heart. A different way of being. A form
-                        reflects one week, and can change with the next.
+                        reflects your past 7 days, and can change with your next
+                        check-in.
                     </p>
                 </div>
                 <div className="flex h-48 items-end justify-center sm:h-60">
@@ -236,7 +237,7 @@ export function FormDetailPage() {
                             </dl>
                             <div className="mt-6 flex flex-wrap gap-3">
                                 <Link className={primary} to="/checkin">
-                                    Take my weekly check-in
+                                    Start my check-in
                                 </Link>
                                 <button
                                     className={quiet}

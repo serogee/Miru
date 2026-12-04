@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { emptyProfile } from '../../shared/contracts.ts';
 import { tScoreOrientation } from '../../shared/dimensions.ts';
 import { calculate, answerRows, validateProfile } from './assessment.ts';
-import { addDays, today, weekRange } from './dates.ts';
+import { addDays, today } from './dates.ts';
 import type { Release, ReleaseQuestion, ReleaseTarget } from './model.ts';
 import type { State } from './store.ts';
 
@@ -23,11 +23,12 @@ const SampleRecipesSchema = z
                 })
                 .strict(),
         ),
-        weeks: z
+        entries: z
             .array(
                 z
                     .object({
                         id: z.string().min(1),
+                        daysAgo: z.number().int().positive(),
                         profile: z.string(),
                         targets: z.record(
                             z.string(),
@@ -129,24 +130,22 @@ export function seedSampleWeeks(
     const reserved = new Set([
         ...Object.values(state.reflections)
             .filter((r) => r.ownerId === ownerId)
-            .map((r) => r.summary.weekStart),
+            .map((r) => r.summary.entryDate),
         ...Object.values(state.checkins)
             .filter(
                 (c) => c.ownerId === ownerId && c.expiresAt > date.getTime(),
             )
-            .map((c) => c.weekStart),
+            .map((c) => c.entryDate),
     ]);
-    const current = weekRange(today(date), owner.preferences.weekStartsOn);
-    let offset = 0;
-    for (const recipe of recipes.weeks) {
-        let range;
-        do {
-            range = weekRange(
-                addDays(current.weekStart, --offset * 7),
-                owner.preferences.weekStartsOn,
-            );
-        } while (reserved.has(range.weekStart));
-        reserved.add(range.weekStart);
+    const currentDay = today(date, owner.preferences.timeZone);
+    for (const recipe of recipes.entries) {
+        let offset = recipe.daysAgo;
+        let entryDate = addDays(currentDay, -offset);
+        while (reserved.has(entryDate)) {
+            offset++;
+            entryDate = addDays(currentDay, -offset);
+        }
+        reserved.add(entryDate);
         const template = recipes.profiles[recipe.profile];
         if (!template)
             throw new Error(`Unknown sample profile: ${recipe.profile}`);
@@ -156,7 +155,7 @@ export function seedSampleWeeks(
                 : template.ageYears <= 17
                   ? target.pediatric
                   : target.adult;
-        const year = Number(range.weekEnd.slice(0, 4)) - template.ageYears;
+        const year = Number(entryDate.slice(0, 4)) - template.ageYears;
         const profile = validateProfile(
             {
                 ...emptyProfile,
@@ -164,7 +163,7 @@ export function seedSampleWeeks(
                 referenceSex: template.referenceSex,
                 height: { unit: 'cm', value: template.heightCm },
                 weight: { unit: 'kg', value: template.weightKg },
-                measuredOn: range.weekEnd,
+                measuredOn: entryDate,
                 provenance: 'estimated',
             },
             date,
@@ -191,7 +190,7 @@ export function seedSampleWeeks(
             profileId,
             summary: {
                 id,
-                ...range,
+                entryDate,
                 createdAt: date.toISOString(),
                 updatedAt: date.toISOString(),
                 revision: 1,

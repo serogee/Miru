@@ -21,7 +21,7 @@ function tDimension(
         rawScore: 12,
         tScore,
         standardError: 3,
-        normBand: null,
+        normBand: null as string | null,
         ...(orientation ? { orientation } : {}),
     };
 }
@@ -29,8 +29,7 @@ function tDimension(
 function reflection(dimensions: ReturnType<typeof tDimension>[]) {
     return {
         id: 'w1',
-        weekStart: '2026-11-16',
-        weekEnd: '2026-11-22',
+        entryDate: '2026-11-16',
         createdAt: '',
         updatedAt: '',
         revision: 1,
@@ -136,5 +135,23 @@ describe('overview statistics for T-scores', () => {
             ((65 - 20) / 65) * 100,
             3,
         );
+    });
+
+    it('never displays clinical normBand or near-cut labels on the overview or tooltips', async () => {
+        const energy = {
+            ...tDimension('energy', 'Energy', 'D', 71.6, 'low'),
+            normBand: 'Severe',
+            nearCut: true,
+        };
+        await renderOverview(reflection([energy]));
+        expect(screen.queryByText(/Severe/i)).toBeNull();
+        expect(screen.queryByText(/Near the cut/i)).toBeNull();
+        expect(document.querySelector('[data-near-cut]')).toBeNull();
+        expect(document.querySelector('[title*="Severe"]')).toBeNull();
+        expect(
+            screen.getByTitle(
+                'T 72 | average is 50 | less energized than average',
+            ),
+        ).toBeTruthy();
     });
 });

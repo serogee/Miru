@@ -13,7 +13,7 @@ const steps = [
         art: 'transform',
         title: 'A little shapeshifting.',
         description:
-            'Mimu takes a humanlike slime form, with an expression and a posture that reflect your week.',
+            'Mimu takes a humanlike slime form, with an expression and a posture that reflect your past 7 days.',
     },
     {
         art: 'reflection',
@@ -111,12 +111,12 @@ export function HowItWorks() {
                         <Icon className="w-[17px] h-[17px]" name="leaf" />
                     </p>
                     <h2 className={styles.heading} id="how-title">
-                        Reflect on <em>your week.</em>
+                        Reflect on <em>your past 7 days.</em>
                     </h2>
                     <p className={styles.introduction}>
-                        Some weeks are a lot. Some are a little lighter.{' '}
+                        Some days are a lot. Some are a little lighter.{' '}
                         <span className="reflection-subtitle-line block">
-                            Mimu is a reflection of your week, never a
+                            Mimu is a reflection of your past 7 days, never a
                             definition of you.
                         </span>
                     </p>

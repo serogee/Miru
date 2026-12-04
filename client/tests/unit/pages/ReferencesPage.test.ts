@@ -117,6 +117,65 @@ describe('ReferencesPage', () => {
         expect(
             screen.getByText(/Teen \(13-17\) vs\. Adult \(18\+\) constructs/),
         ).toBeTruthy();
+
+        const officialGroup = main.querySelector(
+            '[data-boundary-group="official-promis"]',
+        );
+        const miruGroup = main.querySelector(
+            '[data-boundary-group="miru-choices"]',
+        );
+        expect(officialGroup?.textContent).toContain('Published standard');
+        expect(officialGroup?.textContent).toContain('54 / 59 / 65');
+        expect(officialGroup?.textContent).toContain('30 / 40 / 60 / 70');
+        expect(miruGroup?.textContent).toContain('Miru choice');
+        expect(miruGroup?.textContent).toContain(
+            'T 55 / T 45 Mimu letter split (0.5 SD) on rounded T-scores',
+        );
+        expect(miruGroup?.textContent).toContain('Math.round(T)');
+        expect(miruGroup?.textContent).toContain(
+            '"Near the cut" 1-SE cue in Result Details',
+        );
+        expect(miruGroup?.textContent).toContain(
+            'Daily check-ins with 7-day recall and dotted > 7-day trend gaps',
+        );
+        expect(miruGroup?.textContent).toContain('4-point likely-shift cutoff');
+        expect(miruGroup?.textContent).toContain('7-day comparison rule');
+        expect(miruGroup?.textContent).toContain('Why:');
+
+        const permissionNote = main.querySelector('[data-permission-note]');
+        expect(permissionNote?.textContent).toContain(
+            'non-commercial use, including academic demonstration',
+        );
+        expect(permissionNote?.textContent).toContain('4 Dec 2026');
+        expect(permissionNote?.textContent).toContain('HEAP');
+
+        for (const [label, href] of [
+            [
+                'HealthMeasures Measure Library',
+                'https://healthmeasures.net/select-measures/measure-library/',
+            ],
+            [
+                'Manual Scoring Resources',
+                'https://healthmeasures.net/implement/scoring/manual-scoring-resources/',
+            ],
+            [
+                'Score Cut Points',
+                'https://healthmeasures.net/interpret-scores/score-cut-points/',
+            ],
+            [
+                'Meaningful Change',
+                'https://healthmeasures.net/interpret-scores/meaningful-change/',
+            ],
+            [
+                'T-Score Maps',
+                'https://healthmeasures.net/interpret-scores/t-score-maps/',
+            ],
+        ] as const) {
+            const link = screen.getByRole('link', {
+                name: new RegExp(label),
+            });
+            expect(link.getAttribute('href')).toBe(href);
+        }
     });
 
     it('renders paired pediatric and adult reference groups with entry anchors in dark theme', async () => {

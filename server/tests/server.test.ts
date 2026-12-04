@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createApp } from '../src/server.ts';
+import { ServiceError } from '../src/errors.ts';
 import { fixture, answersFor } from './test-fixture.ts';
 import {
     emptyProfile,
@@ -189,11 +190,11 @@ test('HTTP flow computes, saves, exports, retakes, and restores history without 
     assert.equal(duplicate.json().error.code, 'CONFLICT');
     assert.deepEqual(duplicate.json().error.existingEntry, {
         id: record.id,
-        weekStart: record.weekStart,
-        weekEnd: record.weekEnd,
+        entryDate: record.entryDate,
+        revision: record.revision,
     });
     const future = await call('POST', '/api/v1/checkins', {
-        weekDate: '2026-11-16',
+        entryDate: '2026-11-16',
     });
     assert.equal(future.statusCode, 400);
     assert.equal(future.json().error.code, 'VALIDATION');
@@ -247,7 +248,7 @@ test('HTTP flow computes, saves, exports, retakes, and restores history without 
     const retake = (
         await call('POST', '/api/v1/checkins', { retakeId: record.id })
     ).json();
-    assert.equal(retake.weekStart, record.weekStart);
+    assert.equal(retake.entryDate, record.entryDate);
     assert.equal(retake.releaseId, record.result.releaseId);
     assert.deepEqual(retake.answers, []);
     assert.equal(retake.note, 'Keep this note.');
@@ -560,11 +561,11 @@ test('live mode calculates with Supabase profile, persists drafts in liveStore a
             const item = storedReflections.get(id);
             return item && item.ownerId === userId ? item.summary : null;
         },
-        findReflectionByWeek: async (userId, _token, weekStart) => {
+        findReflectionByDate: async (userId, _token, entryDate) => {
             for (const item of storedReflections.values()) {
                 if (
                     item.ownerId === userId &&
-                    item.summary.weekStart === weekStart
+                    item.summary.entryDate === entryDate
                 )
                     return item.summary;
             }
@@ -601,7 +602,7 @@ test('live mode calculates with Supabase profile, persists drafts in liveStore a
             for (const item of liveSessions.values()) {
                 if (
                     item.liveUserId === userId &&
-                    item.weekStart === filter.weekStart &&
+                    item.entryDate === filter.entryDate &&
                     item.retakeId === filter.retakeId &&
                     item.retakeRevision === filter.retakeRevision &&
                     item.expiresAt > filter.nowMs &&
@@ -971,7 +972,7 @@ test('live mode calculates with Supabase profile, persists drafts in liveStore a
         payload: { answers: false, result: true, format: 'text' },
     });
     assert.equal(textExport.statusCode, 200);
-    assert.match(textExport.body, /Miru weekly check-in/);
+    assert.match(textExport.body, /Miru check-in/);
     assert.doesNotMatch(textExport.body, /Miru demo check-in/);
 
     const jsonExport = await app.inject({
@@ -1096,8 +1097,7 @@ test('writeCanonicalCheckin supports both sb_secret keys and legacy JWT service_
         note: '',
         summary: {
             id: 'tmp-1',
-            weekStart: '2026-11-16',
-            weekEnd: '2026-11-22',
+            entryDate: '2026-11-16',
             createdAt: '2026-11-20T00:00:00Z',
             updatedAt: '2026-11-20T00:00:00Z',
             revision: 0,
@@ -1144,8 +1144,7 @@ test('writeCanonicalCheckin supports both sb_secret keys and legacy JWT service_
             JSON.stringify([
                 {
                     id: 'row-1',
-                    week_start: '2026-11-16',
-                    week_end: '2026-11-22',
+                    entry_date: '2026-11-16',
                     created_at: '2026-11-20T00:00:00Z',
                     updated_at: '2026-11-20T00:00:00Z',
                     result: sampleRecord.summary.result,
@@ -1177,6 +1176,160 @@ test('writeCanonicalCheckin supports both sb_secret keys and legacy JWT service_
     }
 });
 
+test('writeCanonicalCheckin enforces non-merging insert and revision-checked conditional PATCH updates', async () => {
+    const originalFetch = globalThis.fetch;
+    const calls: Array<{
+        url: string;
+        method?: string;
+        prefer?: string;
+        body?: Record<string, unknown>;
+    }> = [];
+    const sampleRecord = {
+        ownerId: 'user-a',
+        profileId: '',
+        selections: [],
+        answers: [],
+        note: 'updated',
+        summary: {
+            id: 'row-1',
+            entryDate: '2026-11-16',
+            createdAt: '2026-11-20T00:00:00Z',
+            updatedAt: '2026-11-20T00:00:00Z',
+            revision: 2,
+            sample: false,
+            sampleEdited: false,
+            result: {
+                status: 'complete',
+                code: 'RPTE',
+                name: 'Zippy Mimu',
+                description: 'Desc',
+                dimensions: [],
+                categories: [],
+                contextDimensions: [],
+                contextCode: 'MFA',
+                weeklyCode: 'RPTE-MFA',
+                body: {
+                    variant: 'medium',
+                    source: 'default',
+                    reason: null,
+                    bmi: null,
+                    ageAtMeasurementDays: null,
+                    ageAtMeasurementMonths: null,
+                    ageAtMeasurementYears: null,
+                    ageMethod: 'date-of-birth',
+                    referenceId: 'who-2007',
+                },
+                artwork: {
+                    url: '/media/v2/rpte-medium.png',
+                    width: 1,
+                    height: 1,
+                    alt: 'Zippy Mimu',
+                },
+                releaseId: 'miru-weekly-demo-7',
+                versions: {},
+                profileRevision: 0,
+                disclosure: 'Reflection only.',
+            },
+        },
+    } as unknown as StoredReflection;
+
+    let mode: 'insert-ok' | 'insert-409' | 'patch-ok' | 'patch-empty' =
+        'insert-ok';
+    globalThis.fetch = (async (url: string, init?: RequestInit) => {
+        const headers = (init?.headers ?? {}) as Record<string, string>;
+        calls.push({
+            url,
+            method: init?.method,
+            prefer: headers.Prefer,
+            body:
+                typeof init?.body === 'string'
+                    ? (JSON.parse(init.body) as Record<string, unknown>)
+                    : undefined,
+        });
+        if (mode === 'insert-409') {
+            return new Response(JSON.stringify({ code: '23505' }), {
+                status: 409,
+                headers: { 'Content-Type': 'application/json' },
+            });
+        }
+        if (mode === 'patch-empty') {
+            return new Response(JSON.stringify([]), {
+                status: 200,
+                headers: { 'Content-Type': 'application/json' },
+            });
+        }
+        return new Response(
+            JSON.stringify([
+                {
+                    id: 'row-1',
+                    entry_date: '2026-11-16',
+                    revision: mode === 'patch-ok' ? 2 : 1,
+                    created_at: '2026-11-20T00:00:00Z',
+                    updated_at: '2026-11-20T01:00:00Z',
+                    result: sampleRecord.summary.result,
+                },
+            ]),
+            {
+                status: mode === 'patch-ok' ? 200 : 201,
+                headers: { 'Content-Type': 'application/json' },
+            },
+        );
+    }) as typeof fetch;
+
+    const cfg = {
+        supabaseUrl: 'https://example.supabase.co',
+        supabaseServiceRoleKey: 'sb_secret_test_key',
+    };
+
+    try {
+        const inserted = await writeCanonicalCheckin(
+            'user-a',
+            sampleRecord,
+            cfg,
+        );
+        assert.equal(inserted.revision, 1);
+        assert.equal(calls[0]!.method, 'POST');
+        assert.equal(calls[0]!.prefer, 'return=representation');
+        assert.equal(calls[0]!.body?.revision, 1);
+
+        mode = 'insert-409';
+        await assert.rejects(
+            () => writeCanonicalCheckin('user-a', sampleRecord, cfg),
+            (err: unknown) =>
+                err instanceof ServiceError && err.code === 'CONFLICT',
+        );
+
+        mode = 'patch-ok';
+        const updated = await writeCanonicalCheckin(
+            'user-a',
+            sampleRecord,
+            cfg,
+            { targetId: 'row-1', expectedRevision: 1 },
+        );
+        assert.equal(updated.revision, 2);
+        const patchCall = calls[2]!;
+        assert.equal(patchCall.method, 'PATCH');
+        assert.match(
+            patchCall.url,
+            /\/rest\/v1\/weekly_checkins\?id=eq\.row-1&user_id=eq\.user-a&revision=eq\.1$/,
+        );
+        assert.equal(patchCall.body?.revision, 2);
+
+        mode = 'patch-empty';
+        await assert.rejects(
+            () =>
+                writeCanonicalCheckin('user-a', sampleRecord, cfg, {
+                    targetId: 'row-1',
+                    expectedRevision: 1,
+                }),
+            (err: unknown) =>
+                err instanceof ServiceError && err.code === 'CONFLICT',
+        );
+    } finally {
+        globalThis.fetch = originalFetch;
+    }
+});
+
 test('readLiveSettings and writeLiveSettings persist the theme column through Supabase REST', async () => {
     const originalFetch = globalThis.fetch;
     const requests: Array<{ url: string; method?: string; body?: string }> = [];
@@ -1199,6 +1352,7 @@ test('readLiveSettings and writeLiveSettings persist the theme column through Su
                     auto_advance: true,
                     body_proportion: 'chibi',
                     theme: 'dark',
+                    time_zone: 'Asia/Manila',
                 },
             ]),
             { status: 200, headers: { 'Content-Type': 'application/json' } },
@@ -1213,7 +1367,9 @@ test('readLiveSettings and writeLiveSettings persist the theme column through Su
         const read = await readLiveSettings('user-a', 'jwt-token', config);
         assert.equal(read?.theme, 'dark');
         assert.equal(read?.bodyProportion, 'chibi');
+        assert.equal(read?.timeZone, 'Asia/Manila');
         assert.match(requests[0]!.url, /select=.*theme/);
+        assert.match(requests[0]!.url, /select=.*time_zone/);
 
         const written = await writeLiveSettings(
             'user-a',
@@ -1225,11 +1381,17 @@ test('readLiveSettings and writeLiveSettings persist the theme column through Su
                 autoAdvance: true,
                 bodyProportion: 'original',
                 theme: 'dark',
+                timeZone: 'America/New_York',
             },
             config,
         );
         assert.equal(written.theme, 'dark');
+        assert.equal(written.timeZone, 'America/New_York');
         assert.equal(JSON.parse(requests[1]!.body!).theme, 'dark');
+        assert.equal(
+            JSON.parse(requests[1]!.body!).time_zone,
+            'America/New_York',
+        );
     } finally {
         globalThis.fetch = originalFetch;
     }

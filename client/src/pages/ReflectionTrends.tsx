@@ -4,10 +4,10 @@ import type { Reflection } from '../../../shared/contracts';
 import { orientedTScore } from '../../../shared/dimensions';
 import { CategoryIcon } from '../components/ui/CategoryIcon';
 import {
+    entryDateLabel,
     inputStyle,
     Notice,
     quiet,
-    weekLabel,
 } from '../components/ui/primitives';
 
 export const trendSeries = [
@@ -19,23 +19,37 @@ export const trendSeries = [
     { id: 'food-drinks', label: 'Food & drinks', color: '#76527D' },
     { id: 'access', label: 'Access', color: '#4F6470' },
 ];
-export function weekProvenance(record: Reflection) {
+
+export function entryProvenance(record: Reflection) {
     return record.sample
         ? record.sampleEdited
-            ? 'Edited sample week'
-            : 'Sample week'
+            ? 'Edited sample'
+            : 'Sample entry'
         : record.revision === 0
           ? 'Unsaved check-in'
           : 'Your check-in';
 }
-export function trendWeeks(items: Reflection[], current: Reflection) {
-    const weeks = new Map(items.map((record) => [record.weekStart, record]));
-    weeks.set(current.weekStart, current);
-    return [...weeks.values()].sort((a, b) =>
-        a.weekStart.localeCompare(b.weekStart),
+
+export const weekProvenance = entryProvenance;
+
+export function trendEntries(items: Reflection[], current: Reflection) {
+    const entries = new Map(items.map((record) => [record.entryDate, record]));
+    entries.set(current.entryDate, current);
+    return [...entries.values()].sort((a, b) =>
+        a.entryDate.localeCompare(b.entryDate),
     );
 }
+
+export const trendWeeks = trendEntries;
+
 export type TrendScale = 't-score' | 'percentage';
+
+export type TrendEdge = {
+    from: Reflection;
+    to: Reflection;
+    kind: 'solid' | 'gap';
+    gapDays: number;
+};
 
 function metric(record: Reflection, id: string) {
     return (
@@ -43,6 +57,7 @@ function metric(record: Reflection, id: string) {
         record.result.contextDimensions.find((d) => d.id === id)
     );
 }
+
 export function trendScale(record: Reflection, id: string): TrendScale | null {
     const value = metric(record, id);
     if (!value || !value.letter || value.hideScore) return null;
@@ -50,17 +65,20 @@ export function trendScale(record: Reflection, id: string): TrendScale | null {
     if (typeof value.percentage === 'number') return 'percentage';
     return null;
 }
+
 export function recordScale(record: Reflection): TrendScale {
     return record.result.dimensions.some((d) => typeof d.tScore === 'number')
         ? 't-score'
         : 'percentage';
 }
+
 export function trendValue(record: Reflection, id: string) {
     const value = metric(record, id);
     if (!value || !value.letter || value.hideScore) return null;
     if (typeof value.tScore === 'number') return value.tScore;
     return value.percentage;
 }
+
 /**
  * The value a trend line plots: T-scores turn so that up always points to the
  * dimension's high letter, while percentages plot as recorded.
@@ -71,11 +89,49 @@ export function trendPlotValue(record: Reflection, id: string) {
     if (value === null || typeof point?.tScore !== 'number') return value;
     return point.orientation ? orientedTScore(value, point.orientation) : value;
 }
+
 function signature(record: Reflection, id: string) {
     const v = record.result.versions;
     const scale = trendScale(record, id) || 'none';
     return `${record.result.releaseId}/${scale}/${v.questionnaire}/${record.result.dimensions.some((d) => d.id === id) ? v.scoring : v.context || 'legacy'}/${record.sample ? 'sample' : 'user'}`;
 }
+
+/**
+ * Connects consecutive compatible entries on a real date axis.
+ * Steps <= 7 days render as solid segments; steps > 7 days render as dotted
+ * gap segments because the days in between were never described.
+ * Incompatible release/scale/provenance boundaries or unresolved values still
+ * break the line completely.
+ */
+export function trendEdges(
+    items: Reflection[],
+    id: string,
+    scale?: TrendScale,
+): TrendEdge[] {
+    const edges: TrendEdge[] = [];
+    let previous: Reflection | undefined;
+    for (const item of items) {
+        const pointScale = trendScale(item, id);
+        if (trendValue(item, id) === null || (scale && pointScale !== scale)) {
+            previous = undefined;
+            continue;
+        }
+        if (previous && signature(previous, id) === signature(item, id)) {
+            const gapDays =
+                (Date.parse(item.entryDate) - Date.parse(previous.entryDate)) /
+                86_400_000;
+            edges.push({
+                from: previous,
+                to: item,
+                kind: gapDays > 7 ? 'gap' : 'solid',
+                gapDays,
+            });
+        }
+        previous = item;
+    }
+    return edges;
+}
+
 export function trendSegments(
     items: Reflection[],
     id: string,
@@ -90,8 +146,8 @@ export function trendSegments(
             continue;
         }
         const gap = previous
-            ? (Date.parse(item.weekStart) - Date.parse(previous.weekStart)) /
-              86400000
+            ? (Date.parse(item.entryDate) - Date.parse(previous.entryDate)) /
+              86_400_000
             : Infinity;
         if (
             !previous ||
@@ -114,7 +170,7 @@ const TSCORE_TICKS = [
     { t: 20, label: '-3 SD' },
 ] as const;
 
-export function WeeklyTrends({
+export function ReflectionTrends({
     items,
     current,
     hasEarlier,
@@ -127,12 +183,12 @@ export function WeeklyTrends({
     loadEarlier: () => Promise<void>;
     busy: boolean;
 }) {
-    const weeks = trendWeeks(items, current);
-    const hasTScore = weeks.some((w) =>
-        trendSeries.some((s) => trendScale(w, s.id) === 't-score'),
+    const entries = trendEntries(items, current);
+    const hasTScore = entries.some((entry) =>
+        trendSeries.some((s) => trendScale(entry, s.id) === 't-score'),
     );
-    const hasPercentage = weeks.some((w) =>
-        trendSeries.some((s) => trendScale(w, s.id) === 'percentage'),
+    const hasPercentage = entries.some((entry) =>
+        trendSeries.some((s) => trendScale(entry, s.id) === 'percentage'),
     );
     const [selectedScale, setSelectedScale] = useState<TrendScale>(() =>
         recordScale(current),
@@ -146,15 +202,15 @@ export function WeeklyTrends({
     const [hidden, setHidden] = useState(() =>
         trendSeries.slice(1).map((series) => series.id),
     );
-    const [weekId, setWeekId] = useState(current.id);
+    const [entryId, setEntryId] = useState(current.id);
     const labelId = useId(),
         descriptionId = useId();
-    const selected = weeks.find((w) => w.id === weekId) || weeks.at(-1)!;
+    const selected = entries.find((e) => e.id === entryId) || entries.at(-1)!;
     const categories = trendSeries
         .filter((series) => {
             if (CORE_SERIES_IDS.has(series.id)) return true;
             if (activeScale === 't-score') return false;
-            return weeks.some((record) => {
+            return entries.some((record) => {
                 const point = metric(record, series.id);
                 return point ? !point.hideScore : false;
             });
@@ -166,12 +222,12 @@ export function WeeklyTrends({
                     ?.label || series.label,
         }));
     const visible = categories.filter((s) => !hidden.includes(s.id));
-    const first = Date.parse(weeks[0].weekStart),
-        last = Date.parse(weeks.at(-1)!.weekStart);
+    const first = Date.parse(entries[0].entryDate),
+        last = Date.parse(entries.at(-1)!.entryDate);
     const x = (record: Reflection) =>
         last === first
             ? 300
-            : ((Date.parse(record.weekStart) - first) / (last - first)) * 600;
+            : ((Date.parse(record.entryDate) - first) / (last - first)) * 600;
     const yForT = (value: number) =>
         240 - ((Math.max(20, Math.min(80, value)) - 20) / 60) * 240;
     const y = (record: Reflection, id: string) => {
@@ -183,76 +239,60 @@ export function WeeklyTrends({
         trendScale(record, id) === activeScale;
     const formatValue = (record: Reflection, id: string) => {
         const point = metric(record, id);
-        const value = trendValue(record, id);
-        if (value === null || trendScale(record, id) !== activeScale)
-            return null;
+        if (!point || !point.letter || point.hideScore) return null;
         if (activeScale === 't-score') {
-            const band = point?.normBand ? ` | ${point.normBand}` : '';
-            return `T ${Math.round(value)} | ${point?.letter}${band}`;
+            if (typeof point.tScore !== 'number') return null;
+            const se =
+                typeof point.standardError === 'number'
+                    ? ` (± ${Math.round(point.standardError)} SE)`
+                    : '';
+            return `T ${Math.round(point.tScore)}${se} | ${point.letter}`;
         }
-        const meaning =
-            point && 'meaning' in point && point.meaning
-                ? ` | ${point.meaning}`
-                : '';
-        return `${value}% | ${point?.letter}${meaning}`;
+        if (typeof point.tScore === 'number') return null;
+        if (typeof point.percentage !== 'number') return null;
+        return `${point.percentage}% (${point.letter})`;
     };
-    const formatTableCell = (record: Reflection, id: string) => {
-        const point = metric(record, id);
-        const value = trendValue(record, id);
-        if (value === null || trendScale(record, id) !== activeScale)
-            return 'Unresolved';
-        if (activeScale === 't-score') {
-            return `T ${Math.round(value)} | ${point?.letter}`;
-        }
-        return `${value}% | ${point?.letter}`;
-    };
+    const toggle = (id: string) =>
+        setHidden((list) =>
+            list.includes(id) ? list.filter((i) => i !== id) : [...list, id],
+        );
     const hover = (event: PointerEvent<SVGSVGElement>) => {
         const box = event.currentTarget.getBoundingClientRect();
-        const target = ((event.clientX - box.left) / box.width) * 612 - 6;
-        const closest = weeks.reduce(
-            (best, record) =>
-                Math.abs(x(record) - target) < Math.abs(x(best) - target)
-                    ? record
-                    : best,
-            weeks[0],
+        if (!box.width) return;
+        const targetX = ((event.clientX - box.left) / box.width) * 612 - 6;
+        const nearest = entries.reduce((best, candidate) =>
+            Math.abs(x(candidate) - targetX) < Math.abs(x(best) - targetX)
+                ? candidate
+                : best,
         );
-        if (closest.id !== selected.id) setWeekId(closest.id);
+        setEntryId(nearest.id);
     };
-    const shortDate = (value: string) =>
-        new Intl.DateTimeFormat('en-PH', {
-            month: 'short',
-            day: 'numeric',
-            timeZone: 'UTC',
-        }).format(new Date(value + 'T00:00:00Z'));
+    const hasSamples = entries.some((record) => record.sample),
+        hasSaved = entries.some((record) => !record.sample);
+    const hasGapEdge = visible.some((series) =>
+        trendEdges(entries, series.id, activeScale).some(
+            (edge) => edge.kind === 'gap',
+        ),
+    );
     return (
-        <div className="grid gap-5" data-trend-scale={activeScale}>
-            <div>
-                <p className="text-sm leading-relaxed">
+        <div className="grid gap-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className="text-xs leading-relaxed">
                     {activeScale === 't-score'
-                        ? 'Start with Rest, then select other categories to compare across your loaded weeks. T-scores use 50 as the reference average (SD 10). Up means more rested, positive, tense or energized. Hover a point for its T-score.'
-                        : 'Start with Rest, then select other categories to compare across your loaded weeks. Percentages describe responses. Higher Pressure reflects more reported pressure.'}
+                        ? 'Values are PROMIS T-scores (average 50, SD 10) from your check-ins. Up means more rested, more positive, calmer, or more energized.'
+                        : 'Values come from the percentages recorded on each check-in.'}
                 </p>
-                {hasTScore && hasPercentage && (
-                    <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded border border-[#a7b98f] bg-[#e7ecd8] px-3 py-2 text-xs">
-                        <span>
-                            T-scores and earlier percentages use different
-                            scales and are plotted separately.
-                        </span>
+                <div className="flex flex-wrap items-center gap-2">
+                    {hasTScore && hasPercentage && (
                         <div
                             role="group"
                             aria-label="Trend scale"
-                            className="flex gap-1"
+                            className="inline-flex rounded border border-[#73866a] bg-[#faf9ed] p-0.5 text-xs"
                         >
                             <button
                                 type="button"
                                 aria-pressed={activeScale === 't-score'}
-                                className={
-                                    quiet +
-                                    ' min-h-8 rounded border px-2 py-1 text-xs ' +
-                                    (activeScale === 't-score'
-                                        ? 'border-[#73866a] bg-cream font-semibold'
-                                        : 'border-transparent')
-                                }
+                                className={`min-h-9 cursor-pointer rounded px-2.5 py-1 font-medium ${activeScale === 't-score' ? 'bg-forest text-cream' : 'text-ink'}`}
                                 onClick={() => setSelectedScale('t-score')}
                             >
                                 T-scores
@@ -260,77 +300,100 @@ export function WeeklyTrends({
                             <button
                                 type="button"
                                 aria-pressed={activeScale === 'percentage'}
-                                className={
-                                    quiet +
-                                    ' min-h-8 rounded border px-2 py-1 text-xs ' +
-                                    (activeScale === 'percentage'
-                                        ? 'border-[#73866a] bg-cream font-semibold'
-                                        : 'border-transparent')
-                                }
+                                className={`min-h-9 cursor-pointer rounded px-2.5 py-1 font-medium ${activeScale === 'percentage' ? 'bg-forest text-cream' : 'text-ink'}`}
                                 onClick={() => setSelectedScale('percentage')}
                             >
                                 Percentages
                             </button>
                         </div>
-                    </div>
-                )}
-                {weeks.some((w) => w.sample) && (
-                    <p className="mt-2 text-xs leading-relaxed">
-                        This test account includes sample weeks. Outlined points
-                        are samples; filled points are your check-ins.
-                    </p>
-                )}
+                    )}
+                    {hasEarlier && (
+                        <button
+                            className={quiet}
+                            disabled={busy}
+                            onClick={() => void loadEarlier()}
+                        >
+                            {busy
+                                ? 'Loading earlier entries…'
+                                : 'Load earlier entries'}
+                        </button>
+                    )}
+                </div>
             </div>
             <div
                 role="group"
                 aria-label="Trend categories"
-                className="grid grid-cols-2 gap-1 sm:grid-cols-4"
+                className="flex flex-wrap gap-2"
             >
-                {categories.map((series) => (
-                    <button
-                        key={series.id}
-                        aria-pressed={!hidden.includes(series.id)}
-                        className={
-                            quiet +
-                            ' justify-start rounded border px-2 text-left ' +
-                            (hidden.includes(series.id)
-                                ? 'border-transparent'
-                                : 'border-[#73866a] bg-[#e7ecd8]')
-                        }
-                        onClick={() =>
-                            setHidden((old) =>
-                                old.includes(series.id)
-                                    ? old.filter((id) => id !== series.id)
-                                    : [...old, series.id],
-                            )
-                        }
-                    >
-                        <span
-                            aria-hidden="true"
-                            className="h-0.5 w-5 shrink-0"
-                            style={{ backgroundColor: series.color }}
-                        />
-                        <span>{series.label}</span>
-                    </button>
-                ))}
+                {categories.map((series) => {
+                    const active = !hidden.includes(series.id);
+                    return (
+                        <button
+                            key={series.id}
+                            type="button"
+                            aria-pressed={active}
+                            className={`inline-flex min-h-11 cursor-pointer items-center gap-2 rounded border px-3 py-1 text-xs font-medium ${active ? 'border-ink bg-[#eef3de] text-ink' : 'border-[#8fa57e] opacity-65'}`}
+                            onClick={() => toggle(series.id)}
+                        >
+                            <span
+                                aria-hidden="true"
+                                className="size-2.5 rounded-full"
+                                style={{ backgroundColor: series.color }}
+                            />
+                            <CategoryIcon id={series.id} className="size-4" />
+                            {series.label}
+                        </button>
+                    );
+                })}
             </div>
             <figure
                 aria-labelledby={labelId}
                 aria-describedby={descriptionId}
-                className="min-w-0"
+                className="rounded border border-[#a7b98f] bg-[#f4f3df] p-4"
             >
-                <figcaption id={labelId} className="mb-3 text-sm font-semibold">
-                    {activeScale === 't-score'
-                        ? 'Weekly T-score trends'
-                        : 'Weekly response trends'}
-                </figcaption>
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <figcaption id={labelId} className="font-semibold">
+                        {activeScale === 't-score'
+                            ? 'PROMIS T-scores by date'
+                            : 'Category percentages by date'}
+                    </figcaption>
+                    <span className="flex flex-wrap gap-3">
+                        {hasSaved && (
+                            <span className="inline-flex items-center gap-1.5">
+                                <span
+                                    aria-hidden="true"
+                                    className="size-2.5 rounded-full bg-forest"
+                                />
+                                Your check-ins
+                            </span>
+                        )}
+                        {hasSamples && (
+                            <span className="inline-flex items-center gap-1.5">
+                                <span
+                                    aria-hidden="true"
+                                    className="size-2.5 rounded-full border-2 border-forest bg-[#f4f3df]"
+                                />
+                                Sample entries
+                            </span>
+                        )}
+                        {hasGapEdge && (
+                            <span className="inline-flex items-center gap-1.5">
+                                <span
+                                    aria-hidden="true"
+                                    className="inline-block w-4 border-t-2 border-dotted border-forest/60"
+                                />
+                                &gt; 7 days apart
+                            </span>
+                        )}
+                    </span>
+                </div>
                 <div
-                    className={`relative ${activeScale === 't-score' ? 'pl-12' : 'pl-10'}`}
+                    className={`relative ${activeScale === 't-score' ? 'pl-14' : 'pl-10'}`}
                 >
                     {activeScale === 't-score' ? (
                         <div
                             aria-hidden="true"
-                            className="absolute inset-y-0 left-0 w-11 text-right text-[10px] tabular-nums"
+                            className="absolute inset-y-0 left-0 w-12 text-right text-[10px] tabular-nums"
                         >
                             {TSCORE_TICKS.map((tick) => (
                                 <span
@@ -359,7 +422,7 @@ export function WeeklyTrends({
                         preserveAspectRatio="none"
                         className="block h-[240px] w-full overflow-visible sm:h-[280px]"
                         role="img"
-                        aria-label={`${visible.length ? visible.map((series) => series.label).join(', ') + ' by week.' : 'No categories selected.'} Exact values are available in the week selector and data table.`}
+                        aria-label={`${visible.length ? visible.map((series) => series.label).join(', ') + ' by date.' : 'No categories selected.'} Exact values are available in the date selector and data table.`}
                         onPointerMove={hover}
                         onPointerDown={hover}
                     >
@@ -416,23 +479,27 @@ export function WeeklyTrends({
                                 stroke={series.color}
                                 strokeWidth={2}
                             >
-                                {trendSegments(
-                                    weeks,
+                                {trendEdges(
+                                    entries,
                                     series.id,
                                     activeScale,
-                                ).map((segment, i) => (
+                                ).map((edge, i) => (
                                     <path
                                         key={i}
-                                        d={segment
-                                            .map(
-                                                (record, j) =>
-                                                    `${j ? 'L' : 'M'}${x(record)},${y(record, series.id)}`,
-                                            )
-                                            .join(' ')}
+                                        data-trend-segment={edge.kind}
+                                        d={`M${x(edge.from)},${y(edge.from, series.id)} L${x(edge.to)},${y(edge.to, series.id)}`}
+                                        strokeDasharray={
+                                            edge.kind === 'gap'
+                                                ? '3 4'
+                                                : undefined
+                                        }
+                                        strokeOpacity={
+                                            edge.kind === 'gap' ? 0.45 : 1
+                                        }
                                         vectorEffect="non-scaling-stroke"
                                     />
                                 ))}
-                                {weeks
+                                {entries
                                     .filter((record) =>
                                         matchesScale(record, series.id),
                                     )
@@ -454,7 +521,7 @@ export function WeeklyTrends({
                                             vectorEffect="non-scaling-stroke"
                                         >
                                             <title>
-                                                {`${series.label}: ${activeScale === 't-score' ? `T ${Math.round(trendValue(record, series.id)!)}` : `${trendValue(record, series.id)}%`} | ${weekLabel(record.weekStart, record.weekEnd)} | ${weekProvenance(record)}`}
+                                                {`${series.label}: ${activeScale === 't-score' ? `T ${Math.round(trendValue(record, series.id)!)}` : `${trendValue(record, series.id)}%`} | ${entryDateLabel(record.entryDate)} | ${entryProvenance(record)}`}
                                             </title>
                                         </circle>
                                     ))}
@@ -465,45 +532,49 @@ export function WeeklyTrends({
                         aria-hidden="true"
                         className="mt-2 flex justify-between gap-3 text-[10px]"
                     >
-                        <span>{shortDate(weeks[0].weekStart)}</span>
-                        {weeks.length > 1 && (
-                            <span>{shortDate(weeks.at(-1)!.weekStart)}</span>
+                        <span>{shortDate(entries[0].entryDate)}</span>
+                        {entries.length > 1 && (
+                            <span>{shortDate(entries.at(-1)!.entryDate)}</span>
                         )}
                     </div>
                 </div>
                 <p id={descriptionId} className="mt-3 text-xs leading-relaxed">
-                    Lines stop at missing weeks, unresolved values, assessment
-                    or release changes and the boundary between sample and
-                    user-created weeks.
+                    Points are plotted on their check-in dates. Dotted lines
+                    connect entries more than 7 days apart, where the days in
+                    between were not recorded. Lines break across assessment
+                    changes or between sample and saved entries.
                 </p>
             </figure>
             {!visible.length && (
                 <Notice>Choose a category above to show its line.</Notice>
             )}
-            {weeks.length === 1 && (
-                <Notice>Complete another week to see changes over time.</Notice>
+            {entries.length === 1 && (
+                <Notice>
+                    Complete another check-in on a different day to see changes
+                    over time.
+                </Notice>
             )}
             <section
                 className="rounded border border-[#a7b98f] p-4"
-                aria-label="Selected week values"
+                aria-label="Selected entry values"
             >
                 <label className="grid gap-2 text-sm">
-                    Week
+                    Date
                     <Select
                         className={inputStyle}
                         value={selected.id}
-                        onChange={(event) => setWeekId(event.target.value)}
+                        onChange={(event) => setEntryId(event.target.value)}
                     >
-                        {weeks.map((record) => (
+                        {entries.map((record) => (
                             <option key={record.id} value={record.id}>
-                                {weekLabel(record.weekStart, record.weekEnd)} |{' '}
-                                {weekProvenance(record)}
+                                {entryDateLabel(record.entryDate)} |{' '}
+                                {entryProvenance(record)}
                             </option>
                         ))}
                     </Select>
                 </label>
                 <p className="mb-3 mt-3 text-xs">
-                    {weekProvenance(selected)} |{' '}
+                    {entryProvenance(selected)} |{' '}
                     {selected.result.weeklyCode ||
                         selected.result.code ||
                         'Form unresolved'}
@@ -547,12 +618,12 @@ export function WeeklyTrends({
                     >
                         <caption className="sr-only">
                             {activeScale === 't-score'
-                                ? 'Weekly category T-scores and recorded letters'
-                                : 'Weekly category percentages and recorded letters'}
+                                ? 'Category T-scores and recorded letters by date'
+                                : 'Category percentages and recorded letters by date'}
                         </caption>
                         <thead>
                             <tr>
-                                <th className="p-2">Week</th>
+                                <th className="p-2">Date</th>
                                 {visible.map((series) => (
                                     <th key={series.id} className="p-2">
                                         {series.label}
@@ -561,18 +632,15 @@ export function WeeklyTrends({
                             </tr>
                         </thead>
                         <tbody>
-                            {weeks.map((record) => (
+                            {entries.map((record) => (
                                 <tr
                                     key={record.id}
                                     className="border-t border-[#b6c59b]"
                                 >
                                     <th className="p-2 font-normal">
-                                        {weekLabel(
-                                            record.weekStart,
-                                            record.weekEnd,
-                                        )}
+                                        {entryDateLabel(record.entryDate)}
                                         <span className="mt-1 block">
-                                            {weekProvenance(record)}
+                                            {entryProvenance(record)}
                                         </span>
                                     </th>
                                     {visible.map((series) => (
@@ -580,7 +648,8 @@ export function WeeklyTrends({
                                             key={series.id}
                                             className="p-2 tabular-nums"
                                         >
-                                            {formatTableCell(record, series.id)}
+                                            {formatValue(record, series.id) ??
+                                                'Not recorded'}
                                         </td>
                                     ))}
                                 </tr>
@@ -589,15 +658,16 @@ export function WeeklyTrends({
                     </table>
                 </div>
             </details>
-            {hasEarlier && (
-                <button
-                    className={quiet + ' justify-self-end'}
-                    disabled={busy}
-                    onClick={() => void loadEarlier()}
-                >
-                    {busy ? 'Loading earlier weeks…' : 'Load earlier weeks'}
-                </button>
-            )}
         </div>
     );
+}
+
+export const WeeklyTrends = ReflectionTrends;
+
+function shortDate(value: string) {
+    return new Intl.DateTimeFormat('en-US', {
+        month: 'short',
+        day: 'numeric',
+        timeZone: 'UTC',
+    }).format(new Date(value + 'T00:00:00Z'));
 }

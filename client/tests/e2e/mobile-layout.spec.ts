@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { manualQuestions, previewLogin } from './setup';
+import { manualQuestions, openAgeGatedCheckin, previewLogin } from './setup';
 
 test.describe('mobile responsiveness regressions', () => {
     for (const viewport of [
@@ -82,19 +82,18 @@ test.describe('mobile responsiveness regressions', () => {
         }) => {
             await page.setViewportSize(viewport);
             await manualQuestions(page);
-            await page.goto('/checkin');
-            await expect(page.getByRole('radio')).toHaveCount(5);
+            await openAgeGatedCheckin(page);
 
-            const visibleWeekButtons = await page
-                .getByRole('button', { name: /Change check-in week/i })
+            const visibleDateLabels = await page
+                .locator('[data-checkin-date]')
                 .evaluateAll(
-                    (buttons) =>
-                        buttons.filter((button) => {
-                            const rect = button.getBoundingClientRect();
+                    (nodes) =>
+                        nodes.filter((node) => {
+                            const rect = node.getBoundingClientRect();
                             return rect.width > 0 && rect.height > 0;
                         }).length,
                 );
-            expect(visibleWeekButtons).toBe(1);
+            expect(visibleDateLabels).toBe(1);
 
             const row = await page.evaluate(() => {
                 const select = document
@@ -121,19 +120,18 @@ test.describe('mobile responsiveness regressions', () => {
     }) => {
         await page.setViewportSize({ width: 667, height: 375 });
         await manualQuestions(page);
-        await page.goto('/checkin');
-        await expect(page.getByRole('radio')).toHaveCount(5);
+        await openAgeGatedCheckin(page);
 
-        const visibleWeekButtons = await page
-            .getByRole('button', { name: /Change check-in week/i })
+        const visibleDateLabels = await page
+            .locator('[data-checkin-date]')
             .evaluateAll(
-                (buttons) =>
-                    buttons.filter((button) => {
-                        const rect = button.getBoundingClientRect();
+                (nodes) =>
+                    nodes.filter((node) => {
+                        const rect = node.getBoundingClientRect();
                         return rect.width > 0 && rect.height > 0;
                     }).length,
             );
-        expect(visibleWeekButtons).toBe(1);
+        expect(visibleDateLabels).toBe(1);
 
         const selectPadding = await page
             .getByRole('combobox', { name: 'Question category' })
@@ -158,7 +156,7 @@ test.describe('mobile responsiveness regressions', () => {
                     )!
                     .getBoundingClientRect();
                 const note = [...document.querySelectorAll('button')]
-                    .find((b) => b.textContent?.includes('Add a weekly note'))
+                    .find((b) => b.textContent?.includes('Add a check-in note'))
                     ?.getBoundingClientRect();
                 const footer = document
                     .querySelector('footer')!
