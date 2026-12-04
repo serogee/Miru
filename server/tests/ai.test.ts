@@ -2335,8 +2335,8 @@ test('AI routes pass past-week temporal framing and native multi-turn messages f
         );
         assert.equal(sug.statusCode, 200);
         assert.match(captured[0]!.system, /Legacy Zippy Name/);
-        assert.match(captured[0]!.system, /revisiting a past saved week/i);
-        assert.match(captured[0]!.user, /Past week's form: RPTE/);
+        assert.match(captured[0]!.system, /revisiting a past saved entry/i);
+        assert.match(captured[0]!.user, /Past entry's form: RPTE/);
 
         const chat = await chatRequest(
             app,
@@ -2350,14 +2350,14 @@ test('AI routes pass past-week temporal framing and native multi-turn messages f
             'live-token',
         );
         assert.equal(chat.statusCode, 200);
-        assert.match(captured[1]!.system, /revisiting a past saved week/i);
+        assert.match(captured[1]!.system, /revisiting a past saved entry/i);
         assert.deepEqual(
             captured[1]!.messages?.map((m) => m.role),
             ['user', 'model', 'user'],
         );
         assert.match(
             captured[1]!.messages?.[0]?.text ?? '',
-            /Past week's form: RPTE/,
+            /Past entry's form: RPTE/,
         );
     } finally {
         await app.close();

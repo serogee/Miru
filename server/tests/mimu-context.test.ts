@@ -68,14 +68,11 @@ test('partial prompts do not tell the person they have not completed a check-in'
     const suggestionPrompt = buildSystemPrompt(false, PARTIAL_PERSONA);
     assert.match(suggestionPrompt, /partial/i);
     assert.match(suggestionPrompt, /Do not tell them they have not taken/i);
-    assert.doesNotMatch(
-        suggestionPrompt,
-        /has not completed a weekly check-in yet/i,
-    );
+    assert.doesNotMatch(suggestionPrompt, /has not completed a check-in yet/i);
 
     const chatPrompt = buildChatSystemPrompt(false, PARTIAL_PERSONA);
-    assert.match(chatPrompt, /partial weekly check-in/i);
-    assert.doesNotMatch(chatPrompt, /has not completed a weekly check-in yet/i);
+    assert.match(chatPrompt, /partial check-in/i);
+    assert.doesNotMatch(chatPrompt, /has not completed a check-in yet/i);
 });
 
 test('website and general context adapt between demo and live modes', () => {
@@ -86,7 +83,7 @@ test('website and general context adapt between demo and live modes', () => {
 });
 
 test('context describes only what the demo actually does', () => {
-    assert.match(WEBSITE_CONTEXT, /weekly reflection demo/);
+    assert.match(WEBSITE_CONTEXT, /reflection demo/);
     assert.match(WEBSITE_CONTEXT, /28 short questions/);
     assert.match(WEBSITE_CONTEXT, /\/checkin/);
     assert.match(WEBSITE_CONTEXT, /\/dashboard/);
@@ -95,8 +92,8 @@ test('context describes only what the demo actually does', () => {
     assert.match(WEBSITE_CONTEXT, /not diagnoses/);
     assert.match(WEBSITE_CONTEXT, /\/settings/);
     assert.match(WEBSITE_CONTEXT, /\/account-settings/);
-    assert.match(WEBSITE_CONTEXT, /weekly trends/);
-    assert.match(WEBSITE_CONTEXT, /weekly code such as RPTE-MFA/);
+    assert.match(WEBSITE_CONTEXT, /trends/);
+    assert.match(WEBSITE_CONTEXT, /check-in code such as RPTE-MFA/);
     assert.match(GENERAL_CONTEXT, /form guide/);
     assert.match(GENERAL_CONTEXT, /not sure/);
 });
@@ -153,14 +150,14 @@ test('suggestion prompt is classification-specific, not a generic list', () => {
     assert.match(prompt, /conversational/);
     assert.match(prompt, /under about 12 words/);
     const neutral = buildSystemPrompt(false);
-    assert.match(neutral, /has not completed a weekly check-in/);
+    assert.match(neutral, /has not completed a check-in/);
     assert.doesNotMatch(neutral, /Zippy Mimu/);
 });
 
 test('unclassified chat prompt uses a neutral voice and invites the check-in', () => {
     const prompt = buildChatSystemPrompt(false);
-    assert.match(prompt, /has not completed a weekly check-in/);
-    assert.match(prompt, /invite them to take the short weekly check-in/);
+    assert.match(prompt, /has not completed a check-in/);
+    assert.match(prompt, /invite them to take the short check-in/);
     assert.doesNotMatch(prompt, /classified them as/);
 });
 
@@ -185,12 +182,12 @@ test('buildChatPrompt selects the persona from the payload code', () => {
         prompt.messages.map((m) => m.role),
         ['user', 'model', 'user'],
     );
-    assert.match(prompt.messages[0]!.text, /This week's form: SPCE-MFA/);
+    assert.match(prompt.messages[0]!.text, /Today's check-in form: SPCE-MFA/);
     assert.equal(prompt.messages[1]!.text, 'A few gentle ideas.');
     assert.equal(prompt.messages[2]!.text, 'What does my result mean?');
 });
 
-test('prompts support release question count, release form copy, and past-week temporal framing', () => {
+test('prompts support release question count, release form copy, and past-entry temporal framing', () => {
     assert.match(websiteContext('live', 32), /32 short questions/);
     const suggestionPrompt = buildSystemPrompt(
         false,
@@ -199,12 +196,12 @@ test('prompts support release question count, release form copy, and past-week t
         {
             formName: 'Custom Zippy Mimu',
             formDescription: 'Release-aligned description.',
-            isCurrentWeek: false,
+            isCurrentEntry: false,
         },
     );
     assert.match(suggestionPrompt, /Custom Zippy Mimu/);
     assert.match(suggestionPrompt, /Release-aligned description\./);
-    assert.match(suggestionPrompt, /revisiting a past saved week/i);
+    assert.match(suggestionPrompt, /revisiting a past saved entry/i);
 
     const chatPrompt = buildChatPrompt(
         {
@@ -212,7 +209,7 @@ test('prompts support release question count, release form copy, and past-week t
             contextLetters: [],
             bands: [],
             minorLikely: false,
-            isCurrentWeek: false,
+            isCurrentEntry: false,
         },
         [
             { role: 'assistant', text: 'Opening ideas.' },
@@ -221,7 +218,7 @@ test('prompts support release question count, release form copy, and past-week t
         { mode: 'live', questionCount: 30 },
     );
     assert.match(chatPrompt.system, /30 short questions/);
-    assert.match(chatPrompt.system, /revisiting a past saved week/i);
-    assert.match(chatPrompt.user, /Past week's form: RPTE/);
-    assert.match(chatPrompt.messages[0]!.text, /Past week's form: RPTE/);
+    assert.match(chatPrompt.system, /revisiting a past saved entry/i);
+    assert.match(chatPrompt.user, /Past entry's form: RPTE/);
+    assert.match(chatPrompt.messages[0]!.text, /Past entry's form: RPTE/);
 });

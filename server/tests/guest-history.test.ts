@@ -182,6 +182,21 @@ test('guest results stay private and sign-in seeds owned sample weeks once witho
         ),
     );
     assert.equal(new Set(samples.map((s) => s.entryDate)).size, 12);
+    // Verify daily spacing includes consecutive days and a > 7-day gap (11 days).
+    const datesAsc = samples.map((s) => s.entryDate).sort();
+    const diffs = datesAsc
+        .slice(1)
+        .map(
+            (d, i) =>
+                (Date.parse(`${d}T00:00:00Z`) -
+                    Date.parse(`${datesAsc[i]}T00:00:00Z`)) /
+                86_400_000,
+        );
+    assert.ok(diffs.includes(1), 'samples include consecutive daily entries');
+    assert.ok(
+        diffs.some((gap) => gap > 7),
+        'samples include a > 7-day gap for trend gap rendering',
+    );
     assert.equal(new Set(samples.map((s) => s.result.body.variant)).size, 3);
     assert.ok(samples.some((s) => s.result.contextCode!.includes('?')));
     const answers = (
