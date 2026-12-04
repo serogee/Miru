@@ -101,6 +101,7 @@ c:dev` in separate terminals. The API listens on `127.0.0.1:5187`; Vite proxies
 | `/mimu-forms`, `/mimu-forms/:code` | Sixteen forms and traits; medium artwork shown                                   |
 | `/checkin-test`, `/mimu`           | Compatibility redirects for existing homepage links                              |
 | `/about`, `/privacy`, `/contact`   | Themed project overview, privacy guide, and contact email composer               |
+| `/references`                      | Active instruments, HealthMeasures manuals, cut points, and Miru design choices  |
 | Other paths                        | Recovery page                                                                    |
 
 Direct links and refresh work through Vite. A future host must serve the client
@@ -144,17 +145,21 @@ demo artwork rules, not clinical interpretations.
 ### Assessment configuration
 
 Assessment content and scoring rules live as immutable JSON releases under
-`server/config/` (active pointer in `server/config/active.json`):
+`server/config/` (active pointer in `server/config/active.json`, defaulting to
+the age-matched PROMIS pair `miru-weekly-v1`: `miru-weekly-v1-pediatric` for
+ages 13-17 and `miru-weekly-v1-adult` for ages 18+; override optionally via
+`MIRU_RELEASE_ID`, e.g. `miru-weekly-demo-8`):
 
 | Document             | Owns                                                                                  |
 | -------------------- | ------------------------------------------------------------------------------------- |
-| `questions.json`     | Stable IDs, display order, help, choices, optional choice details and scoring weights |
-| `rules.json`         | Dimension membership, weighted mean, letter bands and disclosure                      |
-| `context-rules.json` | Independent context membership, coverage, pair letters and meanings                   |
+| `questions.json`     | Stable IDs, display order, stems, help, choices, citations, and scoring values        |
+| `rules.json`         | Dimension membership, scoring method (`promis-sum-t@1` or `weighted-mean`), and bands |
+| `context-rules.json` | Independent context membership, coverage, pair letters, visibility, and meanings      |
 | `body-rules.json`    | Ages, month conversion, z-score cutoffs, variant mapping and fallback                 |
 | `forms.json`         | Codes, names, descriptions, traits and form metadata                                  |
 | `reference.json`     | Versioned WHO monthly LMS numbers and attribution                                     |
-| `manifest.json`      | Release ID and document references                                                    |
+| `references.json`    | Instrument citations, HealthMeasures scoring table sources, and scoring notes         |
+| `manifest.json`      | Release ID and document SHA-256 references                                            |
 
 To validate or publish a new draft release:
 

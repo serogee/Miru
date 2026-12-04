@@ -1,10 +1,14 @@
 import { expect, test } from '@playwright/test';
+import { openAgeGatedCheckin } from './setup';
 
 test('default auto-next saves one answer and help cancels pending navigation', async ({
     page,
 }) => {
-    await page.goto('/checkin');
+    await openAgeGatedCheckin(page);
     await expect(page.getByRole('switch', { name: 'Auto-next' })).toBeChecked();
+    await expect(
+        page.getByRole('button', { name: 'About this question', exact: true }),
+    ).toHaveCount(0);
     const reset = page.getByRole('button', { name: 'Reset', exact: true });
     await expect(reset).toHaveText('');
     await expect(reset.locator('svg')).toHaveCount(1);
@@ -47,6 +51,10 @@ test('default auto-next saves one answer and help cancels pending navigation', a
             return { original, completed: brightness() };
         });
     expect(shade.completed).toBeGreaterThan(shade.original * 1.25);
+    await page.locator('[data-question-progress]').nth(17).click();
+    await expect(
+        page.getByText('Question 18 of 28', { exact: true }),
+    ).toBeVisible();
     const help = page.getByRole('button', {
         name: 'About this question',
         exact: true,
@@ -62,7 +70,7 @@ test('default auto-next saves one answer and help cancels pending navigation', a
     );
     await help.click();
     await expect(page.locator('[data-autonext-progress]')).toHaveCount(0);
-    await expect(page.getByRole('dialog')).toContainText('drowsy');
+    await expect(page.getByRole('dialog')).toContainText('stretch');
     await expect(page.getByRole('dialog').getByRole('button')).toHaveCount(1);
     await page
         .getByRole('button', { name: 'Close dialog', exact: true })
@@ -82,7 +90,7 @@ test('default auto-next saves one answer and help cancels pending navigation', a
         )
         .toBe(2);
     await expect(
-        page.getByText('Question 2 of 28', { exact: true }),
+        page.getByText('Question 18 of 28', { exact: true }),
     ).toBeVisible();
     await page.getByRole('switch', { name: 'Auto-next' }).uncheck();
     await expect
@@ -97,9 +105,9 @@ test('default auto-next saves one answer and help cancels pending navigation', a
         page.getByRole('switch', { name: 'Auto-next' }),
     ).not.toBeChecked();
     await expect(
-        page.getByText('Question 3 of 28', { exact: true }),
+        page.getByText('Question 2 of 28', { exact: true }),
     ).toBeVisible();
-    await page.getByRole('radio', { name: 'Rarely', exact: true }).check();
+    await page.getByRole('radio').nth(1).check();
     await expect
         .poll(
             async () =>
@@ -111,11 +119,11 @@ test('default auto-next saves one answer and help cancels pending navigation', a
         )
         .toBe(3);
     await expect(
-        page.getByText('Question 3 of 28', { exact: true }),
+        page.getByText('Question 2 of 28', { exact: true }),
     ).toBeVisible();
     await page.getByRole('button', { name: 'Next', exact: true }).click();
     await expect(
-        page.getByText('Question 4 of 28', { exact: true }),
+        page.getByText('Question 3 of 28', { exact: true }),
     ).toBeVisible();
     await page.locator('[data-question-progress]').nth(9).click();
     await expect(
@@ -129,8 +137,7 @@ test('default auto-next saves one answer and help cancels pending navigation', a
 test('a slow answer save can have auto-next disabled and a failed save can retry', async ({
     page,
 }) => {
-    await page.goto('/checkin');
-    await expect(page.getByRole('radio')).toHaveCount(5);
+    await openAgeGatedCheckin(page);
     let release: () => void = () => {};
     const gate = new Promise<void>((resolve) => {
         release = resolve;
@@ -185,15 +192,15 @@ test('final answer with auto-next prompts to proceed and submission occurs once'
     page,
 }) => {
     const session = await (
-        await page.request.post('/api/v1/checkins', { data: {} })
+        await page.request.post('/api/v1/checkins', { data: { ageYears: 16 } })
     ).json();
     await page.request.put('/api/v1/checkins/' + session.id + '/draft', {
         data: {
             answers: session.questions
                 .slice(0, 27)
-                .map((q: { id: string }) => ({
+                .map((q: { id: string; choices: { id: string }[] }) => ({
                     questionId: q.id,
-                    choiceId: 'sometimes',
+                    choiceId: q.choices[2].id,
                 })),
             note: '',
             expectedRevision: session.revision,
@@ -207,7 +214,7 @@ test('final answer with auto-next prompts to proceed and submission occurs once'
     page.on('request', (r) => {
         if (r.url().endsWith('/submit')) submits++;
     });
-    await page.getByRole('button', { name: 'Not sure', exact: true }).click();
+    await page.getByRole('radio', { name: 'Never', exact: true }).check();
     await expect
         .poll(
             async () =>
@@ -263,8 +270,7 @@ test('final answer with auto-next prompts to proceed and submission occurs once'
 test('reset cancels a pending selection without clearing the preference', async ({
     page,
 }) => {
-    await page.goto('/checkin');
-    await expect(page.getByRole('radio')).toHaveCount(5);
+    await openAgeGatedCheckin(page);
     await page.getByRole('radio').nth(2).check();
     await page.getByRole('button', { name: 'Reset', exact: true }).click();
     const actionAlignment = await page
@@ -295,8 +301,7 @@ test('reset cancels a pending selection without clearing the preference', async 
 test('rapid choices save the latest answer and enabling auto-next affects future selections', async ({
     page,
 }) => {
-    await page.goto('/checkin');
-    await expect(page.getByRole('radio')).toHaveCount(5);
+    await openAgeGatedCheckin(page);
     await page.clock.install();
     await page.clock.pauseAt(new Date(Date.now() + 1000));
     await page.getByRole('radio').nth(0).check();
@@ -309,9 +314,7 @@ test('rapid choices save the latest answer and enabling auto-next affects future
     const saved = await (
         await page.request.get('/api/v1/checkins/' + id)
     ).json();
-    expect(saved.answers).toEqual([
-        { questionId: 'rest-01', choiceId: 'always' },
-    ]);
+    expect(saved.answers).toEqual([{ questionId: 'w001c', choiceId: 'c5' }]);
     await page.getByRole('switch', { name: 'Auto-next' }).uncheck();
     await expect(page.getByRole('switch', { name: 'Auto-next' })).toBeEnabled();
     await page.getByRole('radio').nth(2).check();
@@ -339,17 +342,18 @@ test('rapid choices save the latest answer and enabling auto-next affects future
     await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
 });
 
-test('Next leaves skips blank, Finish blocks missing required items, and optional skips become Not sure', async ({
+test('Next leaves skips blank and Finish blocks missing required items until all 28 are answered', async ({
     page,
 }) => {
-    await page.goto('/checkin');
-    await expect(page.getByRole('radio')).toHaveCount(5);
+    await openAgeGatedCheckin(page);
     await page.getByRole('button', { name: 'Next', exact: true }).click();
     await expect(
         page.getByText('Question 2 of 28', { exact: true }),
     ).toBeVisible();
     const id = new URL(page.url()).searchParams.get('session');
-    let draft = await (await page.request.get('/api/v1/checkins/' + id)).json();
+    const draft = await (
+        await page.request.get('/api/v1/checkins/' + id)
+    ).json();
     expect(draft.answers).toEqual([]);
     await page
         .getByRole('navigation', { name: 'Check-in categories' })
@@ -358,15 +362,10 @@ test('Next leaves skips blank, Finish blocks missing required items, and optiona
     await expect(
         page.getByText('Question 25 of 28', { exact: true }),
     ).toBeVisible();
-    await page.getByRole('button', { name: 'Not sure', exact: true }).click();
     await expect(
-        page.getByText('Question 26 of 28', { exact: true }),
-    ).toBeVisible();
-    draft = await (await page.request.get('/api/v1/checkins/' + id)).json();
-    expect(draft.answers).toEqual([
-        { questionId: 'access-01', choiceId: 'not-sure' },
-    ]);
-    for (let number = 26; number < 28; number++) {
+        page.getByRole('button', { name: 'Not sure', exact: true }),
+    ).toHaveCount(0);
+    for (let number = 25; number < 28; number++) {
         await page.getByRole('button', { name: 'Next', exact: true }).click();
         await expect(
             page.getByText(`Question ${number + 1} of 28`, { exact: true }),
@@ -383,18 +382,15 @@ test('Next leaves skips blank, Finish blocks missing required items, and optiona
     const latest = await (
         await page.request.get('/api/v1/checkins/' + id)
     ).json();
-    const coreAnswers = latest.questions
-        .slice(0, 16)
-        .map((q: { id: string }) => ({
+    const first27 = latest.questions
+        .slice(0, 27)
+        .map((q: { id: string; choices: { id: string }[] }) => ({
             questionId: q.id,
-            choiceId: 'sometimes',
+            choiceId: q.choices[2].id,
         }));
     const put = await page.request.put('/api/v1/checkins/' + id + '/draft', {
         data: {
-            answers: [
-                ...coreAnswers,
-                { questionId: 'access-01', choiceId: 'not-sure' },
-            ],
+            answers: first27,
             note: '',
             expectedRevision: latest.revision,
         },
@@ -402,27 +398,24 @@ test('Next leaves skips blank, Finish blocks missing required items, and optiona
     expect(put.ok()).toBe(true);
     await page.reload();
     await expect(
-        page.getByText('Question 17 of 28', { exact: true }),
-    ).toBeVisible();
-    await page.locator('[data-question-progress]').nth(27).click();
-    await expect(
         page.getByText('Question 28 of 28', { exact: true }),
     ).toBeVisible();
+    await page.getByRole('button', { name: 'Finish', exact: true }).click();
     await expect(
-        page.getByText(
-            'Skipped questions will be recorded as Not sure when you finish.',
-        ),
+        page.getByText('Answer every required question before finishing.'),
     ).toBeVisible();
+    await page.getByRole('switch', { name: 'Auto-next' }).uncheck();
+    await page.getByRole('radio', { name: 'Sometimes', exact: true }).check();
     const submission = page.waitForRequest((request) =>
         request.url().endsWith('/submit'),
     );
     await page.getByRole('button', { name: 'Finish', exact: true }).click();
     expect((await submission).postDataJSON().answers).toEqual([
-        ...coreAnswers,
-        ...draft.questions.slice(16).map((q: { id: string }) => ({
-            questionId: q.id,
-            choiceId: 'not-sure',
-        })),
+        ...first27,
+        {
+            questionId: latest.questions[27].id,
+            choiceId: latest.questions[27].choices[2].id,
+        },
     ]);
     await expect(page).toHaveURL(/dashboard.*preview=/);
 });
@@ -430,8 +423,7 @@ test('Next leaves skips blank, Finish blocks missing required items, and optiona
 test('manual Next queues behind an active autosave and advances once', async ({
     page,
 }) => {
-    await page.goto('/checkin');
-    await expect(page.getByRole('radio')).toHaveCount(5);
+    await openAgeGatedCheckin(page);
     let release!: () => void;
     const gate = new Promise<void>((resolve) => {
         release = resolve;
@@ -461,7 +453,7 @@ test('manual Next queues behind an active autosave and advances once', async ({
             await page.request.get(`/api/v1/checkins/${id}`)
         ).json();
         expect(saved.answers).toEqual([
-            { questionId: 'rest-01', choiceId: 'sometimes' },
+            { questionId: 'w001c', choiceId: 'c3' },
         ]);
         await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
     } finally {

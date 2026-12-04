@@ -20,6 +20,11 @@ test('an unavailable proxy recovers into a guest check-in and result without a s
     await expect(page.getByLabel('A day in this week')).toHaveCount(0);
     await page.unroute('**/api/v1/**');
     await page.getByRole('button', { name: 'Try again', exact: true }).click();
+    await expect(page.locator('[data-age-gate]')).toBeVisible();
+    await page.getByLabel('How old are you? (in years)').fill('16');
+    await page
+        .getByRole('button', { name: 'Start check-in', exact: true })
+        .click();
     await expect(page.getByRole('radio')).toHaveCount(5);
     const id = new URL(page.url()).searchParams.get('session');
     const session = await (
@@ -63,7 +68,9 @@ test('an unavailable proxy recovers into a guest check-in and result without a s
 test('retrying an existing draft keeps its answers and note', async ({
     page,
 }) => {
-    const started = await page.request.post('/api/v1/checkins', { data: {} });
+    const started = await page.request.post('/api/v1/checkins', {
+        data: { ageYears: 16 },
+    });
     const session = await started.json();
     const answer = {
         questionId: session.questions[0].id,

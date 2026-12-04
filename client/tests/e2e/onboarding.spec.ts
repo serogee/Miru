@@ -1,11 +1,11 @@
 import { expect, test } from '@playwright/test';
+import { openAgeGatedCheckin } from './setup';
 
 test('guests enter their requested week without a profile survey or sign-in', async ({
     page,
 }) => {
-    await page.goto('/checkin-test?week=2026-10-28');
+    await openAgeGatedCheckin(page, '/checkin-test?week=2026-10-28', 16);
     await expect(page).toHaveURL(/\/checkin\?session=/);
-    await expect(page.getByRole('radio')).toHaveCount(5);
     const id = new URL(page.url()).searchParams.get('session');
     const session = await (
         await page.request.get(`/api/v1/checkins/${id}`)
@@ -24,7 +24,7 @@ test('guests enter their requested week without a profile survey or sign-in', as
 test('a new returning-demo visitor still starts with profile and a known account resumes', async ({
     page,
 }) => {
-    await page.goto('/login?returnTo=%2Fcheckin-test%3Fweek%3D2026-10-28');
+    await page.goto('/login?returnTo=%2Fcheckin-test%3Fweek%3D2025-10-28');
     await page.getByRole('button', { name: 'Continue with Google' }).click();
     await page.getByRole('button', { name: 'Preview returning visit' }).click();
     await expect(page).toHaveURL(/\/welcome\?returnTo=/);
@@ -33,12 +33,17 @@ test('a new returning-demo visitor still starts with profile and a known account
     await page
         .getByRole('button', { name: 'Save profile and continue' })
         .click();
+    await expect(page.locator('[data-age-gate]')).toBeVisible();
+    await page.getByLabel('How old are you? (in years)').fill('16');
+    await page
+        .getByRole('button', { name: 'Start check-in', exact: true })
+        .click();
     await expect(page.getByRole('radio')).toHaveCount(5);
     const id = new URL(page.url()).searchParams.get('session');
     expect(
         (await (await page.request.get(`/api/v1/checkins/${id}`)).json())
             .weekStart,
-    ).toBe('2026-10-26');
+    ).toBe('2025-10-27');
     await page.goto('/dashboard');
     await page.getByRole('button', { name: 'Account menu' }).click();
     await page.getByRole('button', { name: 'Sign out of demo' }).click();

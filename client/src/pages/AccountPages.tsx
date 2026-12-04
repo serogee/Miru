@@ -9,6 +9,7 @@ import {
 } from '../../../shared/contracts';
 import { MimuDoll } from '../components/mimu/MimuDoll';
 import { asError, useServices } from '../app/Services';
+import { ApiFailure } from '../integrations/contracts';
 import { resumeAfterProfile, returnDestination } from '../app/navigation';
 import { clearGuestDraft, restoreGuestDraft } from '../lib/draft';
 import { clearOAuthReturnTo, consumeOAuthReturnTo } from '../lib/auth';
@@ -131,12 +132,24 @@ export function LoginPage() {
                     !targetUrl.searchParams.has('session') &&
                     !targetUrl.searchParams.has('retake')
                 ) {
-                    const draft = await api.startCheckin({
-                        weekDate: targetUrl.searchParams.get('week')!,
-                    });
-                    targetUrl.searchParams.set('session', draft.id);
-                    requested =
-                        targetUrl.pathname + targetUrl.search + targetUrl.hash;
+                    try {
+                        const draft = await api.startCheckin({
+                            weekDate: targetUrl.searchParams.get('week')!,
+                        });
+                        targetUrl.searchParams.set('session', draft.id);
+                        requested =
+                            targetUrl.pathname +
+                            targetUrl.search +
+                            targetUrl.hash;
+                    } catch (reason) {
+                        if (
+                            !(
+                                reason instanceof ApiFailure &&
+                                reason.detail.requiresAgeInput
+                            )
+                        )
+                            throw reason;
+                    }
                 }
             }
             const account = await api.signIn(mode);

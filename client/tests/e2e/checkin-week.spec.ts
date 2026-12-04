@@ -34,6 +34,11 @@ test('an occupied week opens a dialog and updates its entry with fresh answers',
     });
     await chooser.getByLabel('A day in this week').fill('2020-03-02');
     await chooser.getByRole('button', { name: 'Open this week' }).click();
+    await expect(page.locator('[data-age-gate]')).toBeVisible();
+    await page.getByLabel('How old are you? (in years)').fill('16');
+    await page
+        .getByRole('button', { name: 'Start check-in', exact: true })
+        .click();
 
     const week = page.getByRole('button', { name: /^Change check-in week/ });
     await expect(week).toBeEnabled();

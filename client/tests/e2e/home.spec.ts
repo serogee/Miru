@@ -5,13 +5,22 @@ const test = base.extend<{ appErrors: string[] }>({
     appErrors: [
         async ({ page, baseURL }, use) => {
             const errors: string[] = [];
+            const console400Errors: string[] = [];
+            const pendingChecks: Promise<void>[] = [];
+            let expectedAgeGateResponses = 0;
             const origin = new URL(baseURL!).origin;
             const isAsset = (url: string, type: string) =>
                 new URL(url).origin === origin &&
                 ['script', 'stylesheet', 'image', 'font'].includes(type);
             page.on('pageerror', (error) => errors.push(error.message));
             page.on('console', (message) => {
-                if (message.type() === 'error') errors.push(message.text());
+                if (message.type() !== 'error') return;
+                const text = message.text();
+                if (/status of 400\b/.test(text)) {
+                    console400Errors.push(text);
+                    return;
+                }
+                errors.push(text);
             });
             page.on('requestfailed', (request) => {
                 const failure = request.failure()?.errorText || '';
@@ -23,12 +32,35 @@ const test = base.extend<{ appErrors: string[] }>({
             });
             page.on('response', (response) => {
                 if (
+                    response.status() === 400 &&
+                    response.request().method() === 'POST' &&
+                    new URL(response.url()).pathname === '/api/v1/checkins'
+                ) {
+                    pendingChecks.push(
+                        response
+                            .json()
+                            .then((body) => {
+                                if (body?.error?.requiresAgeInput === true) {
+                                    expectedAgeGateResponses++;
+                                }
+                            })
+                            .catch(() => {}),
+                    );
+                    return;
+                }
+                if (
                     response.status() >= 400 &&
                     isAsset(response.url(), response.request().resourceType())
                 )
                     errors.push(`${response.url()}: HTTP ${response.status()}`);
             });
             await use(errors);
+            await Promise.all(pendingChecks);
+            if (console400Errors.length > expectedAgeGateResponses) {
+                errors.push(
+                    ...console400Errors.slice(expectedAgeGateResponses),
+                );
+            }
             expect(errors, 'Application and asset errors').toEqual([]);
         },
         { auto: true },
@@ -108,7 +140,8 @@ test('all check-in CTAs navigate, and history remounts a working hero', async ({
     expect(await ctas.count()).toBe(3);
     for (let i = 0; i < 3; i++) {
         await ctas.nth(i).click();
-        await expect(page).toHaveURL(/\/checkin\?session=/);
+        await expect(page).toHaveURL(/\/checkin(\?session=.*)?$/);
+        await expect(page.locator('[data-age-gate]')).toBeVisible();
         await expectDestination(page);
         await page.goBack();
         await ready(page);

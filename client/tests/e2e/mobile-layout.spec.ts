@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { manualQuestions, previewLogin } from './setup';
+import { manualQuestions, openAgeGatedCheckin, previewLogin } from './setup';
 
 test.describe('mobile responsiveness regressions', () => {
     for (const viewport of [
@@ -82,8 +82,7 @@ test.describe('mobile responsiveness regressions', () => {
         }) => {
             await page.setViewportSize(viewport);
             await manualQuestions(page);
-            await page.goto('/checkin');
-            await expect(page.getByRole('radio')).toHaveCount(5);
+            await openAgeGatedCheckin(page);
 
             const visibleWeekButtons = await page
                 .getByRole('button', { name: /Change check-in week/i })
@@ -121,8 +120,7 @@ test.describe('mobile responsiveness regressions', () => {
     }) => {
         await page.setViewportSize({ width: 667, height: 375 });
         await manualQuestions(page);
-        await page.goto('/checkin');
-        await expect(page.getByRole('radio')).toHaveCount(5);
+        await openAgeGatedCheckin(page);
 
         const visibleWeekButtons = await page
             .getByRole('button', { name: /Change check-in week/i })
