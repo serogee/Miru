@@ -13,6 +13,7 @@ import {
 import clearingBanner from '../assets/images/home/clearing-base-wide.webp';
 
 const CONTACT_EMAIL = 'miru.mimu.dev@gmail.com';
+const MAX_WEB_COMPOSE_URL_LENGTH = 1800;
 const TOPICS = ['General', 'Bug', 'Privacy'] as const;
 type Topic = (typeof TOPICS)[number];
 
@@ -59,11 +60,20 @@ export function ContactPage() {
         return `mailto:${CONTACT_EMAIL}?subject=${subject}&body=${body}`;
     }
 
+    function buildWebComposeHref(kind: 'gmail' | 'outlook') {
+        const subject = encodeURIComponent(`[Miru - ${topic}]`);
+        const body = encodeURIComponent(formatBody());
+        const to = encodeURIComponent(CONTACT_EMAIL);
+        return kind === 'gmail'
+            ? `https://mail.google.com/mail/?view=cm&fs=1&to=${to}&su=${subject}&body=${body}`
+            : `https://outlook.live.com/mail/0/deeplink/compose?to=${to}&subject=${subject}&body=${body}`;
+    }
+
     function handleSubmit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
         if (!message.trim()) {
             setError(
-                'Please write a short message before opening your email app.',
+                'Please write a short message before preparing your note.',
             );
             setSentNote(null);
             return;
@@ -72,7 +82,7 @@ export function ContactPage() {
         setCopyError(null);
         setCopiedMessage(false);
         setSentNote(
-            'Draft ready for your email app. Open it below or copy the message to paste it yourself.',
+            'Your note is ready. Open it in Gmail or Outlook, use your email app, or copy it and paste it anywhere.',
         );
     }
 
@@ -131,6 +141,12 @@ export function ContactPage() {
     }
 
     const fieldClass = inputStyle + ' mt-1.5';
+    const gmailHref = sentNote ? buildWebComposeHref('gmail') : '';
+    const outlookHref = sentNote ? buildWebComposeHref('outlook') : '';
+    const isLongNote =
+        Boolean(sentNote) &&
+        Math.max(gmailHref.length, outlookHref.length) >
+            MAX_WEB_COMPOSE_URL_LENGTH;
 
     return (
         <>
@@ -255,26 +271,92 @@ export function ContactPage() {
                         {sentNote && (
                             <div
                                 role="status"
-                                className="space-y-2 rounded border border-paper-border bg-paper-accent p-3 text-xs text-paper-ink"
+                                className="space-y-2.5 rounded border border-paper-border bg-paper-accent p-3 text-xs text-paper-ink"
                             >
                                 <p>{sentNote}</p>
-                                <div className="flex flex-wrap items-center gap-3">
-                                    <a
-                                        href={buildMailtoHref()}
-                                        className="font-semibold text-paper-accent-ink underline underline-offset-4"
-                                    >
-                                        Open email draft
-                                    </a>
-                                    <button
-                                        type="button"
-                                        onClick={handleCopyMessage}
-                                        className="cursor-pointer font-medium text-paper-accent-ink underline underline-offset-4"
-                                    >
-                                        {copiedMessage
-                                            ? 'Message copied'
-                                            : 'Copy message'}
-                                    </button>
-                                </div>
+                                {isLongNote ? (
+                                    <>
+                                        <p className="text-paper-muted">
+                                            This note is long, so webmail links
+                                            may trim the end. Copy the full
+                                            message first, then paste it into
+                                            your draft.
+                                        </p>
+                                        <div className="flex flex-wrap items-center gap-2">
+                                            <button
+                                                type="button"
+                                                onClick={handleCopyMessage}
+                                                className="inline-flex min-h-10 cursor-pointer items-center rounded-[5px] bg-paper-primary px-3.5 text-xs font-semibold text-paper-primary-ink transition-opacity hover:opacity-90"
+                                            >
+                                                {copiedMessage
+                                                    ? 'Message copied'
+                                                    : 'Copy message'}
+                                            </button>
+                                            <a
+                                                href={gmailHref}
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                className="inline-flex min-h-10 items-center rounded-[5px] border border-paper-border bg-paper-raised px-3.5 text-xs font-semibold text-paper-ink hover:border-paper-accent-ink"
+                                            >
+                                                Open in Gmail
+                                            </a>
+                                            <a
+                                                href={outlookHref}
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                className="inline-flex min-h-10 items-center rounded-[5px] border border-paper-border bg-paper-raised px-3.5 text-xs font-semibold text-paper-ink hover:border-paper-accent-ink"
+                                            >
+                                                Open in Outlook
+                                            </a>
+                                        </div>
+                                        <div className="flex flex-wrap items-center gap-3">
+                                            <a
+                                                href={buildMailtoHref()}
+                                                className="font-semibold text-paper-accent-ink underline underline-offset-4"
+                                            >
+                                                Use my email app
+                                            </a>
+                                        </div>
+                                    </>
+                                ) : (
+                                    <>
+                                        <div className="flex flex-wrap items-center gap-2">
+                                            <a
+                                                href={gmailHref}
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                className="inline-flex min-h-10 items-center rounded-[5px] bg-paper-primary px-3.5 text-xs font-semibold text-paper-primary-ink transition-opacity hover:opacity-90"
+                                            >
+                                                Open in Gmail
+                                            </a>
+                                            <a
+                                                href={outlookHref}
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                className="inline-flex min-h-10 items-center rounded-[5px] bg-paper-primary px-3.5 text-xs font-semibold text-paper-primary-ink transition-opacity hover:opacity-90"
+                                            >
+                                                Open in Outlook
+                                            </a>
+                                        </div>
+                                        <div className="flex flex-wrap items-center gap-3">
+                                            <a
+                                                href={buildMailtoHref()}
+                                                className="font-semibold text-paper-accent-ink underline underline-offset-4"
+                                            >
+                                                Use my email app
+                                            </a>
+                                            <button
+                                                type="button"
+                                                onClick={handleCopyMessage}
+                                                className="cursor-pointer font-medium text-paper-accent-ink underline underline-offset-4"
+                                            >
+                                                {copiedMessage
+                                                    ? 'Message copied'
+                                                    : 'Copy message'}
+                                            </button>
+                                        </div>
+                                    </>
+                                )}
                             </div>
                         )}
 
@@ -370,7 +452,7 @@ export function ContactPage() {
 
                         <div className="rounded-lg border border-paper-subtle bg-paper-raised p-3.5 text-xs leading-relaxed text-paper-muted">
                             {isDemo
-                                ? 'Local demo mode: submitting prepares a draft for your own email app. No external mail service is connected.'
+                                ? 'Local demo mode: submitting prepares your note for Gmail, Outlook, your email app, or copying. No external mail service is connected.'
                                 : 'Quiet inbox: messages are read directly by the Miru team, with no bots and no spam.'}
                         </div>
                     </aside>
