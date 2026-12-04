@@ -275,7 +275,8 @@ test('examples, trends, comparison, form filters and data controls work', async 
     await expect(page.getByRole('dialog').locator('tbody tr')).toHaveCount(12);
     await page.keyboard.press('Escape');
     await page.getByRole('button', { name: 'Compare', exact: true }).click();
-    await selectOption(page, page.getByLabel('Compare with'), { index: 1 });
+    // Sample entries are spaced by days (1, 2, 4, 6, 8... days ago); index 3 is >= 7 days earlier than entry-01.
+    await selectOption(page, page.getByLabel('Compare with'), { index: 3 });
     await expect(
         page
             .getByRole('dialog')

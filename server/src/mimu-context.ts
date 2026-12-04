@@ -131,26 +131,26 @@ export type ResultState = 'none' | 'partial' | 'classified';
 
 export const NEUTRAL_PERSONA: MimuClassification = {
     name: 'Mimu',
-    description: 'No weekly check-in has been completed yet.',
+    description: 'No check-in has been completed yet.',
     traits: [],
-    voice: 'Neutral, curious and friendly. If it feels natural, gently invite the person to take the short weekly check-in; never pressure them.',
+    voice: 'Neutral, curious and friendly. If it feels natural, gently invite the person to take the short check-in; never pressure them.',
 };
 
 export const PARTIAL_PERSONA: MimuClassification = {
     name: 'Mimu',
     description:
-        'A partial weekly check-in was recorded, with some areas still left open.',
+        'A partial check-in was recorded, with some areas still left open.',
     traits: [],
     voice: 'Warm, patient and grounded. Respond to the areas they did record without claiming they have not taken a check-in or assigning one of the sixteen complete forms.',
 };
 
 function sharedWebsiteLines(questionCount: number): string[] {
     return [
-        `The campsite homepage explains the idea and links into the app. /checkin is the Quiet Focus questionnaire: ${questionCount} short questions, a saved draft, a weekly note and a calculated result. The result includes the weekly code, a Mimu name, a short description, seven overview rows and the form artwork.`,
-        '/dashboard is the Forest Clearing: it shows the current result, the AI card, reflection tools for answers, weekly trends, comparison, export and details, plus saved weeks, sample weeks and a form guide link. /mimu-forms lists all sixteen forms with their traits and artwork; picking a code shows its details.',
-        '/settings changes week-start day, reduced motion, auto-advance, light or dark theme, and Mimu body shape. /account-settings edits the profile and manages saved data. /about says results are reflections, not diagnoses or health advice; /privacy explains what is stored; /contact prepares an email draft for miru.mimu.dev@gmail.com.',
-        'The check-in has four form dimensions — rest, feelings, pressure and energy — and three context areas — movement, food & drinks and access — giving letters such as MFA. Together they make a weekly code such as RPTE-MFA and one of sixteen Mimu forms. The form name and traits come from those four letters; body artwork uses separate measurements and does not change the weekly code.',
-        'Guests can answer and see a result without signing in. Signing in saves weeks, preferences and profile data to the active account. Saved weeks keep the questionnaire version they were made with, and exports leave out private profile details.',
+        `The campsite homepage explains the idea and links into the app. /checkin is the Quiet Focus questionnaire: ${questionCount} short questions about the past 7 days, a saved draft, a note and a calculated result. The result includes the check-in code, a Mimu name, a short description, seven overview rows and the form artwork.`,
+        '/dashboard is the Forest Clearing: it shows the current result, the AI card, reflection tools for answers, trends, comparison, export and details, plus saved check-ins grouped by week, sample entries and a form guide link. /mimu-forms lists all sixteen forms with their traits and artwork; picking a code shows its details.',
+        '/settings changes week-start day, time zone, reduced motion, auto-advance, light or dark theme, and Mimu body shape. /account-settings edits the profile and manages saved data. /about says results are reflections, not diagnoses or health advice; /privacy explains what is stored; /contact prepares an email draft for miru.mimu.dev@gmail.com.',
+        'The check-in has four form dimensions — rest, feelings, pressure and energy — and three context areas — movement, food & drinks and access — giving letters such as MFA. Together they make a check-in code such as RPTE-MFA and one of sixteen Mimu forms. The form name and traits come from those four letters; body artwork uses separate measurements and does not change the code.',
+        'Guests can answer and see a result without signing in. Signing in saves daily check-ins, preferences and profile data to the active account. Only today’s entry can be updated; past entries stay locked and can be deleted. Saved entries keep the questionnaire version they were made with, and exports leave out private profile details.',
     ];
 }
 
@@ -161,8 +161,8 @@ export function websiteContext(
 ): string {
     const intro =
         mode === 'live'
-            ? 'Miru is a weekly reflection app with Mimu, a small blue slime companion. It is for anyone who wants a gentle, non-clinical check-in with their week. It is a reflection tool, not a health service.'
-            : 'Miru is a weekly reflection demo with Mimu, a small blue slime companion. It is for anyone who wants a gentle, non-clinical check-in with their week. It is a local development demo, not a health service.';
+            ? 'Miru is a reflection app with Mimu, a small blue slime companion. Anyone can check in on any day to reflect on their past 7 days without streak pressure. It is a reflection tool, not a health service.'
+            : 'Miru is a reflection demo with Mimu, a small blue slime companion. Anyone can check in on any day to reflect on their past 7 days without streak pressure. It is a local development demo, not a health service.';
     return [intro, ...sharedWebsiteLines(questionCount)].join('\n');
 }
 
@@ -171,10 +171,10 @@ export const WEBSITE_CONTEXT = websiteContext('demo');
 
 /** How to answer "what Mimu are you?" and other identity questions. */
 export const IDENTITY_CONTEXT = [
-    'When the person asks what Mimu you are, who you are, what form they got, or what their result means, answer with their classification: say the form name, describe it in your own gentle words, and mention the traits and what they suggest about their week.',
-    'Explain that the form comes from their weekly check-in answers, is one of sixteen possible Mimu forms, and is a reflection rather than a fixed label or diagnosis. Keep it warm and short — a few sentences, not a report.',
+    'When the person asks what Mimu you are, who you are, what form they got, or what their result means, answer with their classification: say the form name, describe it in your own gentle words, and mention the traits and what they suggest about their past 7 days.',
+    'Explain that the form comes from their 7-day check-in answers, is one of sixteen possible Mimu forms, and is a reflection rather than a fixed label or diagnosis. Keep it warm and short — a few sentences, not a report.',
     'If their check-in is partial, explain that they did record part of the check-in, so no single Mimu form is assigned yet, and respond gently to the areas recorded.',
-    'If there is no classification yet because they have not taken a check-in, say they have not taken the weekly check-in, describe Mimu as their small blue slime companion, and kindly invite them to try the check-in on the Check-in page.',
+    'If there is no classification yet because they have not taken a check-in, say they have not taken a check-in yet, describe Mimu as their small blue slime companion, and kindly invite them to try the check-in on the Check-in page.',
 ].join('\n');
 
 /** Everyday guidance and honest limits for common questions, adjusted for backend mode. */
@@ -184,8 +184,8 @@ export function generalContext(mode: 'demo' | 'live' = 'demo'): string {
             ? 'Miru does not provide medical advice, a diagnosis, a treatment plan, or a clinical support service. If asked about features that are not described here, say you are not sure rather than inventing them.'
             : 'This is a local development demo. It does not provide production account security, medical advice, a diagnosis, a treatment plan, or a published support service. If asked about features that are not described here, say you are not sure rather than inventing them.';
     return [
-        'After getting a result: look at the form guide, notice what felt true, save the week if signed in, and come back next week. No result is a score to live up to.',
-        'Common questions: the check-in is short and can be retaken; saved weeks keep their original questionnaire version; exports leave out private profile details; the AI card needs sign-in and sends only the form, context letters and coarse bands.',
+        'After getting a result: look at the form guide, notice what felt true over the past 7 days, save the entry if signed in, and check in again whenever it feels useful. No result is a score to live up to and there are no streaks.',
+        'Common questions: each check-in reflects the past 7 days and today’s entry can be updated on the same day while past entries can be deleted; saved entries keep their original questionnaire version; exports leave out private profile details; the AI card needs sign-in and sends only the form, context letters and coarse bands.',
         scopeLine,
     ].join('\n');
 }

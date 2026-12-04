@@ -571,6 +571,119 @@ test('PROMIS v1 scoring applies 55/45 letterCut, collapsed w029c_r top score, an
     assert.equal(adultRes.dimensions[3]!.normBand, 'Within normal limits');
 });
 
+test('PROMIS v1 evaluates letter and normBand on Math.round(tScore) and emits nearCut within 1 SE', async () => {
+    const pediatric = await loadRelease(serverRoot, 'miru-weekly-v1-pediatric');
+    const adult = await loadRelease(serverRoot, 'miru-weekly-v1-adult');
+
+    const answersWithDimRaw = (
+        release: typeof pediatric,
+        dimId: string,
+        rawSum: number,
+    ) => {
+        const rule = release.rules.dimensions.find((d) => d.id === dimId)!;
+        const perQuestion: number[] = [];
+        let remaining = rawSum - rule.questionIds.length;
+        for (let i = 0; i < rule.questionIds.length; i++) {
+            const q = release.questions.questions.find(
+                (item) => item.id === rule.questionIds[i],
+            )!;
+            const maxScore = Math.max(...q.choices.map((c) => c.score ?? 1));
+            const add = Math.min(maxScore - 1, remaining);
+            perQuestion.push(1 + add);
+            remaining -= add;
+        }
+        assert.equal(remaining, 0);
+        const byId = new Map(
+            rule.questionIds.map((id, idx) => [id, perQuestion[idx]!]),
+        );
+        return release.questions.questions.map((q) => {
+            const desiredScore = byId.get(q.id);
+            const choice =
+                desiredScore === undefined
+                    ? q.choices[0]!
+                    : q.choices.find((c) => c.score === desiredScore)!;
+            return { questionId: q.id, choiceId: choice.id };
+        });
+    };
+
+    // All 6 rounded-vs-unrounded boundary cases across pediatric and adult scales:
+    // 1. Pediatric Feelings raw=12 -> T 39.5 (rounds to 40 -> Average, not Low)
+    const pedFeel12 = calculate(
+        pediatric,
+        answersWithDimRaw(pediatric, 'feelings', 12),
+        emptyProfile,
+    ).dimensions[1]!;
+    assert.equal(pedFeel12.tScore, 39.5);
+    assert.equal(pedFeel12.normBand, 'Average');
+    assert.equal(pedFeel12.letter, 'L');
+    assert.equal(pedFeel12.nearCut, false);
+
+    // 2. Pediatric Pressure raw=4 -> T 39.5 (rounds to 40 -> Average) & raw=11 -> T 59.8 (rounds to 60 -> High)
+    const pedPres4 = calculate(
+        pediatric,
+        answersWithDimRaw(pediatric, 'pressure', 4),
+        emptyProfile,
+    ).dimensions[2]!;
+    assert.equal(pedPres4.tScore, 39.5);
+    assert.equal(pedPres4.normBand, 'Average');
+    const pedPres11 = calculate(
+        pediatric,
+        answersWithDimRaw(pediatric, 'pressure', 11),
+        emptyProfile,
+    ).dimensions[2]!;
+    assert.equal(pedPres11.tScore, 59.8);
+    assert.equal(pedPres11.normBand, 'High');
+
+    // 3. Pediatric Energy raw=16 -> T 69.7 (rounds to 70 -> Severe)
+    const pedEnergy16 = calculate(
+        pediatric,
+        answersWithDimRaw(pediatric, 'energy', 16),
+        emptyProfile,
+    ).dimensions[3]!;
+    assert.equal(pedEnergy16.tScore, 69.7);
+    assert.equal(pedEnergy16.normBand, 'Severe');
+
+    // 4. Adult Rest raw=9 -> T 54.8 (rounds to 55 -> letter S and Mild, not R / Within normal limits)
+    const adultRest9 = calculate(
+        adult,
+        answersWithDimRaw(adult, 'rest', 9),
+        emptyProfile,
+    ).dimensions[0]!;
+    assert.equal(adultRest9.tScore, 54.8);
+    assert.equal(adultRest9.letter, 'S');
+    assert.equal(adultRest9.normBand, 'Mild');
+    assert.equal(adultRest9.nearCut, true);
+
+    // 5. Adult Pressure raw=10 -> T 59.5 (rounds to 60 -> Moderate, not Mild)
+    const adultPres10 = calculate(
+        adult,
+        answersWithDimRaw(adult, 'pressure', 10),
+        emptyProfile,
+    ).dimensions[2]!;
+    assert.equal(adultPres10.tScore, 59.5);
+    assert.equal(adultPres10.normBand, 'Moderate');
+    assert.equal(adultPres10.nearCut, false);
+
+    // 6. nearCut is true when |tScore - letterCut| <= standardError and false outside
+    const pedRest8 = calculate(
+        pediatric,
+        answersWithDimRaw(pediatric, 'rest', 8),
+        emptyProfile,
+    ).dimensions[0]!;
+    assert.equal(pedRest8.tScore, 52.9);
+    assert.equal(pedRest8.standardError, 2.9);
+    assert.equal(pedRest8.nearCut, true); // |52.9 - 55| = 2.1 <= 2.9
+
+    const pedRest7 = calculate(
+        pediatric,
+        answersWithDimRaw(pediatric, 'rest', 7),
+        emptyProfile,
+    ).dimensions[0]!;
+    assert.equal(pedRest7.tScore, 50.6);
+    assert.equal(pedRest7.standardError, 3.1);
+    assert.equal(pedRest7.nearCut, false); // |50.6 - 55| = 4.4 > 3.1
+});
+
 test('PROMIS v1 dimensions record orientation and AI bands follow it', async () => {
     const pediatric = await loadRelease(serverRoot, 'miru-weekly-v1-pediatric');
     const adult = await loadRelease(serverRoot, 'miru-weekly-v1-adult');

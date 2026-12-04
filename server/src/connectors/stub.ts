@@ -3,7 +3,7 @@ import { CLASSIFICATIONS, personaFor } from '../mimu-context.ts';
 
 function extractCode(userPrompt: string): string | null {
     const match = userPrompt.match(
-        /(?:This|Past) week's form:\s*([A-Za-z0-9-]+)/,
+        /(?:Today's check-in|Past entry's|This week's|Past week's) form:\s*([A-Za-z0-9-]+)/,
     );
     return match ? match[1]! : null;
 }

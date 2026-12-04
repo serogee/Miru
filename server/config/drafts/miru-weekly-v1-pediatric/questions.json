@@ -6,7 +6,7 @@
         {
             "id": "rest",
             "label": "Rest",
-            "description": "Think about sleep and the pauses you had this week.",
+            "description": "Think about sleep and the pauses you had over the past 7 days.",
             "themeKey": "rest"
         },
         {
@@ -18,7 +18,7 @@
         {
             "id": "pressure",
             "label": "Pressure",
-            "description": "Think about what your week asked of you.",
+            "description": "Think about what the past 7 days asked of you.",
             "themeKey": "pressure"
         },
         {
