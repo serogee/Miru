@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useSyncExternalStore } from 'react';
 import type { Theme } from '../../../shared/contracts';
 
 export type ResolvedTheme = 'light' | 'dark';
@@ -95,6 +95,10 @@ export function applyTheme(choice: Theme = readThemeChoice()): ResolvedTheme {
     return resolved;
 }
 
+function notifyThemeListeners() {
+    listeners.forEach((listener) => listener());
+}
+
 export function setStoredTheme(choice: Theme): ResolvedTheme {
     try {
         if (typeof localStorage !== 'undefined') {
@@ -104,57 +108,67 @@ export function setStoredTheme(choice: Theme): ResolvedTheme {
         // Ignore storage failures in restricted browser contexts.
     }
     const resolved = applyTheme(choice);
-    listeners.forEach((listener) => listener());
+    notifyThemeListeners();
     return resolved;
 }
 
+let browserListenersInstalled = false;
+
+/**
+ * Installs one system-preference listener and one storage listener for the
+ * whole page. Components never add their own, so a component that
+ * re-subscribes cannot miss a change made while it was unsubscribed.
+ */
+function installBrowserListeners() {
+    if (browserListenersInstalled || typeof window === 'undefined') return;
+    browserListenersInstalled = true;
+
+    const sync = () => {
+        applyTheme();
+        notifyThemeListeners();
+    };
+    window.addEventListener('storage', (event: StorageEvent) => {
+        if (event.key === null || event.key === THEME_STORAGE_KEY) sync();
+    });
+    if (typeof window.matchMedia === 'function') {
+        window
+            .matchMedia('(prefers-color-scheme: light)')
+            .addEventListener?.('change', sync);
+    }
+    applyTheme();
+}
+
+export function subscribeTheme(listener: () => void): () => void {
+    installBrowserListeners();
+    listeners.add(listener);
+    return () => {
+        listeners.delete(listener);
+    };
+}
+
+/**
+ * The stored choice and the system preference, as one comparable value.
+ * React re-reads it whenever a component subscribes, so a change that
+ * happened between two subscriptions is still picked up.
+ */
+export function getThemeSnapshot(): string {
+    return `${readStoredTheme() ?? ''}|${resolveTheme('system')}`;
+}
+
+function getServerThemeSnapshot(): string {
+    return '|dark';
+}
+
 export function useTheme(fallback: Theme = 'system') {
-    const [choice, setChoiceState] = useState<Theme>(() =>
-        readThemeChoice(fallback),
+    useSyncExternalStore(
+        subscribeTheme,
+        getThemeSnapshot,
+        getServerThemeSnapshot,
     );
-    const [, setTick] = useState(0);
-
-    useEffect(() => {
-        setChoiceState(readThemeChoice(fallback));
-    }, [fallback]);
-
-    useEffect(() => {
-        const update = () => {
-            const next = readThemeChoice(fallback);
-            setChoiceState(next);
-            applyTheme(next);
-        };
-        listeners.add(update);
-
-        const onStorage = (event: StorageEvent) => {
-            if (event.key === null || event.key === THEME_STORAGE_KEY) {
-                update();
-            }
-        };
-        window.addEventListener('storage', onStorage);
-
-        const media =
-            typeof window.matchMedia === 'function'
-                ? window.matchMedia('(prefers-color-scheme: light)')
-                : null;
-        const onMedia = () => {
-            applyTheme(readThemeChoice(fallback));
-            setTick((n) => n + 1);
-        };
-        media?.addEventListener?.('change', onMedia);
-
-        applyTheme(readThemeChoice(fallback));
-        return () => {
-            listeners.delete(update);
-            window.removeEventListener('storage', onStorage);
-            media?.removeEventListener?.('change', onMedia);
-        };
-    }, [fallback]);
-
-    const resolved = resolveTheme(choice);
+    const choice = readThemeChoice(fallback);
     return {
         choice,
-        resolved,
+        resolved: resolveTheme(choice),
         setChoice: setStoredTheme,
     };
 }
