@@ -10,6 +10,7 @@ import {
     MIN_COMPARE_DAYS,
     ResultDetails,
     compareTScoreShifts,
+    defaultCompareEntry,
 } from '../../../src/pages/DashboardPanels';
 
 function tReflection(
@@ -17,6 +18,7 @@ function tReflection(
     entryDate: string,
     releaseId: string,
     scores: { rest: number; energy: number },
+    nearCut?: { rest?: boolean; energy?: boolean },
 ): Reflection {
     return {
         id,
@@ -50,6 +52,9 @@ function tReflection(
                     tScore: scores.rest,
                     standardError: 2.9,
                     normBand: null,
+                    ...(nearCut?.rest !== undefined
+                        ? { nearCut: nearCut.rest }
+                        : {}),
                 },
                 {
                     id: 'energy',
@@ -62,6 +67,9 @@ function tReflection(
                     tScore: scores.energy,
                     standardError: 2.6,
                     normBand: scores.energy >= 60 ? 'Moderate' : 'Mild',
+                    ...(nearCut?.energy !== undefined
+                        ? { nearCut: nearCut.energy }
+                        : {}),
                 },
             ],
             categories: [],
@@ -87,12 +95,18 @@ describe('DashboardPanels PROMIS precision and comparisons', () => {
         cleanup();
     });
 
-    it('shows rounded T-score, SE, and normBand in ResultDetails', () => {
-        const record = tReflection('r1', '2026-11-16', 'miru-weekly-v1-adult', {
-            rest: 52.7,
-            energy: 62.7,
-        });
-        render(
+    it('shows rounded T-score, SE, normBand, and subtle Near the cut cue in ResultDetails only when nearCut is true', () => {
+        const record = tReflection(
+            'r1',
+            '2026-11-16',
+            'miru-weekly-v1-adult',
+            {
+                rest: 52.7,
+                energy: 62.7,
+            },
+            { rest: true, energy: false },
+        );
+        const { container } = render(
             createElement(
                 MemoryRouter,
                 null,
@@ -100,11 +114,14 @@ describe('DashboardPanels PROMIS precision and comparisons', () => {
             ),
         );
         expect(
-            screen.getByText('T 53 (± 3 SE) | average is 50 | R'),
+            screen.getByText(/T 53 \(± 3 SE\) \| average is 50 \| R/),
         ).toBeTruthy();
         expect(
             screen.getByText('T 63 (± 3 SE) | average is 50 | Moderate | D'),
         ).toBeTruthy();
+        const nearCutBadges = container.querySelectorAll('[data-near-cut]');
+        expect(nearCutBadges.length).toBe(1);
+        expect(nearCutBadges[0]!.textContent).toBe('Near the cut');
     });
 
     it('gates T-score comparisons to same-release entries at least 7 days apart and flags shifts >= 4 points', () => {
@@ -179,5 +196,64 @@ describe('DashboardPanels PROMIS precision and comparisons', () => {
                 /a change of 4 or more T-score points is likely a real shift/i,
             ),
         ).toBeTruthy();
+    });
+
+    it('defaults ComparePanel to the most recent same-release entry at least 7 days apart', () => {
+        const today = tReflection(
+            'd-today',
+            '2026-11-16',
+            'miru-weekly-v1-adult',
+            {
+                rest: 58,
+                energy: 62,
+            },
+        );
+        const twoDaysAgo = tReflection(
+            'd-2',
+            '2026-11-14',
+            'miru-weekly-v1-adult',
+            {
+                rest: 57,
+                energy: 61,
+            },
+        );
+        const eightDaysAgoDiffRelease = tReflection(
+            'd-8-ped',
+            '2026-11-08',
+            'miru-weekly-v1-pediatric',
+            { rest: 50, energy: 50 },
+        );
+        const nineDaysAgoSameRelease = tReflection(
+            'd-9-adult',
+            '2026-11-07',
+            'miru-weekly-v1-adult',
+            { rest: 50, energy: 52 },
+        );
+
+        const picked = defaultCompareEntry(today, [
+            twoDaysAgo,
+            eightDaysAgoDiffRelease,
+            nineDaysAgoSameRelease,
+        ]);
+        expect(picked?.id).toBe('d-9-adult');
+
+        render(
+            createElement(
+                MemoryRouter,
+                null,
+                createElement(ComparePanel, {
+                    current: today,
+                    items: [
+                        today,
+                        twoDaysAgo,
+                        eightDaysAgoDiffRelease,
+                        nineDaysAgoSameRelease,
+                    ],
+                }),
+            ),
+        );
+        // Should automatically show T-score comparison against 2026-11-07 (9 days apart), not too-close.
+        expect(screen.getByText(/T 50 to T 58 \(\+8 T\)/)).toBeTruthy();
+        expect(screen.getByText(/9 days apart/)).toBeTruthy();
     });
 });

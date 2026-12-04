@@ -18,7 +18,10 @@ test('a late history response does not reopen a dialog after logout', async ({
     expect(saved.ok()).toBe(true);
     await page.goto('/dashboard');
     await expect(
-        page.getByRole('button', { name: 'Load earlier weeks', exact: true }),
+        page.getByRole('button', {
+            name: 'Load earlier entries',
+            exact: true,
+        }),
     ).toBeVisible();
     let release!: () => void;
     let requested!: () => void;
@@ -46,7 +49,7 @@ test('a late history response does not reopen a dialog after logout', async ({
         });
     });
     await page
-        .getByRole('button', { name: 'Load earlier weeks', exact: true })
+        .getByRole('button', { name: 'Load earlier entries', exact: true })
         .click();
     await started;
     await page.getByRole('button', { name: 'Account menu' }).click();
@@ -164,13 +167,13 @@ test('a guest preview colliding with today opens the collision dialog without si
         .click();
     await expect(
         page.getByRole('dialog').getByRole('heading', {
-            name: 'This week is already saved',
+            name: 'Today already has an entry',
             exact: true,
         }),
     ).toBeVisible();
     await expect(
         page.getByRole('link', {
-            name: /Open the existing week/i,
+            name: /Update today's entry/i,
         }),
     ).toBeVisible();
     const after = await (

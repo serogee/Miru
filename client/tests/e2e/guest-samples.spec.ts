@@ -29,7 +29,7 @@ test('guests can inspect their result without requesting private history', async
     );
     await expect(dialog.locator('ol li')).toHaveCount(28);
     await expect(
-        dialog.getByRole('heading', { name: 'Weekly note', exact: true }),
+        dialog.getByRole('heading', { name: 'Check-in note', exact: true }),
     ).toBeVisible();
     await page.screenshot({ path: testInfo.outputPath('grouped-answers.png') });
     await page.keyboard.press('Escape');
@@ -52,15 +52,15 @@ test('past samples are read-only, deletable, and returning login retains deletio
     const sample = history.items[0];
     await page.goto(`/dashboard?id=${sample.id}`);
     await expect(page.locator('[data-reflection-date]')).toContainText(
-        '(Sample Week)',
+        '(Sample entry)',
     );
     await expect(page.getByRole('link', { name: /Update/i })).toHaveCount(0);
     await page
-        .getByRole('button', { name: 'Delete this week', exact: true })
+        .getByRole('button', { name: 'Delete this entry', exact: true })
         .click();
     await page
         .getByRole('dialog')
-        .getByRole('button', { name: 'Delete this week', exact: true })
+        .getByRole('button', { name: 'Delete this entry', exact: true })
         .click();
     await expect(page).toHaveURL(/\/dashboard$/);
     await page.getByRole('button', { name: 'Account menu' }).click();

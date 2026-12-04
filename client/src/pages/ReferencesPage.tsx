@@ -51,7 +51,7 @@ const OFFICIAL_PROMIS_PARTS = [
     },
     {
         title: 'Raw-sum-to-T-score & SE lookup tables',
-        detail: 'Raw sums convert directly to standardized T-scores (reference average 50, SD 10) and standard errors (SE) from the official scoring manuals, rounded to whole numbers for display.',
+        detail: 'Raw sums convert directly to standardized T-scores (reference average 50, SD 10) and standard errors (SE) from the official scoring manuals. Miru evaluates Mimu letters and cut-point bands on the rounded whole-number T-score (Math.round(T)) so displayed integers always match their letter and band.',
     },
     {
         title: 'Age-specific Score Cut Points (Feb 2025)',
@@ -65,8 +65,16 @@ const OFFICIAL_PROMIS_PARTS = [
 
 const MIRU_DESIGN_CHOICES = [
     {
-        title: 'T 55 / T 45 Mimu letter split (0.5 SD)',
-        why: 'Symptom scales bunch near the low end (for example, a single mild answer on Adult Depression lifts T above 50). Setting the split 0.5 SD from average (T 55 on higher-is-more-strain scales, T 45 on Positive Affect) keeps minor variation from flipping a Mimu letter and reflects a week noticeably different from typical.',
+        title: 'T 55 / T 45 Mimu letter split (0.5 SD) on rounded T-scores',
+        why: 'Symptom scales bunch near the low end (for example, a single mild answer on Adult Depression lifts T above 50). Setting the split 0.5 SD from average (T 55 on higher-is-more-strain scales, T 45 on Positive Affect) keeps minor variation from flipping a Mimu letter, and evaluating both the letter and official cut-point band on Math.round(T) keeps displayed whole numbers consistent with the labels shown.',
+    },
+    {
+        title: '"Near the cut" 1-SE cue in Result Details',
+        why: 'Four-item short forms carry an SE of roughly 2.3 to 6.0 T points. When an unrounded T-score falls within 1 SE of the letter split (|T - cut| <= SE), Result Details adds a quiet "Near the cut" cue so you know a small wobble could cross the line, without adding noise to the overview or Mimu.',
+    },
+    {
+        title: 'Daily check-ins with 7-day recall and dotted > 7-day trend gaps',
+        why: 'You can check in on any day as an independent snapshot of your past 7 days, with no streaks or catch-up pressure. Only today’s local entry can be updated while past entries stay locked and deletable. Trends plot only days with an entry on a real date axis and draw dotted lines across gaps longer than 7 days to show those days were not recorded.',
     },
     {
         title: '4-point likely-shift cutoff',
@@ -74,15 +82,15 @@ const MIRU_DESIGN_CHOICES = [
     },
     {
         title: '7-day comparison rule',
-        why: 'PROMIS 4a items ask about the past 7 days. Comparing entries fewer than 7 days apart overlaps most of the same recall window and turns daily wobble into noise, so shift notes appear only for entries at least 7 days apart on the same release.',
+        why: 'PROMIS 4a items ask about the past 7 days. Comparing entries fewer than 7 days apart overlaps most of the same recall window and turns daily wobble into noise, so Compare defaults to the most recent same-release entry at least 7 days apart and shows shift notes only when entries are at least 7 days apart.',
     },
     {
         title: 'Cut points shown only in Result Details & exports',
         why: 'Clinical words such as "Moderate" or "Severe" feel heavy on an everyday reflection overview or beside Mimu, especially for teens. Official bands are stored for every domain with a published chart, but kept inside Result Details and exports when you choose to view them.',
     },
     {
-        title: 'Miru-original weekly context with hidden percentages',
-        why: 'Keeping Movement, Food & drinks, and Access as Miru-original prompts preserves symmetry between teen and adult forms and presents everyday context as plain-English cues rather than graded scores.',
+        title: 'Miru-original everyday context with hidden percentages',
+        why: 'Keeping Movement, Food & drinks, and Access as Miru-original 7-day prompts preserves symmetry between teen and adult forms and presents everyday context as plain-English cues rather than graded scores.',
     },
     {
         title: 'Age-matched routing (13-17 vs. 18+) & unsaved guest age gate',

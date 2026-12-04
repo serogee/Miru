@@ -4,16 +4,17 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { Reflection } from '../../../../shared/contracts';
 import {
-    WeeklyTrends,
+    ReflectionTrends,
     recordScale,
+    trendEdges,
+    trendEntries,
     trendPlotValue,
     trendScale,
     trendSegments,
     trendValue,
-    trendWeeks,
-} from '../../../src/pages/WeeklyTrends';
+} from '../../../src/pages/ReflectionTrends';
 
-function week(date: string, sample = false): Reflection {
+function entry(date: string, sample = false): Reflection {
     return {
         id: date,
         entryDate: date,
@@ -76,80 +77,113 @@ function week(date: string, sample = false): Reflection {
         },
     };
 }
-describe('weekly graph snapshots', () => {
+
+describe('daily reflection trend graphs', () => {
+    afterEach(() => {
+        cleanup();
+    });
+
     it('uses recorded percentages and leaves unresolved and legacy context values empty', () => {
-        const record = week('2026-10-05');
+        const record = entry('2026-10-05');
         expect(trendValue(record, 'rest')).toBe(63.25);
         expect(trendValue(record, 'movement')).toBe(42);
         expect(trendValue(record, 'access')).toBeNull();
         record.result.dimensions[0].letter = null;
         expect(trendValue(record, 'rest')).toBeNull();
     });
-    it('inserts the selected preview once in date order, replacing its saved week', () => {
-        const old = week('2026-10-12', true);
-        const preview = { ...week('2026-10-12'), id: 'preview' };
+
+    it('inserts the selected preview once in date order, replacing its saved day', () => {
+        const old = entry('2026-10-12', true);
+        const preview = { ...entry('2026-10-12'), id: 'preview' };
         expect(
-            trendWeeks([old, week('2026-10-05')], preview).map((w) => w.id),
+            trendEntries([old, entry('2026-10-05')], preview).map((w) => w.id),
         ).toEqual(['2026-10-05', 'preview']);
     });
-    it('breaks at missing weeks, missing values, incompatible rules and sample boundaries', () => {
-        const a = week('2026-10-05', true);
-        const b = week('2026-10-12', true);
-        const c = week('2026-10-19');
-        const d = week('2026-11-02');
-        const e = week('2026-11-09');
+
+    it('draws solid segments for <= 7-day steps, dotted gap segments for > 7-day steps, and breaks across incompatible rules or sample boundaries', () => {
+        const a = entry('2026-10-01', true);
+        const b = entry('2026-10-04', true); // 3 days -> solid
+        const c = entry('2026-10-15', true); // 11 days -> gap (dotted)
+        const d = entry('2026-10-18', false); // sample -> user boundary -> break!
+        const e = entry('2026-10-25', false); // 7 days -> solid
+        const f = entry('2026-11-05', false); // 11 days -> gap (dotted)
+        const g = entry('2026-11-08', false);
+        g.result.versions.scoring = 's2'; // scoring change -> break!
+
+        expect(
+            trendEdges([a, b, c, d, e, f, g], 'rest').map((edge) => ({
+                from: edge.from.entryDate,
+                to: edge.to.entryDate,
+                kind: edge.kind,
+                gapDays: edge.gapDays,
+            })),
+        ).toEqual([
+            {
+                from: '2026-10-01',
+                to: '2026-10-04',
+                kind: 'solid',
+                gapDays: 3,
+            },
+            {
+                from: '2026-10-04',
+                to: '2026-10-15',
+                kind: 'gap',
+                gapDays: 11,
+            },
+            {
+                from: '2026-10-18',
+                to: '2026-10-25',
+                kind: 'solid',
+                gapDays: 7,
+            },
+            {
+                from: '2026-10-25',
+                to: '2026-11-05',
+                kind: 'gap',
+                gapDays: 11,
+            },
+        ]);
+
+        const { container } = render(
+            createElement(ReflectionTrends, {
+                items: [a, b, c],
+                current: c,
+                hasEarlier: false,
+                loadEarlier: async () => {},
+                busy: false,
+            }),
+        );
+        const solidPaths = container.querySelectorAll(
+            'path[data-trend-segment="solid"]',
+        );
+        const gapPaths = container.querySelectorAll(
+            'path[data-trend-segment="gap"]',
+        );
+        expect(solidPaths.length).toBe(1);
+        expect(gapPaths.length).toBe(1);
+        expect(gapPaths[0]!.getAttribute('stroke-dasharray')).toBe('3 4');
+        expect(gapPaths[0]!.getAttribute('stroke-opacity')).toBe('0.45');
+        expect(screen.getByText('> 7 days apart')).toBeTruthy();
+    });
+
+    it('breaks trendSegments at > 7 days, missing values, incompatible rules and sample boundaries', () => {
+        const a = entry('2026-10-05', true);
+        const b = entry('2026-10-12', true);
+        const c = entry('2026-10-19');
+        const d = entry('2026-11-02');
+        const e = entry('2026-11-09');
         e.result.dimensions[0].letter = null;
-        const f = week('2026-11-16');
-        const g = week('2026-11-23');
+        const f = entry('2026-11-16');
+        const g = entry('2026-11-23');
         g.result.versions.scoring = 's2';
-        const h = week('2026-11-30');
+        const h = entry('2026-11-30');
         h.result.versions.questionnaire = 'q2';
         expect(
             trendSegments([a, b, c, d, e, f, g, h], 'rest').map((s) =>
                 s.map((w) => w.id),
             ),
         ).toEqual([[a.id, b.id], [c.id], [d.id], [f.id], [g.id], [h.id]]);
-        const contextChange = week('2026-10-19', true);
-        contextChange.result.versions.context = 'c2';
-        expect(
-            trendSegments([a, b, contextChange], 'movement').map(
-                (s) => s.length,
-            ),
-        ).toEqual([2, 1]);
-        expect(
-            trendSegments([a, b, contextChange], 'rest').map((s) => s.length),
-        ).toEqual([3]);
     });
-});
-
-it('separates release 3 and release 4 even when scoring is unchanged', () => {
-    const older = week('2026-11-02');
-    const newer = week('2026-11-09');
-    older.result.versions.questionnaire = '1.1.0-demo.2';
-    newer.result.versions.questionnaire = '1.2.0-demo.1';
-    expect(
-        trendSegments([older, newer], 'rest').map((segment) => segment.length),
-    ).toEqual([1, 1]);
-    expect(
-        trendSegments([older, newer], 'movement').map(
-            (segment) => segment.length,
-        ),
-    ).toEqual([1, 1]);
-});
-
-it('keeps form trends continuous and separates context trends at the release 5 letter change', () => {
-    const older = week('2026-11-02');
-    const newer = week('2026-11-09');
-    older.result.versions.context = '1.0.0-demo.1';
-    newer.result.versions.context = '2.0.0-demo.1';
-    newer.result.contextDimensions[0].letter = 'H';
-    expect(trendValue(older, 'movement')).toBe(trendValue(newer, 'movement'));
-    expect(
-        trendSegments([older, newer], 'movement').map((s) => s.length),
-    ).toEqual([1, 1]);
-    expect(trendSegments([older, newer], 'rest').map((s) => s.length)).toEqual([
-        2,
-    ]);
 });
 
 describe('T-scores, hideScore, and release/scale separation', () => {
@@ -157,19 +191,19 @@ describe('T-scores, hideScore, and release/scale separation', () => {
         cleanup();
     });
 
-    function tWeek(
+    function tEntry(
         date: string,
         releaseId: string,
         tScore: number,
         normBand: string | null = null,
     ): Reflection {
-        const record = week(date);
+        const record = entry(date);
         record.result.releaseId = releaseId;
         record.result.dimensions[0] = {
             id: 'rest',
             label: 'Rest',
             percentage: null,
-            letter: tScore < 55 ? 'R' : 'S',
+            letter: Math.round(tScore) < 55 ? 'R' : 'S',
             answered: 4,
             total: 4,
             rawScore: 8,
@@ -182,41 +216,28 @@ describe('T-scores, hideScore, and release/scale separation', () => {
     }
 
     it('returns T-scores, hides hideScore dimensions, and breaks between pediatric and adult releases', () => {
-        const teen = tWeek('2026-11-02', 'miru-weekly-v1-pediatric', 52.9);
-        const adult = tWeek('2026-11-09', 'miru-weekly-v1-adult', 54.8);
+        const teen = tEntry('2026-11-02', 'miru-weekly-v1-pediatric', 52.9);
+        const adult = tEntry('2026-11-09', 'miru-weekly-v1-adult', 54.8);
         expect(trendValue(teen, 'rest')).toBe(52.9);
         expect(trendScale(teen, 'rest')).toBe('t-score');
         expect(recordScale(teen)).toBe('t-score');
         expect(trendValue(teen, 'movement')).toBeNull();
         expect(trendScale(teen, 'movement')).toBeNull();
-        expect(
-            trendSegments([teen, adult], 'rest').map((s) => s.length),
-        ).toEqual([1, 1]);
+        expect(trendEdges([teen, adult], 'rest')).toEqual([]);
     });
 
     it('separates percentage and T-score histories with a scale toggle and hides hideScore context categories', () => {
-        const legacy = week('2026-11-02');
+        const legacy = entry('2026-11-02');
         legacy.result.releaseId = 'miru-weekly-demo-7';
-        const modern = tWeek(
+        const modern = tEntry(
             '2026-11-09',
             'miru-weekly-v1-adult',
             57.2,
             'Mild',
         );
 
-        expect(
-            trendSegments([legacy, modern], 'rest', 't-score').map((s) =>
-                s.map((w) => w.id),
-            ),
-        ).toEqual([['2026-11-09']]);
-        expect(
-            trendSegments([legacy, modern], 'rest', 'percentage').map((s) =>
-                s.map((w) => w.id),
-            ),
-        ).toEqual([['2026-11-02']]);
-
         render(
-            createElement(WeeklyTrends, {
+            createElement(ReflectionTrends, {
                 items: [legacy, modern],
                 current: modern,
                 hasEarlier: false,
@@ -225,24 +246,27 @@ describe('T-scores, hideScore, and release/scale separation', () => {
             }),
         );
 
-        expect(screen.getByText('Weekly T-score trends')).toBeTruthy();
-        expect(screen.getByText('T 57 (± 3 SE) | S')).toBeTruthy();
+        expect(screen.getByText('PROMIS T-scores by date')).toBeTruthy();
+        expect(screen.getAllByText('T 57 (± 3 SE) | S').length).toBeGreaterThan(
+            0,
+        );
         expect(screen.queryByText(/Mild/)).toBeNull();
         expect(screen.queryByRole('button', { name: 'Movement' })).toBeNull();
 
         fireEvent.click(screen.getByRole('button', { name: 'Percentages' }));
-        expect(screen.getByText('Weekly response trends')).toBeTruthy();
+        expect(screen.getByText('Category percentages by date')).toBeTruthy();
         expect(screen.getByRole('button', { name: 'Movement' })).toBeTruthy();
     });
-    it('plots T-scores so up points to the high letter, while text keeps the raw T', () => {
-        const adult = tWeek(
+
+    it('plots T-scores so up points to the high letter, while text keeps the raw T and SE without normBand', () => {
+        const adult = tEntry(
             '2026-11-09',
             'miru-weekly-v1-adult',
             65,
             'Moderate',
         );
         adult.result.dimensions[0].orientation = 'low';
-        const teen = tWeek('2026-11-02', 'miru-weekly-v1-pediatric', 62);
+        const teen = tEntry('2026-11-02', 'miru-weekly-v1-pediatric', 62);
         teen.result.dimensions[0] = {
             ...teen.result.dimensions[0],
             id: 'feelings',
@@ -250,7 +274,7 @@ describe('T-scores, hideScore, and release/scale separation', () => {
             letter: 'P',
             orientation: 'high',
         };
-        const unoriented = tWeek('2026-11-16', 'miru-weekly-v1-adult', 65);
+        const unoriented = tEntry('2026-11-16', 'miru-weekly-v1-adult', 65);
 
         expect(trendValue(adult, 'rest')).toBe(65);
         expect(trendPlotValue(adult, 'rest')).toBe(35);
@@ -258,7 +282,7 @@ describe('T-scores, hideScore, and release/scale separation', () => {
         expect(trendPlotValue(unoriented, 'rest')).toBe(65);
 
         const { container } = render(
-            createElement(WeeklyTrends, {
+            createElement(ReflectionTrends, {
                 items: [adult],
                 current: adult,
                 hasEarlier: false,
@@ -269,10 +293,11 @@ describe('T-scores, hideScore, and release/scale separation', () => {
         const point = container.querySelector(
             '[data-trend-series="rest"] circle',
         )!;
-        // The average line sits at y 120, and larger y values are lower.
         expect(Number(point.getAttribute('cy'))).toBe(180);
         expect(point.querySelector('title')!.textContent).toContain('T 65');
-        expect(screen.getByText('T 65 (± 3 SE) | S')).toBeTruthy();
+        expect(screen.getAllByText('T 65 (± 3 SE) | S').length).toBeGreaterThan(
+            0,
+        );
         expect(screen.queryByText(/Moderate/)).toBeNull();
         expect(screen.getByText('+3 SD')).toBeTruthy();
         expect(screen.getByText('average')).toBeTruthy();

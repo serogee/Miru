@@ -137,13 +137,16 @@ describe('overview statistics for T-scores', () => {
         );
     });
 
-    it('never displays clinical normBand labels on the overview or tooltips', async () => {
+    it('never displays clinical normBand or near-cut labels on the overview or tooltips', async () => {
         const energy = {
             ...tDimension('energy', 'Energy', 'D', 71.6, 'low'),
             normBand: 'Severe',
+            nearCut: true,
         };
         await renderOverview(reflection([energy]));
         expect(screen.queryByText(/Severe/i)).toBeNull();
+        expect(screen.queryByText(/Near the cut/i)).toBeNull();
+        expect(document.querySelector('[data-near-cut]')).toBeNull();
         expect(document.querySelector('[title*="Severe"]')).toBeNull();
         expect(
             screen.getByTitle(

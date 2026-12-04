@@ -387,7 +387,7 @@ for (const viewport of [
                 .click();
             await expect(
                 page.getByRole('dialog').getByRole('heading', {
-                    name: 'Weekly context',
+                    name: 'Everyday context',
                     exact: true,
                 }),
             ).toBeVisible();
@@ -425,7 +425,10 @@ for (const viewport of [
             ).toBeVisible();
             if (viewport.width < 1024) {
                 await page
-                    .getByRole('button', { name: 'Past weeks', exact: true })
+                    .getByRole('button', {
+                        name: 'Saved check-ins',
+                        exact: true,
+                    })
                     .click();
                 await expect(
                     page.getByRole('dialog').getByRole('link', {
@@ -436,7 +439,7 @@ for (const viewport of [
                 await page.keyboard.press('Escape');
                 await expect(
                     page.getByRole('button', {
-                        name: 'Past weeks',
+                        name: 'Saved check-ins',
                         exact: true,
                     }),
                 ).toBeFocused();
@@ -503,7 +506,7 @@ test.describe('signed-in mobile dashboard regressions', () => {
                 .querySelector('header a[aria-label="Miru homepage"]')!
                 .getBoundingClientRect();
             const history = document
-                .querySelector('header button[aria-label="Past weeks"]')!
+                .querySelector('header button[aria-label="Saved check-ins"]')!
                 .getBoundingClientRect();
             return {
                 brandRight: brand.right,

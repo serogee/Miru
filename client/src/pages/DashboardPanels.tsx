@@ -1,5 +1,5 @@
 import { Select } from '../components/ui/Select';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import type {
     AnswersResponse,
@@ -17,11 +17,30 @@ import {
     quiet,
 } from '../components/ui/primitives';
 import { CategoryIcon } from '../components/ui/CategoryIcon';
-import { weekProvenance } from './WeeklyTrends';
+import { entryProvenance } from './ReflectionTrends';
 import { resultRig } from '../../../shared/presentation';
 
 export const MEANINGFUL_TSCORE_CHANGE = 4;
 export const MIN_COMPARE_DAYS = 7;
+
+export function entryGapDays(a: string, b: string): number {
+    const aMs = Date.parse(`${a}T00:00:00Z`);
+    const bMs = Date.parse(`${b}T00:00:00Z`);
+    if (!Number.isFinite(aMs) || !Number.isFinite(bMs)) return 0;
+    return Math.round(Math.abs(aMs - bMs) / 86_400_000);
+}
+
+export function defaultCompareEntry(
+    current: Reflection,
+    options: Reflection[],
+): Reflection | undefined {
+    const eligible = options.find(
+        (item) =>
+            item.result.releaseId === current.result.releaseId &&
+            entryGapDays(current.entryDate, item.entryDate) >= MIN_COMPARE_DAYS,
+    );
+    return eligible ?? options[0];
+}
 
 export type TScoreComparison =
     | { kind: 'too-close' }
@@ -131,16 +150,16 @@ export function ResultDetails({ record }: { record: Reflection }) {
                         {result.name}
                     </h3>
                     <p className="mt-2 text-xs font-semibold">
-                        Weekly code: {weeklyCodeLabel(result)}
+                        Check-in code: {weeklyCodeLabel(result)}
                     </p>
-                    <p className="mt-2 text-xs">{weekProvenance(record)}</p>
+                    <p className="mt-2 text-xs">{entryProvenance(record)}</p>
                 </div>
             </div>
             {record.sample && (
                 <Notice>
                     {record.sampleEdited
-                        ? 'You have edited this sample week. It retains its original assessment and illustrative measurement profile.'
-                        : 'This sample week was created for your test account. You can update or delete it to try the dashboard. Its answers and measurements are illustrative.'}
+                        ? 'You have edited this sample entry. It retains its original assessment and illustrative measurement profile.'
+                        : 'This sample entry was created for your test account. Past entries are read-only and can be deleted to try the dashboard. Its answers and measurements are illustrative.'}
                 </Notice>
             )}
             <section>
@@ -189,6 +208,14 @@ export function ResultDetails({ record }: { record: Reflection }) {
                                         {`T ${rounded}${se} | average is 50`}
                                         {d.normBand ? ` | ${d.normBand}` : ''}
                                         {d.letter ? ` | ${d.letter}` : ''}
+                                        {d.nearCut && (
+                                            <span
+                                                data-near-cut
+                                                className="ml-1.5 inline-block rounded border border-[#9db494] bg-[#eaf0dc] px-1.5 py-0.5 text-[10px] font-medium text-[#385247]"
+                                            >
+                                                Near the cut
+                                            </span>
+                                        )}
                                     </dd>
                                 </div>
                             );
@@ -197,10 +224,10 @@ export function ResultDetails({ record }: { record: Reflection }) {
                 )}
             </section>
             <section>
-                <h3 className="font-display text-xl">Weekly context</h3>
+                <h3 className="font-display text-xl">Everyday context</h3>
                 <p className="mt-2 text-xs">
-                    Movement, Food &amp; drinks and Access describe this week
-                    without changing Mimu’s form or build.
+                    Movement, Food &amp; drinks and Access describe the past 7
+                    days without changing Mimu’s form or build.
                 </p>
                 <ContextStrip result={result} />
                 {result.contextDimensions.length > 0 && (
@@ -318,7 +345,7 @@ export function AnswersPanel({
                     Not sure
                 </p>
                 {record.sample && (
-                    <p className="mt-2 text-xs">{weekProvenance(record)}</p>
+                    <p className="mt-2 text-xs">{entryProvenance(record)}</p>
                 )}
             </div>
             {groups.map((id) => {
@@ -361,9 +388,9 @@ export function AnswersPanel({
                 );
             })}
             <section className="rounded border border-[#b6c59b] bg-[#e9edd9] p-4">
-                <h3 className="font-display text-xl">Weekly note</h3>
+                <h3 className="font-display text-xl">Check-in note</h3>
                 <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed">
-                    {data.value.note || 'No note added for this week.'}
+                    {data.value.note || 'No note added for this check-in.'}
                 </p>
             </section>
             <details className="border-t border-[#b6c59b] pt-2">
@@ -394,13 +421,17 @@ export function ComparePanel({
     const options = items.filter(
         (item) => item.entryDate !== current.entryDate,
     );
-    const [otherId, setOtherId] = useState(options[0]?.id || '');
-    const other = options.find((item) => item.id === otherId) || options[0];
+    const defaultOther = defaultCompareEntry(current, options);
+    const [otherId, setOtherId] = useState(defaultOther?.id || '');
+    useEffect(() => {
+        setOtherId(defaultCompareEntry(current, options)?.id || '');
+    }, [current.id]);
+    const other = options.find((item) => item.id === otherId) || defaultOther;
     const comparison = other ? compareTScoreShifts(current, other) : null;
     return !other ? (
         <div className="grid gap-3">
             <p className="text-sm">
-                Another saved week is needed to compare it with this result.
+                Another saved check-in is needed to compare it with this result.
             </p>
             {hasEarlier && loadEarlier && (
                 <button
@@ -408,7 +439,7 @@ export function ComparePanel({
                     disabled={busy}
                     onClick={() => void loadEarlier()}
                 >
-                    {busy ? 'Loading earlier weeks…' : 'Load earlier weeks'}
+                    {busy ? 'Loading earlier entries…' : 'Load earlier entries'}
                 </button>
             )}
         </div>
@@ -422,12 +453,19 @@ export function ComparePanel({
                         value={other.id}
                         onChange={(e) => setOtherId(e.target.value)}
                     >
-                        {options.map((item) => (
-                            <option key={item.id} value={item.id}>
-                                {item.entryDate} | {item.result.name} |{' '}
-                                {weekProvenance(item)}
-                            </option>
-                        ))}
+                        {options.map((item) => {
+                            const gap = entryGapDays(
+                                current.entryDate,
+                                item.entryDate,
+                            );
+                            const gapText = `${gap} ${gap === 1 ? 'day' : 'days'} apart`;
+                            return (
+                                <option key={item.id} value={item.id}>
+                                    {item.entryDate} ({gapText}) |{' '}
+                                    {item.result.name} | {entryProvenance(item)}
+                                </option>
+                            );
+                        })}
                     </Select>
                 </label>
                 {hasEarlier && loadEarlier && (
@@ -436,7 +474,9 @@ export function ComparePanel({
                         disabled={busy}
                         onClick={() => void loadEarlier()}
                     >
-                        {busy ? 'Loading earlier weeks…' : 'Load earlier weeks'}
+                        {busy
+                            ? 'Loading earlier entries…'
+                            : 'Load earlier entries'}
                     </button>
                 )}
             </div>
@@ -453,7 +493,7 @@ export function ComparePanel({
                         <p className="mt-2 text-xs">
                             {entryDateLabel(item.entryDate)}
                         </p>
-                        <p className="mt-1 text-xs">{weekProvenance(item)}</p>
+                        <p className="mt-1 text-xs">{entryProvenance(item)}</p>
                         <h3 className="mt-3 font-display text-2xl">
                             {item.result.name}
                         </h3>

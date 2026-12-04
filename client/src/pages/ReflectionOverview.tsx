@@ -1211,8 +1211,8 @@ export function ReflectionOverview({
                         ? 'Unsaved'
                         : record.sample
                           ? record.sampleEdited
-                              ? 'Edited Sample Week'
-                              : 'Sample Week'
+                              ? 'Edited sample'
+                              : 'Sample entry'
                           : 'Saved'}
                     ){buildChanged && <span> | Build updated</span>}
                 </p>
@@ -1259,7 +1259,7 @@ export function ReflectionOverview({
                         className={secondary + ' bg-forest'}
                         onClick={() => open('delete')}
                     >
-                        Delete this week
+                        Delete this entry
                     </button>
                 )}
                 <ReflectionTools

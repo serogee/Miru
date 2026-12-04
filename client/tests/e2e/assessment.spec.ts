@@ -267,7 +267,7 @@ test('examples, trends, comparison, form filters and data controls work', async 
     await page.getByRole('button', { name: 'Rest', exact: true }).click();
     await selectOption(
         page,
-        page.getByRole('combobox', { name: 'Week', exact: true }),
+        page.getByRole('combobox', { name: 'Date', exact: true }),
         { index: 5 },
     );
     await page.screenshot({ path: testInfo.outputPath('weekly-trends.png') });
@@ -275,8 +275,7 @@ test('examples, trends, comparison, form filters and data controls work', async 
     await expect(page.getByRole('dialog').locator('tbody tr')).toHaveCount(12);
     await page.keyboard.press('Escape');
     await page.getByRole('button', { name: 'Compare', exact: true }).click();
-    // Sample entries are spaced by days (1, 2, 4, 6, 8... days ago); index 3 is >= 7 days earlier than entry-01.
-    await selectOption(page, page.getByLabel('Compare with'), { index: 3 });
+    // Compare automatically defaults to the most recent entry at least 7 days apart.
     await expect(
         page
             .getByRole('dialog')
@@ -284,6 +283,11 @@ test('examples, trends, comparison, form filters and data controls work', async 
     ).toBeVisible();
     await expect(page.getByRole('dialog').locator('section')).toHaveCount(3);
     await expect(page.getByRole('dialog')).not.toContainText('%');
+    // Choosing an entry less than 7 days apart shows the overlap notice instead of T-score comparison.
+    await selectOption(page, page.getByLabel('Compare with'), { index: 0 });
+    await expect(
+        page.getByRole('dialog').locator('[data-tscore-comparison-gap]'),
+    ).toBeVisible();
     await page.keyboard.press('Escape');
     await page.goto('/mimu-forms');
     await expect(page.locator('main li')).toHaveCount(16);
@@ -436,20 +440,20 @@ test('saving a daily draft and deleting requires explicit confirmation', async (
     ).json();
     await page.goto(`/dashboard?id=${saved.id}`);
     await page
-        .getByRole('button', { name: 'Delete this week', exact: true })
+        .getByRole('button', { name: 'Delete this entry', exact: true })
         .click();
     await page
-        .getByRole('button', { name: 'Keep this week', exact: true })
+        .getByRole('button', { name: 'Keep this entry', exact: true })
         .click();
     await expect(
         page.locator('[data-reflection-date]').filter({ hasText: '(Saved)' }),
     ).toBeVisible();
     await page
-        .getByRole('button', { name: 'Delete this week', exact: true })
+        .getByRole('button', { name: 'Delete this entry', exact: true })
         .click();
     await page
         .getByRole('dialog')
-        .getByRole('button', { name: 'Delete this week', exact: true })
+        .getByRole('button', { name: 'Delete this entry', exact: true })
         .click();
     await expect(page).toHaveURL(/\/dashboard$/);
     await expect
@@ -533,7 +537,7 @@ test('profile units, menu sign-out and locally drawn Mimu artwork work', async (
     for (const name of [/Sleepy Mimu/, /Sunny Mimu/]) {
         await page
             .getByRole('button', {
-                name: new RegExp(name.source + '.*Sample week'),
+                name: new RegExp(name.source + '.*Sample entry'),
             })
             .first()
             .click();

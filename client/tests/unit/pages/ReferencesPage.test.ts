@@ -129,7 +129,14 @@ describe('ReferencesPage', () => {
         expect(officialGroup?.textContent).toContain('30 / 40 / 60 / 70');
         expect(miruGroup?.textContent).toContain('Miru choice');
         expect(miruGroup?.textContent).toContain(
-            'T 55 / T 45 Mimu letter split (0.5 SD)',
+            'T 55 / T 45 Mimu letter split (0.5 SD) on rounded T-scores',
+        );
+        expect(miruGroup?.textContent).toContain('Math.round(T)');
+        expect(miruGroup?.textContent).toContain(
+            '"Near the cut" 1-SE cue in Result Details',
+        );
+        expect(miruGroup?.textContent).toContain(
+            'Daily check-ins with 7-day recall and dotted > 7-day trend gaps',
         );
         expect(miruGroup?.textContent).toContain('4-point likely-shift cutoff');
         expect(miruGroup?.textContent).toContain('7-day comparison rule');
