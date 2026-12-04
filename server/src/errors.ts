@@ -7,6 +7,10 @@ export class ServiceError extends Error {
         public readonly fieldErrors?: Record<string, string>,
         public readonly existingEntry?: ApiError['existingEntry'],
         public readonly requiresAgeInput?: boolean,
+        public readonly options?: {
+            editLocked?: boolean;
+            midnightRollover?: ApiError['midnightRollover'];
+        },
     ) {
         super(message);
     }

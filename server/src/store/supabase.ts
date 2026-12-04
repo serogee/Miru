@@ -35,8 +35,7 @@ export type SupabaseStoreConfig = SupabaseReadConfig & {
 
 type CheckinRow = {
     id: string;
-    week_start: string;
-    week_end: string;
+    entry_date: string;
     created_at: string;
     updated_at: string;
     result: unknown;
@@ -52,13 +51,13 @@ type SettingsRow = {
     auto_advance: boolean;
     body_proportion: string;
     theme: string;
+    time_zone?: string | null;
 };
 
 type CheckinSessionRow = {
     id: string;
     user_id: string;
-    week_start: string;
-    week_end: string;
+    entry_date: string;
     release_id: string;
     revision: number;
     answers: unknown;
@@ -74,8 +73,7 @@ const SubmissionsMapSchema = z.record(z.string(), CheckinSubmissionSchema);
 function mapCheckinRow(row: CheckinRow): Reflection {
     return ReflectionSchema.parse({
         id: row.id,
-        weekStart: row.week_start,
-        weekEnd: row.week_end,
+        entryDate: row.entry_date,
         createdAt: row.created_at,
         updatedAt: row.updated_at,
         revision: 1,
@@ -97,8 +95,7 @@ function mapSessionRow(row: CheckinSessionRow): CheckinRecord {
         profileId: '',
         profileRevision: 0,
         releaseId: row.release_id,
-        weekStart: row.week_start,
-        weekEnd: row.week_end,
+        entryDate: row.entry_date,
         revision: row.revision,
         answers: parsedAnswers.success ? parsedAnswers.data : [],
         note: typeof row.note === 'string' ? row.note : '',
@@ -213,7 +210,7 @@ export async function readLiveSettings(
     const rest = userRestConfig(config);
     if (!rest) return null;
     try {
-        const url = `${rest.base}/rest/v1/user_settings?user_id=eq.${encodeURIComponent(userId)}&select=week_starts_on,reduced_motion,suggestions,auto_advance,body_proportion,theme&limit=1`;
+        const url = `${rest.base}/rest/v1/user_settings?user_id=eq.${encodeURIComponent(userId)}&select=week_starts_on,reduced_motion,suggestions,auto_advance,body_proportion,theme,time_zone&limit=1`;
         const response = await fetch(url, {
             headers: userHeaders(accessToken, rest.anonKey),
             signal: AbortSignal.timeout(8000),
@@ -229,6 +226,7 @@ export async function readLiveSettings(
             autoAdvance: row.auto_advance,
             bodyProportion: row.body_proportion,
             theme: row.theme,
+            timeZone: row.time_zone ?? null,
         });
         return parsed.success ? parsed.data : null;
     } catch {
@@ -267,6 +265,7 @@ export async function writeLiveSettings(
                 auto_advance: preferences.autoAdvance,
                 body_proportion: preferences.bodyProportion,
                 theme: preferences.theme,
+                time_zone: preferences.timeZone,
                 updated_at: new Date().toISOString(),
             }),
             signal: AbortSignal.timeout(8000),
@@ -297,11 +296,11 @@ export async function listLiveReflections(
         );
     const query = new URLSearchParams({
         user_id: `eq.${userId}`,
-        select: 'id,week_start,week_end,created_at,updated_at,result',
-        order: 'week_start.desc,id.asc',
+        select: 'id,entry_date,created_at,updated_at,result',
+        order: 'entry_date.desc,id.asc',
         limit: String(input.limit + 1),
     });
-    if (input.cursor) query.set('week_start', `lt.${input.cursor}`);
+    if (input.cursor) query.set('entry_date', `lt.${input.cursor}`);
     const response = await fetch(
         `${rest.base}/rest/v1/weekly_checkins?${query}`,
         {
@@ -319,7 +318,7 @@ export async function listLiveReflections(
     const items = rows.slice(0, input.limit).map(mapCheckinRow);
     return {
         items,
-        nextCursor: hasMore ? (items.at(-1)?.weekStart ?? null) : null,
+        nextCursor: hasMore ? (items.at(-1)?.entryDate ?? null) : null,
     };
 }
 
@@ -342,7 +341,7 @@ export async function readLiveReflection(
         const url =
             `${rest.base}/rest/v1/weekly_checkins` +
             `?id=eq.${encodeURIComponent(id)}&user_id=eq.${encodeURIComponent(userId)}` +
-            `&select=id,week_start,week_end,created_at,updated_at,result&limit=1`;
+            `&select=id,entry_date,created_at,updated_at,result&limit=1`;
         const response = await fetch(url, {
             headers: userHeaders(accessToken, rest.anonKey),
             signal: AbortSignal.timeout(8000),
@@ -356,10 +355,10 @@ export async function readLiveReflection(
     }
 }
 
-export async function findLiveReflectionByWeek(
+export async function findLiveReflectionByDate(
     userId: string,
     accessToken: string,
-    weekStart: string,
+    entryDate: string,
     config: SupabaseReadConfig = {
         supabaseUrl: process.env.SUPABASE_URL,
         supabaseAnonKey: process.env.SUPABASE_ANON_KEY,
@@ -370,8 +369,8 @@ export async function findLiveReflectionByWeek(
     try {
         const url =
             `${rest.base}/rest/v1/weekly_checkins` +
-            `?user_id=eq.${encodeURIComponent(userId)}&week_start=eq.${encodeURIComponent(weekStart)}` +
-            `&select=id,week_start,week_end,created_at,updated_at,result&limit=1`;
+            `?user_id=eq.${encodeURIComponent(userId)}&entry_date=eq.${encodeURIComponent(entryDate)}` +
+            `&select=id,entry_date,created_at,updated_at,result&limit=1`;
         const response = await fetch(url, {
             headers: userHeaders(accessToken, rest.anonKey),
             signal: AbortSignal.timeout(8000),
@@ -400,7 +399,7 @@ export async function readLiveStoredReflection(
         const url =
             `${rest.base}/rest/v1/weekly_checkins` +
             `?id=eq.${encodeURIComponent(id)}&user_id=eq.${encodeURIComponent(userId)}` +
-            `&select=id,week_start,week_end,release_version,answers,note,result,created_at,updated_at&limit=1`;
+            `&select=id,entry_date,release_version,answers,note,result,created_at,updated_at&limit=1`;
         const response = await fetch(url, {
             headers: userHeaders(accessToken, rest.anonKey),
             signal: AbortSignal.timeout(8000),
@@ -479,7 +478,7 @@ export async function readLiveCheckinSession(
         const url =
             `${rest.base}/rest/v1/checkin_sessions` +
             `?id=eq.${encodeURIComponent(id)}&user_id=eq.${encodeURIComponent(userId)}` +
-            `&select=id,user_id,week_start,week_end,release_id,revision,answers,note,retake_id,retake_revision,submissions,expires_at&limit=1`;
+            `&select=id,user_id,entry_date,release_id,revision,answers,note,retake_id,retake_revision,submissions,expires_at&limit=1`;
         const response = await fetch(url, {
             headers: userHeaders(accessToken, rest.anonKey),
             signal: AbortSignal.timeout(8000),
@@ -507,9 +506,9 @@ export async function findActiveLiveCheckinSession(
     try {
         const query = new URLSearchParams({
             user_id: `eq.${userId}`,
-            week_start: `eq.${filter.weekStart}`,
+            entry_date: `eq.${filter.entryDate}`,
             expires_at: `gt.${new Date(filter.nowMs).toISOString()}`,
-            select: 'id,user_id,week_start,week_end,release_id,revision,answers,note,retake_id,retake_revision,submissions,expires_at',
+            select: 'id,user_id,entry_date,release_id,revision,answers,note,retake_id,retake_revision,submissions,expires_at',
             order: 'updated_at.desc',
             limit: '10',
         });
@@ -564,8 +563,7 @@ export async function writeLiveCheckinSession(
             body: JSON.stringify({
                 id: record.id,
                 user_id: userId,
-                week_start: record.weekStart,
-                week_end: record.weekEnd,
+                entry_date: record.entryDate,
                 release_id: record.releaseId,
                 revision: record.revision,
                 answers: record.answers,
@@ -669,8 +667,7 @@ export async function writeCanonicalCheckin(
         );
     const body = {
         user_id: userId,
-        week_start: record.summary.weekStart,
-        week_end: record.summary.weekEnd,
+        entry_date: record.summary.entryDate,
         release_version: record.summary.result.releaseId,
         answers: record.answers,
         note: record.note,
@@ -695,7 +692,7 @@ export async function writeCanonicalCheckin(
         headers.Authorization = `Bearer ${serviceRoleKey}`;
     }
     const response = await fetch(
-        `${supabaseUrl.replace(/\/$/, '')}/rest/v1/weekly_checkins?on_conflict=user_id,week_start`,
+        `${supabaseUrl.replace(/\/$/, '')}/rest/v1/weekly_checkins?on_conflict=user_id,entry_date`,
         {
             method: 'POST',
             headers,
@@ -737,8 +734,8 @@ export function createSupabaseLiveStore(
             listLiveReflections(userId, accessToken, input, config),
         readReflection: (id, userId, accessToken) =>
             readLiveReflection(id, userId, accessToken, config),
-        findReflectionByWeek: (userId, accessToken, weekStart) =>
-            findLiveReflectionByWeek(userId, accessToken, weekStart, config),
+        findReflectionByDate: (userId, accessToken, entryDate) =>
+            findLiveReflectionByDate(userId, accessToken, entryDate, config),
         readStoredReflection: (id, userId, accessToken) =>
             readLiveStoredReflection(id, userId, accessToken, config),
         deleteReflection: (id, userId, accessToken) =>

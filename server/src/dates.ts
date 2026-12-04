@@ -1,6 +1,30 @@
 import { ServiceError } from './errors.ts';
 
 const dayMs = 86_400_000;
+export const DEFAULT_TIME_ZONE = 'UTC';
+
+export function isValidTimeZone(value: unknown): value is string {
+    if (typeof value !== 'string') return false;
+    const trimmed = value.trim();
+    if (!trimmed || trimmed.length > 100) return false;
+    try {
+        new Intl.DateTimeFormat('en-CA', { timeZone: trimmed }).format(
+            new Date(0),
+        );
+        return true;
+    } catch {
+        return false;
+    }
+}
+
+export function normalizeTimeZone(value: unknown): string | null {
+    if (value === null || value === undefined || value === '') return null;
+    if (!isValidTimeZone(value)) {
+        throw new ServiceError('VALIDATION', 'Enter a valid IANA time zone.');
+    }
+    return value.trim();
+}
+
 export function calendarDay(value: string): number {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(value))
         throw new ServiceError('VALIDATION', 'Enter a valid calendar date.');
@@ -10,9 +34,14 @@ export function calendarDay(value: string): number {
         throw new ServiceError('VALIDATION', 'Enter a valid calendar date.');
     return time / dayMs;
 }
-export function today(now = new Date()): string {
+export function today(
+    now = new Date(),
+    timeZone: string | null | undefined = DEFAULT_TIME_ZONE,
+): string {
+    const resolved =
+        timeZone && isValidTimeZone(timeZone) ? timeZone : DEFAULT_TIME_ZONE;
     return new Intl.DateTimeFormat('en-CA', {
-        timeZone: 'Asia/Manila',
+        timeZone: resolved,
         year: 'numeric',
         month: '2-digit',
         day: '2-digit',

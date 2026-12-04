@@ -26,6 +26,7 @@ create table user_settings (
     check (body_proportion in ('original', 'chibi', 'lanky', 'stubby', 'sprout')),
   theme text not null default 'light'
     check (theme in ('light', 'dark')),
+  time_zone text,
   created_at timestamptz default now(),
   updated_at timestamptz default now(),
   unique (user_id)
@@ -37,8 +38,7 @@ create policy "own settings" on user_settings
 create table weekly_checkins (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users on delete cascade,
-  week_start date not null,
-  week_end date not null,
+  entry_date date not null,
   release_version text not null,
   answers jsonb not null,
   note text not null default '',
@@ -46,7 +46,7 @@ create table weekly_checkins (
   measurement_context jsonb,
   created_at timestamptz default now(),
   updated_at timestamptz default now(),
-  unique (user_id, week_start)
+  unique (user_id, entry_date)
 );
 alter table weekly_checkins enable row level security;
 -- Authenticated users may only read and delete their own canonical results;
@@ -61,8 +61,7 @@ create policy "own checkins delete" on weekly_checkins
 create table checkin_sessions (
   id uuid primary key,
   user_id uuid not null references auth.users on delete cascade,
-  week_start date not null,
-  week_end date not null,
+  entry_date date not null,
   release_id text not null,
   revision integer not null default 0,
   answers jsonb not null default '[]'::jsonb,
@@ -74,8 +73,8 @@ create table checkin_sessions (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
-create index checkin_sessions_user_week_idx
-  on checkin_sessions (user_id, week_start, expires_at);
+create index checkin_sessions_user_entry_date_idx
+  on checkin_sessions (user_id, entry_date, expires_at);
 create index checkin_sessions_expires_idx
   on checkin_sessions (expires_at);
 alter table checkin_sessions enable row level security;

@@ -90,9 +90,12 @@ export function registerAiRoutes(app: FastifyInstance, ctx: ServerContext) {
         }
     };
 
-    const isWeekCurrent = (weekStart: string, weekEnd: string): boolean => {
-        const currentDay = today(ctx.now());
-        return currentDay >= weekStart && currentDay <= weekEnd;
+    const isEntryCurrent = (
+        entryDate: string,
+        timeZone?: string | null,
+    ): boolean => {
+        const currentDay = today(ctx.now(), timeZone);
+        return entryDate === currentDay;
     };
 
     const resolveAiTarget = async (
@@ -123,9 +126,10 @@ export function registerAiRoutes(app: FastifyInstance, ctx: ServerContext) {
                     formName: record.summary.result.name,
                     formDescription: record.summary.result.description,
                     minorLikely,
-                    isCurrentWeek: isWeekCurrent(
-                        record.summary.weekStart,
-                        record.summary.weekEnd,
+                    isCurrentWeek: isEntryCurrent(
+                        record.summary.entryDate,
+                        ctx.store.snapshot().owners[caller.userId]?.preferences
+                            .timeZone,
                     ),
                     questionCount: await questionCountFor(
                         record.summary.result.releaseId,
@@ -142,6 +146,13 @@ export function registerAiRoutes(app: FastifyInstance, ctx: ServerContext) {
                     'NOT_FOUND',
                     'That saved check-in was not found.',
                 );
+            const liveSettings =
+                typeof ctx.liveStore.readSettings === 'function'
+                    ? await ctx.liveStore.readSettings(
+                          caller.userId,
+                          caller.token,
+                      )
+                    : null;
             const years = found.result.body.ageAtMeasurementYears;
             const snapshotMinor = years === null || years < 18;
             const minorLikely = found.sample
@@ -152,7 +163,10 @@ export function registerAiRoutes(app: FastifyInstance, ctx: ServerContext) {
                 formName: found.result.name,
                 formDescription: found.result.description,
                 minorLikely,
-                isCurrentWeek: isWeekCurrent(found.weekStart, found.weekEnd),
+                isCurrentWeek: isEntryCurrent(
+                    found.entryDate,
+                    liveSettings?.timeZone,
+                ),
                 questionCount: await questionCountFor(found.result.releaseId),
             };
         }
@@ -179,6 +193,16 @@ export function registerAiRoutes(app: FastifyInstance, ctx: ServerContext) {
                 'That unsaved result is no longer available.',
             );
         const minorLikely = await resolveMinorLikely(caller);
+        const previewTz =
+            caller.kind === 'live'
+                ? (
+                      await ctx.liveStore.readSettings(
+                          caller.userId,
+                          caller.token,
+                      )
+                  )?.timeZone
+                : ctx.store.snapshot().owners[caller.userId]?.preferences
+                      .timeZone;
         const code =
             preview.summary.result.code ||
             preview.summary.result.weeklyCode ||
@@ -189,10 +213,7 @@ export function registerAiRoutes(app: FastifyInstance, ctx: ServerContext) {
             formName: catalog.formName,
             formDescription: catalog.formDescription,
             minorLikely,
-            isCurrentWeek: isWeekCurrent(
-                preview.summary.weekStart,
-                preview.summary.weekEnd,
-            ),
+            isCurrentWeek: isEntryCurrent(preview.summary.entryDate, previewTz),
             questionCount: catalog.questionCount,
         };
     };

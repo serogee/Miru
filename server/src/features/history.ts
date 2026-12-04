@@ -47,7 +47,7 @@ export function registerHistoryRoutes(
             .filter((r) => r.ownerId === account.id)
             .sort(
                 (a, b) =>
-                    b.summary.weekStart.localeCompare(a.summary.weekStart) ||
+                    b.summary.entryDate.localeCompare(a.summary.entryDate) ||
                     a.summary.id.localeCompare(b.summary.id),
             );
         const offset = query.cursor
@@ -174,6 +174,13 @@ export function registerHistoryRoutes(
                     );
                 delete state.reflections[request.params.id];
                 delete state.revisions[request.params.id];
+                for (const [sessionId, session] of Object.entries(
+                    state.checkins,
+                )) {
+                    if (session.retakeId === request.params.id) {
+                        delete state.checkins[sessionId];
+                    }
+                }
             });
             return { removed: true };
         },

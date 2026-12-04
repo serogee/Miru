@@ -17,6 +17,7 @@ import {
 } from './config.ts';
 import { createProviderFromEnv } from './connectors/registry.ts';
 import { createStubProvider } from './connectors/stub.ts';
+import { isValidTimeZone } from './dates.ts';
 import { ServiceError } from './errors.ts';
 import { registerAccountRoutes } from './features/account.ts';
 import { registerAiRoutes } from './features/ai.ts';
@@ -254,6 +255,10 @@ export async function createApp(options: Options) {
                     ...(error.requiresAgeInput
                         ? { requiresAgeInput: true }
                         : {}),
+                    ...(error.options?.editLocked ? { editLocked: true } : {}),
+                    ...(error.options?.midnightRollover
+                        ? { midnightRollover: error.options.midnightRollover }
+                        : {}),
                 },
             });
         if (
@@ -337,15 +342,26 @@ export async function createApp(options: Options) {
         }
         if (!existing || existing.expiresAt <= now().getTime()) {
             token = randomUUID();
+            const headerTz = request.headers['x-miru-timezone'];
+            const initialTimeZone =
+                typeof headerTz === 'string' && isValidTimeZone(headerTz)
+                    ? headerTz.trim()
+                    : null;
             await store.update((state) => {
+                const ownerId = newOwner(state);
+                if (initialTimeZone) {
+                    state.owners[ownerId].preferences.timeZone =
+                        initialTimeZone;
+                }
                 state.browserSessions[token!] = {
-                    ownerId: newOwner(state),
+                    ownerId,
                     signedIn: false,
                     firstLoginSetupPending: false,
                     lastAccountId: existing
                         ? existing.lastAccountId ||
                           (existing.signedIn ? existing.ownerId : null)
                         : null,
+                    timeZone: initialTimeZone,
                     expiresAt: now().getTime() + 86400000,
                 };
             });
