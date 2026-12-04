@@ -1,5 +1,6 @@
 import { expect, test as base, type Page } from '@playwright/test';
 import { waitForHero as ready } from './hero-ready';
+import { previewLogin } from './setup';
 
 const test = base.extend<{ appErrors: string[] }>({
     appErrors: [
@@ -262,6 +263,35 @@ test('section anchors, home links, and keyboard skip navigation work', async ({
     });
     await page.getByRole('link', { name: 'Back to the clearing' }).click();
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+});
+
+test('greets signed-in returning visitors on the landing hero and links to dashboard and check-in', async ({
+    page,
+}) => {
+    await previewLogin(page, 'returning');
+    await page.goto('/dashboard');
+    await expect(page.locator('[data-reflection-heading]')).toBeVisible();
+    const latest = (
+        await (await page.request.get('/api/v1/reflections?limit=1')).json()
+    ).items[0];
+    await page.goto('/');
+    await ready(page);
+    await expect(page.locator('.hero-description')).toContainText(
+        `when you met ${latest.result.name}.`,
+    );
+    await expect(page.locator('.speech-bubble')).toContainText(
+        'I saved you a spot by the fire.',
+    );
+    await expect(
+        page.locator('.site-header [data-header-checkin]'),
+    ).toContainText('New check-in');
+    const clearingLink = page.getByRole('link', { name: 'Open my clearing' });
+    await expect(clearingLink).toHaveAttribute('href', '/dashboard');
+    await expect(
+        page.getByRole('link', { name: /Check in today/i }),
+    ).toHaveAttribute('href', '/checkin-test');
+    await clearingLink.click();
+    await expect(page).toHaveURL(/\/dashboard$/);
 });
 
 test.describe('mobile context', () => {
