@@ -10,7 +10,7 @@ import {
     ThemeSchema,
 } from '../../../shared/contracts.ts';
 import { validateProfile } from '../assessment.ts';
-import { completedYears, today } from '../dates.ts';
+import { completedYears, normalizeTimeZone, today } from '../dates.ts';
 import { ServiceError } from '../errors.ts';
 import { seedSampleWeeks } from '../samples.ts';
 import { defaultPreferences } from '../store/types.ts';
@@ -82,6 +82,12 @@ export function registerAccountRoutes(
                     delete state.owners[guestOwner];
             }
             const account = state.owners[browser.ownerId];
+            if (
+                account.preferences.timeZone === null &&
+                browser.timeZone !== null
+            ) {
+                account.preferences.timeZone = browser.timeZone;
+            }
             browser.firstLoginSetupPending = !account.hasSignedIn;
             if (browser.firstLoginSetupPending)
                 account.setupStatus = 'not-started';
@@ -118,31 +124,40 @@ export function registerAccountRoutes(
     app.get('/api/v1/profile', async (request) => {
         const liveCaller = await resolveLiveBearer(ctx, request);
         if (liveCaller) {
-            const profile =
-                (await ctx.liveStore.readProfile(
-                    liveCaller.userId,
-                    liveCaller.token,
-                )) ?? emptyProfile;
+            const [profileData, settings] = await Promise.all([
+                ctx.liveStore.readProfile(liveCaller.userId, liveCaller.token),
+                ctx.liveStore.readSettings(liveCaller.userId, liveCaller.token),
+            ]);
+            const profile = profileData ?? emptyProfile;
             return ProfileResponseSchema.parse({
                 measurementGuidance: await measurementGuidance(ctx),
                 profile,
                 revision: 0,
                 ageYears: profile.dateOfBirth
-                    ? completedYears(profile.dateOfBirth, today(ctx.now()))
+                    ? completedYears(
+                          profile.dateOfBirth,
+                          today(ctx.now(), settings?.timeZone ?? null),
+                      )
                     : null,
             });
         }
         if (ctx.mode === 'live')
             throw new ServiceError('UNAUTHENTICATED', 'Sign in to continue.');
         const state = ctx.store.snapshot();
-        const account = owner(ctx, state, request);
+        const browser = actor(ctx, state, request);
+        const account = state.owners[browser.ownerId];
         const profile = state.profiles[account.profileId];
+        const timeZone =
+            account.preferences.timeZone ?? browser.timeZone ?? null;
         return ProfileResponseSchema.parse({
             measurementGuidance: await measurementGuidance(ctx),
             profile,
             revision: account.profileRevision,
             ageYears: profile.dateOfBirth
-                ? completedYears(profile.dateOfBirth, today(ctx.now()))
+                ? completedYears(
+                      profile.dateOfBirth,
+                      today(ctx.now(), timeZone),
+                  )
                 : null,
         });
     });
@@ -158,17 +173,23 @@ export function registerAccountRoutes(
         const profile = validateProfile(input.profile, ctx.now());
         const liveCaller = await resolveLiveBearer(ctx, request);
         if (liveCaller) {
-            const saved = await ctx.liveStore.writeProfile(
-                liveCaller.userId,
-                liveCaller.token,
-                profile,
-            );
+            const [saved, settings] = await Promise.all([
+                ctx.liveStore.writeProfile(
+                    liveCaller.userId,
+                    liveCaller.token,
+                    profile,
+                ),
+                ctx.liveStore.readSettings(liveCaller.userId, liveCaller.token),
+            ]);
             return ProfileResponseSchema.parse({
                 measurementGuidance: await measurementGuidance(ctx),
                 profile: saved,
                 revision: 0,
                 ageYears: saved.dateOfBirth
-                    ? completedYears(saved.dateOfBirth, today(ctx.now()))
+                    ? completedYears(
+                          saved.dateOfBirth,
+                          today(ctx.now(), settings?.timeZone ?? null),
+                      )
                     : null,
             });
         }
@@ -189,13 +210,19 @@ export function registerAccountRoutes(
             actor(ctx, state, request).firstLoginSetupPending = false;
         });
         const state = ctx.store.snapshot();
-        const account = owner(ctx, state, request);
+        const browser = actor(ctx, state, request);
+        const account = state.owners[browser.ownerId];
+        const timeZone =
+            account.preferences.timeZone ?? browser.timeZone ?? null;
         return ProfileResponseSchema.parse({
             measurementGuidance: await measurementGuidance(ctx),
             profile,
             revision: account.profileRevision,
             ageYears: profile.dateOfBirth
-                ? completedYears(profile.dateOfBirth, today(ctx.now()))
+                ? completedYears(
+                      profile.dateOfBirth,
+                      today(ctx.now(), timeZone),
+                  )
                 : null,
         });
     });
@@ -248,13 +275,23 @@ export function registerAccountRoutes(
             autoAdvance: true,
             bodyProportion: true,
             theme: true,
+            timeZone: true,
         })
             .extend({
                 autoAdvance: z.boolean().optional(),
                 bodyProportion: BodyProportionSchema.optional(),
                 theme: ThemeSchema.optional(),
+                timeZone: z.string().nullable().optional(),
             })
             .parse(request.body);
+        const normalizedTz =
+            input.timeZone === undefined
+                ? undefined
+                : normalizeTimeZone(input.timeZone);
+        const patch = {
+            ...input,
+            ...(normalizedTz !== undefined ? { timeZone: normalizedTz } : {}),
+        };
         const liveCaller = await resolveLiveBearer(ctx, request);
         if (liveCaller) {
             const current =
@@ -262,17 +299,20 @@ export function registerAccountRoutes(
                     liveCaller.userId,
                     liveCaller.token,
                 )) ?? defaultPreferences;
-            const next = PreferencesSchema.parse({ ...current, ...input });
+            const next = PreferencesSchema.parse({ ...current, ...patch });
             return ctx.liveStore.writeSettings(
                 liveCaller.userId,
                 liveCaller.token,
                 next,
             );
         }
-        let preferences = input as z.infer<typeof PreferencesSchema>;
+        let preferences = defaultPreferences;
         await ctx.store.update((state) => {
             const account = owner(ctx, state, request);
-            preferences = { ...account.preferences, ...input };
+            preferences = PreferencesSchema.parse({
+                ...account.preferences,
+                ...patch,
+            });
             account.preferences = preferences;
         });
         return preferences;

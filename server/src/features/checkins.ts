@@ -1,4 +1,4 @@
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import {
@@ -14,15 +14,12 @@ import {
     validateAnswers,
 } from '../assessment.ts';
 import { sha256 } from '../config.ts';
-import { calendarDay, completedYears, today, weekRange } from '../dates.ts';
+import { completedYears, today } from '../dates.ts';
 import { ServiceError } from '../errors.ts';
 import type { Release, ReleaseTarget } from '../model.ts';
+import { type CheckinRecord, type StoredReflection } from '../store/types.ts';
 import {
-    defaultPreferences,
-    type CheckinRecord,
-    type StoredReflection,
-} from '../store/types.ts';
-import {
+    actor,
     answersDto,
     localCheckin,
     localReflection,
@@ -33,20 +30,47 @@ import {
     resolveLiveBearer,
     sendExport,
     sessionDto,
+    type LiveCaller,
     type ServerContext,
 } from './context.ts';
 
 const CHECKIN_TTL_MS = 86_400_000;
+const PAST_ENTRY_LOCKED_MESSAGE =
+    'Past entries are locked and can only be deleted.';
+const MIDNIGHT_RETAKE_LOCKED_MESSAGE =
+    'Because it is now a new day, edits to a past entry can no longer be saved. Past entries are locked and can only be deleted.';
+
+async function resolveCallerTimeZone(
+    ctx: ServerContext,
+    request: FastifyRequest,
+    liveCaller: LiveCaller | null,
+): Promise<string | null> {
+    if (liveCaller) {
+        const settings = await ctx.liveStore.readSettings(
+            liveCaller.userId,
+            liveCaller.token,
+        );
+        return settings?.timeZone ?? null;
+    }
+    const token = ctx.requestBrowser.get(request);
+    if (!token) return null;
+    const state = ctx.store.snapshot();
+    const session = state.browserSessions[token];
+    if (!session || session.expiresAt <= ctx.now().getTime()) return null;
+    const ownerRecord = state.owners[session.ownerId];
+    return ownerRecord?.preferences.timeZone ?? session.timeZone ?? null;
+}
 
 function resolveNewRelease(
     target: ReleaseTarget,
     dateOfBirth: string | null,
     ageYears: number | undefined,
     now: Date,
+    timeZone: string | null,
 ): Release {
     if (target.kind === 'single') return target.release;
     const resolvedAge = dateOfBirth
-        ? completedYears(dateOfBirth, today(now))
+        ? completedYears(dateOfBirth, today(now, timeZone))
         : ageYears;
     if (resolvedAge === undefined) {
         throw new ServiceError(
@@ -77,7 +101,10 @@ export function registerCheckinRoutes(
     app.post('/api/v1/checkins', async (request) => {
         const input = z
             .object({
-                weekDate: z.string().optional(),
+                entryDate: z
+                    .string()
+                    .regex(/^\d{4}-\d{2}-\d{2}$/)
+                    .optional(),
                 retakeId: z.string().optional(),
                 ageYears: z.number().int().min(1).max(120).optional(),
             })
@@ -97,48 +124,51 @@ export function registerCheckinRoutes(
                 'NOT_FOUND',
                 'That saved check-in was not found.',
             );
-        if (
-            input.weekDate &&
-            calendarDay(input.weekDate) > calendarDay(today(ctx.now()))
-        )
-            throw new ServiceError(
-                'VALIDATION',
-                'Choose the current week or a past week.',
-            );
-        const liveSettings = liveCaller
-            ? await ctx.liveStore.readSettings(
-                  liveCaller.userId,
-                  liveCaller.token,
-              )
-            : null;
         const activeTarget = await ctx.target();
 
         // In live mode, signed-in drafts and previews are stored directly in
         // Supabase checkin_sessions rather than local server/.data/state.json.
         if (liveCaller && ctx.mode === 'live') {
-            const range = liveOriginal
-                ? {
-                      weekStart: liveOriginal.summary.weekStart,
-                      weekEnd: liveOriginal.summary.weekEnd,
-                  }
-                : weekRange(
-                      input.weekDate || today(ctx.now()),
-                      liveSettings?.weekStartsOn ??
-                          defaultPreferences.weekStartsOn,
-                  );
+            const timeZone = await resolveCallerTimeZone(
+                ctx,
+                request,
+                liveCaller,
+            );
+            const localToday = today(ctx.now(), timeZone);
+            if (input.entryDate && input.entryDate !== localToday)
+                throw new ServiceError(
+                    'VALIDATION',
+                    'New check-ins can only be recorded for today.',
+                );
+            if (liveOriginal && liveOriginal.summary.entryDate !== localToday)
+                throw new ServiceError(
+                    'FORBIDDEN',
+                    PAST_ENTRY_LOCKED_MESSAGE,
+                    undefined,
+                    undefined,
+                    undefined,
+                    { editLocked: true },
+                );
+            const entryDate = liveOriginal
+                ? liveOriginal.summary.entryDate
+                : localToday;
             if (!liveOriginal) {
-                const duplicate = await ctx.liveStore.findReflectionByWeek?.(
+                const duplicate = await ctx.liveStore.findReflectionByDate?.(
                     liveCaller.userId,
                     liveCaller.token,
-                    range.weekStart,
+                    entryDate,
                 );
                 if (duplicate) {
-                    const { id, weekStart, weekEnd } = duplicate;
+                    const {
+                        id,
+                        entryDate: duplicateDate,
+                        revision,
+                    } = duplicate;
                     throw new ServiceError(
                         'CONFLICT',
-                        'This week already has an entry. You can update it or choose another week.',
+                        "Today already has an entry. You can update today's entry or view it on your dashboard.",
                         undefined,
-                        { id, weekStart, weekEnd },
+                        { id, entryDate: duplicateDate, revision },
                     );
                 }
             }
@@ -152,7 +182,7 @@ export function registerCheckinRoutes(
                 liveCaller.userId,
                 liveCaller.token,
                 {
-                    weekStart: range.weekStart,
+                    entryDate,
                     retakeId: input.retakeId || null,
                     retakeRevision: liveOriginal?.summary.revision ?? null,
                     nowMs,
@@ -174,6 +204,7 @@ export function registerCheckinRoutes(
                     liveProfile?.dateOfBirth ?? null,
                     input.ageYears,
                     ctx.now(),
+                    timeZone,
                 ).manifest.releaseId;
             }
             const record: CheckinRecord = {
@@ -184,7 +215,7 @@ export function registerCheckinRoutes(
                 profileRevision:
                     liveOriginal?.summary.result.profileRevision ?? 0,
                 releaseId,
-                ...range,
+                entryDate,
                 revision: 0,
                 answers: [],
                 note: liveOriginal?.note || '',
@@ -203,36 +234,55 @@ export function registerCheckinRoutes(
             return sessionDto(ctx, persisted);
         }
 
+        const liveTimeZone = liveCaller
+            ? await resolveCallerTimeZone(ctx, request, liveCaller)
+            : null;
         const result = await ctx.store.update(async (state) => {
-            const account = owner(ctx, state, request);
+            const browser = actor(ctx, state, request);
+            const account = state.owners[browser.ownerId];
+            const timeZone = liveCaller
+                ? liveTimeZone
+                : (account.preferences.timeZone ?? browser.timeZone ?? null);
+            const localToday = today(ctx.now(), timeZone);
+            if (input.entryDate && input.entryDate !== localToday)
+                throw new ServiceError(
+                    'VALIDATION',
+                    'New check-ins can only be recorded for today.',
+                );
             const original = liveCaller
                 ? liveOriginal
                 : input.retakeId
                   ? localReflection(ctx, state, request, input.retakeId)
                   : null;
-            const range = original
-                ? {
-                      weekStart: original.summary.weekStart,
-                      weekEnd: original.summary.weekEnd,
-                  }
-                : weekRange(
-                      input.weekDate || today(ctx.now()),
-                      liveSettings?.weekStartsOn ??
-                          account.preferences.weekStartsOn,
-                  );
+            if (original && original.summary.entryDate !== localToday)
+                throw new ServiceError(
+                    'FORBIDDEN',
+                    PAST_ENTRY_LOCKED_MESSAGE,
+                    undefined,
+                    undefined,
+                    undefined,
+                    { editLocked: true },
+                );
+            const entryDate = original
+                ? original.summary.entryDate
+                : localToday;
             if (!original && !liveCaller) {
                 const duplicate = Object.values(state.reflections).find(
                     (r) =>
                         r.ownerId === account.id &&
-                        r.summary.weekStart === range.weekStart,
+                        r.summary.entryDate === entryDate,
                 );
                 if (duplicate) {
-                    const { id, weekStart, weekEnd } = duplicate.summary;
+                    const {
+                        id,
+                        entryDate: duplicateDate,
+                        revision,
+                    } = duplicate.summary;
                     throw new ServiceError(
                         'CONFLICT',
-                        'This week already has an entry. You can update it or choose another week.',
+                        "Today already has an entry. You can update today's entry or view it on your dashboard.",
                         undefined,
-                        { id, weekStart, weekEnd },
+                        { id, entryDate: duplicateDate, revision },
                     );
                 }
             }
@@ -240,7 +290,7 @@ export function registerCheckinRoutes(
                 (c) =>
                     c.ownerId === account.id &&
                     c.liveUserId === (liveCaller?.userId ?? null) &&
-                    c.weekStart === range.weekStart &&
+                    c.entryDate === entryDate &&
                     c.retakeId === (input.retakeId || null) &&
                     c.retakeRevision === (original?.summary.revision ?? null) &&
                     c.profileId ===
@@ -257,6 +307,7 @@ export function registerCheckinRoutes(
                       profile?.dateOfBirth ?? null,
                       input.ageYears,
                       ctx.now(),
+                      timeZone,
                   ).manifest.releaseId;
             const id = randomUUID();
             const record: CheckinRecord = {
@@ -268,7 +319,7 @@ export function registerCheckinRoutes(
                     original?.summary.result.profileRevision ??
                     account.profileRevision,
                 releaseId,
-                ...range,
+                entryDate,
                 revision: 0,
                 answers: [],
                 note: original?.note || '',
@@ -394,6 +445,21 @@ export function registerCheckinRoutes(
                 request.params.id,
                 liveCaller,
             );
+            const timeZone = await resolveCallerTimeZone(
+                ctx,
+                request,
+                liveCaller,
+            );
+            const localToday = today(ctx.now(), timeZone);
+            if (current.retakeId !== null && current.entryDate !== localToday)
+                throw new ServiceError(
+                    'FORBIDDEN',
+                    MIDNIGHT_RETAKE_LOCKED_MESSAGE,
+                    undefined,
+                    undefined,
+                    undefined,
+                    { editLocked: true },
+                );
             const config = await ctx.release(current.releaseId);
             validateAnswers(config, input.answers);
             if (source === 'live' && liveCaller) {
@@ -445,6 +511,15 @@ export function registerCheckinRoutes(
                         );
                     }
                 }
+                if (record.retakeId !== null && record.entryDate !== localToday)
+                    throw new ServiceError(
+                        'FORBIDDEN',
+                        MIDNIGHT_RETAKE_LOCKED_MESSAGE,
+                        undefined,
+                        undefined,
+                        undefined,
+                        { editLocked: true },
+                    );
                 if (record.revision !== input.expectedRevision)
                     throw new ServiceError(
                         'CONFLICT',
@@ -470,6 +545,21 @@ export function registerCheckinRoutes(
                 request.params.id,
                 liveCaller,
             );
+            const timeZone = await resolveCallerTimeZone(
+                ctx,
+                request,
+                liveCaller,
+            );
+            const localToday = today(ctx.now(), timeZone);
+            if (current.retakeId !== null && current.entryDate !== localToday)
+                throw new ServiceError(
+                    'FORBIDDEN',
+                    MIDNIGHT_RETAKE_LOCKED_MESSAGE,
+                    undefined,
+                    undefined,
+                    undefined,
+                    { editLocked: true },
+                );
             const config = await ctx.release(current.releaseId);
             const liveProfile = liveCaller
                 ? await ctx.liveStore.readProfile(
@@ -538,8 +628,7 @@ export function registerCheckinRoutes(
                     profileId: current.profileId,
                     summary: {
                         id: randomUUID(),
-                        weekStart: current.weekStart,
-                        weekEnd: current.weekEnd,
+                        entryDate: current.entryDate,
                         createdAt: timestamp,
                         updatedAt: timestamp,
                         revision: 0,
@@ -603,6 +692,15 @@ export function registerCheckinRoutes(
                         record.liveUserId = liveCaller.userId;
                     }
                 }
+                if (record.retakeId !== null && record.entryDate !== localToday)
+                    throw new ServiceError(
+                        'FORBIDDEN',
+                        MIDNIGHT_RETAKE_LOCKED_MESSAGE,
+                        undefined,
+                        undefined,
+                        undefined,
+                        { editLocked: true },
+                    );
                 const cached = record.submissions[input.idempotencyKey];
                 if (cached) {
                     if (cached.fingerprint !== fingerprint)
@@ -632,8 +730,7 @@ export function registerCheckinRoutes(
                     profileId: record.profileId,
                     summary: {
                         id: randomUUID(),
-                        weekStart: record.weekStart,
-                        weekEnd: record.weekEnd,
+                        entryDate: record.entryDate,
                         createdAt: timestamp,
                         updatedAt: timestamp,
                         revision: 0,
@@ -748,6 +845,14 @@ export function registerCheckinRoutes(
                     previewId: z.string(),
                     idempotencyKey: z.string().min(8).max(100),
                     replaceSample: SampleReplacementSchema.optional(),
+                    rolloverAction: z
+                        .enum(['save-for-today', 'update-today'])
+                        .optional(),
+                    expectedTargetRevision: z
+                        .number()
+                        .int()
+                        .positive()
+                        .optional(),
                 })
                 .strict()
                 .parse(request.body);
@@ -767,17 +872,113 @@ export function registerCheckinRoutes(
                         'NOT_FOUND',
                         'Calculate this check-in before saving it.',
                     );
-                if (!record.retakeId) {
-                    const duplicate =
-                        await ctx.liveStore.findReflectionByWeek?.(
+                const timeZone = await resolveCallerTimeZone(
+                    ctx,
+                    request,
+                    liveCaller,
+                );
+                const localToday = today(ctx.now(), timeZone);
+                if (record.retakeId !== null && record.entryDate !== localToday)
+                    throw new ServiceError(
+                        'FORBIDDEN',
+                        MIDNIGHT_RETAKE_LOCKED_MESSAGE,
+                        undefined,
+                        undefined,
+                        undefined,
+                        { editLocked: true },
+                    );
+                const toSave = structuredClone(submitted);
+                if (
+                    record.retakeId === null &&
+                    record.entryDate !== localToday
+                ) {
+                    const existingToday =
+                        await ctx.liveStore.findReflectionByDate?.(
                             liveCaller.userId,
                             liveCaller.token,
-                            record.weekStart,
+                            localToday,
+                        );
+                    const rolloverMeta = {
+                        midnightRollover: {
+                            targetDate: localToday,
+                            ...(existingToday
+                                ? {
+                                      existingEntry: {
+                                          id: existingToday.id,
+                                          entryDate: existingToday.entryDate,
+                                          revision: existingToday.revision,
+                                      },
+                                  }
+                                : {}),
+                        },
+                    };
+                    if (!input.rolloverAction)
+                        throw new ServiceError(
+                            'CONFLICT',
+                            existingToday
+                                ? `It is now ${localToday}, which already has a saved entry. Choose whether to update today's entry or discard this draft.`
+                                : `It is now ${localToday}. Confirm to save this draft as today's entry.`,
+                            undefined,
+                            undefined,
+                            undefined,
+                            rolloverMeta,
+                        );
+                    if (input.rolloverAction === 'save-for-today') {
+                        if (existingToday)
+                            throw new ServiceError(
+                                'CONFLICT',
+                                `It is now ${localToday}, which already has a saved entry. Choose whether to update today's entry or discard this draft.`,
+                                undefined,
+                                undefined,
+                                undefined,
+                                rolloverMeta,
+                            );
+                        toSave.summary.entryDate = localToday;
+                    } else {
+                        if (!existingToday)
+                            throw new ServiceError(
+                                'CONFLICT',
+                                `Today (${localToday}) no longer has a saved entry. Confirm to save this draft for today.`,
+                                undefined,
+                                undefined,
+                                undefined,
+                                rolloverMeta,
+                            );
+                        if (
+                            input.expectedTargetRevision !== undefined &&
+                            existingToday.revision !==
+                                input.expectedTargetRevision
+                        )
+                            throw new ServiceError(
+                                'CONFLICT',
+                                "Today's entry was updated elsewhere. Review it before replacing.",
+                                undefined,
+                                undefined,
+                                undefined,
+                                rolloverMeta,
+                            );
+                        toSave.summary.id = existingToday.id;
+                        toSave.summary.entryDate = localToday;
+                        toSave.summary.createdAt = existingToday.createdAt;
+                        toSave.summary.revision = existingToday.revision + 1;
+                    }
+                } else if (!record.retakeId) {
+                    const duplicate =
+                        await ctx.liveStore.findReflectionByDate?.(
+                            liveCaller.userId,
+                            liveCaller.token,
+                            record.entryDate,
                         );
                     if (duplicate)
                         throw new ServiceError(
                             'CONFLICT',
-                            'This week already has a saved entry.',
+                            'Today already has a saved entry.',
+                            undefined,
+                            {
+                                id: duplicate.id,
+                                entryDate: duplicate.entryDate,
+                                revision: duplicate.revision,
+                            },
                         );
                 }
                 if (source === 'local' && record.liveUserId === null) {
@@ -789,7 +990,7 @@ export function registerCheckinRoutes(
                 }
                 const saved = await ctx.liveStore.saveCheckin(
                     liveCaller.userId,
-                    submitted,
+                    toSave,
                 );
                 return reflectionDto(saved);
             }
@@ -799,7 +1000,8 @@ export function registerCheckinRoutes(
                     'Sign in to save your check-in.',
                 );
             const saved = await ctx.store.update((state) => {
-                const account = owner(ctx, state, request, true);
+                const browser = actor(ctx, state, request, true);
+                const account = state.owners[browser.ownerId];
                 const record = localCheckin(
                     ctx,
                     state,
@@ -814,13 +1016,29 @@ export function registerCheckinRoutes(
                         'NOT_FOUND',
                         'Calculate this check-in before saving it.',
                     );
+                const timeZone =
+                    account.preferences.timeZone ?? browser.timeZone ?? null;
+                const localToday = today(ctx.now(), timeZone);
+                if (record.retakeId !== null && record.entryDate !== localToday)
+                    throw new ServiceError(
+                        'FORBIDDEN',
+                        MIDNIGHT_RETAKE_LOCKED_MESSAGE,
+                        undefined,
+                        undefined,
+                        undefined,
+                        { editLocked: true },
+                    );
                 const key = account.id + ':' + input.idempotencyKey;
                 const fingerprint = sha256(
                     record.id +
                         ':' +
                         input.previewId +
                         ':' +
-                        JSON.stringify(input.replaceSample || null),
+                        JSON.stringify(input.replaceSample || null) +
+                        ':' +
+                        JSON.stringify(input.rolloverAction || null) +
+                        ':' +
+                        JSON.stringify(input.expectedTargetRevision || null),
                 );
                 const cached = state.saveKeys[key];
                 if (cached) {
@@ -842,26 +1060,112 @@ export function registerCheckinRoutes(
                         'VALIDATION',
                         'A retake cannot replace a different sample.',
                     );
-                const old = record.retakeId
-                    ? localReflection(ctx, state, request, record.retakeId)
-                    : input.replaceSample
-                      ? localReflection(
-                            ctx,
-                            state,
-                            request,
-                            input.replaceSample.id,
+
+                let targetEntryDate = record.entryDate;
+                let rolloverTarget: StoredReflection | null = null;
+                const crossedMidnight =
+                    record.retakeId === null && record.entryDate !== localToday;
+                if (crossedMidnight) {
+                    if (input.replaceSample)
+                        throw new ServiceError(
+                            'VALIDATION',
+                            'A draft from an earlier day cannot replace a sample directly.',
+                        );
+                    const existingToday =
+                        Object.values(state.reflections).find(
+                            (r) =>
+                                r.ownerId === account.id &&
+                                r.summary.entryDate === localToday,
+                        ) ?? null;
+                    const rolloverMeta = {
+                        midnightRollover: {
+                            targetDate: localToday,
+                            ...(existingToday
+                                ? {
+                                      existingEntry: {
+                                          id: existingToday.summary.id,
+                                          entryDate:
+                                              existingToday.summary.entryDate,
+                                          revision:
+                                              existingToday.summary.revision,
+                                      },
+                                  }
+                                : {}),
+                        },
+                    };
+                    if (!input.rolloverAction)
+                        throw new ServiceError(
+                            'CONFLICT',
+                            existingToday
+                                ? `It is now ${localToday}, which already has a saved entry. Choose whether to update today's entry or discard this draft.`
+                                : `It is now ${localToday}. Confirm to save this draft as today's entry.`,
+                            undefined,
+                            undefined,
+                            undefined,
+                            rolloverMeta,
+                        );
+                    if (input.rolloverAction === 'save-for-today') {
+                        if (existingToday)
+                            throw new ServiceError(
+                                'CONFLICT',
+                                `It is now ${localToday}, which already has a saved entry. Choose whether to update today's entry or discard this draft.`,
+                                undefined,
+                                undefined,
+                                undefined,
+                                rolloverMeta,
+                            );
+                        targetEntryDate = localToday;
+                    } else {
+                        if (!existingToday)
+                            throw new ServiceError(
+                                'CONFLICT',
+                                `Today (${localToday}) no longer has a saved entry. Confirm to save this draft for today.`,
+                                undefined,
+                                undefined,
+                                undefined,
+                                rolloverMeta,
+                            );
+                        if (
+                            input.expectedTargetRevision === undefined ||
+                            existingToday.summary.revision !==
+                                input.expectedTargetRevision
                         )
-                      : null;
+                            throw new ServiceError(
+                                'CONFLICT',
+                                "Today's entry was updated elsewhere. Review it before replacing.",
+                                undefined,
+                                undefined,
+                                undefined,
+                                rolloverMeta,
+                            );
+                        targetEntryDate = localToday;
+                        rolloverTarget = existingToday;
+                    }
+                }
+
+                const old = rolloverTarget
+                    ? rolloverTarget
+                    : record.retakeId
+                      ? localReflection(ctx, state, request, record.retakeId)
+                      : input.replaceSample
+                        ? localReflection(
+                              ctx,
+                              state,
+                              request,
+                              input.replaceSample.id,
+                          )
+                        : null;
                 if (
                     input.replaceSample &&
                     (!old?.summary.sample ||
-                        old.summary.weekStart !== record.weekStart)
+                        old.summary.entryDate !== targetEntryDate)
                 )
                     throw new ServiceError(
                         'CONFLICT',
-                        'Only a sample for this same week can be replaced.',
+                        'Only a sample for this same day can be replaced.',
                     );
                 if (
+                    !rolloverTarget &&
                     old &&
                     old.summary.revision !==
                         (input.replaceSample?.expectedRevision ??
@@ -869,20 +1173,27 @@ export function registerCheckinRoutes(
                 )
                     throw new ServiceError(
                         'CONFLICT',
-                        'This week was updated elsewhere. Its newer result is retained.',
+                        'This day was updated elsewhere. Its newer result is retained.',
                     );
                 const duplicate = Object.values(state.reflections).find(
                     (r) =>
                         r.ownerId === account.id &&
-                        r.summary.weekStart === record.weekStart,
+                        r.summary.entryDate === targetEntryDate,
                 );
                 if (duplicate && duplicate.summary.id !== old?.summary.id)
                     throw new ServiceError(
                         'CONFLICT',
-                        'This week already has a saved entry.',
+                        'Today already has a saved entry.',
+                        undefined,
+                        {
+                            id: duplicate.summary.id,
+                            entryDate: duplicate.summary.entryDate,
+                            revision: duplicate.summary.revision,
+                        },
                     );
                 const next = structuredClone(submitted);
                 next.ownerId = account.id;
+                next.summary.entryDate = targetEntryDate;
                 if (old) {
                     next.summary.id = old.summary.id;
                     next.summary.createdAt = old.summary.createdAt;
@@ -890,7 +1201,9 @@ export function registerCheckinRoutes(
                     (state.revisions[old.summary.id] ||= []).push(old);
                 } else next.summary.revision = 1;
                 next.summary.sample =
-                    !!old?.summary.sample && !input.replaceSample;
+                    !!old?.summary.sample &&
+                    !input.replaceSample &&
+                    !rolloverTarget;
                 next.summary.sampleEdited = next.summary.sample;
                 next.summary.updatedAt = ctx.now().toISOString();
                 state.reflections[next.summary.id] = next;

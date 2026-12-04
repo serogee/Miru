@@ -9,8 +9,7 @@ import {
 const draft: SavedDraft = {
     sessionId: 's1',
     previewId: 'p1',
-    weekStart: '2026-11-16',
-    weekEnd: '2026-11-22',
+    entryDate: '2026-11-16',
     releaseVersion: 'miru-weekly-demo-6',
     answers: [{ questionId: 'q1', choiceId: 'c1' }],
     note: 'A quiet week.',
@@ -60,8 +59,18 @@ describe('guest draft persistence', () => {
         expect(restoreGuestDraft()).toEqual(draft);
     });
 
-    it('tolerates corrupted data', () => {
+    it('tolerates corrupted data and ignores legacy weekStart drafts', () => {
         store.set('miru-draft', 'not json');
+        expect(restoreGuestDraft()).toBeNull();
+        store.set(
+            'miru-draft',
+            JSON.stringify({
+                sessionId: 's1',
+                previewId: 'p1',
+                weekStart: '2026-11-16',
+                weekEnd: '2026-11-22',
+            }),
+        );
         expect(restoreGuestDraft()).toBeNull();
     });
 

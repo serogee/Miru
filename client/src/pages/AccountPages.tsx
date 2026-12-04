@@ -9,7 +9,6 @@ import {
 } from '../../../shared/contracts';
 import { MimuDoll } from '../components/mimu/MimuDoll';
 import { asError, useServices } from '../app/Services';
-import { ApiFailure } from '../integrations/contracts';
 import { resumeAfterProfile, returnDestination } from '../app/navigation';
 import { clearGuestDraft, restoreGuestDraft } from '../lib/draft';
 import { clearOAuthReturnTo, consumeOAuthReturnTo } from '../lib/auth';
@@ -123,35 +122,9 @@ export function LoginPage() {
         setBusy(true);
         setError(null);
         try {
-            let requested = destination ? returnDestination(destination) : null;
-            if (requested && !currentAccount?.signedIn) {
-                const targetUrl = new URL(requested, window.location.origin);
-                if (
-                    targetUrl.pathname === '/checkin' &&
-                    targetUrl.searchParams.has('week') &&
-                    !targetUrl.searchParams.has('session') &&
-                    !targetUrl.searchParams.has('retake')
-                ) {
-                    try {
-                        const draft = await api.startCheckin({
-                            weekDate: targetUrl.searchParams.get('week')!,
-                        });
-                        targetUrl.searchParams.set('session', draft.id);
-                        requested =
-                            targetUrl.pathname +
-                            targetUrl.search +
-                            targetUrl.hash;
-                    } catch (reason) {
-                        if (
-                            !(
-                                reason instanceof ApiFailure &&
-                                reason.detail.requiresAgeInput
-                            )
-                        )
-                            throw reason;
-                    }
-                }
-            }
+            const requested = destination
+                ? returnDestination(destination)
+                : null;
             const account = await api.signIn(mode);
             restored.current = true;
             setAccount(account);
@@ -517,8 +490,8 @@ function PreferencesEditor({ initial }: { initial: Preferences }) {
                             Start my week on
                         </label>
                         <p className="mt-1 text-xs leading-relaxed text-[#4b6359]">
-                            Applies to new check-ins. Existing weeks keep their
-                            dates. Time zone: Asia/Manila.
+                            Controls how saved check-ins are grouped into weeks
+                            in your history.
                         </p>
                     </div>
                     <div className="w-full sm:w-48">

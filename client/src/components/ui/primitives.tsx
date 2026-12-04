@@ -262,9 +262,47 @@ export function Page({
         </>
     );
 }
+export function entryDateLabel(entryDate: string) {
+    return new Intl.DateTimeFormat('en-US', {
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric',
+        timeZone: 'UTC',
+    }).format(new Date(entryDate + 'T00:00:00Z'));
+}
+
+export function localToday(timeZone?: string | null): string {
+    const resolved =
+        timeZone ||
+        (() => {
+            try {
+                return (
+                    Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
+                );
+            } catch {
+                return 'UTC';
+            }
+        })();
+    try {
+        return new Intl.DateTimeFormat('en-CA', {
+            timeZone: resolved,
+            year: 'numeric',
+            month: '2-digit',
+            day: '2-digit',
+        }).format(new Date());
+    } catch {
+        return new Intl.DateTimeFormat('en-CA', {
+            timeZone: 'UTC',
+            year: 'numeric',
+            month: '2-digit',
+            day: '2-digit',
+        }).format(new Date());
+    }
+}
+
 export function weekLabel(start: string, end: string) {
     const format = (value: string) =>
-        new Intl.DateTimeFormat('en-PH', {
+        new Intl.DateTimeFormat('en-US', {
             month: 'short',
             day: 'numeric',
             year: 'numeric',

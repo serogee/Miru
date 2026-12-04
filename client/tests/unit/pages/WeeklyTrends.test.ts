@@ -16,8 +16,7 @@ import {
 function week(date: string, sample = false): Reflection {
     return {
         id: date,
-        weekStart: date,
-        weekEnd: date,
+        entryDate: date,
         createdAt: date,
         updatedAt: date,
         revision: 1,

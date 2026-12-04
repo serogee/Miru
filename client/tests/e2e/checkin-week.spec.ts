@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { createPreview, manualQuestions, previewLogin } from './setup';
 
-test('an occupied week opens a dialog and updates its entry with fresh answers', async ({
+test('an occupied day opens a dialog to update today with fresh answers and locks past retakes', async ({
     page,
 }) => {
     await previewLogin(page);
@@ -12,7 +12,7 @@ test('an occupied week opens a dialog and updates its entry with fresh answers',
         {
             data: {
                 previewId: preview.previewId,
-                idempotencyKey: 'save-current-week',
+                idempotencyKey: 'save-current-day',
             },
         },
     );
@@ -21,44 +21,18 @@ test('an occupied week opens a dialog and updates its entry with fresh answers',
 
     await page.goto('/checkin');
     const duplicate = page.getByRole('dialog', {
-        name: 'This week already has an entry',
+        name: 'Today already has an entry',
     });
     await expect(duplicate).toBeVisible();
     await expect(page).toHaveURL(/\/checkin$/);
     await expect(page.getByRole('alert')).toHaveCount(0);
-    await duplicate
-        .getByRole('button', { name: 'Choose another week' })
-        .click();
-    const chooser = page.getByRole('dialog', {
-        name: 'Choose a check-in week',
-    });
-    await chooser.getByLabel('A day in this week').fill('2020-03-02');
-    await chooser.getByRole('button', { name: 'Open this week' }).click();
-    await expect(page.locator('[data-age-gate]')).toBeVisible();
-    await page.getByLabel('How old are you? (in years)').fill('16');
-    await page
-        .getByRole('button', { name: 'Start check-in', exact: true })
-        .click();
-
-    const week = page.getByRole('button', { name: /^Change check-in week/ });
-    await expect(week).toBeEnabled();
-    const otherDraftUrl = page.url();
-    await page.getByRole('radio', { name: 'Sometimes', exact: true }).check();
-    await week.click();
-    await chooser.getByLabel('A day in this week').fill(entry.weekStart);
-    await chooser.getByRole('button', { name: 'Open this week' }).click();
-    await expect(duplicate).toBeVisible();
-    await page.keyboard.press('Escape');
-    await expect(page).toHaveURL(otherDraftUrl);
     await expect(
-        page.getByRole('radio', { name: 'Sometimes', exact: true }),
-    ).toBeChecked();
+        duplicate.getByRole('link', { name: 'View on dashboard' }),
+    ).toBeVisible();
 
-    await week.click();
-    await chooser.getByLabel('A day in this week').fill(entry.weekStart);
-    await chooser.getByRole('button', { name: 'Open this week' }).click();
-    await duplicate.getByRole('button', { name: 'Update this entry' }).click();
-    await expect(week).toBeDisabled();
+    await duplicate
+        .getByRole('button', { name: "Update today's entry" })
+        .click();
     await expect(
         page.getByText('Question 1 of 28', { exact: true }),
     ).toBeVisible();
@@ -72,8 +46,19 @@ test('an occupied week opens a dialog and updates its entry with fresh answers',
     ).json();
     expect(draft).toMatchObject({
         retakeId: entry.id,
-        weekStart: entry.weekStart,
-        weekEnd: entry.weekEnd,
+        entryDate: entry.entryDate,
         answers: [],
     });
+
+    // Direct navigation to retake a past sample entry shows a clear locked notice.
+    const history = (
+        await (await page.request.get('/api/v1/reflections?limit=50')).json()
+    ).items;
+    const pastSample = history.find((item: { sample: boolean }) => item.sample);
+    expect(pastSample).toBeTruthy();
+    await page.goto(`/checkin?retake=${encodeURIComponent(pastSample.id)}`);
+    await expect(page.getByRole('alert')).toContainText(/locked/i);
+    await expect(
+        page.getByRole('link', { name: 'Back to dashboard' }),
+    ).toBeVisible();
 });

@@ -29,8 +29,7 @@ function tDimension(
 function reflection(dimensions: ReturnType<typeof tDimension>[]) {
     return {
         id: 'w1',
-        weekStart: '2026-11-16',
-        weekEnd: '2026-11-22',
+        entryDate: '2026-11-16',
         createdAt: '',
         updatedAt: '',
         revision: 1,

@@ -14,16 +14,15 @@ import {
 
 function tReflection(
     id: string,
-    weekStart: string,
+    entryDate: string,
     releaseId: string,
     scores: { rest: number; energy: number },
 ): Reflection {
     return {
         id,
-        weekStart,
-        weekEnd: weekStart,
-        createdAt: weekStart,
-        updatedAt: weekStart,
+        entryDate,
+        createdAt: entryDate,
+        updatedAt: entryDate,
         revision: 1,
         sample: false,
         sampleEdited: false,

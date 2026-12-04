@@ -293,8 +293,7 @@ export async function sessionDto(
         id: record.id,
         releaseId: record.releaseId,
         questionnaireVersion: config.questions.version,
-        weekStart: record.weekStart,
-        weekEnd: record.weekEnd,
+        entryDate: record.entryDate,
         revision: record.revision,
         retakeId: record.retakeId,
         categories: config.questions.categories.map((c) => ({
@@ -391,8 +390,7 @@ export function sendExport(
         demo,
         sample: record.summary.sample,
         sampleEdited: record.summary.sampleEdited,
-        weekStart: record.summary.weekStart,
-        weekEnd: record.summary.weekEnd,
+        entryDate: record.summary.entryDate,
         ...(input.answers
             ? { answers: record.answers.map(presentAnswer), note: record.note }
             : {}),
@@ -403,7 +401,7 @@ export function sendExport(
     reply.header(
         'Content-Disposition',
         'attachment; filename="miru-' +
-            record.summary.weekStart +
+            record.summary.entryDate +
             (input.format === 'json' ? '.json"' : '.txt"'),
     );
     return reply
@@ -465,17 +463,16 @@ function exportText(value: {
     demo: boolean;
     sample: boolean;
     sampleEdited: boolean;
-    weekStart: string;
-    weekEnd: string;
+    entryDate: string;
     answers?: StoredReflection['answers'];
     note?: string;
     result?: ReturnType<typeof exportedResult>;
 }) {
     const lines = [
-        value.demo ? 'Miru demo check-in' : 'Miru weekly check-in',
-        `${value.weekStart} to ${value.weekEnd}`,
+        value.demo ? 'Miru demo check-in' : 'Miru check-in',
+        `${value.entryDate} (past 7 days)`,
         ...(value.sample
-            ? [value.sampleEdited ? 'Edited sample week' : 'Sample week']
+            ? [value.sampleEdited ? 'Edited sample entry' : 'Sample entry']
             : []),
     ];
     if (value.answers)
@@ -496,7 +493,7 @@ function exportText(value: {
             value.result.description,
             ...(value.result.contextCode
                 ? [
-                      `Weekly code: ${value.result.weeklyCode || 'Form unresolved'}; context: ${value.result.contextCode}`,
+                      `Check-in code: ${value.result.weeklyCode || 'Form unresolved'}; context: ${value.result.contextCode}`,
                   ]
                 : ['Context not recorded']),
             ...value.result.contextDimensions.map(

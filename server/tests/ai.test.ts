@@ -1590,8 +1590,7 @@ test('saved reflection AI preserves historical form copy and stored measurement 
     const f = await fixture();
     const historicalReflection = {
         id: 'refl-old-1',
-        weekStart: '2026-01-05',
-        weekEnd: '2026-01-11',
+        entryDate: '2026-01-05',
         createdAt: '2026-01-10T00:00:00Z',
         updatedAt: '2026-01-10T00:00:00Z',
         revision: 1,
@@ -2194,8 +2193,7 @@ test('sample reflection viewed by a minor account still enforces minor safeguard
     const f = await fixture();
     const adultSample = {
         id: 'sample-adult-1',
-        weekStart: '2026-11-16',
-        weekEnd: '2026-11-22',
+        entryDate: '2026-11-16',
         createdAt: '2026-11-20T00:00:00Z',
         updatedAt: '2026-11-20T00:00:00Z',
         revision: 1,
@@ -2277,8 +2275,7 @@ test('AI routes pass past-week temporal framing and native multi-turn messages f
     const f = await fixture();
     const pastReflection = {
         id: 'refl-past-1',
-        weekStart: '2026-01-05',
-        weekEnd: '2026-01-11',
+        entryDate: '2026-01-05',
         createdAt: '2026-01-10T00:00:00Z',
         updatedAt: '2026-01-10T00:00:00Z',
         revision: 1,
