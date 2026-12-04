@@ -38,19 +38,24 @@ test.describe('mobile responsiveness regressions', () => {
                         window.innerWidth,
                     headerOverflow: header.scrollWidth - header.clientWidth,
                     wordmarkRight: wordmark.right,
-                    checkinLeft: checkin.left,
-                    checkinHeight: checkin.height,
+                    toggleLeft: toggle.left,
                     toggleRight: toggle.right,
+                    checkinLeft: checkin.left,
+                    checkinRight: checkin.right,
+                    checkinHeight: checkin.height,
                 };
             });
 
             expect(metrics.docOverflow).toBeLessThanOrEqual(0);
             expect(metrics.headerOverflow).toBeLessThanOrEqual(1);
             expect(metrics.wordmarkRight).toBeLessThanOrEqual(
+                metrics.toggleLeft,
+            );
+            expect(metrics.toggleRight).toBeLessThanOrEqual(
                 metrics.checkinLeft,
             );
             expect(metrics.checkinHeight).toBeLessThanOrEqual(48);
-            expect(metrics.toggleRight).toBeLessThanOrEqual(
+            expect(metrics.checkinRight).toBeLessThanOrEqual(
                 metrics.viewportWidth + 1,
             );
 
@@ -59,6 +64,14 @@ test.describe('mobile responsiveness regressions', () => {
                 '#mobile-menu [data-mobile-account-menu]',
             );
             await expect(mobileAccount).toBeVisible();
+            await expect(
+                mobileAccount.locator('[data-menu-checkin]'),
+            ).toHaveCount(0);
+            await expect(
+                page
+                    .locator('#mobile-menu')
+                    .getByRole('link', { name: 'Clearing', exact: true }),
+            ).toBeVisible();
             await expect(
                 mobileAccount.getByRole('link', { name: 'Saved check-ins' }),
             ).toBeVisible();
@@ -72,6 +85,36 @@ test.describe('mobile responsiveness regressions', () => {
             ).toBeVisible();
         });
     }
+
+    test('app header marks active tab with aria-current and fits 320px without overflow', async ({
+        page,
+    }) => {
+        await page.setViewportSize({ width: 320, height: 700 });
+        await previewLogin(page, 'returning');
+        await page.goto('/dashboard');
+        await expect(
+            page
+                .locator('header nav[aria-label="Main navigation"]')
+                .last()
+                .getByRole('link', { name: 'Clearing', exact: true }),
+        ).toHaveAttribute('aria-current', 'page');
+        expect(
+            await page.evaluate(
+                () => document.documentElement.scrollWidth <= window.innerWidth,
+            ),
+        ).toBe(true);
+        await page.goto('/settings');
+        await expect(
+            page
+                .locator('header nav[aria-label="Main navigation"]')
+                .last()
+                .getByRole('link', { name: 'Settings', exact: true }),
+        ).toHaveAttribute('aria-current', 'page');
+        await page.goto('/checkin');
+        await expect(page.locator('header [data-header-checkin]')).toHaveCount(
+            0,
+        );
+    });
 
     for (const viewport of [
         { width: 320, height: 568 },

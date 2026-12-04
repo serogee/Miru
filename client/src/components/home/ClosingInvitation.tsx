@@ -97,7 +97,7 @@ const styles = {
         '[background-image:none] [box-shadow:rgb(95,_132,_90)_0px_4px_0px] shrink-0 ml-auto px-[25px] py-[13px]',
         '[border-color:transparent] rounded-[7px] gap-[27px] compact:min-h-[46px]',
         'compact:text-[length:var(--text-xs)] compact:mt-[6px]',
-        'compact:mb-0 compact:mx-0 below-wide:px-[17px]',
+        'compact:mb-0 compact:mr-0 compact:ml-auto below-wide:px-[17px]',
         'below-wide:gap-[13px] [&:hover]:[background-color:rgb(217,_242,_188)]',
         '[&:hover]:[background-image:initial]',
     ].join(' '),

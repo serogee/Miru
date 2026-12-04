@@ -1,4 +1,5 @@
 import {
+    ArrowRight,
     BookOpen,
     ChevronDown,
     LogIn,
@@ -60,6 +61,7 @@ const menuItemClass =
     'flex min-h-10 w-full cursor-pointer items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-xs font-medium text-cream transition-colors hover:bg-[#1a5052] hover:text-mint';
 
 export function AccountMenuContent({
+    showCheckin = true,
     signedIn,
     isDemo = false,
     displayName,
@@ -70,6 +72,7 @@ export function AccountMenuContent({
     onError,
     onNavigate,
 }: {
+    showCheckin?: boolean;
     signedIn: boolean;
     isDemo?: boolean;
     displayName?: string | null;
@@ -106,6 +109,18 @@ export function AccountMenuContent({
                         )}
                     </div>
                 </div>
+            )}
+
+            {showCheckin && (
+                <Link
+                    to="/checkin"
+                    data-menu-checkin
+                    onClick={onNavigate}
+                    className="mb-2 flex min-h-11 items-center justify-between rounded-xl bg-mint px-3 text-xs font-semibold text-ink transition-colors hover:bg-[#dcf0c3] expanded:hidden"
+                >
+                    New check-in
+                    <ArrowRight className="size-4" aria-hidden="true" />
+                </Link>
             )}
 
             <p className="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-sage">
@@ -199,6 +214,7 @@ export function AccountMenuContent({
 }
 
 export function AccountMenu({
+    showCheckin = true,
     signedIn,
     isDemo = false,
     displayName,
@@ -209,6 +225,7 @@ export function AccountMenu({
     onError,
     className = '',
 }: {
+    showCheckin?: boolean;
     signedIn: boolean;
     isDemo?: boolean;
     displayName?: string | null;
@@ -295,6 +312,7 @@ export function AccountMenu({
                     className="absolute right-0 top-full z-40 mt-2 max-h-[calc(100dvh-76px)] w-64 overflow-y-auto overscroll-contain rounded-2xl border border-mint/20 bg-[#0d3a3d] p-2 text-left text-cream shadow-2xl"
                 >
                     <AccountMenuContent
+                        showCheckin={showCheckin}
                         signedIn={signedIn}
                         isDemo={isDemo}
                         displayName={displayName}

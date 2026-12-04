@@ -187,11 +187,16 @@ for (const viewport of [
                         exact: true,
                     }),
                 ).not.toBeVisible();
-                expect(
-                    (await page
-                        .getByRole('link', { name: 'Check in', exact: true })
-                        .boundingBox())!.width,
-                ).toBeLessThanOrEqual(90);
+                await expect(
+                    page.locator('header [data-header-checkin]'),
+                ).toBeHidden();
+                await page.locator('[data-account-menu-trigger]').click();
+                const menuCheckin = page.locator(
+                    'nav[aria-label="Account navigation"] [data-menu-checkin]',
+                );
+                await expect(menuCheckin).toBeVisible();
+                await expect(menuCheckin).toHaveText(/New check-in/);
+                await page.keyboard.press('Escape');
                 await page.screenshot({
                     path: testInfo.outputPath('clearing-collapsed.png'),
                 });
@@ -283,6 +288,23 @@ for (const viewport of [
             expect(geometry.aiTop).toBeGreaterThanOrEqual(
                 geometry.statisticsBottom,
             );
+            if (viewport.width > 760) {
+                const headerOrder = await page.evaluate(() => {
+                    const account = document
+                        .querySelector('[data-account-menu-trigger]')!
+                        .getBoundingClientRect();
+                    const checkin = document
+                        .querySelector('header [data-header-checkin]')!
+                        .getBoundingClientRect();
+                    return {
+                        accountRight: account.right,
+                        checkinLeft: checkin.left,
+                    };
+                });
+                expect(headerOrder.checkinLeft).toBeGreaterThanOrEqual(
+                    headerOrder.accountRight,
+                );
+            }
             if (viewport.width >= 640) {
                 expect(geometry.aiBottom).toBeLessThanOrEqual(
                     geometry.actionsTop,

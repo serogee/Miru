@@ -49,12 +49,6 @@ export function Footer() {
                         <Link className={styles.footerLink} to="/contact">
                             Contact
                         </Link>
-                        <Link
-                            className={`login-trigger ${styles.footerLink}`}
-                            to="/login"
-                        >
-                            Log in
-                        </Link>
                     </nav>
                 </div>
                 <div className={styles.footerDisclaimer}>
