@@ -132,7 +132,7 @@ test('saving theme in settings persists across reload and applies site-wide acro
         .fill('Testing dark mode contact form.');
     await page.getByRole('button', { name: 'Send note' }).click();
     await expect(
-        page.getByRole('link', { name: 'Open email draft' }),
+        page.getByRole('link', { name: 'Use my email app' }),
     ).toHaveAttribute(
         'href',
         /mailto:miru\.mimu\.dev@gmail\.com\?subject=%5BMiru%20-%20General%5D/,
@@ -167,6 +167,46 @@ test('saving theme in settings persists across reload and applies site-wide acro
         .locator('[aria-label="Overview statistics"]')
         .evaluate((el) => getComputedStyle(el).backgroundColor);
     expect(lightCardBg).toBe('rgb(244, 243, 223)');
+});
+
+test('contact form opens Gmail compose in a new tab with encoded note details', async ({
+    context,
+    page,
+}) => {
+    await context.route('https://mail.google.com/**', async (route) => {
+        await route.fulfill({
+            status: 200,
+            contentType: 'text/html',
+            body: '<!doctype html><title>Gmail stub</title>',
+        });
+    });
+
+    await page.goto('/contact');
+    await page.getByRole('button', { name: 'Bug' }).click();
+    await page.getByLabel(/Email address/i).fill('camper@example.com');
+    await page
+        .getByRole('textbox', { name: 'Message' })
+        .fill('Campfire sparks look great.');
+    await page.getByRole('button', { name: 'Send note' }).click();
+
+    await expect(
+        page.getByRole('link', { name: 'Open in Outlook' }),
+    ).toBeVisible();
+    const [popup] = await Promise.all([
+        context.waitForEvent('page'),
+        page.getByRole('link', { name: 'Open in Gmail' }).click(),
+    ]);
+    await popup.waitForLoadState('domcontentloaded');
+    const composeUrl = new URL(popup.url());
+    expect(composeUrl.origin + composeUrl.pathname).toBe(
+        'https://mail.google.com/mail/',
+    );
+    expect(composeUrl.searchParams.get('to')).toBe('miru.mimu.dev@gmail.com');
+    expect(composeUrl.searchParams.get('su')).toBe('[Miru - Bug]');
+    expect(composeUrl.searchParams.get('body')).toBe(
+        'Campfire sparks look great.\n\nReply-to: camper@example.com',
+    );
+    await popup.close();
 });
 
 test.describe('mobile info pages', () => {

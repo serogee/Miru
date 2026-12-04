@@ -96,7 +96,12 @@ describe('ContactPage', () => {
         expect(screen.getByRole('link', { name: 'Privacy' })).toBeTruthy();
     });
 
-    it('validates empty message and prepares mailto draft when submitted', async () => {
+    it('validates empty message and prepares Gmail, Outlook, mailto, and copy actions when submitted', async () => {
+        const writeText = vi.fn().mockResolvedValue(undefined);
+        Object.defineProperty(navigator, 'clipboard', {
+            configurable: true,
+            value: { writeText },
+        });
         mockServices(true);
         const { ContactPage } = await import('../../../src/pages/ContactPage');
         render(createElement(MemoryRouter, null, createElement(ContactPage)));
@@ -107,21 +112,83 @@ describe('ContactPage', () => {
         );
 
         fireEvent.click(screen.getByRole('button', { name: 'Bug' }));
+        fireEvent.change(screen.getByLabelText(/Email address/i), {
+            target: { value: 'reader@example.com' },
+        });
         fireEvent.change(screen.getByLabelText('Message'), {
             target: { value: 'Found a small visual glitch.' },
         });
         fireEvent.click(screen.getByRole('button', { name: 'Send note' }));
 
-        expect(screen.getByRole('status').textContent).toMatch(
-            /Draft ready for your email app/i,
+        const status = screen.getByRole('status');
+        expect(status.textContent).toMatch(/Your note is ready/i);
+
+        const gmail = screen.getByRole('link', { name: 'Open in Gmail' });
+        expect(gmail.getAttribute('target')).toBe('_blank');
+        expect(gmail.getAttribute('rel')).toContain('noopener');
+        const gmailUrl = new URL(gmail.getAttribute('href')!);
+        expect(gmailUrl.origin + gmailUrl.pathname).toBe(
+            'https://mail.google.com/mail/',
         );
+        expect(gmailUrl.searchParams.get('view')).toBe('cm');
+        expect(gmailUrl.searchParams.get('fs')).toBe('1');
+        expect(gmailUrl.searchParams.get('to')).toBe('miru.mimu.dev@gmail.com');
+        expect(gmailUrl.searchParams.get('su')).toBe('[Miru - Bug]');
+        expect(gmailUrl.searchParams.get('body')).toBe(
+            'Found a small visual glitch.\n\nReply-to: reader@example.com',
+        );
+
+        const outlook = screen.getByRole('link', { name: 'Open in Outlook' });
+        expect(outlook.getAttribute('target')).toBe('_blank');
+        expect(outlook.getAttribute('rel')).toContain('noopener');
+        const outlookUrl = new URL(outlook.getAttribute('href')!);
+        expect(outlookUrl.origin + outlookUrl.pathname).toBe(
+            'https://outlook.live.com/mail/0/deeplink/compose',
+        );
+        expect(outlookUrl.searchParams.get('to')).toBe(
+            'miru.mimu.dev@gmail.com',
+        );
+        expect(outlookUrl.searchParams.get('subject')).toBe('[Miru - Bug]');
+        expect(outlookUrl.searchParams.get('body')).toBe(
+            'Found a small visual glitch.\n\nReply-to: reader@example.com',
+        );
+
         expect(
             screen
-                .getByRole('link', { name: 'Open email draft' })
+                .getByRole('link', { name: 'Use my email app' })
                 .getAttribute('href'),
         ).toContain(
             'mailto:miru.mimu.dev@gmail.com?subject=%5BMiru%20-%20Bug%5D',
         );
+
+        fireEvent.click(screen.getByRole('button', { name: 'Copy message' }));
+        await waitFor(() => {
+            expect(writeText).toHaveBeenCalledWith(
+                'Subject: [Miru - Bug]\n\nFound a small visual glitch.\n\nReply-to: reader@example.com',
+            );
+        });
+    });
+
+    it('puts Copy message first with a hint when the encoded compose URL exceeds 1800 characters', async () => {
+        mockServices(false);
+        const { ContactPage } = await import('../../../src/pages/ContactPage');
+        render(createElement(MemoryRouter, null, createElement(ContactPage)));
+
+        const longBody = 'Quiet clearing note with details. '.repeat(60);
+        fireEvent.change(screen.getByLabelText('Message'), {
+            target: { value: longBody },
+        });
+        fireEvent.click(screen.getByRole('button', { name: 'Send note' }));
+
+        const status = screen.getByRole('status');
+        expect(status.textContent).toMatch(/may trim the end/i);
+        const actions = Array.from(status.querySelectorAll('a, button')).map(
+            (el) => el.textContent?.trim(),
+        );
+        expect(actions[0]).toBe('Copy message');
+        expect(actions).toContain('Open in Gmail');
+        expect(actions).toContain('Open in Outlook');
+        expect(actions).toContain('Use my email app');
     });
 
     it('hydrates email when authUser loads asynchronously without overwriting manual edits', async () => {
