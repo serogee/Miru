@@ -5,6 +5,7 @@ import {
     useState,
     type FormEvent,
     type PointerEvent,
+    type ReactNode,
 } from 'react';
 import { Link } from 'react-router';
 import {
@@ -59,6 +60,7 @@ type Props = {
     busy: boolean;
     buildChanged: boolean;
     canUpdate?: boolean;
+    notice?: ReactNode;
     save: () => Promise<void>;
     open: (tool: Tool) => void;
 };
@@ -1181,6 +1183,18 @@ function ResultInformation({
     );
 }
 
+export function ClearingNotice({ children }: { children?: ReactNode }) {
+    return (
+        <div
+            data-clearing-notice
+            aria-live="polite"
+            className="pointer-events-none absolute inset-x-0 top-1 z-20 flex justify-center px-1 sm:top-2"
+        >
+            {children}
+        </div>
+    );
+}
+
 export function ReflectionOverview({
     record,
     preview,
@@ -1189,6 +1203,7 @@ export function ReflectionOverview({
     busy,
     buildChanged,
     canUpdate = true,
+    notice,
     save,
     open,
 }: Props) {
@@ -1221,6 +1236,7 @@ export function ReflectionOverview({
                     data-clearing-scene
                     className="relative h-full min-h-0 [--ground-line:64px] sm:[--ground-line:8%] [@media(min-width:640px)_and_(max-height:520px)]:[--ground-line:48px]"
                 >
+                    <ClearingNotice>{notice}</ClearingNotice>
                     <span
                         data-ground-shadow
                         aria-hidden="true"
@@ -1243,49 +1259,49 @@ export function ReflectionOverview({
             </div>
             <footer
                 data-reflection-actions
-                className="flex shrink-0 items-center justify-between gap-2 pt-2 sm:grid sm:grid-cols-[auto_minmax(0,1fr)_auto] [@media(min-width:640px)_and_(max-height:420px)]:pt-0.5"
+                className="flex shrink-0 items-center justify-between gap-2 pt-2 sm:grid sm:grid-cols-[1fr_1.1fr] sm:gap-4 [@media(min-width:640px)_and_(max-height:420px)]:pt-0.5 [@media(min-width:640px)_and_(max-height:520px)]:grid-cols-[.8fr_1.2fr] [@media(min-width:640px)_and_(max-height:520px)]:gap-2"
             >
-                {preview ? (
-                    <Link
-                        className={secondary + ' bg-forest'}
-                        to={`/checkin?session=${encodeURIComponent(sessionId!)}`}
-                    >
-                        Review answers
-                    </Link>
-                ) : (
-                    <button
-                        className={secondary + ' bg-forest'}
-                        onClick={() => open('delete')}
-                    >
-                        Delete this entry
-                    </button>
-                )}
+                <div className="flex w-full items-center justify-between gap-2 sm:w-auto sm:justify-start">
+                    {preview ? (
+                        <Link
+                            className={secondary + ' bg-forest'}
+                            to={`/checkin?session=${encodeURIComponent(sessionId!)}`}
+                        >
+                            Review answers
+                        </Link>
+                    ) : (
+                        <button
+                            className={secondary + ' bg-forest'}
+                            onClick={() => open('delete')}
+                        >
+                            Delete this entry
+                        </button>
+                    )}
+                    {preview ? (
+                        <button
+                            className={primary}
+                            disabled={busy}
+                            onClick={() => void save()}
+                        >
+                            {busy
+                                ? 'Saving…'
+                                : signedIn
+                                  ? 'Save this check-in'
+                                  : 'Log in to save'}
+                        </button>
+                    ) : canUpdate ? (
+                        <Link
+                            className={secondary + ' bg-forest'}
+                            to={`/checkin?retake=${encodeURIComponent(record.id)}`}
+                        >
+                            Update today&apos;s entry
+                        </Link>
+                    ) : null}
+                </div>
                 <ReflectionTools
                     open={open}
-                    className="hidden grid-cols-4 gap-1 sm:grid sm:justify-self-center"
+                    className="hidden w-full grid-cols-4 gap-2 sm:grid"
                 />
-                {preview ? (
-                    <button
-                        className={primary}
-                        disabled={busy}
-                        onClick={() => void save()}
-                    >
-                        {busy
-                            ? 'Saving…'
-                            : signedIn
-                              ? 'Save this check-in'
-                              : 'Log in to save'}
-                    </button>
-                ) : canUpdate ? (
-                    <Link
-                        className={secondary + ' bg-forest'}
-                        to={`/checkin?retake=${encodeURIComponent(record.id)}`}
-                    >
-                        Update today&apos;s entry
-                    </Link>
-                ) : (
-                    <span className="hidden sm:block" aria-hidden="true" />
-                )}
             </footer>
         </div>
     );

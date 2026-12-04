@@ -390,3 +390,46 @@
         opacity: 1;
     }
 }
+
+@keyframes miru-toast-in {
+    from {
+        opacity: 0;
+        transform: translateY(-6px);
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+@keyframes miru-toast-timer {
+    from {
+        transform: scaleX(1);
+    }
+    to {
+        transform: scaleX(0);
+    }
+}
+
+.miru-toast {
+    animation: miru-toast-in 220ms ease-out both;
+}
+
+.miru-toast-timer {
+    transform-origin: left;
+    animation: miru-toast-timer 9s linear forwards;
+}
+
+.miru-toast:hover .miru-toast-timer,
+.miru-toast:focus-within .miru-toast-timer {
+    animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .miru-toast {
+        animation: none;
+    }
+    .miru-toast-timer {
+        animation-duration: 9s;
+    }
+}
