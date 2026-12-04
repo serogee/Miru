@@ -438,8 +438,27 @@ function exportedResult(result: z.infer<typeof ResultSchema>) {
         },
         releaseId: result.releaseId,
         versions: result.versions,
+        ...(result.methods ? { methods: result.methods } : {}),
         disclosure: result.disclosure,
     };
+}
+
+function formatExportDimension(
+    d: z.infer<typeof ResultSchema>['dimensions'][number],
+) {
+    if (typeof d.tScore === 'number') {
+        const roundedT = Math.round(d.tScore);
+        const details: string[] = [];
+        if (typeof d.standardError === 'number') {
+            details.push(`SE ${Math.round(d.standardError)}`);
+        }
+        if (d.normBand) {
+            details.push(d.normBand);
+        }
+        const suffix = details.length ? ` (${details.join(', ')})` : '';
+        return `${d.label}: T ${roundedT}${suffix} (${d.answered}/${d.total})`;
+    }
+    return `${d.label}: ${d.percentage === null ? 'Unresolved' : `${d.percentage.toFixed(1)} points`} (${d.answered}/${d.total})`;
 }
 
 function exportText(value: {
@@ -484,10 +503,7 @@ function exportText(value: {
                 (d) =>
                     `${d.label}: ${d.letter || '?'} | ${d.meaning || 'Unresolved'} (${d.answered}/${d.total})`,
             ),
-            ...value.result.dimensions.map(
-                (d) =>
-                    `${d.label}: ${d.percentage === null ? 'Unresolved' : `${d.percentage.toFixed(1)} points`} (${d.answered}/${d.total})`,
-            ),
+            ...value.result.dimensions.map(formatExportDimension),
             `Build: ${value.result.build.variant} (${value.result.build.source})`,
             `Release: ${value.result.releaseId}`,
             value.result.disclosure,

@@ -621,3 +621,97 @@ test('each draft with a published release holds the same documents', async () =>
         assert.ok(compared.includes(id), `${id} has a draft`);
     }
 });
+
+test('PROMIS text and JSON exports report rounded T-scores, SE, normBand, and methods without bare Mimu letters or Unresolved', async () => {
+    const previous = process.env.MIRU_RELEASE_ID;
+    process.env.MIRU_RELEASE_ID = 'miru-weekly-v1';
+    await mkdir(testBase, { recursive: true });
+    const tmp = await mkdtemp(join(testBase, 'promis-v1-export-'));
+    const app = await createApp({
+        root: serverRoot,
+        dataFile: join(tmp, 'state.json'),
+    });
+    try {
+        for (const { ageYears, expectedRest, expectedEnergy } of [
+            {
+                ageYears: 16,
+                expectedRest: 'Rest: T 80 (SE 4) (4/4)',
+                expectedEnergy: 'Energy: T 79 (SE 4, Severe) (4/4)',
+            },
+            {
+                ageYears: 24,
+                expectedRest: 'Rest: T 78 (SE 4) (4/4)',
+                expectedEnergy: 'Energy: T 76 (SE 4, Severe) (4/4)',
+            },
+        ]) {
+            const started = await app.inject({
+                method: 'POST',
+                url: '/api/v1/checkins',
+                payload: { ageYears },
+            });
+            assert.equal(started.statusCode, 200);
+            const session = started.json();
+            const cookie = started.headers['set-cookie'];
+            const headers = cookie
+                ? {
+                      cookie: Array.isArray(cookie)
+                          ? cookie.map((c) => c.split(';')[0]).join('; ')
+                          : cookie.split(';')[0],
+                  }
+                : undefined;
+
+            const submitted = await app.inject({
+                method: 'POST',
+                url: `/api/v1/checkins/${session.id}/submit`,
+                headers,
+                payload: {
+                    answers: session.questions.map(
+                        (q: {
+                            id: string;
+                            choices: Array<{ id: string }>;
+                        }) => ({
+                            questionId: q.id,
+                            choiceId: q.choices.at(-1)!.id,
+                        }),
+                    ),
+                    note: 'Export check',
+                    expectedRevision: session.revision,
+                    idempotencyKey: `export-key-${ageYears}`,
+                },
+            });
+            assert.equal(submitted.statusCode, 200);
+            const { previewId } = submitted.json();
+
+            const textExport = await app.inject({
+                method: 'POST',
+                url: `/api/v1/checkins/${session.id}/previews/${previewId}/export`,
+                headers,
+                payload: { answers: false, result: true, format: 'text' },
+            });
+            assert.equal(textExport.statusCode, 200);
+            const txt = textExport.body;
+            assert.ok(txt.includes(expectedRest), txt);
+            assert.ok(txt.includes(expectedEnergy), txt);
+            assert.ok(!txt.includes('Rest: Unresolved'), txt);
+            assert.ok(!txt.includes('Energy: Unresolved'), txt);
+            assert.doesNotMatch(txt, /\(SE \d+, [A-Z]\)/);
+
+            const jsonExport = await app.inject({
+                method: 'POST',
+                url: `/api/v1/checkins/${session.id}/previews/${previewId}/export`,
+                headers,
+                payload: { answers: false, result: true, format: 'json' },
+            });
+            assert.equal(jsonExport.statusCode, 200);
+            const exported = jsonExport.json();
+            assert.equal(exported.result.methods.rest, 'promis-sum-t@1');
+            assert.equal(exported.result.methods.energy, 'promis-sum-t@1');
+            assert.equal(exported.result.dimensions[3].normBand, 'Severe');
+        }
+    } finally {
+        await app.close();
+        await rm(tmp, { recursive: true, force: true });
+        if (previous === undefined) delete process.env.MIRU_RELEASE_ID;
+        else process.env.MIRU_RELEASE_ID = previous;
+    }
+});
