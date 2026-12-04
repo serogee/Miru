@@ -1,8 +1,27 @@
 import { containerPresentation, buttonPresentation } from './presentation';
-import { useRef, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { Link } from 'react-router';
 import { useHomeParallax } from '../../hooks/useHomeParallax';
+import { createHttpServices } from '../../integrations/connectors/http';
+import { readDemoHeaderAccount, useOptionalAuth } from '../../lib/auth';
 import { homeAssets } from './assets';
+
+type LatestCheckin = {
+    entryDate: string;
+    name: string;
+};
+
+function formatHeroDate(entryDate: string): string {
+    const parsed = new Date(`${entryDate}T00:00:00Z`);
+    if (Number.isNaN(parsed.getTime())) return entryDate;
+    const sameYear = parsed.getUTCFullYear() === new Date().getUTCFullYear();
+    return new Intl.DateTimeFormat('en-US', {
+        month: 'short',
+        day: 'numeric',
+        ...(sameYear ? {} : { year: 'numeric' }),
+        timeZone: 'UTC',
+    }).format(parsed);
+}
 
 const grassLayers = [
     {
@@ -76,6 +95,49 @@ const grassLayers = [
 export function Hero() {
     const heroRef = useRef<HTMLElement>(null);
     useHomeParallax(heroRef);
+    const auth = useOptionalAuth();
+    const [demoSignedIn, setDemoSignedIn] = useState(() =>
+        Boolean(readDemoHeaderAccount()),
+    );
+    const signedIn = Boolean(auth?.user || demoSignedIn);
+    const [latest, setLatest] = useState<LatestCheckin | null>(null);
+
+    useEffect(() => {
+        const syncDemo = () =>
+            setDemoSignedIn(Boolean(readDemoHeaderAccount()));
+        window.addEventListener('miru-demo-account-change', syncDemo);
+        return () =>
+            window.removeEventListener('miru-demo-account-change', syncDemo);
+    }, []);
+
+    useEffect(() => {
+        if (!signedIn) {
+            setLatest(null);
+            return;
+        }
+        const controller = new AbortController();
+        createHttpServices()
+            .listHistory({ limit: 1 }, controller.signal)
+            .then((page) => {
+                if (controller.signal.aborted) return;
+                const first = page.items[0];
+                if (!first) {
+                    setLatest(null);
+                    return;
+                }
+                setLatest({
+                    entryDate: first.entryDate,
+                    name: first.result.name,
+                });
+            })
+            .catch(() => {
+                if (!controller.signal.aborted) setLatest(null);
+            });
+        return () => controller.abort();
+    }, [signedIn, auth?.user?.id]);
+
+    const showWelcomeBack = Boolean(signedIn && latest);
+
     return (
         <section
             className={styles.hero}
@@ -95,19 +157,37 @@ export function Hero() {
                     doing <em>lately?</em>
                 </h1>
                 <p className={styles.heroDescription}>
-                    <span className={styles.heroDescriptionText}>
-                        Take a breath. Reflect on your past 7 days.
-                        <br />
-                        It only takes 5 minutes to find a Mimu that feels just
-                        like you.
-                    </span>
+                    {showWelcomeBack && latest ? (
+                        <span className={styles.heroDescriptionText}>
+                            Welcome back. Your last check-in was{' '}
+                            {formatHeroDate(latest.entryDate)}, when you met{' '}
+                            {latest.name}.
+                            <br />
+                            Take a breath and see who shows up today.
+                        </span>
+                    ) : (
+                        <span className={styles.heroDescriptionText}>
+                            Take a breath. Reflect on your past 7 days.
+                            <br />
+                            It only takes 5 minutes to find a Mimu that feels
+                            just like you.
+                        </span>
+                    )}
                 </p>
                 <div className={styles.heroActions}>
-                    <a className={styles.quietLink} href="#how-it-works">
-                        Look around
-                    </a>
+                    {showWelcomeBack ? (
+                        <Link className={styles.quietLink} to="/dashboard">
+                            Open my clearing
+                        </Link>
+                    ) : (
+                        <a className={styles.quietLink} href="#how-it-works">
+                            Look around
+                        </a>
+                    )}
                     <Link className={styles.checkinButton} to="/checkin-test">
-                        Start my check-in{' '}
+                        {showWelcomeBack
+                            ? 'Check in today'
+                            : 'Start my check-in'}{' '}
                         <svg className="w-[20px] h-[20px] [stroke-width:1.8]">
                             <use href="#arrow" />
                         </svg>
@@ -220,9 +300,13 @@ export function Hero() {
                                 data-figma-layer="02: Seated Mimu and aligned speech bubble"
                             >
                                 <div className={styles.speechBubble}>
-                                    Hi, I’m Mimu.
+                                    {showWelcomeBack
+                                        ? 'Oh, hi again!'
+                                        : 'Hi, I’m Mimu.'}
                                     <br />
-                                    Let’s take a little breather.
+                                    {showWelcomeBack
+                                        ? 'I saved you a spot by the fire.'
+                                        : 'Let’s take a little breather.'}
                                 </div>
                                 <div className="mimu-crop hero-mimu">
                                     <img
