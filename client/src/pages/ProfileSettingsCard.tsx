@@ -349,8 +349,8 @@ export function ProfileSettingsCard({
                     <p className="text-xs leading-relaxed text-[#4b6359]">
                         {initial.measurementGuidance} Date of birth stays in
                         your profile and is left out of results and exports.
-                        Profile changes apply to new check-ins; saved weeks and
-                        retakes keep their original context.
+                        Profile changes apply to new check-ins; saved entries
+                        and updates keep their original context.
                     </p>
                     {error && <Notice error={error} />}
                     {savedMessage && <Notice>{savedMessage}</Notice>}

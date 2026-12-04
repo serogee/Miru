@@ -19,7 +19,7 @@ const CONTRIBUTORS: readonly Contributor[] = [
     {
         handle: '@serogee',
         role: 'Lead',
-        bio: 'Built the core app, weekly check-in, pixel doll rig, AI safeguards, and deployment pipeline.',
+        bio: 'Built the core app, check-in flow, pixel doll rig, AI safeguards, and deployment pipeline.',
         avatarUrl:
             'https://avatars.githubusercontent.com/u/102843209?v=4&s=192',
         profileUrl: 'https://github.com/serogee',
@@ -50,13 +50,13 @@ const MANIFESTO = [
         num: '01',
         icon: Heart,
         title: 'Reflections, not diagnoses',
-        body: 'Miru is a personal weekly reflection tool, never a medical test, score, or health record.',
+        body: 'Miru is a personal reflection tool, never a medical test, score, or health record.',
     },
     {
         num: '02',
         icon: Sparkles,
         title: 'No best Mimu to earn',
-        body: 'All 16 Mimu forms are valid snapshots of a week. Rested, sleepy, or taking it slow all belong.',
+        body: 'All 16 Mimu forms are valid snapshots of your past 7 days. Rested, sleepy, or taking it slow all belong.',
     },
     {
         num: '03',
@@ -272,15 +272,15 @@ export function AboutPage() {
                             About the project.
                         </h1>
                         <p className="mt-4 text-sm leading-relaxed text-[#d6e6d3]">
-                            Miru is a personal weekly reflection space with
-                            Mimu, a blue slime companion. We built it as a
-                            gentler alternative to noisy wellness dashboards and
+                            Miru is a personal reflection space with Mimu, a
+                            blue slime companion. We built it as a gentler
+                            alternative to noisy wellness dashboards and
                             streak-driven trackers.
                         </p>
                         <p className="mt-3 text-sm leading-relaxed text-[#c4d7c7]">
                             {isDemo
-                                ? 'You are exploring the local development demo. Once a week, 28 weekly questions across rest, feelings, pressure, and energy shape a Mimu form for that week.'
-                                : 'Once a week, you pause for 28 weekly questions across rest, feelings, pressure, and energy. Your answers shape a Mimu form for that week, kept private and always yours to export or clear.'}
+                                ? 'You are exploring the local development demo. Whenever you check in, 28 questions about your past 7 days across rest, feelings, pressure, and energy shape a Mimu form for that day.'
+                                : 'Whenever you check in, you pause for 28 questions about your past 7 days across rest, feelings, pressure, and energy. Your answers shape a Mimu form for that day, kept private and always yours to export or clear.'}
                         </p>
                         <div className="mt-5 flex flex-wrap gap-2.5 text-xs">
                             <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#496b60] bg-[#0d373b] px-3 py-1.5 text-[#d6e6d3]">
@@ -295,7 +295,7 @@ export function AboutPage() {
                                     className="size-4 shrink-0 text-mint"
                                     aria-hidden="true"
                                 />
-                                28 weekly questions
+                                28 check-in questions
                             </span>
                             <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#496b60] bg-[#0d373b] px-3 py-1.5 text-[#d6e6d3]">
                                 <ShieldCheck
@@ -367,7 +367,7 @@ export function AboutPage() {
                                     <dd
                                         className={`font-semibold ${valueText}`}
                                     >
-                                        Weekly reflection
+                                        7-day reflection
                                     </dd>
                                 </div>
                                 <div className="flex items-center justify-between gap-3">
@@ -455,7 +455,8 @@ export function AboutPage() {
                             <p
                                 className={`mt-2 text-sm leading-relaxed ${mutedText}`}
                             >
-                                Sits quietly by the pond and mirrors your week.
+                                Sits quietly by the pond and mirrors your past 7
+                                days.
                             </p>
                         </div>
                         <span
@@ -629,7 +630,7 @@ export function AboutPage() {
 
                 <footer className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-[#496b60]/70 pt-5 text-xs text-[#c4d7c7]">
                     <span>
-                        Made with care for quieter weeks by{' '}
+                        Made with care for quieter days by{' '}
                         <strong className="font-semibold text-cream">
                             miru.
                         </strong>

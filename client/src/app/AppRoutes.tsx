@@ -58,7 +58,7 @@ function RouteContent() {
     const { account } = useServices();
     useEffect(() => {
         document.title = location.pathname.includes('checkin')
-            ? 'Weekly check-in | Miru'
+            ? 'Check-in | Miru'
             : location.pathname.includes('dashboard')
               ? 'My clearing | Miru'
               : location.pathname === '/privacy'

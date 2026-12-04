@@ -59,7 +59,7 @@ const steps: {
         id: 'weight',
         label: 'Weight',
         prompt: 'What is your current weight?',
-        help: 'Optional. Paired with your height to choose Mimu’s build while your weekly answers choose the form.',
+        help: 'Optional. Paired with your height to choose Mimu’s build while your check-in answers choose the form.',
         tone: 'bg-[#6eaaa1]',
     },
     {

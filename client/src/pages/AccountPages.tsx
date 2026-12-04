@@ -335,7 +335,7 @@ export function ProfilePage() {
                         </h2>
                         <p className="mt-3 text-sm leading-relaxed">
                             You can answer the check-in and see your result as a
-                            guest. Log in when you want to save weeks or add
+                            guest. Log in when you want to save check-ins or add
                             optional profile details.
                         </p>
                         <Link
@@ -372,7 +372,7 @@ export function ProfilePage() {
                         {isDemo
                             ? 'You are using a local demo account.'
                             : signedIn
-                              ? 'Your profile and saved weeks are stored with your account.'
+                              ? 'Your profile and saved check-ins are stored with your account.'
                               : 'You are browsing as a guest.'}{' '}
                         Clear your profile, settings and saved check-ins.
                     </p>
@@ -633,8 +633,8 @@ function PreferencesEditor({ initial }: { initial: Preferences }) {
                                 Move to the next question after choosing
                             </span>
                             <span className="mt-0.5 block text-xs text-[#4b6359]">
-                                Automatically advances during your weekly
-                                check-in after picking a choice.
+                                Automatically advances during your check-in
+                                after picking a choice.
                             </span>
                         </span>
                         <input
@@ -737,8 +737,8 @@ function PreferencesEditor({ initial }: { initial: Preferences }) {
                             Mimu body shape
                         </legend>
                         <p className="mt-1 text-xs leading-relaxed text-[#4b6359]">
-                            Changes how every Mimu is drawn for you. Your weekly
-                            form and build stay the same.
+                            Changes how every Mimu is drawn for you. Your form
+                            and build stay the same.
                         </p>
                         <div className="mt-3 grid grid-cols-3 gap-2.5 sm:grid-cols-5">
                             {bodyProportions.map(({ value, label }) => (
@@ -798,7 +798,7 @@ export function SettingsPage() {
     return (
         <AccountLayout
             heading="Your preferences"
-            caption="A few choices for your weekly space."
+            caption="A few choices for your reflection space."
         >
             <div>
                 {authLoading ? (

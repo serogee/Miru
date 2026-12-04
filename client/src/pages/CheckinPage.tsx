@@ -392,7 +392,7 @@ export function CheckinPage() {
                     className="mx-auto max-w-xl px-5 py-16"
                 >
                     <h1 className="font-display text-4xl">
-                        {ageGate ? 'Before we begin' : 'Your weekly check-in'}
+                        {ageGate ? 'Before we begin' : 'Your check-in'}
                     </h1>
                     {ageGate ? (
                         <form
@@ -402,10 +402,10 @@ export function CheckinPage() {
                             onSubmit={(event) => void submitAgeGate(event)}
                         >
                             <p className="text-sm leading-relaxed text-[#d6e6d3]">
-                                Miru matches each weekly check-in to an
-                                age-appropriate set of questions (13-17 or 18+).
-                                Your answer is only used to open this check-in
-                                and is not saved.
+                                Miru matches each check-in to an age-appropriate
+                                set of questions (13-17 or 18+). Your answer is
+                                only used to open this check-in and is not
+                                saved.
                             </p>
                             <label className="grid gap-2 text-sm text-cream">
                                 How old are you? (in years)
@@ -673,7 +673,7 @@ export function CheckinPage() {
             className="fixed inset-0 flex min-h-0 flex-col overflow-hidden"
         >
             <Header
-                caption="A little space for your week"
+                caption="A snapshot of your past 7 days"
                 actions={
                     <>
                         <button
@@ -763,7 +763,7 @@ export function CheckinPage() {
                     <p className="mt-auto pt-5 text-xs leading-relaxed text-[#c4d7c7]">
                         There are no right answers.
                         <br />
-                        Just your week, as it was.
+                        Just your past 7 days, as they were.
                     </p>
                 </aside>
                 <main
@@ -914,7 +914,7 @@ export function CheckinPage() {
                                     }
                                 >
                                     {question.stem ||
-                                        'Think about this past week.'}
+                                        'Think about your past 7 days.'}
                                 </p>
                                 <h1
                                     id="checkin-question"
@@ -1058,8 +1058,8 @@ export function CheckinPage() {
                                 >
                                     <span className={pillSurface}>
                                         {note
-                                            ? 'Edit weekly note'
-                                            : 'Add a weekly note'}
+                                            ? 'Edit check-in note'
+                                            : 'Add a check-in note'}
                                     </span>
                                 </button>
                                 {!complete && (
@@ -1175,7 +1175,7 @@ export function CheckinPage() {
             )}
             {ageGate && !dialog && (
                 <Dialog
-                    title="Before opening another week"
+                    title="Before opening this check-in"
                     compact
                     onClose={() => {
                         setAgeGate(null);
@@ -1190,8 +1190,8 @@ export function CheckinPage() {
                     >
                         <p className="text-sm leading-relaxed">
                             Enter your age in whole years (13 or older) to match
-                            the questionnaire for that week. Your answer is not
-                            saved.
+                            the questionnaire for this check-in. Your answer is
+                            not saved.
                         </p>
                         <label className="grid gap-2 text-sm">
                             Age in years
@@ -1228,7 +1228,7 @@ export function CheckinPage() {
                                 className={primary}
                                 disabled={busy}
                             >
-                                {busy ? 'Opening…' : 'Open week'}
+                                {busy ? 'Opening…' : 'Open check-in'}
                             </button>
                         </DialogActions>
                     </form>
@@ -1247,11 +1247,11 @@ export function CheckinPage() {
                 </Dialog>
             ) : dialog === 'note' ? (
                 <Dialog
-                    title="Anything else about your week?"
+                    title="Anything else about your past 7 days?"
                     onClose={() => setDialog(null)}
                 >
                     <label className="grid gap-3 text-sm">
-                        Weekly note
+                        Check-in note
                         <span className="text-xs">
                             Optional, up to 5,000 characters.
                         </span>
@@ -1301,8 +1301,8 @@ export function CheckinPage() {
                         {missingRequiredCount > 0
                             ? `You still have ${missingRequiredCount === 1 ? '1 required question' : `${missingRequiredCount} required questions`} left to answer before finishing.`
                             : complete
-                              ? "You've answered every question. Proceed to see your weekly reflection, or stay here to review your answers or add a weekly note."
-                              : `You've reached the last question. ${missingOptionalCount === 1 ? '1 skipped question' : `${missingOptionalCount} skipped questions`} will be recorded as Not sure if you proceed, or you can stay here to review or add a weekly note.`}
+                              ? "You've answered every question. Proceed to see your reflection, or stay here to review your answers or add a check-in note."
+                              : `You've reached the last question. ${missingOptionalCount === 1 ? '1 skipped question' : `${missingOptionalCount} skipped questions`} will be recorded as Not sure if you proceed, or you can stay here to review or add a check-in note.`}
                     </p>
                     {error && <Notice error={error} />}
                     <DialogActions>

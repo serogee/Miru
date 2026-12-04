@@ -96,7 +96,7 @@ export function Hero() {
                 </h1>
                 <p className={styles.heroDescription}>
                     <span className={styles.heroDescriptionText}>
-                        Take a breath. Reflect on your week.
+                        Take a breath. Reflect on your past 7 days.
                         <br />
                         It only takes 5 minutes to find a Mimu that feels just
                         like you.
