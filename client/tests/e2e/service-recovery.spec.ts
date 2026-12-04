@@ -51,7 +51,7 @@ test('an unavailable proxy recovers into a guest check-in and result without a s
         .click();
     await expect(
         page.getByRole('heading', {
-            name: 'A little space for this week.',
+            name: 'A little space for today.',
             exact: true,
         }),
     ).toBeVisible();

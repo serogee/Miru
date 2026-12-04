@@ -235,7 +235,7 @@ for (const viewport of [
                 ).toBeVisible();
             }
             const note = page.getByRole('button', {
-                name: 'Add a weekly note',
+                name: 'Add a check-in note',
             });
             await expect(note).toBeVisible();
             const noteBounds = (await note.boundingBox())!;

@@ -217,7 +217,7 @@ test('required questions block incomplete finishes and request failures retain s
     await page.locator('[data-question-progress]').nth(0).click();
     await chooseWeek(page);
     await expect(
-        page.getByLabel('Weekly code').filter({ visible: true }),
+        page.getByLabel('Check-in code').filter({ visible: true }),
     ).not.toContainText('???');
 });
 test('examples, trends, comparison, form filters and data controls work', async ({
@@ -365,13 +365,13 @@ test.describe('phone questionnaire', () => {
             ).toBeVisible();
             await page.getByRole('radio').nth(2).check();
         }
-        await page.getByRole('button', { name: 'Add a weekly note' }).click();
+        await page.getByRole('button', { name: 'Add a check-in note' }).click();
         await page
-            .getByRole('textbox', { name: 'Weekly note' })
+            .getByRole('textbox', { name: 'Check-in note' })
             .fill('A quiet week.');
         await page.getByRole('button', { name: 'Keep note' }).click();
         await expect(
-            page.getByRole('button', { name: 'Edit weekly note' }),
+            page.getByRole('button', { name: 'Edit check-in note' }),
         ).toBeVisible();
         await expect(
             page.getByRole('button', {
