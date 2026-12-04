@@ -41,8 +41,10 @@ test('age gate rejects under-13 and routes 16 to Pediatric and 24 to Adult PROMI
         '/references?release=miru-weekly-v1-pediatric#promis-ped-sri-4a',
     );
 
-    // Age 24 on another week routes to Adult PROMIS 4a including dual Fatigue stems.
-    await page.goto('/checkin?week=2026-10-12');
+    // Age 24 in a fresh guest session routes to Adult PROMIS 4a including dual Fatigue stems.
+    await page.context().clearCookies();
+    await manualQuestions(page);
+    await page.goto('/checkin');
     await expect(page.locator('[data-age-gate]')).toBeVisible();
     await page.getByLabel('How old are you? (in years)').fill('24');
     await page
@@ -96,7 +98,7 @@ test('signed-in user with saved DOB bypasses the age gate automatically', async 
 test('T-score overview hides clinical bands while Result Details and .txt export surface SE and official bands', async ({
     page,
 }) => {
-    const { url } = await createPreview(page, '2026-10-28', 24);
+    const { url } = await createPreview(page, 24);
     await page.goto(url);
 
     const overview = page.getByRole('region', {

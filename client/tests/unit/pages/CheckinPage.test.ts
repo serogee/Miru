@@ -16,8 +16,7 @@ function makeSession(overrides: Partial<CheckinSession> = {}): CheckinSession {
         id: 'session-1',
         releaseId: 'miru-weekly-v1-pediatric',
         questionnaireVersion: '1.0.0',
-        weekStart: '2026-11-02',
-        weekEnd: '2026-11-08',
+        entryDate: '2026-11-02',
         revision: 0,
         retakeId: null,
         categories: [
@@ -86,6 +85,7 @@ function mockServices(options: {
         autoAdvance: false,
         bodyProportion: 'original' as const,
         theme: 'light' as const,
+        timeZone: null,
     };
     const saveDraft =
         options.saveDraft ??
@@ -296,5 +296,70 @@ describe('CheckinPage', () => {
             ),
         ).toBeTruthy();
         expect(submit).not.toHaveBeenCalled();
+    });
+
+    it('shows a clear message when an open retake crosses midnight and returns editLocked', async () => {
+        if (!HTMLDialogElement.prototype.showModal) {
+            HTMLDialogElement.prototype.showModal = function () {
+                this.setAttribute('open', '');
+            };
+        }
+        if (!HTMLDialogElement.prototype.close) {
+            HTMLDialogElement.prototype.close = function () {
+                this.removeAttribute('open');
+            };
+        }
+        const { ApiFailure } =
+            await import('../../../src/integrations/contracts');
+        const session = makeSession({ retakeId: 'past-entry-1' });
+        const startCheckin = vi.fn(async () => session);
+        const getCheckin = vi.fn(async () => session);
+        const saveDraft = vi.fn(async () => {
+            throw new ApiFailure({
+                code: 'FORBIDDEN',
+                message:
+                    'Because it is now a new day, edits to a past entry can no longer be saved. Past entries are locked and can only be deleted.',
+                retryable: false,
+                editLocked: true,
+            });
+        });
+        mockServices({
+            signedIn: true,
+            startCheckin,
+            getCheckin,
+            saveDraft,
+        });
+
+        const { CheckinPage } = await import('../../../src/pages/CheckinPage');
+        render(
+            createElement(
+                MemoryRouter,
+                { initialEntries: ['/checkin?session=session-1'] },
+                createElement(
+                    Routes,
+                    null,
+                    createElement(Route, {
+                        path: '/checkin',
+                        element: createElement(CheckinPage),
+                    }),
+                ),
+            ),
+        );
+
+        await screen.findByRole('heading', {
+            name: 'I was sleepy during the daytime',
+        });
+        fireEvent.click(screen.getByLabelText('Never'));
+        fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+
+        expect(
+            await screen.findByText(/Because it is now a new day/i),
+        ).toBeTruthy();
+        expect(
+            screen.getByRole('button', { name: /Start today's check-in/i }),
+        ).toBeTruthy();
+        expect(
+            screen.getByRole('link', { name: /Back to dashboard/i }),
+        ).toBeTruthy();
     });
 });

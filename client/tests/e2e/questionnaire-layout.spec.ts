@@ -180,11 +180,7 @@ for (const viewport of [
             await expectQuestionToFit(page);
             const sidebar = page.getByRole('complementary');
             if (await sidebar.isVisible()) {
-                const date = sidebar
-                    .getByRole('button', {
-                        name: /Change check-in week/,
-                    })
-                    .locator('span');
+                const date = sidebar.locator('[data-checkin-date] span');
                 expect(
                     await date.evaluate((node) => ({
                         wrap: getComputedStyle(node).whiteSpace,

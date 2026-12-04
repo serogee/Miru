@@ -137,9 +137,7 @@ test('guest results stay private and sign-in seeds owned sample weeks once witho
         (await a.call('GET', '/api/v1/reflections?source=examples')).statusCode,
         401,
     );
-    const draft = (
-        await a.call('POST', '/api/v1/checkins', { weekDate: '2026-10-28' })
-    ).json();
+    const draft = (await a.call('POST', '/api/v1/checkins', {})).json();
     const preview = (
         await a.call('POST', `/api/v1/checkins/${draft.id}/submit`, {
             answers: answersFor(f.release),
@@ -179,11 +177,11 @@ test('guest results stay private and sign-in seeds owned sample weeks once witho
             (s) =>
                 s.sample &&
                 !s.sampleEdited &&
-                s.weekStart !== draft.weekStart &&
-                s.weekStart < '2026-11-16',
+                s.entryDate !== draft.entryDate &&
+                s.entryDate < '2026-11-16',
         ),
     );
-    assert.equal(new Set(samples.map((s) => s.weekStart)).size, 12);
+    assert.equal(new Set(samples.map((s) => s.entryDate)).size, 12);
     assert.equal(new Set(samples.map((s) => s.result.body.variant)).size, 3);
     assert.ok(samples.some((s) => s.result.contextCode!.includes('?')));
     const answers = (
@@ -258,7 +256,7 @@ test('guest results stay private and sign-in seeds owned sample weeks once witho
     assert.equal(saved.length, 11);
 });
 
-test('sample retakes, deletion and explicit preview replacement check ownership, revisions and provenance', async (t) => {
+test('same-day retakes, past sample edit lock, and deletion check ownership, revisions and provenance', async (t) => {
     const f = await fixture('miru-weekly-demo-2');
     t.after(f.cleanup);
     const app = await createApp({ root: f.root, now });
@@ -268,7 +266,33 @@ test('sample retakes, deletion and explicit preview replacement check ownership,
     const samples: Reflection[] = (
         await a.call('GET', '/api/v1/reflections')
     ).json().items;
-    const target = samples[0];
+    // Past sample entries are locked from editing but can still be deleted.
+    const pastSample = samples[0];
+    const lockedRetake = await a.call('POST', '/api/v1/checkins', {
+        retakeId: pastSample.id,
+    });
+    assert.equal(lockedRetake.statusCode, 403);
+    assert.equal(lockedRetake.json().error.editLocked, true);
+
+    // Save today's entry first, then verify same-day retake revision checks.
+    const initialDraft = (await a.call('POST', '/api/v1/checkins', {})).json();
+    const initialPreview = (
+        await a.call('POST', `/api/v1/checkins/${initialDraft.id}/submit`, {
+            answers: answersFor(f.release),
+            note: 'My own day',
+            expectedRevision: 0,
+            idempotencyKey: 'initial-today-preview',
+        })
+    ).json();
+    const target: Reflection = (
+        await a.call('POST', `/api/v1/checkins/${initialDraft.id}/save`, {
+            previewId: initialPreview.previewId,
+            idempotencyKey: 'initial-today-save',
+        })
+    ).json();
+    assert.equal(target.sample, false);
+    assert.equal(target.revision, 1);
+
     async function retake() {
         const draft = (
             await a.call('POST', '/api/v1/checkins', { retakeId: target.id })
@@ -277,12 +301,11 @@ test('sample retakes, deletion and explicit preview replacement check ownership,
         const preview = (
             await a.call('POST', `/api/v1/checkins/${draft.id}/submit`, {
                 answers: answersFor(f.release, 'SLTD'),
-                note: 'Edited sample note',
+                note: 'Updated today note',
                 expectedRevision: draft.revision,
                 idempotencyKey: `retake-${draft.id}`,
             })
         ).json();
-        assert.equal(preview.reflection.sampleEdited, true);
         return { draft, preview };
     }
     const one = await retake(),
@@ -292,89 +315,29 @@ test('sample retakes, deletion and explicit preview replacement check ownership,
         `/api/v1/checkins/${one.draft.id}/save`,
         {
             previewId: one.preview.previewId,
-            idempotencyKey: 'sample-retake-save',
+            idempotencyKey: 'today-retake-save',
         },
     );
     assert.equal(updated.statusCode, 200, updated.body);
     assert.equal(updated.json().id, target.id);
     assert.equal(updated.json().revision, 2);
-    assert.equal(updated.json().sampleEdited, true);
     assert.equal(
         (
             await a.call('POST', `/api/v1/checkins/${two.draft.id}/save`, {
                 previewId: two.preview.previewId,
-                idempotencyKey: 'stale-sample-save',
+                idempotencyKey: 'stale-retake-save',
             })
         ).statusCode,
         409,
-    );
-    const replacement = samples[1];
-    await a.call('POST', '/api/v1/auth/signout');
-    const guest = (
-        await a.call('POST', '/api/v1/checkins', {
-            weekDate: replacement.weekStart,
-        })
-    ).json();
-    const preview = (
-        await a.call('POST', `/api/v1/checkins/${guest.id}/submit`, {
-            answers: answersFor(f.release),
-            note: 'My own week',
-            expectedRevision: 0,
-            idempotencyKey: 'replace-guest-preview',
-        })
-    ).json();
-    await a.call('POST', '/api/v1/auth/preview', { mode: 'returning' });
-    const payload = {
-        previewId: preview.previewId,
-        idempotencyKey: 'replace-sample-save',
-    };
-    assert.equal(
-        (await a.call('POST', `/api/v1/checkins/${guest.id}/save`, payload))
-            .statusCode,
-        409,
-    );
-    assert.equal(
-        (
-            await a.call('POST', `/api/v1/checkins/${guest.id}/save`, {
-                ...payload,
-                replaceSample: { id: replacement.id, expectedRevision: 2 },
-            })
-        ).statusCode,
-        409,
-    );
-    const finalPayload = {
-        ...payload,
-        replaceSample: { id: replacement.id, expectedRevision: 1 },
-    };
-    const result = await a.call(
-        'POST',
-        `/api/v1/checkins/${guest.id}/save`,
-        finalPayload,
-    );
-    assert.equal(result.statusCode, 200, result.body);
-    assert.equal(result.json().id, replacement.id);
-    assert.equal(result.json().sample, false);
-    assert.equal(result.json().sampleEdited, false);
-    assert.equal(result.json().revision, 2);
-    assert.deepEqual(
-        (
-            await a.call(
-                'POST',
-                `/api/v1/checkins/${guest.id}/save`,
-                finalPayload,
-            )
-        ).json(),
-        result.json(),
     );
     const exported = (
-        await a.call('POST', `/api/v1/reflections/${replacement.id}/export`, {
+        await a.call('POST', `/api/v1/reflections/${target.id}/export`, {
             answers: true,
             result: true,
             format: 'json',
         })
     ).json();
-    assert.equal(exported.note, 'My own week');
-    assert.equal(exported.result.weeklyCode, 'RPCE-MRA');
+    assert.equal(exported.note, 'Updated today note');
     assert.ok(
         !JSON.stringify(exported).match(
             /dateOfBirth|ageAtMeasurement|weightKg/,
@@ -392,6 +355,14 @@ test('sample retakes, deletion and explicit preview replacement check ownership,
         (
             await a.call('DELETE', `/api/v1/reflections/${target.id}`, {
                 expectedRevision: 2,
+            })
+        ).statusCode,
+        200,
+    );
+    assert.equal(
+        (
+            await a.call('DELETE', `/api/v1/reflections/${pastSample.id}`, {
+                expectedRevision: 1,
             })
         ).statusCode,
         200,

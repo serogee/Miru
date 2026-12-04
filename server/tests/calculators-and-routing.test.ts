@@ -691,7 +691,7 @@ test('MIRU_RELEASE_ID suffix routing, references, create-after-age-gate, retakes
                 'miru-weekly-pairtest-adult',
             );
 
-            // Retake of a seeded pediatric sample stays locked to pediatric even with adult DOB
+            // Past seeded pediatric sample is edit-locked under daily rules
             const historyRes = await app.inject({
                 method: 'GET',
                 url: '/api/v1/reflections',
@@ -704,16 +704,62 @@ test('MIRU_RELEASE_ID suffix routing, references, create-after-age-gate, retakes
                         r.result.releaseId === 'miru-weekly-pairtest-pediatric',
                 );
             assert.ok(samplePed);
-            const retake = await app.inject({
+            const lockedSampleRetake = await app.inject({
                 method: 'POST',
                 url: '/api/v1/checkins',
                 headers: { cookie: userCookie },
                 payload: { retakeId: samplePed.id },
             });
+            assert.equal(lockedSampleRetake.statusCode, 403);
+            assert.equal(lockedSampleRetake.json().error.editLocked, true);
+
+            // Same-day retake of today's entry stays pinned to its original release even if DOB later changes
+            const pedSession = await app.inject({
+                method: 'POST',
+                url: '/api/v1/checkins',
+                headers: { cookie: userCookie },
+                payload: {},
+            });
+            assert.equal(pedSession.statusCode, 200);
+            const pedSessionJson = pedSession.json();
+            const pedAnswers = pedSessionJson.questions.map(
+                (q: { id: string; choices: Array<{ id: string }> }) => ({
+                    questionId: q.id,
+                    choiceId: q.choices[0]!.id,
+                }),
+            );
+            const pedSub = await app.inject({
+                method: 'POST',
+                url: `/api/v1/checkins/${pedSessionJson.id}/submit`,
+                headers: { cookie: userCookie },
+                payload: {
+                    answers: pedAnswers,
+                    note: '',
+                    expectedRevision: 0,
+                    idempotencyKey: 'pair-pin-submit',
+                },
+            });
+            assert.equal(pedSub.statusCode, 200);
+            const pedSaved = await app.inject({
+                method: 'POST',
+                url: `/api/v1/checkins/${pedSessionJson.id}/save`,
+                headers: { cookie: userCookie },
+                payload: {
+                    previewId: pedSub.json().previewId,
+                    idempotencyKey: 'pair-pin-save',
+                },
+            });
+            assert.equal(pedSaved.statusCode, 200);
+            const retake = await app.inject({
+                method: 'POST',
+                url: '/api/v1/checkins',
+                headers: { cookie: userCookie },
+                payload: { retakeId: pedSaved.json().id },
+            });
             assert.equal(retake.statusCode, 200);
             assert.equal(
                 retake.json().releaseId,
-                'miru-weekly-pairtest-pediatric',
+                pedSaved.json().result.releaseId,
             );
         } finally {
             await app.close();

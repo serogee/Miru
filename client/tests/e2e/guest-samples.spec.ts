@@ -40,7 +40,7 @@ test('guests can inspect their result without requesting private history', async
     ).toBeVisible();
 });
 
-test('sample edits, deletion and returning login retain provenance and clear private views on logout', async ({
+test('past samples are read-only, deletable, and returning login retains deletions and clears private views on logout', async ({
     page,
 }) => {
     test.slow();
@@ -54,40 +54,7 @@ test('sample edits, deletion and returning login retain provenance and clear pri
     await expect(page.locator('[data-reflection-date]')).toContainText(
         '(Sample Week)',
     );
-    await page
-        .getByRole('link', { name: 'Update this week', exact: true })
-        .click();
-    await expect(page.getByRole('radio')).toHaveCount(5);
-    await page.getByRole('radio').nth(0).check();
-    await page.getByRole('button', { name: 'Next', exact: true }).click();
-    for (let i = 1; i < 28; i++) {
-        await expect(
-            page.getByText(`Question ${i + 1} of 28`, { exact: true }),
-        ).toBeVisible();
-        await page.getByRole('radio').nth(2).check();
-        await page
-            .getByRole('button', {
-                name: i === 27 ? 'Finish' : 'Next',
-                exact: true,
-            })
-            .click();
-    }
-    await page
-        .getByRole('button', { name: 'Save this check-in', exact: true })
-        .click();
-    await expect(page).toHaveURL(new RegExp(`/dashboard\\?id=${sample.id}$`));
-    await expect(
-        page
-            .locator('[data-reflection-date]')
-            .filter({ hasText: '(Edited Sample Week)' }),
-    ).toBeVisible();
-    const edited = await (
-        await page.request.get(`/api/v1/reflections/${sample.id}`)
-    ).json();
-    expect(edited.revision).toBe(2);
-    expect(edited.sampleEdited).toBe(true);
-    expect(edited.result.releaseId).toBe(sample.result.releaseId);
-    expect(edited.result.profileRevision).toBe(sample.result.profileRevision);
+    await expect(page.getByRole('link', { name: /Update/i })).toHaveCount(0);
     await page
         .getByRole('button', { name: 'Delete this week', exact: true })
         .click();
@@ -120,16 +87,12 @@ test('sample edits, deletion and returning login retain provenance and clear pri
     ).toBe(false);
 });
 
-test('a guest preview replaces an owned sample only after explicit confirmation', async ({
+test('a guest preview for today saves cleanly alongside past sample entries', async ({
     page,
 }) => {
     await previewLogin(page);
-    const history = await (
-        await page.request.get('/api/v1/reflections?limit=50')
-    ).json();
-    const sample = history.items[0];
     await page.request.post('/api/v1/auth/signout');
-    const { url } = await createPreview(page, sample.weekStart);
+    const { url, session } = await createPreview(page);
     await page.goto(url);
     await page.getByRole('button', { name: 'Log in to save' }).click();
     await page.getByRole('button', { name: 'Continue with Google' }).click();
@@ -138,34 +101,22 @@ test('a guest preview replaces an owned sample only after explicit confirmation'
     await page
         .getByRole('button', { name: 'Save this check-in', exact: true })
         .click();
-    await expect(
-        page.getByRole('dialog').getByRole('heading', {
-            name: 'Replace this sample week?',
-            exact: true,
-        }),
-    ).toBeVisible();
-    const before = await (
-        await page.request.get(`/api/v1/reflections/${sample.id}`)
-    ).json();
-    expect(before.sample).toBe(true);
-    expect(before.revision).toBe(1);
-    await page
-        .getByRole('button', { name: 'Replace sample with my check-in' })
-        .click();
-    await expect(page).toHaveURL(new RegExp(`/dashboard\\?id=${sample.id}$`));
+    await expect(page).toHaveURL(/\/dashboard\?id=/);
     await expect(
         page.locator('[data-reflection-date]').filter({ hasText: '(Saved)' }),
     ).toBeVisible();
+    const id = new URL(page.url()).searchParams.get('id');
     const saved = await (
-        await page.request.get(`/api/v1/reflections/${sample.id}`)
+        await page.request.get(`/api/v1/reflections/${id}`)
     ).json();
+    expect(saved.entryDate).toBe(session.entryDate);
     expect(saved.sample).toBe(false);
-    expect(saved.revision).toBe(2);
+    expect(saved.revision).toBe(1);
     expect(saved.sampleEdited).toBe(false);
     expect(
         (await (await page.request.get('/api/v1/reflections?limit=50')).json())
             .items,
-    ).toHaveLength(12);
+    ).toHaveLength(13);
 });
 
 test.beforeEach(async ({ page }) => {

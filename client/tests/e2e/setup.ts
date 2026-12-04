@@ -37,13 +37,9 @@ export async function openAgeGatedCheckin(
     await expect(page.getByRole('radio')).toHaveCount(5);
 }
 
-export async function createPreview(
-    page: Page,
-    weekDate?: string,
-    ageYears = 16,
-) {
+export async function createPreview(page: Page, ageYears = 16) {
     const started = await page.request.post('/api/v1/checkins', {
-        data: { weekDate, ageYears },
+        data: { ageYears },
     });
     if (!started.ok())
         throw new Error(`Could not start check-in: ${started.status()}`);

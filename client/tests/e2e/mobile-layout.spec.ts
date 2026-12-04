@@ -84,16 +84,16 @@ test.describe('mobile responsiveness regressions', () => {
             await manualQuestions(page);
             await openAgeGatedCheckin(page);
 
-            const visibleWeekButtons = await page
-                .getByRole('button', { name: /Change check-in week/i })
+            const visibleDateLabels = await page
+                .locator('[data-checkin-date]')
                 .evaluateAll(
-                    (buttons) =>
-                        buttons.filter((button) => {
-                            const rect = button.getBoundingClientRect();
+                    (nodes) =>
+                        nodes.filter((node) => {
+                            const rect = node.getBoundingClientRect();
                             return rect.width > 0 && rect.height > 0;
                         }).length,
                 );
-            expect(visibleWeekButtons).toBe(1);
+            expect(visibleDateLabels).toBe(1);
 
             const row = await page.evaluate(() => {
                 const select = document
@@ -122,16 +122,16 @@ test.describe('mobile responsiveness regressions', () => {
         await manualQuestions(page);
         await openAgeGatedCheckin(page);
 
-        const visibleWeekButtons = await page
-            .getByRole('button', { name: /Change check-in week/i })
+        const visibleDateLabels = await page
+            .locator('[data-checkin-date]')
             .evaluateAll(
-                (buttons) =>
-                    buttons.filter((button) => {
-                        const rect = button.getBoundingClientRect();
+                (nodes) =>
+                    nodes.filter((node) => {
+                        const rect = node.getBoundingClientRect();
                         return rect.width > 0 && rect.height > 0;
                     }).length,
             );
-        expect(visibleWeekButtons).toBe(1);
+        expect(visibleDateLabels).toBe(1);
 
         const selectPadding = await page
             .getByRole('combobox', { name: 'Question category' })

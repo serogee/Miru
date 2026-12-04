@@ -6,8 +6,7 @@ const USER_ID = '11111111-1111-1111-1111-111111111111';
 
 type SavedReflection = {
     id: string;
-    weekStart: string;
-    weekEnd: string;
+    entryDate: string;
     createdAt: string;
     updatedAt: string;
     revision: number;
@@ -162,6 +161,6 @@ test('guest result survives Google redirect, saves and loads history only throug
     expect(directRestCalls()).toBe(0);
     expect(saveAuthHeader).toBe('Bearer fake-access-token');
     expect(savedItems).toHaveLength(1);
-    expect(savedItems[0]!.weekStart).toBe(session.weekStart);
+    expect(savedItems[0]!.entryDate).toBe(session.entryDate);
     expect(savedItems[0]!.result).toEqual(preview.reflection.result);
 });

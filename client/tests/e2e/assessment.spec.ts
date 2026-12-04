@@ -130,7 +130,7 @@ test('guest draft, refresh, calculation, demo sign-in, save, export and retake r
         /dateOfBirth|2010-01-01|ageAtMeasurement|referenceSex/,
     );
     await page.keyboard.press('Escape');
-    await page.getByRole('link', { name: 'Update this week' }).click();
+    await page.getByRole('link', { name: "Update today's entry" }).click();
     await expect(page.getByRole('radio')).toHaveCount(5);
     await page.getByRole('radio').nth(0).check();
     await page.getByRole('button', { name: 'Next', exact: true }).click();
@@ -392,24 +392,20 @@ test.describe('phone questionnaire', () => {
         expect(draft.note).toBe('A quiet week.');
     });
 });
-test('week selection keeps the previous draft and deletion requires a choice', async ({
+test('saving a daily draft and deleting requires explicit confirmation', async ({
     page,
 }) => {
     await openAgeGatedCheckin(page);
-    const originalUrl = page.url();
     await page.getByRole('radio').nth(2).check();
     await page.getByRole('button', { name: 'Next', exact: true }).click();
-    await page.getByRole('button', { name: /^Change check-in week/ }).click();
-    await page.getByLabel('A day in this week').fill('2026-10-28');
-    await page.getByRole('button', { name: 'Open this week' }).click();
     await expect(
-        page.getByText('Question 1 of 28', { exact: true }),
+        page.getByText('Question 2 of 28', { exact: true }),
     ).toBeVisible();
     const sessionId = new URL(page.url()).searchParams.get('session');
     const session = await (
         await page.request.get(`/api/v1/checkins/${sessionId}`)
     ).json();
-    expect(session.weekStart).toBe('2026-10-26');
+    expect(session.entryDate).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     const preview = await (
         await page.request.post(`/api/v1/checkins/${sessionId}/submit`, {
             data: {
@@ -421,7 +417,7 @@ test('week selection keeps the previous draft and deletion requires a choice', a
                 ),
                 note: '',
                 expectedRevision: session.revision,
-                idempotencyKey: 'week-selection-submit',
+                idempotencyKey: 'daily-deletion-submit',
             },
         })
     ).json();
@@ -433,14 +429,10 @@ test('week selection keeps the previous draft and deletion requires a choice', a
         await page.request.post(`/api/v1/checkins/${sessionId}/save`, {
             data: {
                 previewId: preview.previewId,
-                idempotencyKey: 'week-selection-save',
+                idempotencyKey: 'daily-deletion-save',
             },
         })
     ).json();
-    await page.goto(originalUrl);
-    await expect(
-        page.getByText('Question 2 of 28', { exact: true }),
-    ).toBeVisible();
     await page.goto(`/dashboard?id=${saved.id}`);
     await page
         .getByRole('button', { name: 'Delete this week', exact: true })

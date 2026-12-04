@@ -7,7 +7,7 @@ test('an unavailable proxy recovers into a guest check-in and result without a s
     await page.route('**/api/v1/**', (route) =>
         route.fulfill({ status: 502, contentType: 'text/plain', body: '' }),
     );
-    await page.goto('/checkin?week=2026-10-28');
+    await page.goto('/checkin');
     await expect(page.getByRole('alert')).toContainText(
         'The demo service is unavailable.',
     );
@@ -17,7 +17,6 @@ test('an unavailable proxy recovers into a guest check-in and result without a s
     await expect(
         page.getByRole('link', { name: 'Return to demo sign-in', exact: true }),
     ).toHaveCount(0);
-    await expect(page.getByLabel('A day in this week')).toHaveCount(0);
     await page.unroute('**/api/v1/**');
     await page.getByRole('button', { name: 'Try again', exact: true }).click();
     await expect(page.locator('[data-age-gate]')).toBeVisible();
@@ -30,7 +29,7 @@ test('an unavailable proxy recovers into a guest check-in and result without a s
     const session = await (
         await page.request.get(`/api/v1/checkins/${id}`)
     ).json();
-    expect(session.weekStart).toBe('2026-10-26');
+    expect(session.entryDate).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     const response = await page.request.post(`/api/v1/checkins/${id}/submit`, {
         data: {
             answers: session.questions.map(

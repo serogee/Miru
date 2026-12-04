@@ -389,7 +389,11 @@ test('DOB and measurement dates determine age without a midpoint or timezone dep
             .ageAtMeasurementYears,
         16,
     );
-    assert.equal(today(new Date('2026-11-14T17:00:00Z')), '2026-11-15');
+    assert.equal(
+        today(new Date('2026-11-14T17:00:00Z'), 'Asia/Manila'),
+        '2026-11-15',
+    );
+    assert.equal(today(new Date('2026-11-14T17:00:00Z')), '2026-11-14');
     assert.equal(calendarDay('2024-03-01') - calendarDay('2024-02-28'), 2);
     assert.throws(() => calendarDay('2025-02-29'));
     assert.throws(() =>
