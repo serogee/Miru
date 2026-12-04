@@ -157,7 +157,7 @@ test('guest result survives Google redirect, saves and loads history only throug
     await page.getByRole('button', { name: 'Save this check-in' }).click();
     await expect(page).toHaveURL(/\/dashboard\?id=/);
     await expect(page.locator('[data-stat-row]')).toHaveCount(7);
-    await expect(page.getByText('Past weeks').first()).toBeVisible();
+    await expect(page.getByText('Saved check-ins').first()).toBeVisible();
     expect(directRestCalls()).toBe(0);
     expect(saveAuthHeader).toBe('Bearer fake-access-token');
     expect(savedItems).toHaveLength(1);
