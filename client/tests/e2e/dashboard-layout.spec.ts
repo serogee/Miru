@@ -18,7 +18,9 @@ for (const viewport of [
             page,
         }, testInfo) => {
             const session = await (
-                await page.request.post('/api/v1/checkins', { data: {} })
+                await page.request.post('/api/v1/checkins', {
+                    data: { ageYears: 16 },
+                })
             ).json();
             const preview = await (
                 await page.request.post(

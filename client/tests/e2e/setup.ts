@@ -23,9 +23,27 @@ export async function previewLogin(
     await acknowledgeProfile(page);
 }
 
-export async function createPreview(page: Page, weekDate?: string) {
+export async function openAgeGatedCheckin(
+    page: Page,
+    url = '/checkin',
+    ageYears = 16,
+) {
+    await page.goto(url);
+    await expect(page.locator('[data-age-gate]')).toBeVisible();
+    await page.getByLabel('How old are you? (in years)').fill(String(ageYears));
+    await page
+        .getByRole('button', { name: 'Start check-in', exact: true })
+        .click();
+    await expect(page.getByRole('radio')).toHaveCount(5);
+}
+
+export async function createPreview(
+    page: Page,
+    weekDate?: string,
+    ageYears = 16,
+) {
     const started = await page.request.post('/api/v1/checkins', {
-        data: { weekDate },
+        data: { weekDate, ageYears },
     });
     if (!started.ok())
         throw new Error(`Could not start check-in: ${started.status()}`);

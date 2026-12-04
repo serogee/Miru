@@ -91,7 +91,15 @@ test('saving Dark mode in settings persists across reload and themes /about, /pr
     await expect(
         page.getByRole('heading', { name: 'References & scoring.' }),
     ).toBeVisible();
-    await expect(page.locator('[data-placeholder-notice]')).toBeVisible();
+    await expect(page.locator('[data-placeholder-notice]')).toHaveCount(0);
+    await expect(
+        page.locator('[data-reference-group="miru-weekly-v1-pediatric"]'),
+    ).toBeVisible();
+    await expect(
+        page.locator('[data-reference-group="miru-weekly-v1-adult"]'),
+    ).toBeVisible();
+    await expect(page.locator('[data-methodology-boundary]')).toBeVisible();
+    await expect(page.locator('[data-permission-note]')).toBeVisible();
 });
 
 test.describe('mobile info pages', () => {
