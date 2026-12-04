@@ -72,7 +72,7 @@ export interface ApplicationServices {
         releaseId?: string,
     ): Promise<ReferencesResponse>;
     startCheckin(input: {
-        weekDate?: string;
+        entryDate?: string;
         retakeId?: string;
         ageYears?: number;
     }): Promise<CheckinSession>;
@@ -96,7 +96,13 @@ export interface ApplicationServices {
         id: string,
         previewId: string,
         idempotencyKey: string,
-        replaceSample?: SampleReplacement,
+        options?:
+            | SampleReplacement
+            | {
+                  replaceSample?: SampleReplacement;
+                  rolloverAction?: 'save-for-today' | 'update-today';
+                  expectedTargetRevision?: number;
+              },
     ): Promise<Reflection>;
     listHistory(
         input?: {

@@ -4,10 +4,10 @@ import type { Reflection } from '../../../shared/contracts';
 import { orientedTScore } from '../../../shared/dimensions';
 import { CategoryIcon } from '../components/ui/CategoryIcon';
 import {
+    entryDateLabel,
     inputStyle,
     Notice,
     quiet,
-    weekLabel,
 } from '../components/ui/primitives';
 
 export const trendSeries = [
@@ -29,10 +29,10 @@ export function weekProvenance(record: Reflection) {
           : 'Your check-in';
 }
 export function trendWeeks(items: Reflection[], current: Reflection) {
-    const weeks = new Map(items.map((record) => [record.weekStart, record]));
-    weeks.set(current.weekStart, current);
+    const weeks = new Map(items.map((record) => [record.entryDate, record]));
+    weeks.set(current.entryDate, current);
     return [...weeks.values()].sort((a, b) =>
-        a.weekStart.localeCompare(b.weekStart),
+        a.entryDate.localeCompare(b.entryDate),
     );
 }
 export type TrendScale = 't-score' | 'percentage';
@@ -90,7 +90,7 @@ export function trendSegments(
             continue;
         }
         const gap = previous
-            ? (Date.parse(item.weekStart) - Date.parse(previous.weekStart)) /
+            ? (Date.parse(item.entryDate) - Date.parse(previous.entryDate)) /
               86400000
             : Infinity;
         if (
@@ -166,12 +166,12 @@ export function WeeklyTrends({
                     ?.label || series.label,
         }));
     const visible = categories.filter((s) => !hidden.includes(s.id));
-    const first = Date.parse(weeks[0].weekStart),
-        last = Date.parse(weeks.at(-1)!.weekStart);
+    const first = Date.parse(weeks[0].entryDate),
+        last = Date.parse(weeks.at(-1)!.entryDate);
     const x = (record: Reflection) =>
         last === first
             ? 300
-            : ((Date.parse(record.weekStart) - first) / (last - first)) * 600;
+            : ((Date.parse(record.entryDate) - first) / (last - first)) * 600;
     const yForT = (value: number) =>
         240 - ((Math.max(20, Math.min(80, value)) - 20) / 60) * 240;
     const y = (record: Reflection, id: string) => {
@@ -457,7 +457,7 @@ export function WeeklyTrends({
                                             vectorEffect="non-scaling-stroke"
                                         >
                                             <title>
-                                                {`${series.label}: ${activeScale === 't-score' ? `T ${Math.round(trendValue(record, series.id)!)}` : `${trendValue(record, series.id)}%`} | ${weekLabel(record.weekStart, record.weekEnd)} | ${weekProvenance(record)}`}
+                                                {`${series.label}: ${activeScale === 't-score' ? `T ${Math.round(trendValue(record, series.id)!)}` : `${trendValue(record, series.id)}%`} | ${entryDateLabel(record.entryDate)} | ${weekProvenance(record)}`}
                                             </title>
                                         </circle>
                                     ))}
@@ -468,9 +468,9 @@ export function WeeklyTrends({
                         aria-hidden="true"
                         className="mt-2 flex justify-between gap-3 text-[10px]"
                     >
-                        <span>{shortDate(weeks[0].weekStart)}</span>
+                        <span>{shortDate(weeks[0].entryDate)}</span>
                         {weeks.length > 1 && (
-                            <span>{shortDate(weeks.at(-1)!.weekStart)}</span>
+                            <span>{shortDate(weeks.at(-1)!.entryDate)}</span>
                         )}
                     </div>
                 </div>
@@ -499,7 +499,7 @@ export function WeeklyTrends({
                     >
                         {weeks.map((record) => (
                             <option key={record.id} value={record.id}>
-                                {weekLabel(record.weekStart, record.weekEnd)} |{' '}
+                                {entryDateLabel(record.entryDate)} |{' '}
                                 {weekProvenance(record)}
                             </option>
                         ))}
@@ -570,10 +570,7 @@ export function WeeklyTrends({
                                     className="border-t border-[#b6c59b]"
                                 >
                                     <th className="p-2 font-normal">
-                                        {weekLabel(
-                                            record.weekStart,
-                                            record.weekEnd,
-                                        )}
+                                        {entryDateLabel(record.entryDate)}
                                         <span className="mt-1 block">
                                             {weekProvenance(record)}
                                         </span>

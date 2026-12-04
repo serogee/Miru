@@ -8,13 +8,13 @@ import type {
 } from '../../../shared/contracts';
 import { asError, useResource, useServices } from '../app/Services';
 import {
+    entryDateLabel,
     inputStyle,
     Loading,
     Notice,
     Portrait,
     primary,
     quiet,
-    weekLabel,
 } from '../components/ui/primitives';
 import { CategoryIcon } from '../components/ui/CategoryIcon';
 import { weekProvenance } from './WeeklyTrends';
@@ -71,8 +71,8 @@ export function compareTScoreShifts(
         });
     }
     if (rows.length === 0) return null;
-    const currentMs = Date.parse(`${current.weekStart}T00:00:00Z`);
-    const otherMs = Date.parse(`${other.weekStart}T00:00:00Z`);
+    const currentMs = Date.parse(`${current.entryDate}T00:00:00Z`);
+    const otherMs = Date.parse(`${other.entryDate}T00:00:00Z`);
     if (
         !Number.isFinite(currentMs) ||
         !Number.isFinite(otherMs) ||
@@ -125,7 +125,7 @@ export function ResultDetails({ record }: { record: Reflection }) {
                 />
                 <div>
                     <p className="text-xs">
-                        {weekLabel(record.weekStart, record.weekEnd)}
+                        {entryDateLabel(record.entryDate)}
                     </p>
                     <h3 className="mt-2 font-display text-3xl">
                         {result.name}
@@ -312,9 +312,7 @@ export function AnswersPanel({
     return (
         <div className="grid gap-6">
             <div className="border-b border-[#b6c59b] pb-4">
-                <p className="text-sm">
-                    {weekLabel(record.weekStart, record.weekEnd)}
-                </p>
+                <p className="text-sm">{entryDateLabel(record.entryDate)}</p>
                 <p className="mt-2 text-xs">
                     {answers.length - uncertain} numeric answers | {uncertain}{' '}
                     Not sure
@@ -394,7 +392,7 @@ export function ComparePanel({
     busy?: boolean;
 }) {
     const options = items.filter(
-        (item) => item.weekStart !== current.weekStart,
+        (item) => item.entryDate !== current.entryDate,
     );
     const [otherId, setOtherId] = useState(options[0]?.id || '');
     const other = options.find((item) => item.id === otherId) || options[0];
@@ -426,7 +424,7 @@ export function ComparePanel({
                     >
                         {options.map((item) => (
                             <option key={item.id} value={item.id}>
-                                {item.weekStart} | {item.result.name} |{' '}
+                                {item.entryDate} | {item.result.name} |{' '}
                                 {weekProvenance(item)}
                             </option>
                         ))}
@@ -453,7 +451,7 @@ export function ComparePanel({
                             className="mx-auto h-44 w-full"
                         />
                         <p className="mt-2 text-xs">
-                            {weekLabel(item.weekStart, item.weekEnd)}
+                            {entryDateLabel(item.entryDate)}
                         </p>
                         <p className="mt-1 text-xs">{weekProvenance(item)}</p>
                         <h3 className="mt-3 font-display text-2xl">
@@ -562,7 +560,7 @@ export function ExportPanel({
                     const url = URL.createObjectURL(blob),
                         link = document.createElement('a');
                     link.href = url;
-                    link.download = `miru-${record.weekStart}.${format === 'json' ? 'json' : 'txt'}`;
+                    link.download = `miru-${record.entryDate}.${format === 'json' ? 'json' : 'txt'}`;
                     link.click();
                     window.setTimeout(() => URL.revokeObjectURL(url), 10000);
                     setDone(true);

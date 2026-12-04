@@ -3,6 +3,7 @@ import {
     useContext,
     useEffect,
     useMemo,
+    useRef,
     useState,
     type DependencyList,
     type ReactNode,
@@ -88,6 +89,40 @@ function ServicesInner({
     const liveSignedIn = Boolean(liveUserId);
     const isDemo = Boolean(account?.demo && !liveSignedIn);
     const signedIn = Boolean(liveSignedIn || account?.signedIn);
+    const initializedTzFor = useRef<string | null>(null);
+
+    useEffect(() => {
+        if (accountLoading || !signedIn || !account) return;
+        if (account.preferences.timeZone !== null) return;
+        const scopeKey = liveUserId ?? 'demo';
+        if (initializedTzFor.current === scopeKey) return;
+        let detected: string | null = null;
+        try {
+            const candidate = Intl.DateTimeFormat().resolvedOptions().timeZone;
+            if (typeof candidate === 'string' && candidate.length > 0) {
+                detected = candidate;
+            }
+        } catch {
+            detected = null;
+        }
+        if (!detected) return;
+        initializedTzFor.current = scopeKey;
+        let active = true;
+        api.savePreferences({ ...account.preferences, timeZone: detected })
+            .then((preferences) => {
+                if (active) {
+                    setAccount((current) =>
+                        current ? { ...current, preferences } : current,
+                    );
+                }
+            })
+            .catch(() => {
+                // Non-fatal: server defaults to UTC until time zone is saved.
+            });
+        return () => {
+            active = false;
+        };
+    }, [accountLoading, signedIn, account, liveUserId, api]);
 
     useEffect(() => {
         if (isDemo && account?.signedIn) {

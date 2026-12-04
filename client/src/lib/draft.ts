@@ -3,8 +3,7 @@ import type { Answer, AssessmentResult } from '../../../shared/contracts';
 export interface SavedDraft {
     sessionId: string;
     previewId: string;
-    weekStart: string;
-    weekEnd: string;
+    entryDate: string;
     releaseVersion: string;
     answers: Answer[];
     note: string;
@@ -25,7 +24,9 @@ export function restoreGuestDraft(): SavedDraft | null {
     try {
         const raw = localStorage.getItem(DRAFT_KEY);
         if (!raw) return null;
-        return JSON.parse(raw) as SavedDraft;
+        const parsed = JSON.parse(raw) as Partial<SavedDraft> | null;
+        if (!parsed || typeof parsed.entryDate !== 'string') return null;
+        return parsed as SavedDraft;
     } catch {
         return null;
     }

@@ -41,10 +41,10 @@ import type { AiTarget, Reflection } from '../../../shared/contracts';
 import { MimuMiniAvatar } from '../components/mimu/MimuMiniAvatar';
 import { CategoryIcon } from '../components/ui/CategoryIcon';
 import {
+    entryDateLabel,
     Portrait,
     primary,
     secondary,
-    weekLabel,
 } from '../components/ui/primitives';
 import { weeklyCodeLabel } from './DashboardPanels';
 import { resultRig } from '../../../shared/presentation';
@@ -58,6 +58,7 @@ type Props = {
     sessionId: string | null;
     busy: boolean;
     buildChanged: boolean;
+    canUpdate?: boolean;
     save: () => Promise<void>;
     open: (tool: Tool) => void;
 };
@@ -1189,6 +1190,7 @@ export function ReflectionOverview({
     sessionId,
     busy,
     buildChanged,
+    canUpdate = true,
     save,
     open,
 }: Props) {
@@ -1204,7 +1206,7 @@ export function ReflectionOverview({
                     data-reflection-date
                     className="mb-1 text-[10px] text-[#c4d7c7] sm:text-[11px] [@media(min-width:640px)_and_(max-height:420px)]:mb-0"
                 >
-                    {weekLabel(record.weekStart, record.weekEnd)} (
+                    {entryDateLabel(record.entryDate)} (
                     {preview
                         ? 'Unsaved'
                         : record.sample
@@ -1276,13 +1278,15 @@ export function ReflectionOverview({
                               ? 'Save this check-in'
                               : 'Log in to save'}
                     </button>
-                ) : (
+                ) : canUpdate ? (
                     <Link
                         className={secondary + ' bg-forest'}
                         to={`/checkin?retake=${encodeURIComponent(record.id)}`}
                     >
-                        Update this week
+                        Update today&apos;s entry
                     </Link>
+                ) : (
+                    <span className="hidden sm:block" aria-hidden="true" />
                 )}
             </footer>
         </div>

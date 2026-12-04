@@ -8,15 +8,16 @@ import { clearGuestDraft, saveGuestDraft } from '../lib/draft';
 import {
     Dialog,
     DialogActions,
+    entryDateLabel,
     Header,
     Loading,
+    localToday,
     Notice,
     Portrait,
     primary,
     quiet,
     secondary,
     SeatedMimu,
-    weekLabel,
 } from '../components/ui/primitives';
 import {
     AnswersPanel,
@@ -197,13 +198,13 @@ export function DashboardPage() {
             if (epoch === accessEpoch.current) setEarlierLoading(false);
         }
     }
-    async function findWeek(weekStart: string): Promise<Reflection | null> {
-        const existing = items.find((item) => item.weekStart === weekStart);
+    async function findEntry(entryDate: string): Promise<Reflection | null> {
+        const existing = items.find((item) => item.entryDate === entryDate);
         if (existing) return existing;
         let page = await api.listHistory({ limit: 50 });
         while (true) {
             const match = page.items.find(
-                (item) => item.weekStart === weekStart,
+                (item) => item.entryDate === entryDate,
             );
             if (match) return match;
             if (!page.nextCursor || !page.items.length) return null;
@@ -231,8 +232,7 @@ export function DashboardPage() {
                     saveGuestDraft({
                         sessionId,
                         previewId,
-                        weekStart: reflection.weekStart,
-                        weekEnd: reflection.weekEnd,
+                        entryDate: reflection.entryDate,
                         releaseVersion: reflection.result.releaseId,
                         answers: answers.answers.map(
                             ({ questionId, choiceId }) => ({
@@ -274,10 +274,11 @@ export function DashboardPage() {
             if (
                 reason instanceof ApiFailure &&
                 reason.detail.code === 'CONFLICT' &&
+                !reason.detail.midnightRollover &&
                 record
             ) {
                 try {
-                    const other = await findWeek(record.weekStart);
+                    const other = await findEntry(record.entryDate);
                     if (epoch !== accessEpoch.current) return;
                     if (other) {
                         setCollision(other);
@@ -351,7 +352,7 @@ export function DashboardPage() {
                             <li key={item.id}>
                                 <button
                                     className={`w-full cursor-pointer rounded border px-3 py-3 text-left hover:border-mint ${!isPreview && item.id === selectedId ? 'border-mint bg-[#254f48] text-cream' : 'border-[#6e8975]'}`}
-                                    aria-label={`${weekLabel(item.weekStart, item.weekEnd)} | ${item.result.name} | ${weekProvenance(item)}`}
+                                    aria-label={`${entryDateLabel(item.entryDate)} | ${item.result.name} | ${weekProvenance(item)}`}
                                     onClick={() => {
                                         setParams({ id: item.id });
                                         setPanel(null);
@@ -366,10 +367,7 @@ export function DashboardPage() {
                                         />
                                         <span className="min-w-0">
                                             <span className="block text-xs">
-                                                {weekLabel(
-                                                    item.weekStart,
-                                                    item.weekEnd,
-                                                )}
+                                                {entryDateLabel(item.entryDate)}
                                             </span>
                                             <span className="mt-1 block text-sm font-medium">
                                                 {item.result.name}
@@ -525,6 +523,11 @@ export function DashboardPage() {
                             sessionId={sessionId}
                             busy={actionBusy}
                             buildChanged={params.get('buildChanged') === '1'}
+                            canUpdate={
+                                !isPreview &&
+                                record.entryDate ===
+                                    localToday(account?.preferences.timeZone)
+                            }
                             save={() => save()}
                             open={open}
                         />
@@ -594,13 +597,10 @@ export function DashboardPage() {
                     ) : panel === 'collision' && signedIn && collision ? (
                         <>
                             <p className="text-sm leading-relaxed">
-                                {weekLabel(
-                                    collision.weekStart,
-                                    collision.weekEnd,
-                                )}{' '}
-                                already has{' '}
+                                {entryDateLabel(collision.entryDate)} already
+                                has{' '}
                                 {collision.sample
-                                    ? 'a sample week'
+                                    ? 'a sample entry'
                                     : 'your saved check-in'}
                                 . Your current preview is still available.
                             </p>
@@ -692,11 +692,10 @@ export function DashboardPage() {
                             <p className="text-sm leading-relaxed">
                                 Delete{' '}
                                 {record.sample
-                                    ? 'this sample week'
+                                    ? 'this sample entry'
                                     : 'your saved check-in'}{' '}
-                                for{' '}
-                                {weekLabel(record.weekStart, record.weekEnd)}?
-                                This cannot be undone.
+                                for {entryDateLabel(record.entryDate)}? This
+                                cannot be undone.
                             </p>
                             {record.sample && (
                                 <p className="mt-3 text-sm">

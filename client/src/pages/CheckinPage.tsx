@@ -8,6 +8,7 @@ import { ApiFailure } from '../integrations/contracts';
 import {
     Dialog,
     DialogActions,
+    entryDateLabel,
     Header,
     inputStyle,
     Loading,
@@ -15,7 +16,6 @@ import {
     primary,
     quiet,
     secondary,
-    weekLabel,
 } from '../components/ui/primitives';
 
 const tones: Record<string, string> = {
@@ -39,7 +39,6 @@ export function CheckinPage() {
     const navigate = useNavigate();
     const [params, setParams] = useSearchParams();
     const sessionId = params.get('session');
-    const requestedWeek = params.get('week');
     const retakeId = params.get('retake');
     const draft = useCheckinDraft(api, sessionId || 'opening');
     const {
@@ -91,7 +90,7 @@ export function CheckinPage() {
     const [preferenceError, setPreferenceError] = useState<Error | null>(null);
     const [preferenceBusy, setPreferenceBusy] = useState(false);
     const [dialog, updateDialog] = useState<
-        'reset' | 'exit' | 'week' | 'note' | 'help' | 'finish' | null
+        'reset' | 'exit' | 'note' | 'help' | 'finish' | null
     >(null);
     function setDialog(value: typeof dialog) {
         if (value) draft.cancelNavigation();
@@ -119,7 +118,6 @@ export function CheckinPage() {
     }
     const [attempt, setAttempt] = useState(0);
     const [ageGate, setAgeGate] = useState<{
-        weekDate?: string;
         retakeId?: string;
     } | null>(null);
     const [ageInput, setAgeInput] = useState('');
@@ -139,7 +137,6 @@ export function CheckinPage() {
             ? api.getCheckin(sessionId)
             : api.startCheckin({
                   retakeId: retakeId ?? undefined,
-                  weekDate: requestedWeek ?? undefined,
                   ageYears: guestAge.current,
               })
         )
@@ -167,7 +164,6 @@ export function CheckinPage() {
                     reason.detail.requiresAgeInput
                 ) {
                     setAgeGate({
-                        weekDate: requestedWeek ?? undefined,
                         retakeId: retakeId ?? undefined,
                     });
                     return;
@@ -177,7 +173,7 @@ export function CheckinPage() {
         return () => {
             active = false;
         };
-    }, [api, sessionId, requestedWeek, retakeId, attempt]);
+    }, [api, sessionId, retakeId, attempt]);
     useEffect(() => {
         heading.current?.focus({ preventScroll: true });
     }, [index]);
@@ -203,6 +199,8 @@ export function CheckinPage() {
         ['UNAVAILABLE', 'OFFLINE', 'TIMEOUT'].includes(error.detail.code);
     const existingEntry =
         error instanceof ApiFailure ? error.detail.existingEntry : undefined;
+    const editLocked =
+        error instanceof ApiFailure && Boolean(error.detail.editLocked);
     async function submitAgeGate(event: FormEvent) {
         event.preventDefault();
         if (!ageGate || actionLock.current) return;
@@ -230,7 +228,6 @@ export function CheckinPage() {
         try {
             const next = await api.startCheckin({
                 ageYears: parsed,
-                weekDate: ageGate.weekDate,
                 retakeId: ageGate.retakeId,
             });
             guestAge.current = parsed;
@@ -243,38 +240,6 @@ export function CheckinPage() {
             } else {
                 setAgeNotice(asError(reason).message);
             }
-        } finally {
-            actionLock.current = false;
-            setBusy(false);
-        }
-    }
-    async function changeWeek(date: string) {
-        if (actionLock.current) return;
-        actionLock.current = true;
-        draft.cancelNavigation(true);
-        setBusy(true);
-        setError(null);
-        try {
-            if (session) await persist();
-            const next = await api.startCheckin({
-                weekDate: date,
-                ageYears: guestAge.current,
-            });
-            setDialog(null);
-            setAgeGate(null);
-            setParams({ session: next.id });
-        } catch (reason) {
-            if (
-                reason instanceof ApiFailure &&
-                reason.detail.requiresAgeInput
-            ) {
-                setDialog(null);
-                setAgeGate({ weekDate: date });
-                return;
-            }
-            setError(asError(reason));
-            if (reason instanceof ApiFailure && reason.detail.existingEntry)
-                setDialog(null);
         } finally {
             actionLock.current = false;
             setBusy(false);
@@ -356,24 +321,9 @@ export function CheckinPage() {
                 index === session.questions.length - 1,
             );
     }
-    const weekDialog = dialog === 'week' && (
-        <Dialog title="Choose a check-in week" onClose={() => setDialog(null)}>
-            <p className="text-sm leading-relaxed">
-                Choose any day in the current or a past week.
-                {session &&
-                    ' Your current draft is saved before opening another week.'}
-            </p>
-            {error && !existingEntry && <Notice error={error} />}
-            <WeekChooser
-                initial={existingEntry?.weekStart ?? session?.weekStart}
-                onChoose={changeWeek}
-                busy={busy}
-            />
-        </Dialog>
-    );
     const existingEntryDialog = existingEntry && !dialog && (
         <Dialog
-            title="This week already has an entry"
+            title="Today already has an entry"
             compact
             onClose={() => {
                 setError(null);
@@ -381,17 +331,17 @@ export function CheckinPage() {
             }}
         >
             <p className="text-sm leading-relaxed">
-                You can update your entry for{' '}
-                {weekLabel(existingEntry.weekStart, existingEntry.weekEnd)}.
+                You already saved a check-in for{' '}
+                {entryDateLabel(existingEntry.entryDate)}. You can update
+                today&apos;s entry or view it on your dashboard.
             </p>
             <DialogActions>
-                <button
-                    type="button"
+                <Link
                     className={secondary}
-                    onClick={() => setDialog('week')}
+                    to={`/dashboard?id=${encodeURIComponent(existingEntry.id)}`}
                 >
-                    Choose another week
-                </button>
+                    View on dashboard
+                </Link>
                 <button
                     type="button"
                     className={primary}
@@ -402,7 +352,32 @@ export function CheckinPage() {
                         )
                     }
                 >
-                    Update this entry
+                    Update today&apos;s entry
+                </button>
+            </DialogActions>
+        </Dialog>
+    );
+    const editLockedDialog = session && editLocked && error && (
+        <Dialog
+            title="This past entry can no longer be edited"
+            compact
+            onClose={() => navigate('/dashboard', { replace: true })}
+        >
+            <p className="text-sm leading-relaxed">{error.message}</p>
+            <DialogActions>
+                <Link className={secondary} to="/dashboard">
+                    Back to dashboard
+                </Link>
+                <button
+                    type="button"
+                    className={primary}
+                    onClick={() => {
+                        setError(null);
+                        setDialog(null);
+                        setParams({}, { replace: true });
+                    }}
+                >
+                    Start today&apos;s check-in
                 </button>
             </DialogActions>
         </Dialog>
@@ -478,21 +453,24 @@ export function CheckinPage() {
                         </form>
                     ) : (
                         !existingEntry &&
-                        !weekDialog &&
                         (error ? (
                             <>
                                 <Notice
                                     error={error}
-                                    onRetry={busy ? undefined : retryOpening}
+                                    onRetry={
+                                        busy || editLocked
+                                            ? undefined
+                                            : retryOpening
+                                    }
                                 />
                                 {busy && <Loading message="Reconnecting…" />}
-                                {serviceUnavailable ? (
-                                    <Link className={secondary} to="/">
-                                        Back to homepage
-                                    </Link>
-                                ) : (
-                                    <>
-                                        {sessionId && (
+                                <div className="mt-4 flex flex-wrap items-center gap-3">
+                                    {serviceUnavailable ? (
+                                        <Link className={secondary} to="/">
+                                            Back to homepage
+                                        </Link>
+                                    ) : editLocked ? (
+                                        <>
                                             <button
                                                 type="button"
                                                 className={primary}
@@ -505,30 +483,56 @@ export function CheckinPage() {
                                                     );
                                                 }}
                                             >
-                                                Start a new check-in
+                                                Start today&apos;s check-in
                                             </button>
-                                        )}
-                                        <Link className={secondary} to="/login">
-                                            {isDemo
-                                                ? 'Return to demo sign-in'
-                                                : 'Return to sign-in'}
-                                        </Link>
-                                        <Link className={quiet} to="/dashboard">
-                                            Back to saved weeks
-                                        </Link>
-                                        <WeekChooser
-                                            onChoose={changeWeek}
-                                            busy={busy}
-                                        />
-                                    </>
-                                )}
+                                            <Link
+                                                className={secondary}
+                                                to="/dashboard"
+                                            >
+                                                Back to dashboard
+                                            </Link>
+                                        </>
+                                    ) : (
+                                        <>
+                                            {sessionId && (
+                                                <button
+                                                    type="button"
+                                                    className={primary}
+                                                    disabled={busy}
+                                                    onClick={() => {
+                                                        setError(null);
+                                                        setParams(
+                                                            {},
+                                                            { replace: true },
+                                                        );
+                                                    }}
+                                                >
+                                                    Start a new check-in
+                                                </button>
+                                            )}
+                                            <Link
+                                                className={secondary}
+                                                to="/login"
+                                            >
+                                                {isDemo
+                                                    ? 'Return to demo sign-in'
+                                                    : 'Return to sign-in'}
+                                            </Link>
+                                            <Link
+                                                className={quiet}
+                                                to="/dashboard"
+                                            >
+                                                Back to dashboard
+                                            </Link>
+                                        </>
+                                    )}
+                                </div>
                             </>
                         ) : (
                             <Loading message="Opening the questionnaire…" />
                         ))
                     )}
                 </main>
-                {weekDialog}
                 {existingEntryDialog}
             </>
         );
@@ -649,21 +653,19 @@ export function CheckinPage() {
         (choice) => choice.kind === 'not-sure',
     );
     const hasHelp = Boolean(question.help?.trim());
-    const week = weekLabel(session.weekStart, session.weekEnd);
+    const dateText = entryDateLabel(session.entryDate);
     const lastQuestion = index === session.questions.length - 1;
-    const renderWeek = (className: string) => (
-        <button
-            type="button"
-            aria-label={`Change check-in week | ${week}`}
-            title={week}
+    const renderDate = (className: string) => (
+        <p
+            data-checkin-date
+            title={dateText}
             className={
-                secondary + ' bg-[#123d3e] text-xs leading-relaxed ' + className
+                'rounded-[4px] border border-[#6e8975] bg-[#123d3e] px-3 py-2 text-xs leading-relaxed text-cream ' +
+                className
             }
-            disabled={busy || !!session.retakeId}
-            onClick={() => setDialog('week')}
         >
-            <span className="min-w-0 truncate">{week}</span>
-        </button>
+            <span className="min-w-0 truncate">{dateText}</span>
+        </p>
     );
     return (
         <div
@@ -701,8 +703,10 @@ export function CheckinPage() {
             />
             <div className="flex min-h-0 flex-1">
                 <aside className="hidden min-h-0 w-[232px] shrink-0 flex-col overflow-y-auto overscroll-contain border-r border-[#496b60] px-4 py-5 md:flex">
-                    <p className="text-xs text-[#c4d7c7]">Weekly check-in</p>
-                    {renderWeek('mt-2 w-full text-left md:px-1.5')}
+                    <p className="text-xs text-[#c4d7c7]">
+                        Today&apos;s check-in
+                    </p>
+                    {renderDate('mt-2 w-full text-left md:px-2')}
                     <nav
                         aria-label="Check-in categories"
                         className="mt-4 grid gap-1"
@@ -772,8 +776,8 @@ export function CheckinPage() {
                         aria-labelledby="checkin-question"
                     >
                         <div className="shrink-0 px-4 pt-5 sm:px-8 sm:pt-8 md:px-10 short-view:pt-2 sm:short-view:pt-1">
-                            {renderWeek(
-                                'mb-2 w-full md:hidden sm:short-view:mb-1 sm:short-view:min-h-7 sm:short-view:py-0.5',
+                            {renderDate(
+                                'mb-2 w-full md:hidden sm:short-view:mb-1 sm:short-view:py-1',
                             )}
                             <div className="mb-3 flex items-center justify-between gap-2 text-xs text-[#c4d7c7] sm:short-view:mb-1">
                                 <span className="hidden md:inline">
@@ -1145,7 +1149,7 @@ export function CheckinPage() {
                 </main>
             </div>
             {existingEntryDialog}
-            {error && !dialog && !existingEntry && (
+            {error && !dialog && !existingEntry && !editLocked && (
                 <Dialog
                     title="Your check-in is still here"
                     onClose={() => setError(null)}
@@ -1343,8 +1347,6 @@ export function CheckinPage() {
                         )}
                     </DialogActions>
                 </Dialog>
-            ) : dialog === 'week' ? (
-                weekDialog
             ) : (
                 dialog && (
                     <Dialog
@@ -1411,51 +1413,7 @@ export function CheckinPage() {
                     </Dialog>
                 )
             )}
+            {editLockedDialog}
         </div>
-    );
-}
-function WeekChooser({
-    initial = '',
-    onChoose,
-    busy,
-}: {
-    initial?: string;
-    onChoose: (date: string) => Promise<void>;
-    busy: boolean;
-}) {
-    const [date, setDate] = useState(initial);
-    const currentDate = new Intl.DateTimeFormat('en-CA', {
-        timeZone: 'Asia/Manila',
-        year: 'numeric',
-        month: '2-digit',
-        day: '2-digit',
-    }).format(new Date());
-    return (
-        <form
-            className="mt-5 grid gap-4"
-            onSubmit={(event) => {
-                event.preventDefault();
-                void onChoose(date);
-            }}
-        >
-            <label className="grid gap-2 text-sm">
-                A day in this week
-                <input
-                    className={inputStyle}
-                    type="date"
-                    max={currentDate}
-                    required
-                    value={date}
-                    onChange={(event) => setDate(event.target.value)}
-                />
-            </label>
-            <button
-                className={primary + ' justify-self-end'}
-                disabled={busy}
-                type="submit"
-            >
-                {busy ? 'Opening…' : 'Open this week'}
-            </button>
-        </form>
     );
 }
