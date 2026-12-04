@@ -131,3 +131,88 @@ describe('theme utilities and semantic token contrast', () => {
         }
     });
 });
+
+describe('shared theme store', () => {
+    const originalMatchMedia = window.matchMedia;
+    let prefersLight = true;
+    let changeListeners: Array<() => void> = [];
+
+    beforeEach(() => {
+        vi.resetModules();
+        localStorage.clear();
+        delete document.documentElement.dataset.theme;
+        prefersLight = true;
+        changeListeners = [];
+        Object.defineProperty(window, 'matchMedia', {
+            configurable: true,
+            value: vi.fn((query: string) => ({
+                get matches() {
+                    return query === '(prefers-color-scheme: light)'
+                        ? prefersLight
+                        : !prefersLight;
+                },
+                media: query,
+                addEventListener: (_type: string, listener: () => void) => {
+                    changeListeners.push(listener);
+                },
+                removeEventListener: vi.fn(),
+            })),
+        });
+    });
+
+    afterEach(() => {
+        Object.defineProperty(window, 'matchMedia', {
+            configurable: true,
+            value: originalMatchMedia,
+        });
+    });
+
+    function changeSystemTheme(light: boolean) {
+        prefersLight = light;
+        changeListeners.forEach((listener) => listener());
+    }
+
+    it('installs one system listener for every subscriber', async () => {
+        const theme = await import('../../../src/lib/theme');
+        const first = vi.fn();
+        const second = vi.fn();
+        theme.subscribeTheme(first);
+        theme.subscribeTheme(second);
+
+        expect(changeListeners).toHaveLength(1);
+        changeSystemTheme(false);
+        expect(first).toHaveBeenCalledTimes(1);
+        expect(second).toHaveBeenCalledTimes(1);
+        expect(document.documentElement.dataset.theme).toBe('dark');
+    });
+
+    it('keeps a system change made while a subscriber was resubscribing', async () => {
+        const theme = await import('../../../src/lib/theme');
+        const header = vi.fn();
+        theme.subscribeTheme(header);
+        const unsubscribePage = theme.subscribeTheme(vi.fn());
+        const before = theme.getThemeSnapshot();
+
+        unsubscribePage();
+        changeSystemTheme(false);
+        theme.subscribeTheme(vi.fn());
+
+        expect(theme.getThemeSnapshot()).not.toBe(before);
+        expect(theme.resolveTheme(theme.readThemeChoice())).toBe('dark');
+        expect(document.documentElement.dataset.theme).toBe('dark');
+        expect(header).toHaveBeenCalledTimes(1);
+    });
+
+    it('changes the snapshot when the stored choice changes', async () => {
+        const theme = await import('../../../src/lib/theme');
+        const listener = vi.fn();
+        theme.subscribeTheme(listener);
+        const before = theme.getThemeSnapshot();
+
+        theme.setStoredTheme('dark');
+
+        expect(theme.getThemeSnapshot()).not.toBe(before);
+        expect(listener).toHaveBeenCalledTimes(1);
+        expect(document.documentElement.dataset.theme).toBe('dark');
+    });
+});
