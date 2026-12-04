@@ -198,7 +198,6 @@ function Statistics({
                                               `T ${roundedT}`,
                                               'average is 50',
                                               pole,
-                                              d.normBand,
                                           ]
                                               .filter(Boolean)
                                               .join(' | ')
