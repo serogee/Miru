@@ -8,14 +8,9 @@ import {
 } from '../../lib/auth';
 import { clearStoredAiSuggestions } from '../../lib/chat-session';
 import { AccountMenu, AccountMenuContent } from '../ui/AccountMenu';
+import { AppTabs, MobileTabLinks, SiteHeader } from '../ui/SiteHeader';
 import { homeAssets } from './assets';
 import { Icon } from './Icons';
-
-const links = [
-    { href: '#how-it-works', label: 'How it works' },
-    { href: '#meet-mimu', label: 'Meet Mimu' },
-    { href: '#about', label: 'Our little story' },
-];
 
 export function Header() {
     const [menuOpen, setMenuOpen] = useState(false);
@@ -42,11 +37,12 @@ export function Header() {
     }
 
     return (
-        <header
-            className="site-header fixed h-[90px] top-0 left-0 right-0 z-[20] bg-forest compact:h-[77px]"
-            data-figma-layer="Navigation"
-        >
-            <div className={styles.navWrap}>
+        <SiteHeader
+            className="site-header fixed left-0 right-0 top-0 z-30 bg-forest"
+            barClassName={styles.navWrap}
+            actionsClassName={styles.navActions}
+            figmaLayer="Navigation"
+            brand={
                 <a className={styles.wordmark} href="#" aria-label="Miru home">
                     <img
                         className={styles.logoSlime}
@@ -60,117 +56,123 @@ export function Header() {
                         miru<span className="wordmark-dot text-mint">.</span>
                     </span>
                 </a>
-                <nav className={styles.desktopNav} aria-label="Main navigation">
-                    {links.map(({ href, label }) => (
-                        <a
-                            className={styles.desktopLink}
-                            key={href}
-                            href={href}
+            }
+            tabs={
+                <AppTabs
+                    signedIn={signedIn}
+                    isHome
+                    className="ml-[60px] below-wide:ml-[10px]"
+                />
+            }
+            actions={
+                !signedIn ? (
+                    <Link className={styles.textButton} to="/login">
+                        Log in
+                    </Link>
+                ) : undefined
+            }
+            accountMenu={
+                signedIn ? (
+                    <AccountMenu
+                        showCheckin={false}
+                        signedIn
+                        isDemo={isDemo}
+                        displayName={
+                            liveUser?.fullName || demoAccount?.displayName
+                        }
+                        email={liveUser?.email}
+                        avatarUrl={liveUser?.avatarUrl}
+                        loginHref="/login"
+                        onSignOut={handleSignOut}
+                        className="compact:hidden"
+                    />
+                ) : undefined
+            }
+            mobileToggle={
+                <button
+                    className={styles.menuToggle}
+                    type="button"
+                    aria-expanded={menuOpen}
+                    aria-controls="mobile-menu"
+                    aria-label={
+                        menuOpen ? 'Close navigation' : 'Open navigation'
+                    }
+                    onClick={() => setMenuOpen(!menuOpen)}
+                >
+                    <span className="mx-0 my-[5px] block h-[2px] bg-mint [background-image:none]" />
+                    <span className="mx-0 my-[5px] block h-[2px] bg-mint [background-image:none]" />
+                </button>
+            }
+            checkinButton={
+                <Link
+                    className={styles.checkinButton}
+                    to="/checkin-test"
+                    data-header-checkin
+                >
+                    <span className="checkin-label-desktop compact:hidden">
+                        Start my check-in
+                    </span>
+                    <span className="checkin-label-mobile hidden compact:inline">
+                        Check-in
+                    </span>{' '}
+                    <Icon
+                        className="h-[16px] w-[16px] [stroke-width:1.8] compact:h-[14px] compact:w-[14px]"
+                        name="arrow"
+                    />
+                </Link>
+            }
+            mobileDrawer={
+                <nav
+                    id="mobile-menu"
+                    className={styles.mobileMenu}
+                    aria-label="Mobile navigation"
+                    hidden={!menuOpen}
+                >
+                    <MobileTabLinks
+                        signedIn={signedIn}
+                        isHome
+                        onSelect={() => setMenuOpen(false)}
+                    />
+                    {signedIn ? (
+                        <div
+                            data-mobile-account-menu
+                            className="mt-2 border-t border-[var(--line)] pt-3"
                         >
-                            {label}
-                        </a>
-                    ))}
-                </nav>
-                <div className={styles.navActions}>
-                    {!signedIn && (
-                        <Link className={styles.textButton} to="/login">
+                            <AccountMenuContent
+                                showCheckin={false}
+                                signedIn
+                                isDemo={isDemo}
+                                displayName={
+                                    liveUser?.fullName ||
+                                    demoAccount?.displayName
+                                }
+                                email={liveUser?.email}
+                                avatarUrl={liveUser?.avatarUrl}
+                                loginHref="/login"
+                                onSignOut={handleSignOut}
+                                onNavigate={() => setMenuOpen(false)}
+                            />
+                        </div>
+                    ) : (
+                        <Link
+                            className="block px-0 py-[12px] text-[14px]"
+                            to="/login"
+                            onClick={() => setMenuOpen(false)}
+                        >
                             Log in
                         </Link>
                     )}
-                    <Link className={styles.checkinButton} to="/checkin-test">
-                        <span className="checkin-label-desktop compact:hidden">
-                            Start my check-in
-                        </span>
-                        <span className="checkin-label-mobile hidden compact:inline">
-                            Check-in
-                        </span>{' '}
-                        <Icon
-                            className="w-[16px] h-[16px] [stroke-width:1.8] compact:w-[14px] compact:h-[14px]"
-                            name="arrow"
-                        />
-                    </Link>
-                    {signedIn && (
-                        <AccountMenu
-                            signedIn
-                            isDemo={isDemo}
-                            displayName={
-                                liveUser?.fullName || demoAccount?.displayName
-                            }
-                            email={liveUser?.email}
-                            avatarUrl={liveUser?.avatarUrl}
-                            loginHref="/login"
-                            onSignOut={handleSignOut}
-                            className="compact:hidden"
-                        />
-                    )}
-                    <button
-                        className={styles.menuToggle}
-                        type="button"
-                        aria-expanded={menuOpen}
-                        aria-controls="mobile-menu"
-                        aria-label={
-                            menuOpen ? 'Close navigation' : 'Open navigation'
-                        }
-                        onClick={() => setMenuOpen(!menuOpen)}
-                    >
-                        <span className="block h-[2px] bg-mint [background-image:none] mx-0 my-[5px]" />
-                        <span className="block h-[2px] bg-mint [background-image:none] mx-0 my-[5px]" />
-                    </button>
-                </div>
-            </div>
-            <nav
-                id="mobile-menu"
-                className={styles.mobileMenu}
-                aria-label="Mobile navigation"
-                hidden={!menuOpen}
-            >
-                {links.map(({ href, label }) => (
-                    <a
-                        className="block text-[14px] px-0 py-[12px]"
-                        key={href}
-                        href={href}
-                        onClick={() => setMenuOpen(false)}
-                    >
-                        {label}
-                    </a>
-                ))}
-                {signedIn ? (
-                    <div
-                        data-mobile-account-menu
-                        className="mt-2 border-t border-[var(--line)] pt-3"
-                    >
-                        <AccountMenuContent
-                            signedIn
-                            isDemo={isDemo}
-                            displayName={
-                                liveUser?.fullName || demoAccount?.displayName
-                            }
-                            email={liveUser?.email}
-                            avatarUrl={liveUser?.avatarUrl}
-                            loginHref="/login"
-                            onSignOut={handleSignOut}
-                            onNavigate={() => setMenuOpen(false)}
-                        />
-                    </div>
-                ) : (
-                    <Link
-                        className="block text-[14px] px-0 py-[12px]"
-                        to="/login"
-                        onClick={() => setMenuOpen(false)}
-                    >
-                        Log in
-                    </Link>
-                )}
-            </nav>
-        </header>
+                </nav>
+            }
+        />
     );
 }
 
 const styles = {
     navWrap: [
         containerPresentation,
-        'nav-wrap flex items-center justify-between h-full [border-bottom-width:1px] [border-bottom-style:solid]',
-        '[border-bottom-color:var(--line)]',
+        'nav-wrap flex h-[90px] items-stretch [border-bottom-width:1px] [border-bottom-style:solid]',
+        '[border-bottom-color:var(--line)] compact:h-[77px] short-view:h-14',
     ].join(' '),
     wordmark: [
         'wordmark inline-flex min-h-[44px] items-center text-[34px] leading-[1] font-[750] tracking-[-2px] gap-[9px]',
@@ -180,17 +182,9 @@ const styles = {
         'logo-slime [stroke:none] w-[36px] h-[32px] [image-rendering:pixelated] shrink-0 object-contain',
         'compact:w-[30px] compact:h-[28px]',
     ].join(' '),
-    desktopNav: [
-        'desktop-nav flex text-[12px] ml-[110px] [color:rgb(213,_224,_212)] gap-[35px]',
-        'compact:hidden below-wide:ml-[10px] below-wide:gap-[24px]',
-    ].join(' '),
-    desktopLink: [
-        '[transition-duration:0.2s] [transition-timing-function:ease] [transition-delay:0s]',
-        '[transition-property:color] [&:hover]:text-mint',
-    ].join(' '),
     navActions: [
-        'nav-actions flex items-center gap-[26px] phone:gap-[8px]',
-        'tablet:gap-[12px] mid-size:gap-[18px]',
+        'nav-actions ml-auto flex items-center gap-[20px] phone:gap-[8px]',
+        'tablet:gap-[12px] mid-size:gap-[14px]',
     ].join(' '),
     textButton: [
         'text-button login-trigger [background-image:none] [background-color:initial] text-[13px] min-h-[44px]',

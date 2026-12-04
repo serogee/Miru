@@ -1,4 +1,4 @@
-import { X } from 'lucide-react';
+import { ArrowRight, X } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router';
 import type { MimuRig } from '../../../../shared/contracts';
@@ -6,6 +6,7 @@ import { useServices } from '../../app/Services';
 import { MimuDoll } from '../mimu/MimuDoll';
 import { ApiFailure } from '../../integrations/contracts';
 import { AccountMenu } from './AccountMenu';
+import { AppTabs, SiteHeader } from './SiteHeader';
 import logo from '../../assets/icons/mimu-logo-reflection.svg';
 import seated from '../../assets/characters/mimu/mimu-camp-seated.png';
 
@@ -26,15 +27,15 @@ export function Brand() {
     return (
         <Link
             to="/"
-            className="inline-flex min-h-11 items-center gap-1.5 text-[26px] font-bold tracking-[-1.5px] min-[360px]:gap-2 min-[360px]:text-[30px]"
+            className="inline-flex min-h-11 items-center gap-[9px] text-[28px] font-[750] leading-none tracking-[-2px] min-[360px]:text-[31px] expanded:text-[34px] narrow:gap-[6px]"
             aria-label="Miru homepage"
         >
             <img
                 src={logo}
-                width={30}
-                height={28}
+                width={36}
+                height={32}
                 alt=""
-                className="h-6 w-[26px] [image-rendering:pixelated] min-[360px]:h-7 min-[360px]:w-[30px]"
+                className="h-7 w-[30px] shrink-0 object-contain [image-rendering:pixelated] expanded:h-8 expanded:w-9"
             />
             <span>
                 miru<span className="text-mint">.</span>
@@ -57,18 +58,20 @@ export function Header({
         ? '/login'
         : `/login?returnTo=${encodeURIComponent(location.pathname + location.search)}`;
     const [menuError, setMenuError] = useState<Error | null>(null);
+    const hideCheckin =
+        simple ||
+        location.pathname === '/checkin' ||
+        location.pathname === '/checkin-test';
     return (
-        <header className="relative z-20 flex min-h-[68px] shrink-0 items-center gap-2 border-b border-[#496b60] px-3 min-[360px]:gap-3 min-[360px]:px-4 sm:gap-5 sm:px-[30px] short-view:min-h-12">
-            <Brand />
-            {caption && (
-                <span className="hidden text-xs text-[#c4d7c7] sm:block">
-                    {caption}
-                </span>
-            )}
-            <div className="ml-auto flex items-center gap-1.5 min-[360px]:gap-2 sm:gap-4">
-                {actions}
-                {!simple && (
+        <SiteHeader
+            brand={<Brand />}
+            tabs={!simple ? <AppTabs signedIn={signedIn} /> : undefined}
+            caption={simple ? caption : undefined}
+            actions={actions}
+            accountMenu={
+                !simple ? (
                     <AccountMenu
+                        showCheckin={!hideCheckin}
                         signedIn={signedIn}
                         isDemo={isDemo}
                         displayName={account?.displayName || authUser?.fullName}
@@ -78,17 +81,40 @@ export function Header({
                         onSignOut={signOut}
                         onError={setMenuError}
                     />
-                )}
-            </div>
-            {menuError && (
-                <div className="absolute right-4 top-full max-w-sm">
-                    <Notice
-                        error={menuError}
-                        onRetry={() => setMenuError(null)}
-                    />
-                </div>
-            )}
-        </header>
+                ) : undefined
+            }
+            checkinButton={
+                !hideCheckin ? (
+                    <span className="hidden expanded:flex">
+                        <Link
+                            to="/checkin"
+                            data-header-checkin
+                            className={`${primary} gap-2.5 whitespace-nowrap`}
+                        >
+                            New check-in
+                            <ArrowRight className="size-4" aria-hidden="true" />
+                        </Link>
+                    </span>
+                ) : undefined
+            }
+            subRow={
+                signedIn && !simple ? (
+                    <div className="expanded:hidden">
+                        <AppTabs signedIn variant="row" />
+                    </div>
+                ) : undefined
+            }
+            notice={
+                menuError ? (
+                    <div className="absolute right-4 top-full z-40 max-w-sm">
+                        <Notice
+                            error={menuError}
+                            onRetry={() => setMenuError(null)}
+                        />
+                    </div>
+                ) : undefined
+            }
+        />
     );
 }
 export function Dialog({

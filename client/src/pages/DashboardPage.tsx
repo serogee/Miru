@@ -496,33 +496,17 @@ export function DashboardPage() {
                 className="pointer-events-none absolute inset-0 h-full w-full object-cover object-bottom opacity-80 [image-rendering:pixelated]"
             />
             <Header
-                caption="My reflections"
                 actions={
-                    <>
-                        <button
-                            className={
-                                quiet +
-                                ' size-11 px-0 hover:text-mint lg:hidden'
-                            }
-                            aria-label="Saved check-ins"
-                            title="Saved check-ins"
-                            onClick={() => open('history')}
-                        >
-                            <History className="size-4" aria-hidden="true" />
-                        </button>
-                        <Link
-                            className={
-                                primary +
-                                ' whitespace-nowrap max-sm:px-3 max-sm:py-2 max-[359px]:px-2.5'
-                            }
-                            to="/checkin"
-                        >
-                            <span className="sm:hidden">Check in</span>
-                            <span className="hidden sm:inline">
-                                New check-in
-                            </span>
-                        </Link>
-                    </>
+                    <button
+                        className={
+                            quiet + ' size-11 px-0 hover:text-mint lg:hidden'
+                        }
+                        aria-label="Saved check-ins"
+                        title="Saved check-ins"
+                        onClick={() => open('history')}
+                    >
+                        <History className="size-4" aria-hidden="true" />
+                    </button>
                 }
             />
             <div className="relative flex min-h-0 flex-1">
