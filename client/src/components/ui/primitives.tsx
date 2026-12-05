@@ -12,9 +12,12 @@ import logo from '../../assets/icons/mimu-logo-reflection.svg';
 import seated from '../../assets/characters/mimu/mimu-camp-seated.png';
 
 export const primary =
-    'inline-flex min-h-11 cursor-pointer items-center justify-center rounded-[5px] border border-transparent bg-mint px-5 py-3 text-center text-xs font-semibold leading-snug text-ink transition-colors hover:bg-[#dcf0c3] active:translate-y-px focus-visible:ring-2 focus-visible:ring-cream focus-visible:ring-offset-2 focus-visible:ring-offset-ink disabled:cursor-not-allowed disabled:opacity-45';
+    'inline-flex min-h-11 cursor-pointer items-center justify-center rounded-[5px] border border-transparent bg-mint px-5 py-3 text-center text-xs font-semibold leading-snug text-ink transition-colors hover:bg-mint-hover active:translate-y-px focus-visible:ring-2 focus-visible:ring-cream focus-visible:ring-offset-2 focus-visible:ring-offset-ink disabled:cursor-not-allowed disabled:opacity-45';
 export const secondary =
     'inline-flex min-h-11 cursor-pointer items-center justify-center rounded-[4px] border border-current/60 px-4 py-2 text-xs font-medium hover:bg-current/10 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-45';
+/** Secondary button on the clearing art: keeps a solid fill on hover so the art never shows through. */
+export const secondaryOnArt =
+    'inline-flex min-h-11 cursor-pointer items-center justify-center rounded-[4px] border border-current/60 bg-forest px-4 py-2 text-xs font-medium text-cream hover:bg-chrome-selected hover:text-mint active:translate-y-px disabled:cursor-not-allowed disabled:opacity-45';
 export const quiet =
     'inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 px-2 py-2 text-xs underline-offset-4 hover:underline active:translate-y-px disabled:cursor-not-allowed disabled:opacity-45';
 export const inputStyle =
@@ -164,7 +167,7 @@ export function Dialog({
         <dialog
             ref={ref}
             aria-labelledby={id}
-            className={`fixed inset-0 m-auto max-h-[88dvh] ${compact ? 'w-[min(92vw,560px)]' : 'w-[min(92vw,760px)]'} overflow-y-auto rounded-lg border border-paper-border bg-paper p-5 text-paper-ink shadow-2xl backdrop:bg-black/60 sm:p-7`}
+            className={`theme-chrome fixed inset-0 m-auto max-h-[88dvh] ${compact ? 'w-[min(92vw,560px)]' : 'w-[min(92vw,760px)]'} overflow-y-auto rounded-lg border border-paper-border bg-paper p-5 text-paper-ink shadow-2xl backdrop:bg-black/60 sm:p-7`}
             onCancel={(event) => {
                 event.preventDefault();
                 onClose();
@@ -310,7 +313,7 @@ export function Page({
             >
                 <h1 className={title}>{heading}</h1>
                 {caption && (
-                    <p className="mt-3 max-w-xl text-sm leading-relaxed text-[#c4d7c7]">
+                    <p className="mt-3 max-w-xl text-sm leading-relaxed text-chrome-muted">
                         {caption}
                     </p>
                 )}

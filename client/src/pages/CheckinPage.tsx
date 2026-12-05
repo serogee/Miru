@@ -30,9 +30,9 @@ const tones: Record<string, string> = {
 const pillButton =
     'group inline-flex min-h-11 cursor-pointer items-center rounded focus-visible:outline-2 focus-visible:outline-cream disabled:cursor-not-allowed disabled:opacity-45';
 const pillSurface =
-    'inline-flex items-center gap-1.5 rounded-full border border-[#759174] bg-[#123d3e] px-2 py-1 text-[11px] text-cream group-hover:bg-[#234f4b]';
+    'inline-flex items-center gap-1.5 rounded-full border border-chrome-moss bg-chrome-notice px-2 py-1 text-[11px] text-cream group-hover:bg-chrome-hover';
 const darkInput =
-    'min-h-12 w-full max-w-md rounded-lg border border-[#6e8975] bg-[#123c3f] px-4 py-3 text-base text-cream placeholder:text-sage/75 focus-visible:border-mint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cream';
+    'min-h-12 w-full max-w-md rounded-lg border border-chrome-edge bg-forest-light px-4 py-3 text-base text-cream placeholder:text-sage/75 focus-visible:border-mint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cream';
 export function CheckinPage() {
     const { api, account, setAccount, accountError, refreshAccount, isDemo } =
         useServices();
@@ -401,7 +401,7 @@ export function CheckinPage() {
                             className="mt-6 grid gap-5"
                             onSubmit={(event) => void submitAgeGate(event)}
                         >
-                            <p className="text-sm leading-relaxed text-[#d6e6d3]">
+                            <p className="text-sm leading-relaxed text-chrome-soft">
                                 Miru matches each check-in to an age-appropriate
                                 set of questions (13-17 or 18+). Your answer is
                                 only used to open this check-in and is not
@@ -440,7 +440,7 @@ export function CheckinPage() {
                                 </Link>
                             </div>
                             {account?.signedIn && (
-                                <p className="text-xs leading-relaxed text-[#c4d7c7]">
+                                <p className="text-xs leading-relaxed text-chrome-muted">
                                     Want to skip this next time?{' '}
                                     <Link
                                         to="/account-settings"
@@ -631,7 +631,7 @@ export function CheckinPage() {
                     {choice.subInfo && (
                         <span
                             id={subInfoId}
-                            className="mt-0.5 block text-[10px] font-normal text-[#c4d7c7] sm:text-xs short-view:text-[10px]"
+                            className="mt-0.5 block text-[10px] font-normal text-chrome-muted sm:text-xs short-view:text-[10px]"
                         >
                             {choice.subInfo}
                         </span>
@@ -660,7 +660,7 @@ export function CheckinPage() {
             data-checkin-date
             title={dateText}
             className={
-                'flex items-center rounded-[4px] border border-[#6e8975] bg-[#123d3e] px-3 py-2 text-xs leading-relaxed text-cream ' +
+                'flex items-center rounded-[4px] border border-chrome-edge bg-chrome-notice px-3 py-2 text-xs leading-relaxed text-cream ' +
                 className
             }
         >
@@ -690,7 +690,7 @@ export function CheckinPage() {
                             <RotateCcw className="size-4" aria-hidden="true" />
                         </button>
                         <button
-                            className={secondary + ' gap-2 bg-[#123d3e]'}
+                            className={secondary + ' gap-2 bg-chrome-notice'}
                             disabled={actionBusy}
                             onClick={() => setDialog('exit')}
                         >
@@ -702,8 +702,8 @@ export function CheckinPage() {
                 simple
             />
             <div className="flex min-h-0 flex-1">
-                <aside className="hidden min-h-0 w-[232px] shrink-0 flex-col overflow-y-auto overscroll-contain border-r border-[#496b60] px-4 py-5 md:flex">
-                    <p className="text-xs text-[#c4d7c7]">
+                <aside className="hidden min-h-0 w-[232px] shrink-0 flex-col overflow-y-auto overscroll-contain border-r border-chrome-border px-4 py-5 md:flex">
+                    <p className="text-xs text-chrome-muted">
                         Today&apos;s check-in
                     </p>
                     {renderDate('mt-2 w-full text-left md:px-2')}
@@ -723,7 +723,7 @@ export function CheckinPage() {
                             return (
                                 <button
                                     key={item.id}
-                                    className={`flex min-h-11 cursor-pointer items-center gap-3 rounded px-2 text-left text-sm hover:bg-[#234f4b] disabled:opacity-50 ${item.id === category.id ? 'font-semibold text-cream' : 'text-[#c4d7c7]'}`}
+                                    className={`flex min-h-11 cursor-pointer items-center gap-3 rounded px-2 text-left text-sm hover:bg-chrome-hover disabled:opacity-50 ${item.id === category.id ? 'font-semibold text-cream' : 'text-chrome-muted'}`}
                                     onClick={() =>
                                         void move(
                                             session.questions.findIndex(
@@ -744,7 +744,7 @@ export function CheckinPage() {
                                     }
                                 >
                                     <span
-                                        className={`grid size-6 shrink-0 place-items-center rounded-sm border text-xs ${item.id === category.id ? 'border-mint bg-mint text-ink' : 'border-[#759174] text-[#c4d7c7]'}`}
+                                        className={`grid size-6 shrink-0 place-items-center rounded-sm border text-xs ${item.id === category.id ? 'border-mint bg-mint text-ink' : 'border-chrome-moss text-chrome-muted'}`}
                                     >
                                         {done ? (
                                             <Check
@@ -760,7 +760,7 @@ export function CheckinPage() {
                             );
                         })}
                     </nav>
-                    <p className="mt-auto pt-5 text-xs leading-relaxed text-[#c4d7c7]">
+                    <p className="mt-auto pt-5 text-xs leading-relaxed text-chrome-muted">
                         There are no right answers.
                         <br />
                         Just your past 7 days, as they were.
@@ -779,7 +779,7 @@ export function CheckinPage() {
                             {renderDate(
                                 'mb-2 w-full md:hidden sm:short-view:mb-1 sm:short-view:py-1',
                             )}
-                            <div className="mb-3 flex items-center justify-between gap-2 text-xs text-[#c4d7c7] sm:short-view:mb-1">
+                            <div className="mb-3 flex items-center justify-between gap-2 text-xs text-chrome-muted sm:short-view:mb-1">
                                 <span className="hidden md:inline">
                                     {category.label}
                                 </span>
@@ -791,7 +791,7 @@ export function CheckinPage() {
                                         aria-label="Question category"
                                         value={category.id}
                                         disabled={busy}
-                                        className="max-w-[160px] cursor-pointer rounded border border-[#759174] bg-forest px-2.5 py-1 text-cream sm:short-view:min-h-7 sm:short-view:py-0.5"
+                                        className="max-w-[160px] cursor-pointer rounded border border-chrome-moss bg-forest px-2.5 py-1 text-cream sm:short-view:min-h-7 sm:short-view:py-0.5"
                                         onChange={(event) =>
                                             void move(
                                                 session.questions.findIndex(
@@ -909,8 +909,8 @@ export function CheckinPage() {
                                     data-question-stem
                                     className={
                                         question.stem
-                                            ? 'mb-2 text-xs text-[#c4d7c7] short-view:mb-1'
-                                            : 'mb-3 text-xs text-[#c4d7c7] short-view:hidden'
+                                            ? 'mb-2 text-xs text-chrome-muted short-view:mb-1'
+                                            : 'mb-3 text-xs text-chrome-muted short-view:hidden'
                                     }
                                 >
                                     {question.stem ||
@@ -1011,7 +1011,7 @@ export function CheckinPage() {
                                             </button>
                                         )}
                                     </div>
-                                    <label className="relative flex min-h-11 cursor-pointer items-center gap-2 text-xs text-[#c4d7c7]">
+                                    <label className="relative flex min-h-11 cursor-pointer items-center gap-2 text-xs text-chrome-muted">
                                         <input
                                             type="checkbox"
                                             role="switch"
@@ -1028,9 +1028,9 @@ export function CheckinPage() {
                                         />
                                         <span
                                             aria-hidden="true"
-                                            className="flex h-5 w-9 shrink-0 items-center rounded-full border border-[#759174] bg-[#123d3e] p-0.5 transition-colors duration-150 peer-checked:justify-end peer-checked:bg-mint peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-cream"
+                                            className="flex h-5 w-9 shrink-0 items-center rounded-full border border-chrome-moss bg-chrome-notice p-0.5 transition-colors duration-150 peer-checked:justify-end peer-checked:bg-mint peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-cream"
                                         >
-                                            <span className="size-3 rounded-full bg-[#759174]" />
+                                            <span className="size-3 rounded-full bg-chrome-moss" />
                                         </span>
                                         Auto-next
                                         <span
@@ -1063,7 +1063,7 @@ export function CheckinPage() {
                                     </span>
                                 </button>
                                 {!complete && (
-                                    <p className="text-right text-[10px] leading-snug text-[#c4d7c7] min-[360px]:text-[11px]">
+                                    <p className="text-right text-[10px] leading-snug text-chrome-muted min-[360px]:text-[11px]">
                                         {missingRequiredCount > 0
                                             ? `Answer ${missingRequiredCount === 1 ? '1 remaining required question' : `${missingRequiredCount} remaining required questions`} before finishing.`
                                             : 'Skipped questions will be recorded as Not sure when you finish.'}
@@ -1074,7 +1074,7 @@ export function CheckinPage() {
                         {question.citationText && (
                             <p
                                 data-question-citation
-                                className="shrink-0 px-4 pb-2 text-[11px] leading-snug text-[#c4d7c7]/80 sm:px-8 md:px-10 short-view:pb-1"
+                                className="shrink-0 px-4 pb-2 text-[11px] leading-snug text-chrome-muted/80 sm:px-8 md:px-10 short-view:pb-1"
                             >
                                 {question.referenceId ? (
                                     <Link
@@ -1090,7 +1090,7 @@ export function CheckinPage() {
                                 )}
                             </p>
                         )}
-                        <footer className="shrink-0 border-t border-[#496b60] px-4 pt-3 pb-[max(12px,env(safe-area-inset-bottom))] sm:px-8 md:px-10 short-view:pt-1 short-view:pb-1">
+                        <footer className="shrink-0 border-t border-chrome-border px-4 pt-3 pb-[max(12px,env(safe-area-inset-bottom))] sm:px-8 md:px-10 short-view:pt-1 short-view:pb-1">
                             <span role="status" className="sr-only">
                                 {busy ? 'Saving your response' : ''}
                             </span>

@@ -52,13 +52,13 @@ describe('AboutPage', () => {
         vi.doUnmock('../../../src/app/Services');
     });
 
-    it('renders Field Dossier heading, featured animated Mimu, contributors, built-with icons, and system-dark default', async () => {
+    it('renders Field Dossier heading, featured animated Mimu, contributors, built-with icons, and the mixed default', async () => {
         mockServices(false);
         const { AboutPage } = await import('../../../src/pages/AboutPage');
         render(createElement(MemoryRouter, null, createElement(AboutPage)));
 
         const main = screen.getByRole('main');
-        expect(main.getAttribute('data-about-theme')).toBe('dark');
+        expect(main.getAttribute('data-about-theme')).toBe('mixed');
         expect(main.textContent).not.toMatch(/[\u2014\u2013\u00B7]/);
         expect(
             screen.getByRole('heading', { name: 'About the project.' }),
