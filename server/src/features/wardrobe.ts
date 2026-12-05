@@ -84,17 +84,20 @@ export function awardDemoCheckin(
     ownerId: string,
     entryDate: string,
     nowIso: string,
+    allowWelcome = true,
 ) {
-    const previous = Object.values(state.reflections)
-        .filter(
-            (r) =>
-                r.ownerId === ownerId &&
-                !r.summary.sample &&
-                r.summary.entryDate < entryDate,
-        )
-        .map((r) => r.summary.entryDate)
-        .sort()
-        .at(-1);
+    const previous = allowWelcome
+        ? Object.values(state.reflections)
+              .filter(
+                  (r) =>
+                      r.ownerId === ownerId &&
+                      !r.summary.sample &&
+                      r.summary.entryDate < entryDate,
+              )
+              .map((r) => r.summary.entryDate)
+              .sort()
+              .at(-1)
+        : undefined;
     ensureDemoStarter(state, ownerId, nowIso);
     grantDemoDew(
         state,
@@ -172,18 +175,26 @@ export async function awardLiveCheckin(
     ctx: ServerContext,
     caller: LiveCaller,
     entryDate: string,
+    allowWelcome = true,
 ) {
     const store = ctx.liveStore;
     if (!store.grantDew) return;
     try {
-        const page = await store.listReflections(caller.userId, caller.token, {
-            limit: 20,
-        });
-        const previous = page.items
-            .map((r) => r.entryDate)
-            .filter((date) => date < entryDate)
-            .sort()
-            .at(-1);
+        let previous: string | undefined;
+        if (allowWelcome) {
+            const page = await store.listReflections(
+                caller.userId,
+                caller.token,
+                {
+                    limit: 20,
+                },
+            );
+            previous = page.items
+                .map((r) => r.entryDate)
+                .filter((date) => date < entryDate)
+                .sort()
+                .at(-1);
+        }
         await store.grantDew(
             caller.userId,
             [STARTER_AWARD, ...checkinAwards(entryDate, previous ?? null)],
@@ -205,6 +216,12 @@ function requireItem(itemId: string) {
             'That item is not in the Camp Pack.',
         );
     return item;
+}
+
+function normalizeOutfit(outfit: Outfit | null): Outfit | null {
+    if (!outfit) return null;
+    const entries = Object.entries(outfit).filter(([, id]) => Boolean(id));
+    return entries.length ? (Object.fromEntries(entries) as Outfit) : null;
 }
 
 function checkOutfit(outfit: Outfit | null, owned: string[]) {
@@ -293,14 +310,15 @@ export function registerWardrobeRoutes(
             .object({ outfit: OutfitSchema.nullable() })
             .strict()
             .parse(request.body);
+        const outfit = normalizeOutfit(input.outfit);
         const liveCaller = await resolveLiveBearer(ctx, request);
         if (liveCaller) {
             const wallet = await readLiveWallet(ctx, liveCaller);
-            checkOutfit(input.outfit, wallet.owned);
+            checkOutfit(outfit, wallet.owned);
             await liveWallet(ctx).writeDefaultOutfit(
                 liveCaller.userId,
                 liveCaller.token,
-                input.outfit,
+                outfit,
             );
             return readLiveWallet(ctx, liveCaller);
         }
@@ -310,8 +328,8 @@ export function registerWardrobeRoutes(
             const browser = actor(ctx, state, request, true);
             ensureDemoStarter(state, browser.ownerId, ctx.now().toISOString());
             const wallet = demoWallet(state, browser.ownerId);
-            checkOutfit(input.outfit, wallet.owned);
-            state.owners[browser.ownerId]!.defaultOutfit = input.outfit;
+            checkOutfit(outfit, wallet.owned);
+            state.owners[browser.ownerId]!.defaultOutfit = outfit;
             return demoWallet(state, browser.ownerId);
         });
     });

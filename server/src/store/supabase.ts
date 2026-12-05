@@ -463,6 +463,7 @@ export async function deleteLiveReflection(
         supabaseUrl: process.env.SUPABASE_URL,
         supabaseAnonKey: process.env.SUPABASE_ANON_KEY,
     },
+    expectedRevision?: number,
 ): Promise<boolean> {
     const rest = userRestConfig(config);
     if (!rest)
@@ -470,8 +471,12 @@ export async function deleteLiveReflection(
             'UNAVAILABLE',
             'Live check-in storage is not configured.',
         );
+    const revFilter =
+        expectedRevision !== undefined
+            ? `&revision=eq.${encodeURIComponent(String(expectedRevision))}`
+            : '';
     const response = await fetch(
-        `${rest.base}/rest/v1/weekly_checkins?id=eq.${encodeURIComponent(id)}&user_id=eq.${encodeURIComponent(userId)}`,
+        `${rest.base}/rest/v1/weekly_checkins?id=eq.${encodeURIComponent(id)}&user_id=eq.${encodeURIComponent(userId)}${revFilter}`,
         {
             method: 'DELETE',
             headers: userHeaders(accessToken, rest.anonKey, {
@@ -486,7 +491,25 @@ export async function deleteLiveReflection(
             'That check-in could not be removed right now.',
         );
     const deleted = (await response.json().catch(() => [])) as unknown[];
-    return Array.isArray(deleted) && deleted.length > 0;
+    if (Array.isArray(deleted) && deleted.length > 0) return true;
+    if (expectedRevision !== undefined) {
+        const check = await fetch(
+            `${rest.base}/rest/v1/weekly_checkins?id=eq.${encodeURIComponent(id)}&user_id=eq.${encodeURIComponent(userId)}&select=id&limit=1`,
+            {
+                headers: userHeaders(accessToken, rest.anonKey),
+                signal: AbortSignal.timeout(8000),
+            },
+        );
+        if (check.ok) {
+            const existing = (await check.json().catch(() => [])) as unknown[];
+            if (Array.isArray(existing) && existing.length > 0)
+                throw new ServiceError(
+                    'CONFLICT',
+                    'This entry changed. Reload before removing it.',
+                );
+        }
+    }
+    return false;
 }
 
 export async function readLiveCheckinSession(
@@ -825,26 +848,25 @@ export async function readLiveWallet(
             'Live storage is not configured.',
         );
     const user = encodeURIComponent(userId);
-    const read = async <T>(path: string): Promise<T[]> => {
-        const response = await fetch(`${rest.base}/rest/v1/${path}`, {
-            headers: userHeaders(accessToken, rest.anonKey),
-            signal: AbortSignal.timeout(8000),
-        });
-        if (!response.ok)
-            throw new ServiceError(
-                'UNAVAILABLE',
-                'Your Dew could not be loaded right now. Please try again.',
-            );
-        const rows = (await response.json()) as T[];
-        return Array.isArray(rows) ? rows : [];
-    };
+    const failure = 'Your Dew could not be loaded right now. Please try again.';
     const [ledger, items, settings] = await Promise.all([
-        read<DewRow>(
+        readAllUserRows<DewRow>(
             `dew_ledger?user_id=eq.${user}&select=event_key,amount,created_at&order=created_at.asc,id.asc`,
+            accessToken,
+            config,
+            failure,
         ),
-        read<WardrobeRow>(`wardrobe_items?user_id=eq.${user}&select=item_id`),
-        read<{ default_outfit: unknown }>(
+        readAllUserRows<WardrobeRow>(
+            `wardrobe_items?user_id=eq.${user}&select=item_id&order=item_id.asc`,
+            accessToken,
+            config,
+            failure,
+        ),
+        readUserRows<{ default_outfit: unknown }>(
             `user_settings?user_id=eq.${user}&select=default_outfit&limit=1`,
+            accessToken,
+            config,
+            failure,
         ),
     ]);
     const outfit = OutfitSchema.nullable().safeParse(
@@ -992,11 +1014,14 @@ export async function writeLiveDefaultOutfit(
 
 type BadgeRow = { badge_id: string; earned_on: string; awarded_at: string };
 
+const POSTGREST_PAGE_SIZE = 1000;
+
 async function readUserRows<T>(
     path: string,
     accessToken: string,
     config: SupabaseReadConfig,
     failure: string,
+    extraHeaders?: Record<string, string>,
 ): Promise<T[]> {
     const rest = userRestConfig(config);
     if (!rest)
@@ -1005,12 +1030,31 @@ async function readUserRows<T>(
             'Live storage is not configured.',
         );
     const response = await fetch(`${rest.base}/rest/v1/${path}`, {
-        headers: userHeaders(accessToken, rest.anonKey),
+        headers: userHeaders(accessToken, rest.anonKey, extraHeaders),
         signal: AbortSignal.timeout(8000),
     });
+    if (response.status === 416) return [];
     if (!response.ok) throw new ServiceError('UNAVAILABLE', failure);
     const rows = (await response.json()) as T[];
     return Array.isArray(rows) ? rows : [];
+}
+
+/** Reads every matching row across PostgREST 1,000-row Range pages. */
+async function readAllUserRows<T>(
+    path: string,
+    accessToken: string,
+    config: SupabaseReadConfig,
+    failure: string,
+): Promise<T[]> {
+    const all: T[] = [];
+    for (let offset = 0; ; offset += POSTGREST_PAGE_SIZE) {
+        const page = await readUserRows<T>(path, accessToken, config, failure, {
+            Range: `${offset}-${offset + POSTGREST_PAGE_SIZE - 1}`,
+            'Range-Unit': 'items',
+        });
+        all.push(...page);
+        if (page.length < POSTGREST_PAGE_SIZE) return all;
+    }
 }
 
 /** Reads the caller's earned badges with their own JWT. */
@@ -1019,7 +1063,7 @@ export async function readLiveBadges(
     accessToken: string,
     config: SupabaseReadConfig,
 ): Promise<EarnedBadgeRecord[]> {
-    const rows = await readUserRows<BadgeRow>(
+    const rows = await readAllUserRows<BadgeRow>(
         `user_badges?user_id=eq.${encodeURIComponent(userId)}&select=badge_id,earned_on,awarded_at&order=earned_on.asc,badge_id.asc`,
         accessToken,
         config,
@@ -1038,7 +1082,7 @@ export async function listLiveBadgeDays(
     accessToken: string,
     config: SupabaseReadConfig,
 ): Promise<BadgeDay[]> {
-    const rows = await readUserRows<{ entry_date: string; note: string }>(
+    const rows = await readAllUserRows<{ entry_date: string; note: string }>(
         `weekly_checkins?user_id=eq.${encodeURIComponent(userId)}&select=entry_date,note&order=entry_date.asc`,
         accessToken,
         config,
@@ -1107,8 +1151,14 @@ export function createSupabaseLiveStore(
             findLiveReflectionByDate(userId, accessToken, entryDate, config),
         readStoredReflection: (id, userId, accessToken) =>
             readLiveStoredReflection(id, userId, accessToken, config),
-        deleteReflection: (id, userId, accessToken) =>
-            deleteLiveReflection(id, userId, accessToken, config),
+        deleteReflection: (id, userId, accessToken, expectedRevision) =>
+            deleteLiveReflection(
+                id,
+                userId,
+                accessToken,
+                config,
+                expectedRevision,
+            ),
         clearUserData: (userId, accessToken) =>
             clearLiveUserData(userId, accessToken, config),
         readCheckin: (id, userId, accessToken) =>

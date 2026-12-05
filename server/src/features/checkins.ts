@@ -43,7 +43,7 @@ const PAST_ENTRY_LOCKED_MESSAGE =
 const MIDNIGHT_RETAKE_LOCKED_MESSAGE =
     'Because it is now a new day, edits to a past entry can no longer be saved. Past entries are locked and can only be deleted.';
 
-async function resolveCallerTimeZone(
+export async function resolveCallerTimeZone(
     ctx: ServerContext,
     request: FastifyRequest,
     liveCaller: LiveCaller | null,
@@ -1036,7 +1036,12 @@ export function registerCheckinRoutes(
                         toSave,
                         saveOptions,
                     );
-                    await awardLiveCheckin(ctx, liveCaller, saved.entryDate);
+                    await awardLiveCheckin(
+                        ctx,
+                        liveCaller,
+                        saved.entryDate,
+                        !saveOptions?.targetId,
+                    );
                     await awardLiveBadges(ctx, liveCaller);
                     return reflectionDto(saved);
                 } catch (reason) {
@@ -1312,6 +1317,7 @@ export function registerCheckinRoutes(
                         account.id,
                         next.summary.entryDate,
                         next.summary.updatedAt,
+                        !old || old.summary.sample,
                     );
                     awardDemoBadges(state, account.id, next.summary.updatedAt);
                 }

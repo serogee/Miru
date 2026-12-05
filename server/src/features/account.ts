@@ -314,6 +314,9 @@ export function registerAccountRoutes(
                 next,
             );
         }
+        if (ctx.mode === 'live') {
+            return PreferencesSchema.parse({ ...defaultPreferences, ...patch });
+        }
         let preferences = defaultPreferences;
         await ctx.store.update((state) => {
             const account = owner(ctx, state, request);

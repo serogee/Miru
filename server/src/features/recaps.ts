@@ -1,10 +1,12 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
-import type { Wallet } from '../../../shared/contracts.ts';
+import type { RecapOpenResponse } from '../../../shared/contracts.ts';
+import { daysBetween } from '../../../shared/dates.ts';
 import { DEW } from '../../../shared/rewards.ts';
 import { today, weekRange } from '../dates.ts';
 import { ServiceError } from '../errors.ts';
 import type { State } from '../store/types.ts';
+import { resolveCallerTimeZone } from './checkins.ts';
 import {
     actor,
     resolveLiveBearer,
@@ -21,6 +23,22 @@ import {
 /** The ledger key for opening a week's recap. */
 export function recapEvent(weekStart: string) {
     return `recap:${weekStart}`;
+}
+
+/**
+ * Returns true if any previously claimed recap week overlaps the 7-day range
+ * starting on `weekStart` (preventing duplicate claims by changing weekStartsOn).
+ */
+export function hasOverlappingRecap(
+    entries: { eventKey: string }[],
+    weekStart: string,
+): boolean {
+    return entries.some((entry) => {
+        if (!entry.eventKey.startsWith('recap:')) return false;
+        const otherStart = entry.eventKey.slice(6);
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(otherStart)) return false;
+        return Math.abs(daysBetween(otherStart, weekStart)) < 7;
+    });
 }
 
 /**
@@ -63,29 +81,36 @@ function demoEntryDates(state: State, ownerId: string) {
 
 async function openLiveRecap(
     ctx: ServerContext,
+    request: FastifyRequest,
     caller: LiveCaller,
     weekStart: string,
-): Promise<Wallet> {
+): Promise<RecapOpenResponse> {
     const store = ctx.liveStore;
     if (!store.listBadgeDays || !store.grantDew)
         throw new ServiceError(
             'UNAVAILABLE',
             'Recaps are not available on this server yet.',
         );
-    const [settings, days] = await Promise.all([
+    const [settings, timeZone, days, before] = await Promise.all([
         store.readSettings(caller.userId, caller.token),
+        resolveCallerTimeZone(ctx, request, caller),
         store.listBadgeDays(caller.userId, caller.token),
+        readLiveWallet(ctx, caller),
     ]);
     checkRecapWeek({
         weekStart,
         weekStartsOn: settings?.weekStartsOn ?? 1,
-        localToday: today(ctx.now(), settings?.timeZone ?? null),
+        localToday: today(ctx.now(), timeZone),
         entryDates: days.map((day) => day.entryDate),
     });
+    if (hasOverlappingRecap(before.entries, weekStart)) {
+        return { wallet: before, awarded: false };
+    }
     await store.grantDew(caller.userId, [
         { eventKey: recapEvent(weekStart), amount: DEW.recap },
     ]);
-    return readLiveWallet(ctx, caller);
+    const after = await readLiveWallet(ctx, caller);
+    return { wallet: after, awarded: true };
 }
 
 function weekParam(request: FastifyRequest) {
@@ -102,30 +127,36 @@ export function registerRecapRoutes(app: FastifyInstance, ctx: ServerContext) {
     app.post('/api/v1/recaps/:weekStart/open', async (request) => {
         const weekStart = weekParam(request);
         const liveCaller = await resolveLiveBearer(ctx, request);
-        if (liveCaller) return openLiveRecap(ctx, liveCaller, weekStart);
+        if (liveCaller)
+            return openLiveRecap(ctx, request, liveCaller, weekStart);
         if (ctx.mode === 'live')
             throw new ServiceError('UNAUTHENTICATED', 'Sign in to continue.');
+        const timeZone = await resolveCallerTimeZone(ctx, request, null);
         return ctx.store.update((state) => {
             const browser = actor(ctx, state, request, true);
             const account = state.owners[browser.ownerId]!;
             checkRecapWeek({
                 weekStart,
                 weekStartsOn: account.preferences.weekStartsOn,
-                localToday: today(
-                    ctx.now(),
-                    account.preferences.timeZone ?? browser.timeZone,
-                ),
+                localToday: today(ctx.now(), timeZone ?? browser.timeZone),
                 entryDates: demoEntryDates(state, browser.ownerId),
             });
             const nowIso = ctx.now().toISOString();
             ensureDemoStarter(state, browser.ownerId, nowIso);
+            const before = demoWallet(state, browser.ownerId);
+            if (hasOverlappingRecap(before.entries, weekStart)) {
+                return { wallet: before, awarded: false };
+            }
             grantDemoDew(
                 state,
                 browser.ownerId,
                 [{ eventKey: recapEvent(weekStart), amount: DEW.recap }],
                 nowIso,
             );
-            return demoWallet(state, browser.ownerId);
+            return {
+                wallet: demoWallet(state, browser.ownerId),
+                awarded: true,
+            };
         });
     });
 }

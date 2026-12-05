@@ -323,6 +323,12 @@ export async function createApp(options: Options) {
                 pathname === '/api/v1/auth/signout' ||
                 pathname === '/api/v1/profile' ||
                 pathname === '/api/v1/profile/skip' ||
+                pathname === '/api/v1/preferences' ||
+                pathname === '/api/v1/wallet' ||
+                pathname.startsWith('/api/v1/wardrobe/') ||
+                pathname === '/api/v1/badges' ||
+                pathname.startsWith('/api/v1/recaps/') ||
+                pathname === '/api/v1/met-forms' ||
                 pathname === '/api/v1/reflections' ||
                 pathname.startsWith('/api/v1/reflections/'))
         ) {

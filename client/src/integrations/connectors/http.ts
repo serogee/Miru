@@ -9,6 +9,7 @@ import {
     PreferencesSchema,
     PreviewSchema,
     ProfileResponseSchema,
+    RecapOpenResponseSchema,
     ReferencesResponseSchema,
     ReflectionSchema,
     SessionSchema,
@@ -475,7 +476,7 @@ export function createHttpServices(
             request(
                 'POST',
                 `/recaps/${encodeURIComponent(weekStart)}/open`,
-                WalletSchema,
+                RecapOpenResponseSchema,
             ),
         exportReflection: async (key, input) =>
             (

@@ -13,6 +13,7 @@ import type {
     Preview,
     Profile,
     ProfileResponse,
+    RecapOpenResponse,
     ReferencesResponse,
     Reflection,
     SampleReplacement,
@@ -129,7 +130,7 @@ export interface ApplicationServices {
     /** Sets the outfit each new day starts from. Null is Classic Mimu. */
     setDefaultOutfit(outfit: Outfit | null): Promise<Wallet>;
     /** Opens a finished week's recap, which awards its Dew once. */
-    openRecap(weekStart: string): Promise<Wallet>;
+    openRecap(weekStart: string): Promise<RecapOpenResponse>;
     exportReflection(
         id: string,
         input: { answers: boolean; result: boolean; format: 'json' | 'text' },
