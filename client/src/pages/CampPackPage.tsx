@@ -247,13 +247,13 @@ export function CampPackPage() {
                             className="my-4 h-[220px] w-[150px]"
                         />
                         {switcherForms.length > 0 && (
-                            <label className="mb-3 grid w-full gap-1 text-left text-xs text-[#c4d7c7]">
+                            <label className="mb-3 grid w-full gap-1 text-left text-xs text-chrome-muted">
                                 <span>Try on as</span>
                                 <Select
                                     aria-label="Try on as form"
                                     data-camp-form-switcher
                                     value={selectedForm}
-                                    className="min-h-10 w-full cursor-pointer rounded border border-[#496b60] bg-[#07282c] px-3 py-1.5 text-xs text-cream"
+                                    className="min-h-10 w-full cursor-pointer rounded border border-chrome-border bg-forest-deep px-3 py-1.5 text-xs text-cream"
                                     onChange={(event) => {
                                         const next = event.target.value;
                                         setSelectedForm(next);

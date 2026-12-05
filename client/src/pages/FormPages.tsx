@@ -245,7 +245,7 @@ export function FormsPage() {
                     head while it wonders. Nothing is missing from your
                     check-in, and the letter can settle next time.
                 </p>
-                <h3 className="mt-6 text-xs font-semibold uppercase tracking-wide text-[#c4d7c7]">
+                <h3 className="mt-6 text-xs font-semibold uppercase tracking-wide text-chrome-muted">
                     From one open letter to all four
                 </h3>
                 <div
@@ -274,7 +274,7 @@ export function FormsPage() {
                         </div>
                     ))}
                 </div>
-                <h3 className="mt-8 text-xs font-semibold uppercase tracking-wide text-[#c4d7c7]">
+                <h3 className="mt-8 text-xs font-semibold uppercase tracking-wide text-chrome-muted">
                     What each open letter shows
                 </h3>
                 <div
