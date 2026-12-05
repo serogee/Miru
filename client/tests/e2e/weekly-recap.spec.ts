@@ -30,8 +30,12 @@ test('last week comes back as one recap notice that opens the week in review', a
         time: new Date(`${addDays(saved.entryDate, 7)}T12:00:00`),
     });
     await page.route('**/api/v1/recaps/*/open', async (route) => {
-        const wallet = await page.request.get('/api/v1/wallet');
-        await route.fulfill({ response: wallet });
+        const wallet = await (await page.request.get('/api/v1/wallet')).json();
+        await route.fulfill({
+            status: 200,
+            contentType: 'application/json',
+            body: JSON.stringify({ wallet, awarded: true }),
+        });
     });
     await page.goto('/dashboard');
 

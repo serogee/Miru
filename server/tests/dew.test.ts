@@ -1,15 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { FastifyInstance } from 'fastify';
-import type { Wallet } from '../../shared/contracts.ts';
+import type { RecapOpenResponse, Wallet } from '../../shared/contracts.ts';
 import { checkinAwards } from '../../shared/rewards.ts';
 import { createApp } from '../src/server.ts';
+import type { LiveStore } from '../src/store/types.ts';
 import {
     clearLiveUserData,
+    deleteLiveReflection,
     grantLiveDew,
     grantLiveStarter,
+    listLiveBadgeDays,
+    readLiveWallet,
     unlockLiveItem,
 } from '../src/store/supabase.ts';
 import { answersFor, fixture, serverRoot } from './test-fixture.ts';
@@ -268,7 +272,7 @@ test('a saved check-in keeps the outfit it started with', async (t) => {
     assert.equal(next.outfit, null);
 });
 
-test('opening a finished week recap gives Dew once and needs a check-in that week', async (t) => {
+test('opening a finished week recap gives Dew once, blocks overlapping weekStartsOn claims, and needs a check-in', async (t) => {
     const { call, setDay, checkIn, wallet } = await setup(t);
     await setDay('2026-12-20');
     await checkIn();
@@ -279,13 +283,241 @@ test('opening a finished week recap gives Dew once and needs a check-in that wee
     await setDay('2026-12-21');
     const opened = await open('2026-12-14');
     assert.equal(opened.statusCode, 200, opened.body);
-    assert.equal((opened.json() as Wallet).balance, 50 + 15 + 25);
-    assert.equal(((await open('2026-12-14')).json() as Wallet).balance, 90);
+    const first = opened.json() as RecapOpenResponse;
+    assert.equal(first.awarded, true);
+    assert.equal(first.wallet.balance, 50 + 15 + 25);
+
+    const repeat = (await open('2026-12-14')).json() as RecapOpenResponse;
+    assert.equal(repeat.awarded, false);
+    assert.equal(repeat.wallet.balance, 90);
+
+    // Changing weekStartsOn to Tuesday (2) cannot claim an overlapping recap bonus.
+    const account = (await call('GET', '/api/v1/account')).json();
+    await call('PUT', '/api/v1/preferences', {
+        ...account.preferences,
+        weekStartsOn: 2,
+    });
+    await setDay('2026-12-22');
+    const overlapping = await open('2026-12-15');
+    assert.equal(overlapping.statusCode, 200, overlapping.body);
+    const overlapBody = overlapping.json() as RecapOpenResponse;
+    assert.equal(overlapBody.awarded, false);
+    assert.equal(overlapBody.wallet.balance, 90);
+
+    await call('PUT', '/api/v1/preferences', {
+        ...account.preferences,
+        weekStartsOn: 1,
+    });
     assert.equal((await open('2026-12-07')).statusCode, 404);
     assert.equal((await open('2026-12-15')).statusCode, 400);
     assert.ok(
         (await wallet()).entries.some((e) => e.eventKey === 'recap:2026-12-14'),
     );
+});
+
+test('retaking after deleting an intervening entry does not award welcome-back Dew and empty outfit normalizes to null', async (t) => {
+    const { call, setDay, checkIn, wallet } = await setup(t);
+    await setDay('2026-12-01');
+    await checkIn();
+    await setDay('2026-12-05');
+    const middle = await checkIn();
+    await setDay('2026-12-09');
+    const ninth = await checkIn();
+    assert.equal((await wallet()).balance, 50 + 15 * 3);
+
+    // Delete Dec 5 so Dec 1 -> Dec 9 looks like an 8-day gap, then retake Dec 9.
+    const removed = await call('DELETE', `/api/v1/reflections/${middle.id}`, {
+        expectedRevision: 1,
+    });
+    assert.equal(removed.statusCode, 200, removed.body);
+    await checkIn(ninth.id);
+    const after = await wallet();
+    assert.equal(after.balance, 50 + 15 * 3);
+    assert.equal(
+        after.entries.some((e) => e.eventKey === 'welcome:2026-12-09'),
+        false,
+    );
+
+    const emptyOutfit = await call('PUT', '/api/v1/wardrobe/default', {
+        outfit: {},
+    });
+    assert.equal(emptyOutfit.statusCode, 200);
+    assert.equal((emptyOutfit.json() as Wallet).defaultOutfit, null);
+
+    // Per-reflection JSON and text exports include shapeCode and outfit.
+    await call('PUT', '/api/v1/wardrobe/default', {
+        outfit: { head: 'acorn-cap' },
+    });
+    await setDay('2026-12-10');
+    const dressed = await checkIn();
+    const jsonExport = await call(
+        'POST',
+        `/api/v1/reflections/${dressed.id}/export`,
+        { answers: false, result: true, format: 'json' },
+    );
+    assert.equal(jsonExport.statusCode, 200);
+    const exportedJson = jsonExport.json();
+    assert.equal(typeof exportedJson.result.shapeCode, 'string');
+    assert.deepEqual(exportedJson.outfit, { head: 'acorn-cap' });
+
+    const textExport = await call(
+        'POST',
+        `/api/v1/reflections/${dressed.id}/export`,
+        { answers: false, result: true, format: 'text' },
+    );
+    assert.equal(textExport.statusCode, 200);
+    assert.match(textExport.body, /Outfit: head=acorn-cap/);
+});
+
+test('readLiveWallet and listLiveBadgeDays paginate beyond 1,000 rows with stable ordering and deleteLiveReflection checks revision', async () => {
+    const requests: { url: string; range?: string; method?: string }[] = [];
+    const original = globalThis.fetch;
+    globalThis.fetch = (async (input, init) => {
+        const url = String(input);
+        const headers = init?.headers as Record<string, string> | undefined;
+        const range = headers?.Range;
+        requests.push({ url, range, method: init?.method ?? 'GET' });
+        if (url.includes('/rest/v1/dew_ledger?')) {
+            const page =
+                range === '0-999'
+                    ? Array.from({ length: 1000 }, (_, i) => ({
+                          event_key: `e-${i}`,
+                          amount: 1,
+                          created_at: '2026-12-01T00:00:00Z',
+                      }))
+                    : [
+                          {
+                              event_key: 'e-1000',
+                              amount: 5,
+                              created_at: '2026-12-02T00:00:00Z',
+                          },
+                      ];
+            return new Response(JSON.stringify(page), { status: 200 });
+        }
+        if (url.includes('/rest/v1/wardrobe_items?')) {
+            assert.ok(url.includes('order=item_id.asc'), url);
+            return new Response(JSON.stringify([{ item_id: 'acorn-cap' }]), {
+                status: 200,
+            });
+        }
+        if (url.includes('/rest/v1/user_settings?')) {
+            return new Response(JSON.stringify([{ default_outfit: null }]), {
+                status: 200,
+            });
+        }
+        if (
+            url.includes('/rest/v1/weekly_checkins?') &&
+            init?.method === 'DELETE'
+        ) {
+            return new Response(JSON.stringify([]), { status: 200 });
+        }
+        if (
+            url.includes('/rest/v1/weekly_checkins?') &&
+            url.includes('select=entry_date,note')
+        ) {
+            const page =
+                range === '0-999'
+                    ? Array.from({ length: 1000 }, (_, i) => ({
+                          entry_date: `2026-01-${String((i % 28) + 1).padStart(2, '0')}`,
+                          note: '',
+                      }))
+                    : [{ entry_date: '2026-12-10', note: 'hello' }];
+            return new Response(JSON.stringify(page), { status: 200 });
+        }
+        if (url.includes('/rest/v1/weekly_checkins?')) {
+            return new Response(
+                JSON.stringify([
+                    {
+                        id: 'r-1',
+                        entry_date: '2026-12-10',
+                        revision: 2,
+                        created_at: '2026-12-10T00:00:00Z',
+                        updated_at: '2026-12-10T00:00:00Z',
+                        result: {
+                            status: 'complete',
+                            code: 'RPCE',
+                            name: 'Sunny Mimu',
+                            description: 'Sunny.',
+                            dimensions: [],
+                            categories: [],
+                            contextDimensions: [],
+                            contextCode: null,
+                            weeklyCode: 'RPCE',
+                            body: {
+                                variant: 'medium',
+                                source: 'default',
+                                ageAtMeasurementYears: null,
+                                ageMethod: 'date-of-birth',
+                                referenceId: 'ref',
+                            },
+                            releaseId: 'rel',
+                            versions: {},
+                            profileRevision: 0,
+                            disclosure: 'd',
+                        },
+                        outfit: null,
+                    },
+                ]),
+                { status: 200 },
+            );
+        }
+        return new Response(JSON.stringify([]), { status: 200 });
+    }) as typeof fetch;
+    try {
+        const config = {
+            supabaseUrl: 'https://example.supabase.co',
+            supabaseAnonKey: 'anon-key',
+        };
+        const wallet = await readLiveWallet('u-1', 'jwt', config);
+        assert.equal(wallet.entries.length, 1001);
+        assert.deepEqual(wallet.owned, ['acorn-cap']);
+
+        const days = await listLiveBadgeDays('u-1', 'jwt', config);
+        assert.equal(days.length, 1001);
+        assert.equal(days.at(-1)?.hasNote, true);
+
+        await assert.rejects(
+            deleteLiveReflection('r-1', 'u-1', 'jwt', config, 1),
+            (error: { code?: string }) => error.code === 'CONFLICT',
+        );
+        const deleteReq = requests.find((r) => r.method === 'DELETE');
+        assert.ok(deleteReq?.url.includes('revision=eq.1'), deleteReq?.url);
+    } finally {
+        globalThis.fetch = original;
+    }
+});
+
+test('live anonymous retention routes and PUT /preferences never create demo sessions on disk', async (t) => {
+    const f = await fixture();
+    t.after(f.cleanup);
+    const dataFile = join(f.root, 'live-anon-state.json');
+    const app = await createApp({
+        root: f.root,
+        mode: 'live',
+        dataFile,
+        liveStore: {} as LiveStore,
+        ai: { verify: async () => null },
+    });
+    t.after(() => app.close());
+
+    const prefs = await app.inject({
+        method: 'PUT',
+        url: '/api/v1/preferences',
+        payload: {
+            weekStartsOn: 1,
+            reducedMotion: false,
+            suggestions: false,
+            autoAdvance: false,
+        },
+    });
+    assert.equal(prefs.statusCode, 200, prefs.body);
+    assert.equal(prefs.json().autoAdvance, false);
+    assert.equal(prefs.headers['set-cookie'], undefined);
+
+    const wallet = await app.inject({ method: 'GET', url: '/api/v1/wallet' });
+    assert.equal(wallet.statusCode, 401);
+    assert.equal(wallet.headers['set-cookie'], undefined);
+    assert.equal(existsSync(dataFile), false);
 });
 
 test('clearLiveUserData scopes every DELETE URL to user_id and uses service key for retention tables', async () => {
