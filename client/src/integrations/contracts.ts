@@ -19,6 +19,17 @@ import type {
     SampleReplacement,
     Wallet,
 } from '../../../shared/contracts';
+import type {
+    PulseDimensionId,
+    PulseDriftResponse,
+    PulseDriftScope,
+    PulseDriftWindow,
+    PulseLeanFilters,
+    PulseOverviewResponse,
+    PulseReleaseKind,
+    PulseResponse,
+    PulseWaveWindow,
+} from '../../../shared/pulse';
 
 export type Suggestions = {
     intro: string;
@@ -155,4 +166,26 @@ export interface ApplicationServices {
         onDelta: (text: string) => void,
         signal?: AbortSignal,
     ): Promise<ChatReply>;
+    getPulse(
+        input?: {
+            window?: PulseWaveWindow;
+            release?: PulseReleaseKind;
+        },
+        signal?: AbortSignal,
+    ): Promise<PulseResponse>;
+    getPulseDrift(
+        input?: {
+            scope?: PulseDriftScope;
+            window?: PulseDriftWindow;
+            dims?: readonly PulseDimensionId[];
+            leans?: Partial<PulseLeanFilters>;
+        },
+        signal?: AbortSignal,
+    ): Promise<PulseDriftResponse>;
+    getPulseOverview(
+        input?: {
+            window?: '7d' | '30d';
+        },
+        signal?: AbortSignal,
+    ): Promise<PulseOverviewResponse>;
 }
