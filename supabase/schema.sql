@@ -184,3 +184,13 @@ revoke all on function miru_grant_starter(uuid, integer, text[])
   from public, anon, authenticated;
 grant execute on function miru_grant_starter(uuid, integer, text[])
   to service_role;
+
+-- Baseline version marker for databases bootstrapped directly from schema.sql.
+-- Kept in miru_internal so PostgREST roles (anon, authenticated) cannot read it.
+create schema if not exists miru_internal;
+create table if not exists miru_internal.schema_baseline (
+  version text primary key
+);
+insert into miru_internal.schema_baseline (version)
+  values ('20261209000000')
+  on conflict (version) do nothing;
