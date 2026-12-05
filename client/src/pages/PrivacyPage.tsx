@@ -92,7 +92,7 @@ export function PrivacyPage() {
         return () => observer.disconnect();
     }, []);
 
-    const sectionCardClass = 'scroll-mt-8 p-5 sm:p-8';
+    const sectionCardClass = 'scroll-mt-28 p-5 sm:p-8';
     const headingClass =
         'font-display text-2xl tracking-[-0.03em] text-paper-ink';
     const sectionIconClass = 'size-5 shrink-0 text-paper-accent-ink';
@@ -185,7 +185,7 @@ export function PrivacyPage() {
                 </nav>
 
                 <div className="mt-6 grid items-start gap-8 lg:mt-8 lg:grid-cols-[210px_minmax(0,1fr)]">
-                    <aside className="hidden lg:sticky lg:top-8 lg:block">
+                    <aside className="hidden lg:sticky lg:top-[114px] lg:block">
                         <nav aria-label="On this page">
                             <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-chrome-muted">
                                 On this page

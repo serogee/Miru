@@ -224,7 +224,7 @@ export function SiteHeader({
     subRow,
     mobileDrawer,
     notice,
-    className = 'relative z-30 shrink-0 bg-forest/95',
+    className = 'sticky top-0 z-30 shrink-0 bg-forest/95 backdrop-blur-xs',
     barClassName = 'flex h-[90px] items-stretch gap-4 border-b border-chrome-border px-[30px] compact:h-[77px] compact:px-4 short-view:h-14 [@media(max-height:450px)]:h-12 lg:gap-8',
     actionsClassName = 'ml-auto flex items-center gap-2 sm:gap-3',
     figmaLayer,
