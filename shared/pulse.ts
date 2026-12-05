@@ -2,6 +2,8 @@ import { z } from 'zod';
 import { orientedTScore, type ScoreOrientation } from './dimensions';
 
 export const PULSE_MIN_USERS = 10;
+/** Fewest distinct people a shared drift node or ribbon may describe. */
+export const PULSE_MIN_CELL_USERS = 5;
 
 export const PulseDimensionIdSchema = z.enum([
     'rest',

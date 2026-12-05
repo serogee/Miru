@@ -71,8 +71,21 @@ async function resolveCallerReflections(
     ctx: ServerContext,
     request: FastifyRequest,
     liveCaller: LiveCaller | null,
+    latestOnly = false,
 ): Promise<{ signedIn: boolean; userId: string | null; items: Reflection[] }> {
     if (liveCaller) {
+        if (latestOnly) {
+            const page = await ctx.liveStore.listReflections(
+                liveCaller.userId,
+                liveCaller.token,
+                { limit: 1 },
+            );
+            return {
+                signedIn: true,
+                userId: liveCaller.userId,
+                items: page.items,
+            };
+        }
         if (ctx.liveStore.listAllStoredReflections) {
             const stored = await ctx.liveStore.listAllStoredReflections(
                 liveCaller.userId,
@@ -236,7 +249,12 @@ export async function loadPulseOverviewContext(
         loadSource(),
         resolveLiveBearer(ctx, request),
     ]);
-    const caller = await resolveCallerReflections(ctx, request, liveCaller);
+    const caller = await resolveCallerReflections(
+        ctx,
+        request,
+        liveCaller,
+        true,
+    );
     const userLatest = caller.items[0] ?? null;
     const { summary, overviewInput } = computeSummaryAndOverviewInput(
         source.rows,
@@ -283,7 +301,12 @@ export function registerPulseRoutes(app: FastifyInstance, ctx: ServerContext) {
             loadSource(),
             resolveLiveBearer(ctx, request),
         ]);
-        const caller = await resolveCallerReflections(ctx, request, liveCaller);
+        const caller = await resolveCallerReflections(
+            ctx,
+            request,
+            liveCaller,
+            true,
+        );
         const userLatest = caller.items[0] ?? null;
 
         const inferredRelease: PulseReleaseKind =
