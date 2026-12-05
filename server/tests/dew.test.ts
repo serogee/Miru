@@ -243,3 +243,22 @@ test('the Dew migration lets users read and delete their rows but never write th
     );
     assert.match(sql, /from public, anon, authenticated/);
 });
+
+test('a saved check-in keeps the outfit it started with', async (t) => {
+    const { call, setDay, checkIn } = await setup(t);
+    await setDay('2026-12-20');
+    const worn = await call('PUT', '/api/v1/wardrobe/default', {
+        outfit: { head: 'acorn-cap' },
+    });
+    assert.equal(worn.statusCode, 200, worn.body);
+    const saved = await checkIn();
+    await call('PUT', '/api/v1/wardrobe/default', { outfit: null });
+    const read = (await call('GET', `/api/v1/reflections/${saved.id}`)).json();
+    assert.deepEqual(read.outfit, { head: 'acorn-cap' });
+    await setDay('2026-12-21');
+    const classic = await checkIn();
+    const next = (
+        await call('GET', `/api/v1/reflections/${classic.id}`)
+    ).json();
+    assert.equal(next.outfit, null);
+});

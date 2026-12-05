@@ -32,7 +32,7 @@ describe('DewPill', () => {
         await renderPill({ api: { getWallet }, signedIn: true });
         await waitFor(() =>
             expect(
-                screen.getByTitle('Dew comes from daily check-ins').textContent,
+                screen.getByTitle(/Dew comes from daily check-ins/).textContent,
             ).toBe('65 Dew'),
         );
         expect(getWallet).toHaveBeenCalledTimes(1);
