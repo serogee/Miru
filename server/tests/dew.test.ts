@@ -1,0 +1,245 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import type { FastifyInstance } from 'fastify';
+import type { Wallet } from '../../shared/contracts.ts';
+import { checkinAwards } from '../../shared/rewards.ts';
+import { createApp } from '../src/server.ts';
+import { grantLiveDew, unlockLiveItem } from '../src/store/supabase.ts';
+import { answersFor, fixture, serverRoot } from './test-fixture.ts';
+
+async function client(app: FastifyInstance) {
+    const account = await app.inject('/api/v1/account');
+    let cookie = account.headers['set-cookie']!.toString().split(';')[0];
+    return async (
+        method: 'GET' | 'POST' | 'PUT' | 'DELETE',
+        url: string,
+        payload?: object,
+    ) => {
+        const response = await app.inject({
+            method,
+            url,
+            headers: { cookie },
+            ...(payload ? { payload } : {}),
+        });
+        // An expired demo session gets a new cookie, like a browser would.
+        const next = response.headers['set-cookie'];
+        if (next) cookie = next.toString().split(';')[0]!;
+        return response;
+    };
+}
+
+async function setup(t: test.TestContext) {
+    const f = await fixture();
+    t.after(f.cleanup);
+    let current = new Date('2026-11-16T08:00:00Z');
+    const app = await createApp({ root: f.root, now: () => current });
+    t.after(() => app.close());
+    const call = await client(app);
+    let signedIn = false;
+    /** Moves the clock, then signs in again because demo sessions expire. */
+    const setDay = async (day: string) => {
+        current = new Date(`${day}T08:00:00Z`);
+        await call('POST', '/api/v1/auth/preview', {
+            mode: signedIn ? 'returning' : 'first',
+        });
+        signedIn = true;
+    };
+    let key = 0;
+    const checkIn = async (retakeId?: string) => {
+        const draft = (
+            await call('POST', '/api/v1/checkins', retakeId ? { retakeId } : {})
+        ).json();
+        const preview = (
+            await call('POST', `/api/v1/checkins/${draft.id}/submit`, {
+                answers: answersFor(f.release),
+                note: '',
+                expectedRevision: draft.revision,
+                idempotencyKey: `dew-submit-${++key}`,
+            })
+        ).json();
+        const saved = await call('POST', `/api/v1/checkins/${draft.id}/save`, {
+            previewId: preview.previewId,
+            idempotencyKey: `dew-save-${key}`,
+        });
+        assert.equal(saved.statusCode, 200, saved.body);
+        return saved.json() as { id: string; entryDate: string };
+    };
+    const wallet = async () => {
+        const response = await call('GET', '/api/v1/wallet');
+        assert.equal(response.statusCode, 200, response.body);
+        return response.json() as Wallet;
+    };
+    return { call, setDay, checkIn, wallet };
+}
+
+test('the first wallet read gives the starter gift once', async (t) => {
+    const { call, wallet } = await setup(t);
+    assert.equal((await call('GET', '/api/v1/wallet')).statusCode, 401);
+    await call('POST', '/api/v1/auth/preview', { mode: 'first' });
+    const first = await wallet();
+    assert.equal(first.balance, 50);
+    assert.deepEqual(first.owned, ['acorn-cap', 'campfire-scarf']);
+    assert.equal(first.defaultOutfit, null);
+    assert.equal((await wallet()).balance, 50);
+});
+
+test('a check-in earns Dew once per day and a same-day retake earns nothing', async (t) => {
+    const { setDay, checkIn, wallet } = await setup(t);
+    await setDay('2026-12-20');
+    const saved = await checkIn();
+    const afterSave = await wallet();
+    assert.equal(afterSave.balance, 65);
+    assert.equal(afterSave.entries[0]!.eventKey, `checkin:${saved.entryDate}`);
+    await checkIn(saved.id);
+    assert.equal((await wallet()).balance, 65);
+});
+
+test('the welcome gift needs a gap of more than 7 days', async (t) => {
+    const { setDay, checkIn, wallet } = await setup(t);
+    await setDay('2026-12-20');
+    await checkIn();
+    await setDay('2026-12-27');
+    await checkIn();
+    assert.equal((await wallet()).balance, 50 + 15 + 15);
+    await setDay('2027-01-04');
+    await checkIn();
+    const after = await wallet();
+    assert.equal(after.balance, 50 + 15 + 15 + 15 + 20);
+    assert.ok(after.entries.some((e) => e.eventKey === 'welcome:2027-01-04'));
+    assert.deepEqual(checkinAwards('2026-12-27', '2026-12-20'), [
+        { eventKey: 'checkin:2026-12-27', amount: 15 },
+    ]);
+});
+
+test('unlocking spends Dew once and refuses items you cannot afford yet', async (t) => {
+    const { call, wallet } = await setup(t);
+    await call('POST', '/api/v1/auth/preview', { mode: 'first' });
+    await wallet();
+    const missing = await call('POST', '/api/v1/wardrobe/unlock', {
+        itemId: 'no-such-hat',
+    });
+    assert.equal(missing.statusCode, 404);
+    const crown = await call('POST', '/api/v1/wardrobe/unlock', {
+        itemId: 'flower-crown',
+    });
+    assert.equal(crown.statusCode, 200);
+    assert.equal((crown.json() as Wallet).balance, 15);
+    const again = await call('POST', '/api/v1/wardrobe/unlock', {
+        itemId: 'flower-crown',
+    });
+    assert.equal((again.json() as Wallet).balance, 15);
+    const hood = await call('POST', '/api/v1/wardrobe/unlock', {
+        itemId: 'leaf-hood',
+    });
+    assert.equal(hood.statusCode, 409);
+    assert.match(hood.json().error.message, /25 more Dew/);
+    const owned = (await wallet()).owned;
+    assert.ok(owned.includes('flower-crown'));
+    assert.ok(!owned.includes('leaf-hood'));
+});
+
+test('the default outfit only uses owned items in their own slots', async (t) => {
+    const { call } = await setup(t);
+    await call('POST', '/api/v1/auth/preview', { mode: 'first' });
+    const unowned = await call('PUT', '/api/v1/wardrobe/default', {
+        outfit: { head: 'leaf-hood' },
+    });
+    assert.equal(unowned.statusCode, 409);
+    const wrongSlot = await call('PUT', '/api/v1/wardrobe/default', {
+        outfit: { face: 'acorn-cap' },
+    });
+    assert.equal(wrongSlot.statusCode, 400);
+    const worn = await call('PUT', '/api/v1/wardrobe/default', {
+        outfit: { head: 'acorn-cap', neck: 'campfire-scarf' },
+    });
+    assert.deepEqual((worn.json() as Wallet).defaultOutfit, {
+        head: 'acorn-cap',
+        neck: 'campfire-scarf',
+    });
+    const classic = await call('PUT', '/api/v1/wardrobe/default', {
+        outfit: null,
+    });
+    assert.equal((classic.json() as Wallet).defaultOutfit, null);
+});
+
+test('clearing data also clears Dew and items', async (t) => {
+    const { call, setDay, checkIn, wallet } = await setup(t);
+    await setDay('2026-12-20');
+    await checkIn();
+    assert.equal((await wallet()).balance, 65);
+    await call('POST', '/api/v1/account/clear', { confirm: 'clear-demo-data' });
+    assert.equal((await call('GET', '/api/v1/wallet')).statusCode, 401);
+});
+
+test('live Dew grants skip duplicate keys and unlocks map a short balance', async () => {
+    const requests: { url: string; init: RequestInit }[] = [];
+    const original = globalThis.fetch;
+    let unlockStatus = 400;
+    globalThis.fetch = (async (url: string, init: RequestInit) => {
+        requests.push({ url, init });
+        if (url.includes('/rpc/miru_unlock_item'))
+            return new Response(
+                JSON.stringify({ message: 'insufficient_dew' }),
+                { status: unlockStatus },
+            );
+        return new Response(null, { status: 201 });
+    }) as typeof fetch;
+    const config = {
+        supabaseUrl: 'https://example.supabase.co',
+        supabaseServiceRoleKey: 'sb_secret_test',
+    };
+    try {
+        await grantLiveDew(
+            'user-1',
+            [{ eventKey: 'checkin:2026-12-20', amount: 15 }],
+            ['acorn-cap'],
+            config,
+        );
+        assert.equal(requests.length, 2);
+        assert.match(
+            requests[0]!.url,
+            /dew_ledger\?on_conflict=user_id,event_key/,
+        );
+        assert.match(
+            String(
+                (requests[0]!.init.headers as Record<string, string>).Prefer,
+            ),
+            /resolution=ignore-duplicates/,
+        );
+        assert.deepEqual(JSON.parse(String(requests[0]!.init.body)), [
+            { user_id: 'user-1', event_key: 'checkin:2026-12-20', amount: 15 },
+        ]);
+        assert.match(
+            requests[1]!.url,
+            /wardrobe_items\?on_conflict=user_id,item_id/,
+        );
+        await assert.rejects(
+            unlockLiveItem('user-1', 'leaf-hood', 40, config),
+            (error: { code?: string }) => error.code === 'CONFLICT',
+        );
+        unlockStatus = 200;
+        await unlockLiveItem('user-1', 'leaf-hood', 40, config);
+    } finally {
+        globalThis.fetch = original;
+    }
+});
+
+test('the Dew migration lets users read and delete their rows but never write them', () => {
+    const sql = readFileSync(
+        join(
+            serverRoot,
+            '../supabase/migrations/20261206000000_add_dew_and_wardrobe.sql',
+        ),
+        'utf8',
+    );
+    assert.match(sql, /unique \(user_id, event_key\)/);
+    assert.match(sql, /primary key \(user_id, item_id\)/);
+    assert.doesNotMatch(sql, /for (insert|update|all)/);
+    assert.match(
+        sql,
+        /grant execute on function miru_unlock_item[^;]*to service_role/,
+    );
+    assert.match(sql, /from public, anon, authenticated/);
+});
