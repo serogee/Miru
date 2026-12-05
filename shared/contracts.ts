@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { DEFAULT_REMINDER_TIME, REMINDER_TIME_PATTERN } from './reminder';
 
 export const ChoiceSchema = z
     .object({
@@ -107,6 +108,11 @@ export const PreferencesSchema = z
         bodyProportion: BodyProportionSchema.default('original'),
         theme: ThemeSchema.default('system'),
         timeZone: z.string().min(1).nullable().default(null),
+        reminderEnabled: z.boolean().default(false),
+        reminderTime: z
+            .string()
+            .regex(REMINDER_TIME_PATTERN)
+            .default(DEFAULT_REMINDER_TIME),
     })
     .strict();
 export const AnswerSchema = z

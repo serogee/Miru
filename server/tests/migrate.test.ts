@@ -263,3 +263,19 @@ test('destructive daily entry_date migration clears check-in tables without back
     assert.match(sql, /add column if not exists time_zone text/i);
     assert.doesNotMatch(sql, /set entry_date = week_start/i);
 });
+
+test('the check-in reminder migration adds an opt-in reminder that starts off', () => {
+    const dir = resolveMigrationsDir(serverRoot);
+    const entry = MIGRATIONS.find((m) =>
+        m.filename.includes('add_checkin_reminder'),
+    );
+    assert.ok(entry, 'check-in reminder migration must be registered');
+    const sql = readFileSync(join(dir, entry.filename), 'utf8');
+    assert.match(
+        sql,
+        /add column if not exists reminder_enabled boolean not null default false/i,
+    );
+    assert.match(sql, /add column if not exists reminder_time time/i);
+    // Only the rollback comment may mention dropping anything.
+    assert.doesNotMatch(sql, /^(?!--).*(drop|delete from)/im);
+});

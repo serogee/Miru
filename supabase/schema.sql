@@ -27,6 +27,8 @@ create table user_settings (
   theme text not null default 'system'
     check (theme in ('light', 'dark', 'system')),
   time_zone text,
+  reminder_enabled boolean not null default false,
+  reminder_time time not null default '19:00',
   created_at timestamptz default now(),
   updated_at timestamptz default now(),
   unique (user_id)
