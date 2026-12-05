@@ -14,6 +14,7 @@ export function returnDestination(
             '/dashboard',
             '/mimu-forms',
             '/camp-pack',
+            '/history',
             '/account-settings',
             '/settings',
         ].includes(url.pathname) ||
