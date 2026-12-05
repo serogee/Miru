@@ -6,6 +6,7 @@ import { useServices } from '../../app/Services';
 import { MimuDoll } from '../mimu/MimuDoll';
 import { ApiFailure } from '../../integrations/contracts';
 import { AccountMenu } from './AccountMenu';
+import { DewPill } from './DewPill';
 import { AppTabs, SiteHeader } from './SiteHeader';
 import { ThemeToggle } from './ThemeControls';
 import logo from '../../assets/icons/mimu-logo-reflection.svg';
@@ -84,6 +85,11 @@ export function Header({
                     className="hidden expanded:flex"
                     onSelect={handleThemeSelect}
                 />
+            }
+            dewPill={
+                !simple ? (
+                    <DewPill className="hidden expanded:flex" />
+                ) : undefined
             }
             actions={actions}
             accountMenu={
