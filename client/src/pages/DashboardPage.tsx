@@ -36,7 +36,10 @@ import { resultRig } from '../../../shared/presentation';
 import { DEW } from '../../../shared/rewards';
 import { RecapDialog, RecapNotice } from '../components/badges/Recap';
 import { RewardNotice } from '../components/badges/RewardNotice';
+import { ReminderNotice } from '../components/reminder/ReminderNotice';
 import { lastWeekRecap } from '../lib/recap';
+import { localClock } from '../lib/reminder';
+import { DEFAULT_REMINDER_TIME, reminderDue } from '../../../shared/reminder';
 import {
     rewardBetween,
     snapshotOf,
@@ -59,6 +62,24 @@ type Panel =
 
 const WELCOME_BACK_DISMISS_PREFIX = 'miru-welcome-back-dismissed:';
 const RECAP_DONE_PREFIX = 'miru-recap-done:';
+const REMINDER_DISMISS_PREFIX = 'miru-reminder-dismissed:';
+
+/** Reads the day the check-in nudge was put off with Not today or ×. */
+function readReminderDismissedDay(accountKey: string): string | null {
+    try {
+        return localStorage.getItem(REMINDER_DISMISS_PREFIX + accountKey);
+    } catch {
+        return null;
+    }
+}
+
+function saveReminderDismissedDay(accountKey: string, day: string): void {
+    try {
+        localStorage.setItem(REMINDER_DISMISS_PREFIX + accountKey, day);
+    } catch {
+        // The nudge may come back on the next visit; nothing else breaks.
+    }
+}
 
 /** Reads the week whose recap notice was opened or put off for later. */
 function readRecapDoneWeek(accountKey: string): string | null {
@@ -156,10 +177,24 @@ export function DashboardPage() {
         readRecapDoneWeek(welcomeBackKey),
     );
     const [recapOpen, setRecapOpen] = useState(false);
+    const [reminderDismissedDay, setReminderDismissedDay] = useState<
+        string | null
+    >(() => readReminderDismissedDay(welcomeBackKey));
     useEffect(() => {
         setWelcomeBackDismissedDay(readWelcomeBackDismissedDay(welcomeBackKey));
         setRecapDoneWeek(readRecapDoneWeek(welcomeBackKey));
+        setReminderDismissedDay(readReminderDismissedDay(welcomeBackKey));
     }, [welcomeBackKey]);
+    const reminderZone = account?.preferences.timeZone;
+    const [clock, setClock] = useState(() => localClock(reminderZone));
+    useEffect(() => {
+        setClock(localClock(reminderZone));
+        const timer = window.setInterval(
+            () => setClock(localClock(reminderZone)),
+            60_000,
+        );
+        return () => window.clearInterval(timer);
+    }, [reminderZone]);
     const saveKey = useRef(crypto.randomUUID()),
         replaceKey = useRef(crypto.randomUUID()),
         rolloverKey = useRef(crypto.randomUUID());
@@ -475,6 +510,22 @@ export function DashboardPage() {
     const showRecap = Boolean(
         recapWeek && recapDoneWeek !== recapWeek.weekStart,
     );
+    const showReminder =
+        signedIn &&
+        !isPreview &&
+        reminderDismissedDay !== todayStr &&
+        reminderDue({
+            enabled: account?.preferences.reminderEnabled ?? false,
+            time: account?.preferences.reminderTime ?? DEFAULT_REMINDER_TIME,
+            clock,
+            checkedInToday: items.some(
+                (item) => !item.sample && item.entryDate === todayStr,
+            ),
+        });
+    function dismissReminder() {
+        saveReminderDismissedDay(welcomeBackKey, todayStr);
+        setReminderDismissedDay(todayStr);
+    }
     function finishRecapNotice(open: boolean) {
         if (!recapWeek) return;
         saveRecapDoneWeek(welcomeBackKey, recapWeek.weekStart);
@@ -716,6 +767,10 @@ export function DashboardPage() {
                                     <RecapNotice
                                         onOpen={() => finishRecapNotice(true)}
                                         onLater={() => finishRecapNotice(false)}
+                                    />
+                                ) : showReminder ? (
+                                    <ReminderNotice
+                                        onDismiss={dismissReminder}
                                     />
                                 ) : null
                             }

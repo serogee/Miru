@@ -14,6 +14,7 @@ import { resumeAfterProfile, returnDestination } from '../app/navigation';
 import { clearGuestDraft, restoreGuestDraft } from '../lib/draft';
 import { clearOAuthReturnTo, consumeOAuthReturnTo } from '../lib/auth';
 import { clearStoredAiSuggestions } from '../lib/chat-session';
+import { downloadReminder } from '../lib/reminder';
 import { ProfileSettingsCard } from './ProfileSettingsCard';
 import {
     Dialog,
@@ -21,6 +22,7 @@ import {
     Header,
     inputStyle,
     Loading,
+    localToday,
     Notice,
     Page,
     paper,
@@ -631,6 +633,91 @@ function PreferencesEditor({ initial }: { initial: Preferences }) {
                             Use browser time zone
                         </button>
                     </div>
+                </div>
+
+                <div data-reminder-settings className="px-5 py-1 sm:px-7">
+                    <label className="relative flex min-h-16 cursor-pointer items-center justify-between gap-4 py-4">
+                        <span className="min-w-0">
+                            <span className="block text-sm font-semibold">
+                                Remind me to check in
+                            </span>
+                            <span className="mt-0.5 block text-xs leading-relaxed text-paper-muted">
+                                Off unless you turn it on. After your reminder
+                                time, the clearing shows one gentle nudge if you
+                                have not checked in that day. Turn it off any
+                                time to pause it.
+                            </span>
+                        </span>
+                        <input
+                            type="checkbox"
+                            role="switch"
+                            aria-label="Remind me to check in"
+                            className="peer absolute inset-0 z-10 size-full cursor-pointer opacity-0"
+                            checked={draft.reminderEnabled}
+                            onChange={(event) => {
+                                setSaved(false);
+                                setDraft({
+                                    ...draft,
+                                    reminderEnabled: event.target.checked,
+                                });
+                            }}
+                        />
+                        <span
+                            aria-hidden="true"
+                            className="flex h-6 w-11 shrink-0 items-center rounded-full bg-bar-track p-0.5 transition-colors peer-checked:justify-end peer-checked:bg-paper-primary peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-paper-accent-ink"
+                        >
+                            <span
+                                className={`size-5 rounded-full shadow-sm transition-colors ${draft.reminderEnabled ? 'bg-paper-primary-ink' : 'bg-paper-raised'}`}
+                            />
+                        </span>
+                    </label>
+                    {draft.reminderEnabled && (
+                        <div className="flex flex-wrap items-end justify-between gap-4 pb-5">
+                            <div>
+                                <label
+                                    htmlFor="pref-reminder-time"
+                                    className="block text-sm font-semibold"
+                                >
+                                    Reminder time
+                                </label>
+                                <input
+                                    id="pref-reminder-time"
+                                    type="time"
+                                    required
+                                    className={inputStyle + ' mt-2 w-40'}
+                                    value={draft.reminderTime}
+                                    onChange={(event) => {
+                                        setSaved(false);
+                                        setDraft({
+                                            ...draft,
+                                            reminderTime: event.target.value,
+                                        });
+                                    }}
+                                />
+                            </div>
+                            <div className="max-w-xs">
+                                <button
+                                    type="button"
+                                    className={secondary}
+                                    onClick={() =>
+                                        downloadReminder(
+                                            draft,
+                                            localToday(draft.timeZone),
+                                        )
+                                    }
+                                >
+                                    Add to calendar
+                                </button>
+                                <p className="mt-2 text-xs leading-relaxed text-paper-muted">
+                                    Downloads one daily event at this time in{' '}
+                                    {draft.timeZone ??
+                                        detectedBrowserTimeZone()}
+                                    . To stop it there, delete the event from
+                                    your calendar.
+                                </p>
+                            </div>
+                        </div>
+                    )}
                 </div>
 
                 <div className="divide-y divide-paper-border/40 px-5 sm:px-7">
