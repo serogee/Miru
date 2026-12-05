@@ -82,9 +82,10 @@ function makeRow(
     };
 }
 
-test('resolvePulseDemoMode supports true, false, auto, and mode-aware defaults', () => {
-    assert.equal(resolvePulseDemoMode('demo', undefined), 'true');
-    assert.equal(resolvePulseDemoMode('live', undefined), 'false');
+test('resolvePulseDemoMode supports true, false, auto, and defaults to auto', () => {
+    assert.equal(resolvePulseDemoMode('demo', undefined), 'auto');
+    assert.equal(resolvePulseDemoMode('live', undefined), 'auto');
+    assert.equal(resolvePulseDemoMode('live', ''), 'auto');
     assert.equal(resolvePulseDemoMode('live', 'true'), 'true');
     assert.equal(resolvePulseDemoMode('live', '1'), 'true');
     assert.equal(resolvePulseDemoMode('demo', 'false'), 'false');
@@ -495,4 +496,122 @@ test('live mode with demoMode=false excludes opted-out users and enforces minUse
     });
     const optedOutPulse = await demoApp.inject('/api/v1/pulse');
     assert.equal(optedOutPulse.json().summary.distinctUsers, 0);
+});
+
+test('readLivePulseSourceRows fails closed when the opt-out list cannot be read', async () => {
+    const originalFetch = globalThis.fetch;
+    let checkinReads = 0;
+    globalThis.fetch = (async (url: string) => {
+        if (url.includes('/rest/v1/user_settings')) {
+            return new Response('upstream error', { status: 503 });
+        }
+        checkinReads += 1;
+        return new Response('[]', { status: 200 });
+    }) as typeof fetch;
+    try {
+        await assert.rejects(
+            readLivePulseSourceRows('2026-11-01', {
+                supabaseUrl: 'https://example.supabase.co',
+                supabaseServiceRoleKey: 'sb_secret_test',
+            }),
+            /could not be loaded/,
+        );
+        assert.equal(checkinReads, 0);
+    } finally {
+        globalThis.fetch = originalFetch;
+    }
+});
+
+test('readLivePulseSourceRows reads every page of opt-outs and check-ins', async () => {
+    const originalFetch = globalThis.fetch;
+    const ranges: string[] = [];
+    const page = (offset: number, size: number, prefix: string) =>
+        Array.from({ length: size }, (_, i) => ({
+            user_id: `${prefix}-${offset + i}`,
+            entry_date: '2026-12-01',
+            release_version: 'miru-weekly-v1-adult',
+            result: { code: 'RPCE', contextCode: 'MFA', dimensions: [] },
+        }));
+    globalThis.fetch = (async (url: string, init?: RequestInit) => {
+        const range = new Headers(init?.headers).get('Range') ?? '';
+        const offset = Number(range.split('-')[0]);
+        const isOptOut = url.includes('/rest/v1/user_settings');
+        ranges.push(`${isOptOut ? 'opt' : 'rows'}:${range}`);
+        assert.doesNotMatch(url, /limit=/);
+        const size = offset === 0 ? 1000 : 2;
+        const body = isOptOut
+            ? Array.from({ length: size }, (_, i) => ({
+                  user_id: `u-${offset + i}`,
+              }))
+            : page(offset, size, 'u');
+        return new Response(JSON.stringify(body), { status: 200 });
+    }) as typeof fetch;
+    try {
+        const fetched = await readLivePulseSourceRows('2026-11-01', {
+            supabaseUrl: 'https://example.supabase.co',
+            supabaseServiceRoleKey: 'sb_secret_test',
+        });
+        assert.deepEqual(ranges, [
+            'opt:0-999',
+            'opt:1000-1999',
+            'rows:0-999',
+            'rows:1000-1999',
+        ]);
+        // Every check-in belongs to an opted-out user across both pages.
+        assert.equal(fetched.length, 0);
+    } finally {
+        globalThis.fetch = originalFetch;
+    }
+});
+
+test('Clearing drift never shows a node or ribbon describing fewer than five people', () => {
+    const todayDate = '2026-12-05';
+    const rows: PulseSourceRow[] = [];
+    const prior = addDays(todayDate, -8);
+    // 12 people move S -> R, 2 move R -> S (a small cell that must stay hidden).
+    for (let i = 0; i < 12; i++) {
+        rows.push(makeRow(`big-${i}`, prior, 'SPCE'));
+        rows.push(makeRow(`big-${i}`, todayDate, 'RPCE'));
+    }
+    for (let i = 0; i < 2; i++) {
+        rows.push(makeRow(`small-${i}`, prior, 'RPCE'));
+        rows.push(makeRow(`small-${i}`, todayDate, 'SPCE'));
+    }
+    const flow = buildDriftFlow(rows, {
+        todayDate,
+        scope: 'clearing',
+        window: 'week',
+        dims: ['rest'],
+        leans: { rest: null, feelings: null, pressure: null, energy: null },
+        minUsers: 10,
+        demoData: false,
+    });
+    assert.equal(flow.status, 'ready');
+    assert.equal(flow.foldedSmallBuckets, true);
+    assert.deepEqual(
+        flow.ribbons.map((r) => [r.from, r.to, r.count]),
+        [['S', 'R', 12]],
+    );
+    for (const node of [...flow.leftNodes, ...flow.rightNodes]) {
+        assert.ok(node.count >= 5, `node ${node.id} shows ${node.count}`);
+    }
+    assert.equal(flow.totalPairs, 12);
+
+    // The same small flow stays visible in the person's own drifts.
+    const mine = buildDriftFlow(
+        rows.filter((r) => r.userId === 'small-0'),
+        {
+            todayDate,
+            scope: 'user',
+            window: 'all',
+            dims: ['rest'],
+            leans: { rest: null, feelings: null, pressure: null, energy: null },
+            minUsers: 1,
+            demoData: false,
+        },
+    );
+    assert.deepEqual(
+        mine.ribbons.map((r) => [r.from, r.to, r.count]),
+        [['R', 'S', 1]],
+    );
 });
