@@ -37,11 +37,11 @@ export function generateDemoPulseRows(todayDate: string): PulseSourceRow[] {
             ? 'miru-weekly-v1-pediatric'
             : 'miru-weekly-v1-adult';
 
-        // Per-user gentle baseline offset around T 50 (SD ~6).
-        const baseRest = (rng() - 0.5) * 14;
-        const baseFeel = (rng() - 0.5) * 14;
-        const baseCalm = (rng() - 0.5) * 14;
-        const baseEnergy = (rng() - 0.5) * 14;
+        // Per-user baseline offset spanning both sides of the PROMIS T 45/55 cutoffs.
+        const baseRest = (rng() - 0.5) * 18;
+        const baseFeel = (rng() - 0.5) * 18;
+        const baseCalm = (rng() - 0.5) * 18;
+        const baseEnergy = (rng() - 0.5) * 18;
 
         // Every user logs a natural cadence of ~1 entry every 4-8 days over 90 days,
         // plus most users have a recent entry in the past 6 days AND a prior entry 7-10 days earlier.
@@ -64,62 +64,62 @@ export function generateDemoPulseRows(todayDate: string): PulseSourceRow[] {
             const entryDate = addDays(todayDate, -daysAgo);
             const dow = new Date(`${entryDate}T00:00:00Z`).getUTCDay();
             // Gentle calendar wave + weekday rhythm (Tue/Wed heavier, Sat/Sun lighter).
-            const wave = Math.sin((daysAgo / 14) * Math.PI) * 3.8;
+            const wave = Math.sin((daysAgo / 14) * Math.PI) * 3.0;
             const dowLift =
                 dow === 6
-                    ? 4.5
+                    ? 2.2
                     : dow === 0
-                      ? 3.2
+                      ? 1.6
                       : dow === 2
-                        ? -3.0
+                        ? -2.2
                         : dow === 3
-                          ? -2.2
+                          ? -1.6
                           : 0;
             // Mild mean reversion so heavy weeks naturally tend to recover a week later.
             const reversion = -prevStrain * 0.35;
 
             const restWell = clamp(
-                49.5 +
-                    baseRest * 0.55 +
+                45.8 +
+                    baseRest * 0.7 +
                     wave +
                     dowLift +
                     reversion +
-                    (rng() - 0.5) * 12,
+                    (rng() - 0.5) * 16,
                 32,
                 72,
             );
             const feelWell = clamp(
-                52.0 +
-                    baseFeel * 0.55 +
+                47.2 +
+                    baseFeel * 0.7 +
                     wave * 0.8 +
                     dowLift * 0.7 +
                     reversion +
-                    (rng() - 0.5) * 12,
+                    (rng() - 0.5) * 16,
                 32,
                 72,
             );
             const calmWell = clamp(
-                50.5 +
-                    baseCalm * 0.55 +
-                    wave * 1.1 +
-                    dowLift * 0.9 +
+                45.6 +
+                    baseCalm * 0.7 +
+                    wave * 1.0 +
+                    dowLift * 0.8 +
                     reversion +
-                    (rng() - 0.5) * 13,
+                    (rng() - 0.5) * 16,
                 32,
                 72,
             );
             const energyWell = clamp(
-                47.5 +
-                    baseEnergy * 0.55 +
+                45.4 +
+                    baseEnergy * 0.7 +
                     wave * 0.9 +
                     dowLift * 0.7 +
                     reversion +
-                    (rng() - 0.5) * 13,
+                    (rng() - 0.5) * 16,
                 32,
                 72,
             );
 
-            prevStrain = 50 - (restWell + calmWell) / 2;
+            prevStrain = 46 - (restWell + calmWell) / 2;
 
             // Convert wellness-up T-scores back to authentic PROMIS rawT + orientation.
             const restRawT = round1(100 - restWell); // higher = more sleep impairment (S >= 55)
