@@ -50,6 +50,7 @@ type CheckinRow = {
     answers?: unknown;
     note?: string;
     release_version?: string;
+    outfit?: unknown;
 };
 
 type SettingsRow = {
@@ -94,6 +95,8 @@ function mapCheckinRow(row: CheckinRow): Reflection {
         sample: false,
         sampleEdited: false,
         result: row.result,
+        outfit:
+            OutfitSchema.nullable().safeParse(row.outfit ?? null).data ?? null,
     });
 }
 
@@ -310,7 +313,7 @@ export async function listLiveReflections(
         );
     const query = new URLSearchParams({
         user_id: `eq.${userId}`,
-        select: 'id,entry_date,revision,created_at,updated_at,result',
+        select: 'id,entry_date,revision,created_at,updated_at,result,outfit',
         order: 'entry_date.desc,id.asc',
         limit: String(input.limit + 1),
     });
@@ -355,7 +358,7 @@ export async function readLiveReflection(
         const url =
             `${rest.base}/rest/v1/weekly_checkins` +
             `?id=eq.${encodeURIComponent(id)}&user_id=eq.${encodeURIComponent(userId)}` +
-            `&select=id,entry_date,revision,created_at,updated_at,result&limit=1`;
+            `&select=id,entry_date,revision,created_at,updated_at,result,outfit&limit=1`;
         const response = await fetch(url, {
             headers: userHeaders(accessToken, rest.anonKey),
             signal: AbortSignal.timeout(8000),
@@ -384,7 +387,7 @@ export async function findLiveReflectionByDate(
         const url =
             `${rest.base}/rest/v1/weekly_checkins` +
             `?user_id=eq.${encodeURIComponent(userId)}&entry_date=eq.${encodeURIComponent(entryDate)}` +
-            `&select=id,entry_date,revision,created_at,updated_at,result&limit=1`;
+            `&select=id,entry_date,revision,created_at,updated_at,result,outfit&limit=1`;
         const response = await fetch(url, {
             headers: userHeaders(accessToken, rest.anonKey),
             signal: AbortSignal.timeout(8000),
@@ -413,7 +416,7 @@ export async function readLiveStoredReflection(
         const url =
             `${rest.base}/rest/v1/weekly_checkins` +
             `?id=eq.${encodeURIComponent(id)}&user_id=eq.${encodeURIComponent(userId)}` +
-            `&select=id,entry_date,revision,release_version,answers,note,result,created_at,updated_at&limit=1`;
+            `&select=id,entry_date,revision,release_version,answers,note,result,outfit,created_at,updated_at&limit=1`;
         const response = await fetch(url, {
             headers: userHeaders(accessToken, rest.anonKey),
             signal: AbortSignal.timeout(8000),
@@ -690,6 +693,7 @@ export async function writeCanonicalCheckin(
         answers: record.answers,
         note: record.note,
         result: record.summary.result,
+        outfit: record.summary.outfit ?? null,
         measurement_context: {
             variant: record.summary.result.body.variant,
             ageYears: record.summary.result.body.ageAtMeasurementYears,

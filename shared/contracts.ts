@@ -191,6 +191,15 @@ export const ResultSchema = z
         disclosure: z.string(),
     })
     .strict();
+/** One item per slot, by catalogue id. A missing slot is left bare. */
+export const OutfitSchema = z
+    .object({
+        head: z.string().max(40).optional(),
+        face: z.string().max(40).optional(),
+        neck: z.string().max(40).optional(),
+        hand: z.string().max(40).optional(),
+    })
+    .strict();
 export const ReflectionSchema = z
     .object({
         id: z.string(),
@@ -201,6 +210,8 @@ export const ReflectionSchema = z
         sample: z.boolean(),
         sampleEdited: z.boolean().default(false),
         result: ResultSchema,
+        /** Outfit of the Day: the default outfit when the entry was saved. */
+        outfit: OutfitSchema.nullable().optional(),
     })
     .strict();
 export const AnswerRowSchema = z
@@ -399,15 +410,6 @@ export const AppErrorSchema = z
                 requiresAgeInput: z.boolean().optional(),
             })
             .strict(),
-    })
-    .strict();
-/** One item per slot, by catalogue id. A missing slot is left bare. */
-export const OutfitSchema = z
-    .object({
-        head: z.string().max(40).optional(),
-        face: z.string().max(40).optional(),
-        neck: z.string().max(40).optional(),
-        hand: z.string().max(40).optional(),
     })
     .strict();
 export const DewEntrySchema = z

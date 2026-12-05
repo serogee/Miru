@@ -1025,6 +1025,11 @@ export function registerCheckinRoutes(
                             target.liveUserId = liveCaller.userId;
                     });
                 }
+                // Outfit of the Day keeps the default outfit as it was today.
+                toSave.summary.outfit = await ctx.liveStore
+                    .readWallet?.(liveCaller.userId, liveCaller.token)
+                    .then((wallet) => wallet.defaultOutfit)
+                    .catch(() => null);
                 try {
                     const saved = await ctx.liveStore.saveCheckin(
                         liveCaller.userId,
@@ -1292,6 +1297,10 @@ export function registerCheckinRoutes(
                     !rolloverTarget;
                 next.summary.sampleEdited = next.summary.sample;
                 next.summary.updatedAt = ctx.now().toISOString();
+                // Outfit of the Day keeps the default outfit as it was today.
+                next.summary.outfit = next.summary.sample
+                    ? (old?.summary.outfit ?? null)
+                    : account.defaultOutfit;
                 state.reflections[next.summary.id] = next;
                 state.saveKeys[key] = {
                     fingerprint,
