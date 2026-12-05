@@ -573,6 +573,14 @@ function layerBBox(layer: any) {
 }
 
 // ---------- Build Rig ----------
+/** Returns the lowest row a primitive reaches. */
+function primBottom(pr: any): number {
+    if (pr.t === 'cap') return Math.max(pr.y1 + pr.r, pr.y2 + (pr.r2 ?? pr.r));
+    if (pr.t === 'ell') return pr.y + pr.ry;
+    if (pr.t === 'circ') return pr.y + pr.r;
+    return (pr.y || 0) + (pr.h || pr.r * 2 || 0) / 2;
+}
+
 export function buildRig(
     pIn: Pose,
     formKey: FormKey,
@@ -585,9 +593,13 @@ export function buildRig(
     const fKey = formKey;
     const asset = ASSETS[fKey];
     const p = { ...NEUTRAL, ...pIn };
-    if (f.floating)
-        return buildFloatingRig(p, f, fKey, asset, bf, wear, t, opt);
+    if (f.floating) {
+        const floating = buildFloatingRig(p, f, fKey, asset, bf, wear, t, opt);
+        opt.cosmetics?.(floating);
+        return floating;
+    }
     const rig = buildRigRaw(p, f, fKey, asset, bf, wear, t, opt);
+    opt.cosmetics?.(rig);
 
     // Drop rig so the lowest body/leg/foot point rests on targetGround
     const targetGround = opt.ground ?? GROUND;
@@ -652,7 +664,30 @@ export function buildRig(
     for (const a of Object.values(rig.anchors)) a.y = Y(a.y);
     for (const j of Object.values(rig.joints)) j.y = Y(j.y);
 
-    // Keep lantern above ground when sitting
+    // Keep held items above ground when sitting. Worn hand items move
+    // together so their parts stay joined.
+    let heldBottom = -1e9;
+    for (const lay of rig.layers) {
+        if (!lay.groundClamp) continue;
+        for (const pr of lay.prims)
+            heldBottom = Math.max(heldBottom, primBottom(pr));
+    }
+    if (heldBottom > targetGround) {
+        const lift = heldBottom - targetGround;
+        for (const lay of rig.layers) {
+            if (!lay.groundClamp) continue;
+            for (const pr of lay.prims) {
+                if ('y' in pr) pr.y -= lift;
+                if ('y1' in pr) {
+                    pr.y1 -= lift;
+                    pr.y2 -= lift;
+                }
+            }
+            lay.glints?.forEach((g: any) => {
+                g.y -= lift;
+            });
+        }
+    }
     for (const lay of rig.layers) {
         if (lay.g === 'lantern') {
             let bot = -1e9;

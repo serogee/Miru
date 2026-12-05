@@ -37,3 +37,25 @@ export const COSMETIC_ENTRY_BY_ID: Record<string, CosmeticEntry> =
 
 /** Items everyone receives with the starter gift. */
 export const STARTER_ITEMS = ['acorn-cap', 'campfire-scarf'];
+
+/** An outfit by slot. A missing slot is left bare. */
+export type OutfitPick = Partial<Record<CosmeticSlot, string>>;
+
+/**
+ * I'm feeling lucky: picks one owned item or nothing for each slot. It never
+ * picks an item that is not owned, so it can return Classic Mimu.
+ */
+export function luckyOutfit(
+    owned: string[],
+    random: () => number = Math.random,
+): OutfitPick {
+    const outfit: OutfitPick = {};
+    for (const slot of COSMETIC_SLOTS) {
+        const choices = COSMETIC_CATALOGUE.filter(
+            (item) => item.slot === slot && owned.includes(item.id),
+        );
+        const index = Math.floor(random() * (choices.length + 1));
+        if (index < choices.length) outfit[slot] = choices[index]!.id;
+    }
+    return outfit;
+}

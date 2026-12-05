@@ -69,6 +69,8 @@ export interface RigOptions {
     ground?: number;
     reduced?: boolean;
     staticPose?: boolean;
+    /** Adds worn items to the rig before it is moved onto the ground. */
+    cosmetics?: (rig: Rig) => void;
 }
 
 export interface Point {
