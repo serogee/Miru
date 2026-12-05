@@ -8,12 +8,14 @@ import {
     PreferencesSchema,
     ProfileSchema,
     ReflectionSchema,
+    type EarnedBadgeRecord,
     type HistoryPage,
     type Outfit,
     type Preferences,
     type Profile,
     type Reflection,
 } from '../../../shared/contracts.ts';
+import type { BadgeDay, EarnedBadge } from '../../../shared/badges.ts';
 import { completedYears, today } from '../dates.ts';
 import { ServiceError } from '../errors.ts';
 import {
@@ -641,6 +643,7 @@ export async function clearLiveUserData(
         'weekly_checkins',
         'dew_ledger',
         'wardrobe_items',
+        'user_badges',
         'profiles',
         'user_settings',
     ]) {
@@ -932,6 +935,99 @@ export async function writeLiveDefaultOutfit(
         );
 }
 
+type BadgeRow = { badge_id: string; earned_on: string; awarded_at: string };
+
+async function readUserRows<T>(
+    path: string,
+    accessToken: string,
+    config: SupabaseReadConfig,
+    failure: string,
+): Promise<T[]> {
+    const rest = userRestConfig(config);
+    if (!rest)
+        throw new ServiceError(
+            'UNAVAILABLE',
+            'Live storage is not configured.',
+        );
+    const response = await fetch(`${rest.base}/rest/v1/${path}`, {
+        headers: userHeaders(accessToken, rest.anonKey),
+        signal: AbortSignal.timeout(8000),
+    });
+    if (!response.ok) throw new ServiceError('UNAVAILABLE', failure);
+    const rows = (await response.json()) as T[];
+    return Array.isArray(rows) ? rows : [];
+}
+
+/** Reads the caller's earned badges with their own JWT. */
+export async function readLiveBadges(
+    userId: string,
+    accessToken: string,
+    config: SupabaseReadConfig,
+): Promise<EarnedBadgeRecord[]> {
+    const rows = await readUserRows<BadgeRow>(
+        `user_badges?user_id=eq.${encodeURIComponent(userId)}&select=badge_id,earned_on,awarded_at&order=earned_on.asc,badge_id.asc`,
+        accessToken,
+        config,
+        'Your badges could not be loaded right now. Please try again.',
+    );
+    return rows.map((row) => ({
+        id: row.badge_id,
+        earnedOn: row.earned_on,
+        awardedAt: new Date(row.awarded_at).toISOString(),
+    }));
+}
+
+/** Lists every saved check-in day and whether it has a note. */
+export async function listLiveBadgeDays(
+    userId: string,
+    accessToken: string,
+    config: SupabaseReadConfig,
+): Promise<BadgeDay[]> {
+    const rows = await readUserRows<{ entry_date: string; note: string }>(
+        `weekly_checkins?user_id=eq.${encodeURIComponent(userId)}&select=entry_date,note&order=entry_date.asc`,
+        accessToken,
+        config,
+        'Your badges could not be loaded right now. Please try again.',
+    );
+    return rows.map((row) => ({
+        entryDate: row.entry_date,
+        hasNote: Boolean(row.note?.trim()),
+    }));
+}
+
+/** Stores badges with the service-role key, skipping ones already held. */
+export async function grantLiveBadges(
+    userId: string,
+    badges: EarnedBadge[],
+    config: SupabaseStoreConfig,
+): Promise<void> {
+    if (!badges.length) return;
+    const { base, headers } = serviceRest(config);
+    const response = await fetch(
+        `${base}/rest/v1/user_badges?on_conflict=user_id,badge_id`,
+        {
+            method: 'POST',
+            headers: {
+                ...headers,
+                Prefer: 'resolution=ignore-duplicates,return=minimal',
+            },
+            body: JSON.stringify(
+                badges.map((badge) => ({
+                    user_id: userId,
+                    badge_id: badge.badgeId,
+                    earned_on: badge.earnedOn,
+                })),
+            ),
+            signal: AbortSignal.timeout(8000),
+        },
+    );
+    if (!response.ok)
+        throw new ServiceError(
+            'UNAVAILABLE',
+            'Your badges could not be saved right now.',
+        );
+}
+
 export function createSupabaseLiveStore(
     config: SupabaseStoreConfig = {
         supabaseUrl: process.env.SUPABASE_URL,
@@ -983,6 +1079,12 @@ export function createSupabaseLiveStore(
             unlockLiveItem(userId, itemId, price, config),
         writeDefaultOutfit: (userId, accessToken, outfit) =>
             writeLiveDefaultOutfit(userId, accessToken, outfit, config),
+        readBadges: (userId, accessToken) =>
+            readLiveBadges(userId, accessToken, config),
+        listBadgeDays: (userId, accessToken) =>
+            listLiveBadgeDays(userId, accessToken, config),
+        grantBadges: (userId, badges) =>
+            grantLiveBadges(userId, badges, config),
     };
 }
 

@@ -34,6 +34,7 @@ import {
     type LiveCaller,
     type ServerContext,
 } from './context.ts';
+import { awardDemoBadges, awardLiveBadges } from './badges.ts';
 import { awardDemoCheckin, awardLiveCheckin } from './wardrobe.ts';
 
 const CHECKIN_TTL_MS = 86_400_000;
@@ -1031,6 +1032,7 @@ export function registerCheckinRoutes(
                         saveOptions,
                     );
                     await awardLiveCheckin(ctx, liveCaller, saved.entryDate);
+                    await awardLiveBadges(ctx, liveCaller);
                     return reflectionDto(saved);
                 } catch (reason) {
                     if (
@@ -1295,13 +1297,15 @@ export function registerCheckinRoutes(
                     fingerprint,
                     reflectionId: next.summary.id,
                 };
-                if (!next.summary.sample)
+                if (!next.summary.sample) {
                     awardDemoCheckin(
                         state,
                         account.id,
                         next.summary.entryDate,
                         next.summary.updatedAt,
                     );
+                    awardDemoBadges(state, account.id, next.summary.updatedAt);
+                }
                 return next.summary;
             });
             return reflectionDto(saved);

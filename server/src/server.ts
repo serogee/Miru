@@ -26,6 +26,7 @@ import { registerCheckinRoutes } from './features/checkins.ts';
 import { newOwner, type ServerContext } from './features/context.ts';
 import { registerHistoryRoutes } from './features/history.ts';
 import { registerWardrobeRoutes } from './features/wardrobe.ts';
+import { registerBadgeRoutes } from './features/badges.ts';
 import { createClientStaticHandler } from './features/static.ts';
 import type { Release, ReleaseTarget } from './model.ts';
 import { loadSampleRecipes } from './samples.ts';
@@ -380,6 +381,7 @@ export async function createApp(options: Options) {
     registerCheckinRoutes(app, ctx);
     registerHistoryRoutes(app, ctx);
     registerWardrobeRoutes(app, ctx);
+    registerBadgeRoutes(app, ctx);
     registerAiRoutes(app, ctx);
 
     const serveClientStatic = createClientStaticHandler(options.clientDistDir);

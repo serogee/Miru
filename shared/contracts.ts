@@ -427,6 +427,18 @@ export const WalletSchema = z
         defaultOutfit: OutfitSchema.nullable(),
     })
     .strict();
+export const EarnedBadgeSchema = z
+    .object({
+        id: z.string(),
+        /** The entry day that first met the badge's rule. */
+        earnedOn: z.string(),
+        /** When the server stored it, which can be later for past check-ins. */
+        awardedAt: z.string(),
+    })
+    .strict();
+export const BadgesResponseSchema = z
+    .object({ earned: z.array(EarnedBadgeSchema) })
+    .strict();
 export type Profile = z.infer<typeof ProfileSchema>;
 export type Preferences = z.infer<typeof PreferencesSchema>;
 export type Answer = z.infer<typeof AnswerSchema>;
@@ -451,3 +463,5 @@ export type ApiError = z.infer<typeof AppErrorSchema>['error'];
 export type Outfit = z.infer<typeof OutfitSchema>;
 export type DewEntry = z.infer<typeof DewEntrySchema>;
 export type Wallet = z.infer<typeof WalletSchema>;
+export type EarnedBadgeRecord = z.infer<typeof EarnedBadgeSchema>;
+export type BadgesResponse = z.infer<typeof BadgesResponseSchema>;
