@@ -1263,6 +1263,67 @@ export async function readLivePulseSourceRows(
     return out;
 }
 
+/**
+ * Updates today's saved check-in outfit with the service-role key, since
+ * weekly_checkins writes are server-only in live mode. Updating an outfit is
+ * purely cosmetic and leaves weekly_checkins.revision unchanged.
+ */
+export async function writeLiveTodayOutfit(
+    userId: string,
+    entryDate: string,
+    outfit: Outfit | null,
+    config: SupabaseStoreConfig,
+): Promise<Reflection | null> {
+    const { base, headers } = serviceRest(config);
+    const url =
+        `${base}/rest/v1/weekly_checkins` +
+        `?user_id=eq.${encodeURIComponent(userId)}` +
+        `&entry_date=eq.${encodeURIComponent(entryDate)}` +
+        `&select=id,entry_date,revision,created_at,updated_at,result,outfit`;
+    const response = await fetch(url, {
+        method: 'PATCH',
+        headers: {
+            ...headers,
+            Prefer: 'return=representation',
+        },
+        body: JSON.stringify({
+            outfit,
+            updated_at: new Date().toISOString(),
+        }),
+        signal: AbortSignal.timeout(8000),
+    });
+    if (!response.ok)
+        throw new ServiceError(
+            'UNAVAILABLE',
+            "Today's outfit could not be saved right now. Please try again.",
+        );
+    const rows = (await response.json()) as CheckinRow[];
+    if (!Array.isArray(rows) || !rows[0]) return null;
+    return mapCheckinRow(rows[0]);
+}
+
+const RESOLVED_FORM_CODE = /^[A-Z]{4}$/;
+
+/** Lists every distinct resolved 4-letter form code across all saved check-ins. */
+export async function listLiveMetFormCodes(
+    userId: string,
+    accessToken: string,
+    config: SupabaseReadConfig,
+): Promise<string[]> {
+    const rows = await readAllUserRows<{ code: string | null }>(
+        `weekly_checkins?user_id=eq.${encodeURIComponent(userId)}&select=code:result->>code&order=entry_date.asc,id.asc`,
+        accessToken,
+        config,
+        'Your Mimu forms could not be loaded right now. Please try again.',
+    );
+    const seen = new Set<string>();
+    for (const row of rows) {
+        const code = typeof row.code === 'string' ? row.code.toUpperCase() : '';
+        if (RESOLVED_FORM_CODE.test(code)) seen.add(code);
+    }
+    return [...seen].sort();
+}
+
 export function createSupabaseLiveStore(
     config: SupabaseStoreConfig = {
         supabaseUrl: process.env.SUPABASE_URL,
@@ -1324,6 +1385,10 @@ export function createSupabaseLiveStore(
             unlockLiveItem(userId, itemId, price, config),
         writeDefaultOutfit: (userId, accessToken, outfit) =>
             writeLiveDefaultOutfit(userId, accessToken, outfit, config),
+        writeTodayOutfit: (userId, entryDate, outfit) =>
+            writeLiveTodayOutfit(userId, entryDate, outfit, config),
+        listMetFormCodes: (userId, accessToken) =>
+            listLiveMetFormCodes(userId, accessToken, config),
         readBadges: (userId, accessToken) =>
             readLiveBadges(userId, accessToken, config),
         listBadgeDays: (userId, accessToken) =>

@@ -19,10 +19,13 @@ import {
     unlockEvent,
     type DewAward,
 } from '../../../shared/rewards.ts';
+import { today } from '../dates.ts';
 import { ServiceError } from '../errors.ts';
 import type { LiveStore, State } from '../store/types.ts';
+import { resolveCallerTimeZone } from './checkins.ts';
 import {
     actor,
+    reflectionDto,
     resolveLiveBearer,
     type LiveCaller,
     type ServerContext,
@@ -332,5 +335,67 @@ export function registerWardrobeRoutes(
             state.owners[browser.ownerId]!.defaultOutfit = outfit;
             return demoWallet(state, browser.ownerId);
         });
+    });
+
+    app.put('/api/v1/wardrobe/today', async (request) => {
+        const input = z
+            .object({ outfit: OutfitSchema.nullable() })
+            .strict()
+            .parse(request.body);
+        const outfit = normalizeOutfit(input.outfit);
+        const liveCaller = await resolveLiveBearer(ctx, request);
+        if (liveCaller) {
+            const wallet = await readLiveWallet(ctx, liveCaller);
+            checkOutfit(outfit, wallet.owned);
+            if (!ctx.liveStore.writeTodayOutfit)
+                throw new ServiceError(
+                    'UNAVAILABLE',
+                    "Today's outfit is not available on this server yet.",
+                );
+            const timeZone = await resolveCallerTimeZone(
+                ctx,
+                request,
+                liveCaller,
+            );
+            const entryDate = today(ctx.now(), timeZone);
+            // Cosmetic outfit changes intentionally leave revision unchanged.
+            const updated = await ctx.liveStore.writeTodayOutfit(
+                liveCaller.userId,
+                entryDate,
+                outfit,
+            );
+            if (!updated)
+                throw new ServiceError(
+                    'NOT_FOUND',
+                    "Check in first to choose today's outfit.",
+                );
+            return reflectionDto(updated);
+        }
+        if (ctx.mode === 'live')
+            throw new ServiceError('UNAUTHENTICATED', 'Sign in to continue.');
+        const timeZone = await resolveCallerTimeZone(ctx, request, null);
+        const entryDate = today(ctx.now(), timeZone);
+        const updated = await ctx.store.update((state) => {
+            const browser = actor(ctx, state, request, true);
+            ensureDemoStarter(state, browser.ownerId, ctx.now().toISOString());
+            const wallet = demoWallet(state, browser.ownerId);
+            checkOutfit(outfit, wallet.owned);
+            const target = Object.values(state.reflections).find(
+                (record) =>
+                    record.ownerId === browser.ownerId &&
+                    !record.summary.sample &&
+                    record.summary.entryDate === entryDate,
+            );
+            if (!target)
+                throw new ServiceError(
+                    'NOT_FOUND',
+                    "Check in first to choose today's outfit.",
+                );
+            // Cosmetic outfit changes intentionally leave revision unchanged.
+            target.summary.outfit = outfit;
+            target.summary.updatedAt = ctx.now().toISOString();
+            return target.summary;
+        });
+        return reflectionDto(updated);
     });
 }

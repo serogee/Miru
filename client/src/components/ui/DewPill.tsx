@@ -1,5 +1,5 @@
 import { Droplet } from 'lucide-react';
-import { Link, useLocation } from 'react-router';
+import { Link } from 'react-router';
 import { useServices } from '../../app/Services';
 import {
     getFallbackDewLoader,
@@ -16,11 +16,9 @@ function DewPillView({
     signedIn: boolean;
     loadWallet: DewWalletLoader | null;
 }) {
-    const location = useLocation();
     const balance = useDewBalance({
         signedIn,
         loadWallet,
-        refreshKey: location.key,
     });
 
     if (balance === null) return null;

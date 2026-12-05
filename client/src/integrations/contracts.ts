@@ -130,6 +130,10 @@ export interface ApplicationServices {
     unlockItem(itemId: string): Promise<Wallet>;
     /** Sets the outfit each new day starts from. Null is Classic Mimu. */
     setDefaultOutfit(outfit: Outfit | null): Promise<Wallet>;
+    /** Sets today's saved check-in outfit without changing the default outfit. */
+    setTodayOutfit(outfit: Outfit | null): Promise<Reflection>;
+    /** Lists every distinct resolved 4-letter form code the user has met. */
+    getMetForms(signal?: AbortSignal): Promise<string[]>;
     /** Opens a finished week's recap, which awards its Dew once. */
     openRecap(weekStart: string): Promise<RecapOpenResponse>;
     exportReflection(

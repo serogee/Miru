@@ -273,6 +273,14 @@ export interface LiveStore {
         accessToken: string,
         outfit: Outfit | null,
     ): Promise<void>;
+    /** Updates today's saved reflection outfit via server key without bumping revision. */
+    writeTodayOutfit?(
+        userId: string,
+        entryDate: string,
+        outfit: Outfit | null,
+    ): Promise<Reflection | null>;
+    /** Lists every distinct resolved 4-letter form code saved by the caller. */
+    listMetFormCodes?(userId: string, accessToken: string): Promise<string[]>;
     /** Reads the caller's earned badges. */
     readBadges?(
         userId: string,

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { ArrowLeft, ArrowRight, Copy } from 'lucide-react';
 import { useResource, useServices } from '../app/Services';
@@ -50,9 +50,31 @@ function shapeRig(code: string): MimuRig {
     return { code, build: 'medium', alt: undecidedAlt(code) };
 }
 
+function useMetFormCodes(): Set<string> {
+    const { api, signedIn } = useServices();
+    const [codes, setCodes] = useState<string[]>([]);
+    useEffect(() => {
+        if (!signedIn) {
+            setCodes([]);
+            return;
+        }
+        const controller = new AbortController();
+        api.getMetForms(controller.signal)
+            .then((loaded) => {
+                if (!controller.signal.aborted) setCodes(loaded);
+            })
+            .catch(() => {
+                if (!controller.signal.aborted) setCodes([]);
+            });
+        return () => controller.abort();
+    }, [api, signedIn]);
+    return new Set(codes);
+}
+
 export function FormsPage() {
     const { api } = useServices();
     const forms = useResource((signal) => api.getForms(signal), [api]);
+    const metCodes = useMetFormCodes();
     const [filter, setFilter] = useState('All forms');
     const shaping = filter === SHAPING;
     const cards =
@@ -175,8 +197,16 @@ export function FormsPage() {
                                         ' group flex h-full flex-col p-4 sm:p-5'
                                     }
                                 >
-                                    <span className="text-xs font-semibold">
-                                        {f.code}
+                                    <span className="flex items-center justify-between gap-2 text-xs font-semibold">
+                                        <span>{f.code}</span>
+                                        {metCodes.has(f.code) && (
+                                            <span
+                                                data-met-form-tag
+                                                className="rounded-full border border-paper-border bg-paper-accent px-2 py-0.5 text-[11px] font-medium text-paper-accent-ink"
+                                            >
+                                                You&apos;ve met this one
+                                            </span>
+                                        )}
                                     </span>
                                     <Portrait
                                         rig={formRig(f)}
@@ -215,7 +245,42 @@ export function FormsPage() {
                     head while it wonders. Nothing is missing from your
                     check-in, and the letter can settle next time.
                 </p>
-                <div className="mt-6 grid gap-4 min-[480px]:grid-cols-2 lg:grid-cols-4">
+                <h3 className="mt-6 text-xs font-semibold uppercase tracking-wide text-chrome-muted">
+                    From one open letter to all four
+                </h3>
+                <div
+                    data-open-progression
+                    className="mt-3 grid gap-4 min-[480px]:grid-cols-2 lg:grid-cols-4"
+                >
+                    {OPEN_SHAPES.map(({ code, caption }) => (
+                        <div
+                            key={code}
+                            className={paper + ' flex flex-col p-4 sm:p-5'}
+                        >
+                            <span className="text-xs font-semibold">
+                                {code}
+                            </span>
+                            <Portrait
+                                rig={shapeRig(code)}
+                                animated
+                                className="my-2 h-40 w-full"
+                            />
+                            <p className="font-display text-xl">
+                                {undecidedShapeName(code)}
+                            </p>
+                            <p className="mt-1 text-xs leading-relaxed text-paper-muted">
+                                {caption}
+                            </p>
+                        </div>
+                    ))}
+                </div>
+                <h3 className="mt-8 text-xs font-semibold uppercase tracking-wide text-chrome-muted">
+                    What each open letter shows
+                </h3>
+                <div
+                    data-open-cues
+                    className="mt-3 grid gap-4 min-[480px]:grid-cols-2 lg:grid-cols-4"
+                >
                     {OPEN_CUES.map(({ code, letter, cue }) => (
                         <div
                             key={code}
@@ -270,6 +335,8 @@ export function FormDetailPage() {
         (signal) => api.getForm(code.toUpperCase(), signal),
         [api, code],
     );
+    const metCodes = useMetFormCodes();
+    const hasMet = Boolean(form.value && metCodes.has(form.value.code));
     const [copied, setCopied] = useState(false),
         [copyError, setCopyError] = useState(false);
     return (
@@ -297,8 +364,18 @@ export function FormDetailPage() {
                             />
                         </div>
                         <section className={paper}>
-                            <p className="text-xs font-semibold">
-                                {form.value.code} | Medium build shown
+                            <p className="flex flex-wrap items-center gap-2 text-xs font-semibold">
+                                <span>
+                                    {form.value.code} | Medium build shown
+                                </span>
+                                {hasMet && (
+                                    <span
+                                        data-met-form-tag
+                                        className="rounded-full border border-paper-border bg-paper-accent px-2 py-0.5 text-[11px] font-medium text-paper-accent-ink"
+                                    >
+                                        You&apos;ve met this one
+                                    </span>
+                                )}
                             </p>
                             <h2 className="mt-3 font-display text-3xl">
                                 {form.value.name}
@@ -336,6 +413,15 @@ export function FormDetailPage() {
                                 <Link className={primary} to="/checkin">
                                     Start my check-in
                                 </Link>
+                                {hasMet && (
+                                    <Link
+                                        className={secondary}
+                                        data-try-form-outfits
+                                        to={`/camp-pack?form=${encodeURIComponent(form.value.code)}`}
+                                    >
+                                        Try outfits on this form
+                                    </Link>
+                                )}
                                 <button
                                     className={quiet}
                                     onClick={async () => {
