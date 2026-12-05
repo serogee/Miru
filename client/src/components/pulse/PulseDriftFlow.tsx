@@ -1,5 +1,12 @@
 import { Check, ChevronDown, Plus, X } from 'lucide-react';
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import {
+    useEffect,
+    useId,
+    useLayoutEffect,
+    useMemo,
+    useRef,
+    useState,
+} from 'react';
 import { Link } from 'react-router';
 import {
     PULSE_DIMENSIONS,
@@ -69,9 +76,47 @@ export function PulseDriftFlow({
 }) {
     const [hoveredRibbon, setHoveredRibbon] = useState<string | null>(null);
     const [filterMenuOpen, setFilterMenuOpen] = useState(false);
+    const [menuPos, setMenuPos] = useState<{
+        top: number;
+        left: number;
+        width: number;
+        maxHeight: number;
+        openAbove: boolean;
+    }>({ top: 0, left: 8, width: 256, maxHeight: 280, openAbove: false });
     const filterMenuRoot = useRef<HTMLDivElement>(null);
     const filterTrigger = useRef<HTMLButtonElement>(null);
     const filterMenuId = useId();
+
+    useLayoutEffect(() => {
+        if (!filterMenuOpen) return;
+        const place = () => {
+            const trigger = filterTrigger.current;
+            if (!trigger) return;
+            const bounds = trigger.getBoundingClientRect();
+            const gap = 6;
+            const margin = 12;
+            const width = Math.min(272, window.innerWidth - margin * 2);
+            const below = window.innerHeight - bounds.bottom - margin - gap;
+            const above = bounds.top - margin - gap;
+            const preferred = 240;
+            const openAbove = below < preferred && above > below;
+            const available = Math.max(120, openAbove ? above : below);
+            const maxHeight = Math.min(300, available);
+            const left = Math.max(
+                margin,
+                Math.min(bounds.left, window.innerWidth - width - margin),
+            );
+            const top = openAbove ? bounds.top - gap : bounds.bottom + gap;
+            setMenuPos({ top, left, width, maxHeight, openAbove });
+        };
+        place();
+        window.addEventListener('resize', place);
+        window.addEventListener('scroll', place, true);
+        return () => {
+            window.removeEventListener('resize', place);
+            window.removeEventListener('scroll', place, true);
+        };
+    }, [filterMenuOpen]);
 
     useEffect(() => {
         if (!filterMenuOpen) return;
@@ -387,7 +432,16 @@ export function PulseDriftFlow({
                             id={filterMenuId}
                             role="menu"
                             aria-label="Add starting filter"
-                            className="absolute left-0 top-full z-30 mt-1.5 w-60 rounded-xl border border-paper-border bg-paper p-1.5 text-paper-ink shadow-xl"
+                            style={{
+                                top: menuPos.top,
+                                left: menuPos.left,
+                                width: menuPos.width,
+                                maxHeight: menuPos.maxHeight,
+                                transform: menuPos.openAbove
+                                    ? 'translateY(-100%)'
+                                    : undefined,
+                            }}
+                            className="fixed z-40 overflow-y-auto overscroll-contain rounded-xl border border-paper-border bg-paper p-2 text-paper-ink shadow-xl"
                         >
                             {PULSE_DIMENSIONS.map((dim) => {
                                 const color = DIMENSION_COLORS[dim.id];
@@ -395,9 +449,9 @@ export function PulseDriftFlow({
                                 return (
                                     <div
                                         key={dim.id}
-                                        className="border-b border-paper-subtle/60 py-1 last:border-b-0"
+                                        className="border-b border-paper-subtle/60 py-1.5 first:pt-0.5 last:border-b-0 last:pb-0.5"
                                     >
-                                        <p className="flex items-center gap-1.5 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-paper-muted">
+                                        <p className="mb-1 flex items-center gap-1.5 px-1 text-[10px] font-semibold uppercase tracking-wider text-paper-muted">
                                             <span
                                                 aria-hidden="true"
                                                 className="size-2 rounded-full"
@@ -407,54 +461,66 @@ export function PulseDriftFlow({
                                             />
                                             {dim.label}
                                         </p>
-                                        {(
-                                            [
-                                                {
-                                                    val: dim.highLetter,
-                                                    label: dim.highLabel,
-                                                },
-                                                {
-                                                    val: dim.lowLetter,
-                                                    label: dim.lowLabel,
-                                                },
-                                            ] as const
-                                        ).map((choice) => {
-                                            const active =
-                                                current === choice.val;
-                                            return (
-                                                <button
-                                                    key={choice.val}
-                                                    type="button"
-                                                    role="menuitem"
-                                                    onClick={() => {
-                                                        setLean(
-                                                            dim.id,
-                                                            choice.val,
-                                                        );
-                                                        setFilterMenuOpen(
-                                                            false,
-                                                        );
-                                                    }}
-                                                    className={`flex min-h-8 w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 py-1 text-left text-xs transition-colors hover:bg-paper-sunken ${
-                                                        active
-                                                            ? 'font-semibold text-paper-ink'
-                                                            : 'text-paper-muted hover:text-paper-ink'
-                                                    }`}
-                                                >
-                                                    <span>
-                                                        {dim.label}:{' '}
-                                                        {choice.label}
-                                                    </span>
-                                                    {active && (
-                                                        <Check
-                                                            className="size-3.5 shrink-0"
-                                                            style={{ color }}
-                                                            aria-hidden="true"
-                                                        />
-                                                    )}
-                                                </button>
-                                            );
-                                        })}
+                                        <div className="grid grid-cols-2 gap-1">
+                                            {(
+                                                [
+                                                    {
+                                                        val: dim.highLetter,
+                                                        label: dim.highLabel,
+                                                    },
+                                                    {
+                                                        val: dim.lowLetter,
+                                                        label: dim.lowLabel,
+                                                    },
+                                                ] as const
+                                            ).map((choice) => {
+                                                const active =
+                                                    current === choice.val;
+                                                return (
+                                                    <button
+                                                        key={choice.val}
+                                                        type="button"
+                                                        role="menuitem"
+                                                        aria-label={`${dim.label}: ${choice.label}`}
+                                                        onClick={() => {
+                                                            setLean(
+                                                                dim.id,
+                                                                choice.val,
+                                                            );
+                                                            setFilterMenuOpen(
+                                                                false,
+                                                            );
+                                                        }}
+                                                        style={
+                                                            active
+                                                                ? {
+                                                                      borderColor: `color-mix(in srgb, ${color} 45%, transparent)`,
+                                                                      backgroundColor: `color-mix(in srgb, ${color} 15%, transparent)`,
+                                                                  }
+                                                                : undefined
+                                                        }
+                                                        className={`flex min-h-8 cursor-pointer items-center justify-between gap-1 rounded-lg border px-2 py-1 text-left text-xs transition-colors hover:bg-paper-sunken ${
+                                                            active
+                                                                ? 'font-semibold text-paper-ink'
+                                                                : 'border-transparent text-paper-muted hover:text-paper-ink'
+                                                        }`}
+                                                    >
+                                                        <span className="truncate">
+                                                            {choice.label}
+                                                        </span>
+                                                        {active && (
+                                                            <Check
+                                                                className="size-3.5 shrink-0"
+                                                                style={{
+                                                                    color,
+                                                                }}
+                                                                aria-hidden="true"
+                                                            />
+                                                        )}
+                                                    </button>
+                                                );
+                                            })}
+                                        </div>
                                     </div>
                                 );
                             })}

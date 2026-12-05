@@ -45,8 +45,18 @@ test('guests can explore Clearing Pulse from the landing preview and AccountMenu
         'Traits (3/4):',
     );
 
-    // Add a starting filter via dropdown, override with its opposite, and clear.
+    // Add a starting filter via dropdown (must not grow page height), override with opposite, and clear.
+    const heightBeforeMenu = await page.evaluate(
+        () => document.documentElement.scrollHeight,
+    );
     await page.getByRole('button', { name: /Add filter/i }).click();
+    await expect(
+        page.getByRole('menu', { name: 'Add starting filter' }),
+    ).toBeVisible();
+    const heightWithMenu = await page.evaluate(
+        () => document.documentElement.scrollHeight,
+    );
+    expect(heightWithMenu).toBe(heightBeforeMenu);
     await page.getByRole('menuitem', { name: 'Rest: Sleepy' }).click();
     await expect(page.locator('[data-drift-filter-pill="rest"]')).toContainText(
         'Rest: Sleepy',
