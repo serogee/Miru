@@ -832,6 +832,42 @@ function PreferencesEditor({ initial }: { initial: Preferences }) {
                             />
                         </span>
                     </label>
+                    <label className="relative flex min-h-16 cursor-pointer items-center justify-between gap-4 py-4">
+                        <span className="min-w-0">
+                            <span className="block text-sm font-semibold">
+                                Don&apos;t include my check-ins in Clearing
+                                Pulse
+                            </span>
+                            <span className="mt-0.5 block text-xs text-paper-muted">
+                                Clearing Pulse shows anonymous, grouped trends
+                                across at least 10 people and never includes
+                                notes or personal details. Turn this on to leave
+                                your check-ins out.
+                            </span>
+                        </span>
+                        <input
+                            type="checkbox"
+                            role="switch"
+                            aria-checked={draft.shareAnonymousPulse === false}
+                            className="peer absolute inset-0 z-10 size-full cursor-pointer opacity-0"
+                            checked={draft.shareAnonymousPulse === false}
+                            onChange={(event) => {
+                                setSaved(false);
+                                setDraft({
+                                    ...draft,
+                                    shareAnonymousPulse: !event.target.checked,
+                                });
+                            }}
+                        />
+                        <span
+                            aria-hidden="true"
+                            className="flex h-6 w-11 shrink-0 items-center rounded-full bg-bar-track p-0.5 transition-colors peer-checked:justify-end peer-checked:bg-paper-primary peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-paper-accent-ink"
+                        >
+                            <span
+                                className={`size-5 rounded-full shadow-sm transition-colors ${draft.shareAnonymousPulse === false ? 'bg-paper-primary-ink' : 'bg-paper-raised'}`}
+                            />
+                        </span>
+                    </label>
                     <div className="flex flex-wrap items-center justify-between gap-4 py-4">
                         <span className="min-w-0">
                             <span className="block text-sm font-semibold">

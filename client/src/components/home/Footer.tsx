@@ -37,6 +37,9 @@ export function Footer() {
                         <a className={styles.footerLink} href="#meet-mimu">
                             Meet Mimu
                         </a>
+                        <Link className={styles.footerLink} to="/pulse">
+                            Clearing Pulse
+                        </Link>
                         <Link className={styles.footerLink} to="/about">
                             About the project
                         </Link>

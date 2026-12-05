@@ -406,7 +406,26 @@ export function PrivacyPage() {
                                 crisis exchanges) and clear on sign-out or when
                                 you clear data. Generated suggestions may be
                                 cached temporarily in server memory so switching
-                                past entries stays fast.
+                                past entries stays fast. On{' '}
+                                <Link
+                                    to="/pulse"
+                                    className="font-semibold text-paper-accent-ink underline underline-offset-4"
+                                >
+                                    Clearing Pulse
+                                </Link>
+                                , Mimu AI summarizes only anonymous, grouped
+                                counts across at least 10 opted-in people (with
+                                small drift cells under 5 people hidden) and
+                                never sees individual check-ins, notes, or
+                                profiles. You can opt your check-ins out anytime
+                                in{' '}
+                                <Link
+                                    to="/settings"
+                                    className="font-semibold text-paper-accent-ink underline underline-offset-4"
+                                >
+                                    Preferences
+                                </Link>
+                                .
                             </p>
                         </section>
 
