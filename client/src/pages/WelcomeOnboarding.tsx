@@ -261,7 +261,7 @@ function OnboardingFlow({ initial }: { initial: ProfileResponse }) {
                                     disabled={busy}
                                     aria-current={active ? 'step' : undefined}
                                     onClick={() => goTo(idx)}
-                                    className={`flex min-h-11 cursor-pointer items-center gap-3 rounded px-2 text-left text-sm transition-colors hover:bg-[#234f4b] disabled:opacity-50 ${
+                                    className={`flex min-h-11 cursor-pointer items-center gap-3 rounded px-2 text-left text-sm transition-colors hover:bg-chrome-hover disabled:opacity-50 ${
                                         active
                                             ? 'font-semibold text-cream'
                                             : 'text-chrome-muted'

@@ -85,7 +85,7 @@ export function AppTabs({
                     variant === 'row'
                         ? 'flex-1 justify-center px-1 text-xs'
                         : ''
-                } ${active ? 'text-mint' : 'text-[#d5e0d4] hover:text-mint'}`;
+                } ${active ? 'text-mint' : 'text-chrome-soft hover:text-mint'}`;
                 const underline = (
                     <span
                         aria-hidden="true"
@@ -196,7 +196,10 @@ export function SiteHeader({
     figmaLayer?: string;
 }) {
     return (
-        <header className={className} data-figma-layer={figmaLayer}>
+        <header
+            className={`theme-chrome ${className}`}
+            data-figma-layer={figmaLayer}
+        >
             <div className={barClassName}>
                 <div className="flex shrink-0 items-center">{brand}</div>
                 {tabs ? (

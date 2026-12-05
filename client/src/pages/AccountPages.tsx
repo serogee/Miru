@@ -423,7 +423,7 @@ export function ProfilePage() {
                         </button>
                         <button
                             type="button"
-                            className="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-md border border-[#e3a38c]/65 px-4 py-2 text-xs font-medium text-[#f5c7b8] transition-colors hover:bg-[#e3a38c]/15 disabled:cursor-not-allowed disabled:opacity-45"
+                            className="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-md border border-chrome-danger-edge/65 px-4 py-2 text-xs font-medium text-chrome-danger transition-colors hover:bg-chrome-danger-edge/15 disabled:cursor-not-allowed disabled:opacity-45"
                             disabled={!signedIn}
                             onClick={() => setClear(true)}
                         >
@@ -838,8 +838,11 @@ function PreferencesEditor({ initial }: { initial: Preferences }) {
                                 Theme
                             </span>
                             <span className="mt-0.5 block text-xs text-paper-muted">
-                                Light keeps the cream cards. Dark turns every
-                                card deep pine. System follows your device.
+                                Light brightens the menus and pages. Mixed keeps
+                                the forest menus with cream cards. Dark turns
+                                every card deep pine. System picks Light or Dark
+                                from your device. The clearing art stays dark in
+                                every theme.
                             </span>
                         </span>
                         <div className="w-full sm:w-72">

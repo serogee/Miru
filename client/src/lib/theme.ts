@@ -1,16 +1,51 @@
 import { useSyncExternalStore } from 'react';
 import type { Theme } from '../../../shared/contracts';
 
-export type ResolvedTheme = 'light' | 'dark';
+export type ResolvedTheme = 'light' | 'mixed' | 'dark';
 
-export const THEME_STORAGE_KEY = 'miru-theme';
+/** The theme new visitors and accounts start with. */
+export const DEFAULT_THEME: Theme = 'mixed';
+
+export const THEME_STORAGE_KEY = 'miru-theme-choice';
+
+/**
+ * Before mixed existed, 'light' under this key meant the look that mixed has
+ * now. Read it once as a fallback so returning visitors keep their look.
+ */
+export const LEGACY_THEME_STORAGE_KEY = 'miru-theme';
 
 /**
  * Semantic paper surface and text tokens mirrored in client/src/style.css.
- * Kept here so unit tests verify WCAG AA 4.5:1 contrast across both themes.
+ * Kept here so unit tests verify WCAG AA 4.5:1 contrast across every theme.
  */
 export const THEME_TOKENS = {
     light: {
+        paper: '#fbfaf0',
+        paperRaised: '#ffffff',
+        paperSunken: '#eef1df',
+        paperAccent: '#e3ecce',
+        paperWarn: '#fff1e2',
+        paperInk: '#153d3c',
+        paperMuted: '#4a6257',
+        paperAccentInk: '#215149',
+        paperWarnInk: '#703d2d',
+        paperBorder: '#c6d3ae',
+        paperSubtleBorder: '#dfe6cf',
+        paperInputBorder: '#73866a',
+        paperWarnBorder: '#a96751',
+        barTrack: '#dfe6cf',
+        barFill: '#346757',
+        paperPrimary: '#2d6254',
+        paperPrimaryInk: '#f7f6e8',
+        trendRest: '#21634a',
+        trendFeelings: '#356a8a',
+        trendPressure: '#9a4e3c',
+        trendEnergy: '#806a18',
+        trendMovement: '#2f7773',
+        trendFoodDrinks: '#76527d',
+        trendAccess: '#4f6470',
+    },
+    mixed: {
         paper: '#f4f3df',
         paperRaised: '#faf9ed',
         paperSunken: '#e8edd9',
@@ -67,20 +102,28 @@ export const THEME_TOKENS = {
 const listeners = new Set<() => void>();
 
 function isTheme(value: unknown): value is Theme {
-    return value === 'light' || value === 'dark' || value === 'system';
+    return (
+        value === 'light' ||
+        value === 'mixed' ||
+        value === 'dark' ||
+        value === 'system'
+    );
 }
 
 export function readStoredTheme(): Theme | null {
     try {
         if (typeof localStorage === 'undefined') return null;
         const value = localStorage.getItem(THEME_STORAGE_KEY);
-        return isTheme(value) ? value : null;
+        if (isTheme(value)) return value;
+        const legacy = localStorage.getItem(LEGACY_THEME_STORAGE_KEY);
+        if (legacy === 'light') return 'mixed';
+        return legacy === 'dark' || legacy === 'system' ? legacy : null;
     } catch {
         return null;
     }
 }
 
-export function readThemeChoice(fallback: Theme = 'system'): Theme {
+export function readThemeChoice(fallback: Theme = DEFAULT_THEME): Theme {
     return readStoredTheme() ?? fallback;
 }
 
@@ -89,7 +132,8 @@ export function readThemeChoice(fallback: Theme = 'system'): Theme {
  * an explicit light preference is not active.
  */
 export function resolveTheme(choice: Theme): ResolvedTheme {
-    if (choice === 'light' || choice === 'dark') return choice;
+    if (choice === 'light' || choice === 'mixed' || choice === 'dark')
+        return choice;
     if (
         typeof window !== 'undefined' &&
         typeof window.matchMedia === 'function'
@@ -117,6 +161,7 @@ export function setStoredTheme(choice: Theme): ResolvedTheme {
     try {
         if (typeof localStorage !== 'undefined') {
             localStorage.setItem(THEME_STORAGE_KEY, choice);
+            localStorage.removeItem(LEGACY_THEME_STORAGE_KEY);
         }
     } catch {
         // Ignore storage failures in restricted browser contexts.
@@ -142,7 +187,12 @@ function installBrowserListeners() {
         notifyThemeListeners();
     };
     window.addEventListener('storage', (event: StorageEvent) => {
-        if (event.key === null || event.key === THEME_STORAGE_KEY) sync();
+        if (
+            event.key === null ||
+            event.key === THEME_STORAGE_KEY ||
+            event.key === LEGACY_THEME_STORAGE_KEY
+        )
+            sync();
     });
     if (typeof window.matchMedia === 'function') {
         window
@@ -173,7 +223,7 @@ function getServerThemeSnapshot(): string {
     return '|dark';
 }
 
-export function useTheme(fallback: Theme = 'system') {
+export function useTheme(fallback: Theme = DEFAULT_THEME) {
     useSyncExternalStore(
         subscribeTheme,
         getThemeSnapshot,
@@ -187,6 +237,8 @@ export function useTheme(fallback: Theme = 'system') {
     };
 }
 
-export function useResolvedTheme(fallback: Theme = 'system'): ResolvedTheme {
+export function useResolvedTheme(
+    fallback: Theme = DEFAULT_THEME,
+): ResolvedTheme {
     return useTheme(fallback).resolved;
 }

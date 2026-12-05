@@ -187,7 +187,7 @@ export function PrivacyPage() {
                 <div className="mt-6 grid items-start gap-8 lg:mt-8 lg:grid-cols-[210px_minmax(0,1fr)]">
                     <aside className="hidden lg:sticky lg:top-8 lg:block">
                         <nav aria-label="On this page">
-                            <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-[#9db8a8]">
+                            <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-chrome-muted">
                                 On this page
                             </p>
                             <ul className="grid gap-1">
@@ -203,7 +203,7 @@ export function PrivacyPage() {
                                                 className={`block border-l-2 py-2 pl-3 text-xs leading-snug transition-colors ${
                                                     active
                                                         ? 'border-mint font-semibold text-cream'
-                                                        : 'border-chrome-border text-chrome-muted hover:border-[#8db39a] hover:text-cream'
+                                                        : 'border-chrome-border text-chrome-muted hover:border-chrome-edge hover:text-cream'
                                                 }`}
                                             >
                                                 {section.label}

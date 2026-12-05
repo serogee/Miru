@@ -284,7 +284,7 @@ export function AboutPage() {
                     <aside
                         className={`overflow-hidden rounded-xl border shadow-lg ${cardSurface}`}
                     >
-                        <div className="relative h-44 overflow-hidden border-b border-paper-border bg-forest-deep">
+                        <div className="theme-art relative h-44 overflow-hidden border-b border-paper-border bg-forest-deep">
                             <img
                                 src={clearingBanner}
                                 alt=""

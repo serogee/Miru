@@ -30,7 +30,7 @@ const tones: Record<string, string> = {
 const pillButton =
     'group inline-flex min-h-11 cursor-pointer items-center rounded focus-visible:outline-2 focus-visible:outline-cream disabled:cursor-not-allowed disabled:opacity-45';
 const pillSurface =
-    'inline-flex items-center gap-1.5 rounded-full border border-chrome-moss bg-chrome-notice px-2 py-1 text-[11px] text-cream group-hover:bg-[#234f4b]';
+    'inline-flex items-center gap-1.5 rounded-full border border-chrome-moss bg-chrome-notice px-2 py-1 text-[11px] text-cream group-hover:bg-chrome-hover';
 const darkInput =
     'min-h-12 w-full max-w-md rounded-lg border border-chrome-edge bg-forest-light px-4 py-3 text-base text-cream placeholder:text-sage/75 focus-visible:border-mint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cream';
 export function CheckinPage() {
@@ -723,7 +723,7 @@ export function CheckinPage() {
                             return (
                                 <button
                                     key={item.id}
-                                    className={`flex min-h-11 cursor-pointer items-center gap-3 rounded px-2 text-left text-sm hover:bg-[#234f4b] disabled:opacity-50 ${item.id === category.id ? 'font-semibold text-cream' : 'text-chrome-muted'}`}
+                                    className={`flex min-h-11 cursor-pointer items-center gap-3 rounded px-2 text-left text-sm hover:bg-chrome-hover disabled:opacity-50 ${item.id === category.id ? 'font-semibold text-cream' : 'text-chrome-muted'}`}
                                     onClick={() =>
                                         void move(
                                             session.questions.findIndex(

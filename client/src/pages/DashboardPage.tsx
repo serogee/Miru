@@ -19,6 +19,7 @@ import {
     primary,
     quiet,
     secondary,
+    secondaryOnArt,
     SeatedMimu,
     weekLabel,
 } from '../components/ui/primitives';
@@ -569,7 +570,7 @@ export function DashboardPage() {
                                     {group.items.map((item) => (
                                         <li key={item.id}>
                                             <button
-                                                className={`w-full cursor-pointer rounded border px-3 py-3 text-left hover:border-mint ${!isPreview && item.id === selectedId ? 'border-mint bg-[#254f48] text-cream' : 'border-chrome-edge'}`}
+                                                className={`w-full cursor-pointer rounded border px-3 py-3 text-left hover:border-mint ${!isPreview && item.id === selectedId ? 'border-mint bg-chrome-selected text-cream' : 'border-chrome-edge'}`}
                                                 aria-label={`${entryDateLabel(item.entryDate)} | ${item.result.name} | ${entryProvenance(item)}`}
                                                 onClick={() => {
                                                     setParams({ id: item.id });
@@ -652,7 +653,7 @@ export function DashboardPage() {
     return (
         <div
             data-dashboard-frame
-            className="fixed inset-0 flex h-dvh flex-col overflow-hidden bg-forest"
+            className="theme-art fixed inset-0 flex h-dvh flex-col overflow-hidden bg-forest"
         >
             <img
                 src={trees}
@@ -686,7 +687,7 @@ export function DashboardPage() {
             <div className="relative flex min-h-0 flex-1">
                 <aside
                     aria-label="Reflection history"
-                    className="hidden w-[240px] shrink-0 overflow-y-auto border-r border-chrome-border bg-[#0b3435]/90 px-4 py-6 lg:block"
+                    className="hidden w-[240px] shrink-0 overflow-y-auto border-r border-chrome-border bg-chrome-sidebar/90 px-4 py-6 lg:block theme-chrome"
                 >
                     {signedIn ? historyContent : loginPrompt('history')}
                 </aside>
@@ -818,9 +819,7 @@ export function DashboardPage() {
                                     </Link>
                                     {!signedIn && (
                                         <Link
-                                            className={
-                                                secondary + ' bg-forest/85'
-                                            }
+                                            className={secondaryOnArt}
                                             to={loginUrl}
                                         >
                                             {isDemo

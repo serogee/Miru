@@ -395,7 +395,7 @@ export function Hero() {
 
 const styles = {
     hero: [
-        'hero scene-initializing relative isolate overflow-hidden [isolation:isolate]',
+        'hero theme-art scene-initializing relative isolate overflow-hidden [isolation:isolate]',
         '[background-color:rgb(9,_47,_51)] [background-image:initial]',
     ].join(' '),
     heroCopy: [

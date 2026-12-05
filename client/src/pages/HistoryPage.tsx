@@ -251,7 +251,7 @@ export function HistoryPage() {
                                 aria-hidden="true"
                                 className="absolute inset-y-2 left-0 w-2 -translate-x-1/2 bg-forest [background-image:radial-gradient(circle,#6e8975_1px,transparent_1.5px)] [background-size:4px_6px]"
                             />
-                            <span className="relative ml-3 whitespace-nowrap text-[11px] text-[#98b4a1]">
+                            <span className="relative ml-3 whitespace-nowrap text-[11px] text-chrome-muted">
                                 {gap.days} days
                             </span>
                         </span>
@@ -260,7 +260,7 @@ export function HistoryPage() {
                         <span
                             key={week.weekStart}
                             data-week-label
-                            className="absolute left-0 hidden -translate-y-1/2 whitespace-nowrap text-[11px] text-[#98b4a1] sm:block"
+                            className="absolute left-0 hidden -translate-y-1/2 whitespace-nowrap text-[11px] text-chrome-muted sm:block"
                             style={{ top: week.y }}
                         >
                             {formatDay(week.weekStart)} to{' '}

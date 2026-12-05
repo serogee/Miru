@@ -1,4 +1,4 @@
-import { Monitor, Moon, Sun } from 'lucide-react';
+import { Monitor, Moon, Sun, SunMoon } from 'lucide-react';
 import type { Theme } from '../../../../shared/contracts';
 import { useTheme } from '../../lib/theme';
 
@@ -8,11 +8,12 @@ const OPTIONS: readonly {
     Icon: typeof Sun;
 }[] = [
     { id: 'light', label: 'Light', Icon: Sun },
+    { id: 'mixed', label: 'Mixed', Icon: SunMoon },
     { id: 'dark', label: 'Dark', Icon: Moon },
     { id: 'system', label: 'System', Icon: Monitor },
 ];
 
-/** Light / Dark / System selector for menus and Settings. */
+/** Light / Mixed / Dark / System selector for menus and Settings. */
 export function ThemeChoiceRow({
     tone = 'dark',
     value,
@@ -29,7 +30,7 @@ export function ThemeChoiceRow({
         <div
             role="radiogroup"
             aria-label="Theme"
-            className={`grid grid-cols-3 gap-1 rounded-xl p-1 ${
+            className={`grid grid-cols-2 gap-1 rounded-xl p-1 ${
                 tone === 'dark' ? 'bg-forest-deep/75' : 'bg-paper-sunken'
             }`}
         >

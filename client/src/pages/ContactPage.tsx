@@ -380,7 +380,7 @@ export function ContactPage() {
 
                     <aside className="flex flex-col justify-between space-y-5 border-t border-paper-border bg-paper-sunken p-5 text-paper-ink md:border-l md:border-t-0 sm:p-6">
                         <div>
-                            <div className="relative h-32 overflow-hidden rounded-lg border border-chrome-border bg-forest-deep">
+                            <div className="theme-art relative h-32 overflow-hidden rounded-lg border border-chrome-border bg-forest-deep">
                                 <img
                                     src={clearingBanner}
                                     alt=""
