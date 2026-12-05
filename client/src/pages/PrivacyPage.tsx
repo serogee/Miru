@@ -46,7 +46,7 @@ const SAVED_ITEMS = [
     {
         icon: SlidersHorizontal,
         title: 'Preferences',
-        detail: 'Your chosen week start day, reduced motion toggle, auto-advance toggle, light or dark theme, and Mimu body shape.',
+        detail: 'Your chosen week start day, reduced motion toggle, auto-advance toggle, theme choice, Mimu body shape, daily reminder settings, and Clearing Pulse sharing preference.',
     },
 ] as const;
 
@@ -92,7 +92,7 @@ export function PrivacyPage() {
         return () => observer.disconnect();
     }, []);
 
-    const sectionCardClass = 'scroll-mt-8 p-5 sm:p-8';
+    const sectionCardClass = 'scroll-mt-28 p-5 sm:p-8';
     const headingClass =
         'font-display text-2xl tracking-[-0.03em] text-paper-ink';
     const sectionIconClass = 'size-5 shrink-0 text-paper-accent-ink';
@@ -185,7 +185,7 @@ export function PrivacyPage() {
                 </nav>
 
                 <div className="mt-6 grid items-start gap-8 lg:mt-8 lg:grid-cols-[210px_minmax(0,1fr)]">
-                    <aside className="hidden lg:sticky lg:top-8 lg:block">
+                    <aside className="hidden lg:sticky lg:top-[114px] lg:block">
                         <nav aria-label="On this page">
                             <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-chrome-muted">
                                 On this page
@@ -268,7 +268,17 @@ export function PrivacyPage() {
                                     <span>
                                         We do not run third-party analytics,
                                         advertising pixels, or behavioral
-                                        trackers.
+                                        trackers. Clearing Pulse uses only
+                                        first-party, anonymous group summaries
+                                        (at least 10 people) that you can opt
+                                        out of anytime in{' '}
+                                        <Link
+                                            to="/settings"
+                                            className="font-semibold text-paper-accent-ink underline underline-offset-4"
+                                        >
+                                            Preferences
+                                        </Link>
+                                        .
                                     </span>
                                 </li>
                                 <li className="flex items-start gap-2.5">

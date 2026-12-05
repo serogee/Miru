@@ -46,7 +46,18 @@ test('guests can explore Clearing Pulse from the landing preview and AccountMenu
     });
     expect(chartStrokes).toEqual({ waveRect: 'none', driftText: 'none' });
 
-    // Hovering a drift ribbon shows the floating tooltip card.
+    // Hovering a Weather Wave column shows the floating tooltip card.
+    await expect(page.locator('[data-wave-tooltip]')).toHaveCount(0);
+    await page
+        .locator('[data-pulse-weather-wave] svg rect.cursor-pointer')
+        .first()
+        .hover();
+    await expect(page.locator('[data-wave-tooltip]')).toBeVisible();
+    await expect(page.locator('[data-wave-tooltip]')).toContainText(
+        'check-ins in rolling window',
+    );
+
+    // Hovering a drift ribbon shows the floating tooltip with both start and end shares.
     await expect(page.locator('[data-drift-tooltip]')).toHaveCount(0);
     await page
         .locator('[data-pulse-drift-flow] svg[role="img"] path')
@@ -55,6 +66,9 @@ test('guests can explore Clearing Pulse from the landing preview and AccountMenu
     await expect(page.locator('[data-drift-tooltip]')).toBeVisible();
     await expect(page.locator('[data-drift-tooltip]')).toContainText(
         'of starting group',
+    );
+    await expect(page.locator('[data-drift-tooltip]')).toContainText(
+        'of ending group',
     );
 
     // Switch Weather Wave release norms and Drift Flow dimensions & scope.

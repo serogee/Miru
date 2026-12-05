@@ -152,7 +152,14 @@ export function PulseDriftFlow({
         const rightTotal = drift.rightNodes.reduce((s, n) => s + n.count, 0);
         if (leftTotal <= 0 || rightTotal <= 0) return null;
 
-        const availH = BOT_Y - TOP_Y;
+        const maxNodes = Math.max(
+            drift.leftNodes.length,
+            drift.rightNodes.length,
+        );
+        const availH = Math.max(
+            BOT_Y - TOP_Y,
+            maxNodes * 22 + Math.max(0, maxNodes - 1) * NODE_GAP,
+        );
         const leftAvail = Math.max(
             40,
             availH - NODE_GAP * Math.max(0, drift.leftNodes.length - 1),
@@ -242,14 +249,29 @@ export function PulseDriftFlow({
                     color: l.color,
                     fromLabel: l.label,
                     toLabel: rt.label,
+                    shareOfToPct:
+                        rt.count > 0
+                            ? Math.round((r.count / rt.count) * 100)
+                            : 0,
                 };
             })
             .filter((item): item is NonNullable<typeof item> => item !== null);
 
+        const leftNodes = [...leftBoxes.values()];
+        const rightNodes = [...rightBoxes.values()];
+        const leftBottom = leftNodes.length
+            ? leftNodes.at(-1)!.y + leftNodes.at(-1)!.h
+            : BOT_Y;
+        const rightBottom = rightNodes.length
+            ? rightNodes.at(-1)!.y + rightNodes.at(-1)!.h
+            : BOT_Y;
+        const svgHeight = Math.ceil(Math.max(H, leftBottom, rightBottom) + 18);
+
         return {
-            leftNodes: [...leftBoxes.values()],
-            rightNodes: [...rightBoxes.values()],
+            leftNodes,
+            rightNodes,
             ribbons,
+            svgHeight,
         };
     }, [drift]);
 
@@ -657,7 +679,7 @@ export function PulseDriftFlow({
                 <>
                     <span className="sr-only" aria-live="polite">
                         {hoveredRibbonData
-                            ? `${hoveredRibbonData.fromLabel} to ${hoveredRibbonData.toLabel}, ${hoveredRibbonData.shareOfFromPct}% of starting group (${hoveredRibbonData.count} ${hoveredRibbonData.count === 1 ? 'pair' : 'pairs'})`
+                            ? `${hoveredRibbonData.fromLabel} to ${hoveredRibbonData.toLabel}, ${hoveredRibbonData.shareOfFromPct}% of starting group, ${hoveredRibbonData.shareOfToPct}% of ending group (${hoveredRibbonData.count} ${hoveredRibbonData.count === 1 ? 'pair' : 'pairs'})`
                             : ''}
                     </span>
 
@@ -698,7 +720,9 @@ export function PulseDriftFlow({
                                 </p>
                                 <p className="mt-0.5 tabular-nums text-paper-muted">
                                     {hoveredRibbonData.shareOfFromPct}% of
-                                    starting group ({hoveredRibbonData.count}{' '}
+                                    starting group,{' '}
+                                    {hoveredRibbonData.shareOfToPct}% of ending
+                                    group ({hoveredRibbonData.count}{' '}
                                     {hoveredRibbonData.count === 1
                                         ? 'pair'
                                         : 'pairs'}
@@ -707,7 +731,7 @@ export function PulseDriftFlow({
                             </div>
                         )}
                         <svg
-                            viewBox={`0 0 ${W} ${H}`}
+                            viewBox={`0 0 ${W} ${layout.svgHeight}`}
                             role="img"
                             aria-label={`7-Day Drift Flow from ${drift.leftAxisLabel} to ${drift.rightAxisLabel}`}
                             className="h-auto w-full select-none stroke-none"
@@ -871,6 +895,9 @@ export function PulseDriftFlow({
                                         <th className="px-3 py-2">
                                             Share of start
                                         </th>
+                                        <th className="px-3 py-2">
+                                            Share of end
+                                        </th>
                                         <th className="px-3 py-2">Pairs</th>
                                     </tr>
                                 </thead>
@@ -885,6 +912,9 @@ export function PulseDriftFlow({
                                             </td>
                                             <td className="px-3 py-1.5">
                                                 {r.shareOfFromPct}%
+                                            </td>
+                                            <td className="px-3 py-1.5">
+                                                {r.shareOfToPct}%
                                             </td>
                                             <td className="px-3 py-1.5">
                                                 {r.count}
