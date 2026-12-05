@@ -37,13 +37,20 @@
     <title>Miru</title>
     <script>
       try {
-        var c = localStorage.getItem('miru-theme') || 'system';
-        var l =
-          c === 'light' ||
-          (c === 'system' &&
+        var c = localStorage.getItem('miru-theme-choice');
+        if (!c) {
+          var o = localStorage.getItem('miru-theme');
+          c = o === 'light' ? 'mixed' : o;
+        }
+        if (c === 'system') {
+          c =
             typeof matchMedia === 'function' &&
-            matchMedia('(prefers-color-scheme: light)').matches);
-        document.documentElement.dataset.theme = l ? 'light' : 'dark';
+            matchMedia('(prefers-color-scheme: light)').matches
+              ? 'light'
+              : 'dark';
+        }
+        if (c !== 'light' && c !== 'dark') c = 'mixed';
+        document.documentElement.dataset.theme = c;
       } catch (e) {}
     </script>
   </head>

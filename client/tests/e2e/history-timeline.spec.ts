@@ -14,10 +14,8 @@ test('the history timeline opens entries, steps through them and filters by form
         result: { code: string | null };
     }[];
     await page.goto('/dashboard');
-    await page
-        .getByRole('navigation', { name: 'Main navigation' })
-        .getByRole('link', { name: 'History', exact: true })
-        .click();
+    await page.getByRole('button', { name: 'Account menu' }).click();
+    await page.getByRole('link', { name: 'History', exact: true }).click();
     await expect(page).toHaveURL(/\/history$/);
 
     const entries = page.locator('[data-timeline-entry]');

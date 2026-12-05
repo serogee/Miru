@@ -235,7 +235,7 @@ export function AboutPage() {
                     className="grid items-start gap-8 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]"
                 >
                     <div>
-                        <span className="inline-flex items-center gap-2 rounded-full border border-[#496b60] bg-[#0d373b] px-3 py-1 font-mono text-xs text-mint">
+                        <span className="inline-flex items-center gap-2 rounded-full border border-chrome-border bg-chrome-raised px-3 py-1 font-mono text-xs text-mint">
                             <span
                                 aria-hidden="true"
                                 className="size-2 rounded-full bg-mint"
@@ -245,33 +245,33 @@ export function AboutPage() {
                         <h1 className={title + ' mt-3.5'}>
                             About the project.
                         </h1>
-                        <p className="mt-4 text-sm leading-relaxed text-[#d6e6d3]">
+                        <p className="mt-4 text-sm leading-relaxed text-chrome-soft">
                             Miru is a personal reflection space with Mimu, a
                             blue slime companion. We built it as a gentler
                             alternative to noisy wellness dashboards and
                             streak-driven trackers.
                         </p>
-                        <p className="mt-3 text-sm leading-relaxed text-[#c4d7c7]">
+                        <p className="mt-3 text-sm leading-relaxed text-chrome-muted">
                             {isDemo
                                 ? 'You are exploring the local development demo. Whenever you check in, 28 questions about your past 7 days across rest, feelings, pressure, and energy shape a Mimu form for that day.'
                                 : 'Whenever you check in, you pause for 28 questions about your past 7 days across rest, feelings, pressure, and energy. Your answers shape a Mimu form for that day, kept private and always yours to export or clear.'}
                         </p>
                         <div className="mt-5 flex flex-wrap gap-2.5 text-xs">
-                            <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#496b60] bg-[#0d373b] px-3 py-1.5 text-[#d6e6d3]">
+                            <span className="inline-flex items-center gap-1.5 rounded-lg border border-chrome-border bg-chrome-raised px-3 py-1.5 text-chrome-soft">
                                 <Sparkles
                                     className="size-4 shrink-0 text-mint"
                                     aria-hidden="true"
                                 />
                                 16 Mimu Forms
                             </span>
-                            <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#496b60] bg-[#0d373b] px-3 py-1.5 text-[#d6e6d3]">
+                            <span className="inline-flex items-center gap-1.5 rounded-lg border border-chrome-border bg-chrome-raised px-3 py-1.5 text-chrome-soft">
                                 <Calendar
                                     className="size-4 shrink-0 text-mint"
                                     aria-hidden="true"
                                 />
                                 28 check-in questions
                             </span>
-                            <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#496b60] bg-[#0d373b] px-3 py-1.5 text-[#d6e6d3]">
+                            <span className="inline-flex items-center gap-1.5 rounded-lg border border-chrome-border bg-chrome-raised px-3 py-1.5 text-chrome-soft">
                                 <ShieldCheck
                                     className="size-4 shrink-0 text-mint"
                                     aria-hidden="true"
@@ -284,7 +284,7 @@ export function AboutPage() {
                     <aside
                         className={`overflow-hidden rounded-xl border shadow-lg ${cardSurface}`}
                     >
-                        <div className="relative h-44 overflow-hidden border-b border-paper-border bg-[#07282c]">
+                        <div className="theme-art relative h-44 overflow-hidden border-b border-paper-border bg-forest-deep">
                             <img
                                 src={clearingBanner}
                                 alt=""
@@ -292,9 +292,9 @@ export function AboutPage() {
                             />
                             <div
                                 aria-hidden="true"
-                                className="absolute inset-0 bg-gradient-to-t from-[#07282c]/90 via-[#07282c]/20 to-transparent"
+                                className="absolute inset-0 bg-gradient-to-t from-forest-deep/90 via-forest-deep/20 to-transparent"
                             />
-                            <span className="absolute left-3 top-3 rounded border border-[#496b60] bg-[#092f33]/90 px-2 py-0.5 font-mono text-xs font-medium text-mint">
+                            <span className="absolute left-3 top-3 rounded border border-chrome-border bg-forest/90 px-2 py-0.5 font-mono text-xs font-medium text-mint">
                                 DOSSIER #001
                             </span>
                             <div className="absolute bottom-2 right-4">
@@ -502,7 +502,7 @@ export function AboutPage() {
                                 </span>
                                 <span
                                     aria-hidden="true"
-                                    className="pointer-events-none absolute -top-8 left-1/2 -translate-x-1/2 whitespace-nowrap rounded border border-[#496b60] bg-[#07282c] px-2 py-0.5 font-mono text-[11px] text-cream opacity-0 shadow-sm transition-opacity group-hover:opacity-100 group-focus-within:opacity-100"
+                                    className="pointer-events-none absolute -top-8 left-1/2 -translate-x-1/2 whitespace-nowrap rounded border border-chrome-border bg-forest-deep px-2 py-0.5 font-mono text-[11px] text-cream opacity-0 shadow-sm transition-opacity group-hover:opacity-100 group-focus-within:opacity-100"
                                 >
                                     {tech.name}
                                 </span>
@@ -511,7 +511,7 @@ export function AboutPage() {
                     </ul>
                 </section>
 
-                <footer className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-[#496b60]/70 pt-5 text-xs text-[#c4d7c7]">
+                <footer className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-chrome-border/70 pt-5 text-xs text-chrome-muted">
                     <span>
                         Made with care for quieter days by{' '}
                         <strong className="font-semibold text-cream">

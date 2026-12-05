@@ -19,6 +19,7 @@ import {
     primary,
     quiet,
     secondary,
+    secondaryOnArt,
     SeatedMimu,
     weekLabel,
 } from '../components/ui/primitives';
@@ -136,7 +137,7 @@ export function DashboardPage() {
     const [cursor, setCursor] = useState<string | null>(null);
     const [panel, setPanel] = useState<Panel>(null);
     const [loginReason, setLoginReason] = useState('history');
-    const [historyLoading, setHistoryLoading] = useState(false);
+    const [historyLoading, setHistoryLoading] = useState(signedIn);
     const [earlierLoading, setEarlierLoading] = useState(false);
     const [actionBusy, setActionBusy] = useState(false);
     const [historyError, setHistoryError] = useState<Error | null>(null);
@@ -287,6 +288,11 @@ export function DashboardPage() {
     useEffect(() => {
         void loadPreviewReflection();
     }, [isPreview, sessionId, previewId, api]);
+    const findingClearing =
+        signedIn &&
+        !isPreview &&
+        !loadError &&
+        (selectedId ? selectedReflection === null : historyLoading);
     const record =
         !signedIn && !isPreview && !previewReflection
             ? null
@@ -548,7 +554,7 @@ export function DashboardPage() {
         <>
             <h2 className="font-display text-2xl">Saved check-ins</h2>
             {historyLoading ? (
-                <Loading message="Loading check-ins…" />
+                <Loading message="Loading check-ins…" shape="list" />
             ) : historyError ? (
                 <Notice error={historyError} onRetry={fetchAndSetHistory} />
             ) : (
@@ -561,7 +567,7 @@ export function DashboardPage() {
                             >
                                 <h3
                                     data-week-group-header
-                                    className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-[#c4d7c7]"
+                                    className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-chrome-muted"
                                 >
                                     {weekLabel(group.weekStart, group.weekEnd)}
                                 </h3>
@@ -569,7 +575,7 @@ export function DashboardPage() {
                                     {group.items.map((item) => (
                                         <li key={item.id}>
                                             <button
-                                                className={`w-full cursor-pointer rounded border px-3 py-3 text-left hover:border-mint ${!isPreview && item.id === selectedId ? 'border-mint bg-[#254f48] text-cream' : 'border-[#6e8975]'}`}
+                                                className={`w-full cursor-pointer rounded border px-3 py-3 text-left hover:border-mint ${!isPreview && item.id === selectedId ? 'border-mint bg-chrome-selected text-cream' : 'border-chrome-edge'}`}
                                                 aria-label={`${entryDateLabel(item.entryDate)} | ${item.result.name} | ${entryProvenance(item)}`}
                                                 onClick={() => {
                                                     setParams({ id: item.id });
@@ -595,7 +601,7 @@ export function DashboardPage() {
                                                         <span className="mt-1 block text-sm font-medium">
                                                             {item.result.name}
                                                         </span>
-                                                        <span className="mt-1 block text-xs text-[#c4d7c7]">
+                                                        <span className="mt-1 block text-xs text-chrome-muted">
                                                             {weeklyCodeLabel(
                                                                 item.result,
                                                             )}
@@ -652,7 +658,7 @@ export function DashboardPage() {
     return (
         <div
             data-dashboard-frame
-            className="fixed inset-0 flex h-dvh flex-col overflow-hidden bg-forest"
+            className="theme-art fixed inset-0 flex h-dvh flex-col overflow-hidden bg-forest"
         >
             <img
                 src={trees}
@@ -686,7 +692,7 @@ export function DashboardPage() {
             <div className="relative flex min-h-0 flex-1">
                 <aside
                     aria-label="Reflection history"
-                    className="hidden w-[240px] shrink-0 overflow-y-auto border-r border-[#496b60] bg-[#0b3435]/90 px-4 py-6 lg:block"
+                    className="hidden w-[240px] shrink-0 overflow-y-auto border-r border-chrome-border bg-chrome-sidebar/90 px-4 py-6 lg:block theme-chrome"
                 >
                     {signedIn ? historyContent : loginPrompt('history')}
                 </aside>
@@ -726,12 +732,11 @@ export function DashboardPage() {
                                 Open my history
                             </button>
                         </div>
-                    ) : selectedReflection === null &&
-                      !loadError &&
-                      signedIn &&
-                      !isPreview &&
-                      selectedId ? (
-                        <Loading message="Finding your clearing…" />
+                    ) : findingClearing ? (
+                        <Loading
+                            message="Finding your clearing…"
+                            shape="clearing"
+                        />
                     ) : record ? (
                         <ReflectionOverview
                             record={record}
@@ -753,7 +758,7 @@ export function DashboardPage() {
                                     <div
                                         data-welcome-back
                                         role="status"
-                                        className="miru-toast pointer-events-auto w-full max-w-[340px] rounded border border-[#6e8975] bg-[#123d3e] px-3.5 py-3 text-xs text-cream shadow-[0_6px_20px_rgba(4,30,32,0.35)]"
+                                        className="miru-toast pointer-events-auto w-full max-w-[340px] rounded border border-chrome-edge bg-chrome-notice px-3.5 py-3 text-xs text-cream shadow-[0_6px_20px_rgba(4,30,32,0.35)]"
                                     >
                                         <div className="flex items-start gap-3">
                                             <p className="min-w-0 flex-1 leading-relaxed">
@@ -818,9 +823,7 @@ export function DashboardPage() {
                                     </Link>
                                     {!signedIn && (
                                         <Link
-                                            className={
-                                                secondary + ' bg-forest/85'
-                                            }
+                                            className={secondaryOnArt}
                                             to={loginUrl}
                                         >
                                             {isDemo

@@ -76,7 +76,7 @@ export function FormsPage() {
                     <a href="#all-forms" className={quiet}>
                         Look through the forms <ArrowRight className="size-4" />
                     </a>
-                    <p className="mt-5 max-w-sm text-sm leading-relaxed text-[#c4d7c7]">
+                    <p className="mt-5 max-w-sm text-sm leading-relaxed text-chrome-muted">
                         The same blue heart. A different way of being. A form
                         reflects your past 7 days, and can change with your next
                         check-in.
@@ -125,8 +125,8 @@ export function FormsPage() {
                             className={
                                 'inline-flex min-h-11 cursor-pointer items-center justify-center rounded-[4px] border px-4 py-2 text-xs font-medium active:translate-y-px focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cream ' +
                                 (label === filter
-                                    ? 'border-mint bg-mint text-ink hover:bg-[#dcf0c3]'
-                                    : 'border-[#6e8975] bg-forest text-cream hover:border-mint hover:bg-forest-light')
+                                    ? 'border-mint bg-mint text-ink hover:bg-mint-hover'
+                                    : 'border-chrome-edge bg-forest text-cream hover:border-mint hover:bg-forest-light')
                             }
                         >
                             {label}
@@ -160,7 +160,7 @@ export function FormsPage() {
                         ))}
                     </ul>
                 ) : forms.loading ? (
-                    <Loading message="Loading the form guide…" />
+                    <Loading message="Loading the form guide…" shape="cards" />
                 ) : forms.error ? (
                     <Notice error={forms.error} onRetry={forms.reload} />
                 ) : (
@@ -209,7 +209,7 @@ export function FormsPage() {
                 >
                     Still <em className="text-mint">taking shape.</em>
                 </h2>
-                <p className="mt-4 max-w-2xl text-sm leading-relaxed text-[#c4d7c7]">
+                <p className="mt-4 max-w-2xl text-sm leading-relaxed text-chrome-muted">
                     When you answer Not sure, that letter stays open. Your Mimu
                     shows it as a ? in its code, turns a soft cyan and tilts its
                     head while it wonders. Nothing is missing from your
@@ -279,7 +279,7 @@ export function FormDetailPage() {
                 Back to all forms
             </Link>
             {form.loading ? (
-                <Loading />
+                <Loading message="Loading this form…" shape="feature" />
             ) : form.error ? (
                 <Notice error={form.error} onRetry={form.reload} />
             ) : (

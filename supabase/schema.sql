@@ -24,8 +24,8 @@ create table user_settings (
   auto_advance boolean not null default true,
   body_proportion text not null default 'original'
     check (body_proportion in ('original', 'chibi', 'lanky', 'stubby', 'sprout')),
-  theme text not null default 'system'
-    check (theme in ('light', 'dark', 'system')),
+  theme text not null default 'mixed'
+    check (theme in ('light', 'mixed', 'dark', 'system')),
   time_zone text,
   default_outfit jsonb,
   reminder_enabled boolean not null default false,

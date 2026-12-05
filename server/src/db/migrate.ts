@@ -64,6 +64,10 @@ export const MIGRATIONS: readonly MigrationDefinition[] = [
         filename: '20261209000000_restrict_retention_deletes.sql',
     },
     {
+        version: '20261210000000',
+        filename: '20261210000000_add_mixed_theme.sql',
+    },
+    {
         version: '20261211000000',
         filename: '20261211000000_add_pulse_opt_in.sql',
     },

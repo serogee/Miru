@@ -494,7 +494,7 @@ test('the theme preference persists, keeps legacy updates and rejects unknown th
             headers: { cookie },
             payload,
         });
-    assert.equal(first.json().preferences.theme, 'system');
+    assert.equal(first.json().preferences.theme, 'mixed');
     const chosen = { ...first.json().preferences, theme: 'dark' };
     assert.equal((await put(chosen)).json().theme, 'dark');
     const { theme, ...legacy } = chosen;
@@ -503,6 +503,10 @@ test('the theme preference persists, keeps legacy updates and rejects unknown th
     assert.equal(
         (await put({ ...chosen, theme: 'light' })).json().theme,
         'light',
+    );
+    assert.equal(
+        (await put({ ...chosen, theme: 'mixed' })).json().theme,
+        'mixed',
     );
     assert.equal(
         (await put({ ...chosen, theme: 'system' })).json().theme,
@@ -809,7 +813,7 @@ test('live mode calculates with Supabase profile, persists drafts in liveStore a
     assert.equal(updatedPrefs.json().weekStartsOn, 0);
     assert.equal(updatedPrefs.json().reducedMotion, true);
     assert.equal(updatedPrefs.json().bodyProportion, 'original');
-    assert.equal(updatedPrefs.json().theme, 'system');
+    assert.equal(updatedPrefs.json().theme, 'mixed');
 
     // User A starts, edits draft, and submits -> stored in liveStore (checkin_sessions), not state.json.
     const started = await app.inject({

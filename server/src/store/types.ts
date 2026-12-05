@@ -24,7 +24,7 @@ export const defaultPreferences: Preferences = {
     suggestions: false,
     autoAdvance: true,
     bodyProportion: 'original',
-    theme: 'system',
+    theme: 'mixed',
     timeZone: null,
     reminderEnabled: false,
     reminderTime: DEFAULT_REMINDER_TIME,

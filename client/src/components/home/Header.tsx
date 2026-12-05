@@ -43,7 +43,7 @@ export function Header() {
 
     return (
         <SiteHeader
-            className="site-header fixed left-0 right-0 top-0 z-30 bg-forest"
+            className="site-header theme-chrome fixed left-0 right-0 top-0 z-30 bg-forest"
             barClassName={styles.navWrap}
             actionsClassName={styles.navActions}
             figmaLayer="Navigation"
@@ -62,13 +62,7 @@ export function Header() {
                     </span>
                 </a>
             }
-            tabs={
-                <AppTabs
-                    signedIn={signedIn}
-                    isHome
-                    className="ml-[60px] below-wide:ml-[10px]"
-                />
-            }
+            tabs={<AppTabs signedIn={signedIn} isHome />}
             dewPill={
                 signedIn ? (
                     <StandaloneDewPill

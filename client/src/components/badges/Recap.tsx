@@ -39,7 +39,7 @@ export function RecapNotice({
         <div
             data-recap-notice
             role="status"
-            className="miru-toast pointer-events-auto w-full max-w-[340px] rounded border border-[#6e8975] bg-[#123d3e] px-3.5 py-3 text-xs text-cream shadow-[0_6px_20px_rgba(4,30,32,0.35)]"
+            className="miru-toast pointer-events-auto w-full max-w-[340px] rounded border border-chrome-edge bg-chrome-notice px-3.5 py-3 text-xs text-cream shadow-[0_6px_20px_rgba(4,30,32,0.35)]"
         >
             <div className="flex items-start gap-3">
                 <p className="min-w-0 flex-1 leading-relaxed">
