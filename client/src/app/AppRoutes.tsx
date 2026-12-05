@@ -63,15 +63,25 @@ function RouteContent() {
             ? 'Check-in | Miru'
             : location.pathname.includes('dashboard')
               ? 'My clearing | Miru'
-              : location.pathname === '/privacy'
-                ? 'Privacy | Miru'
-                : location.pathname === '/about'
-                  ? 'About | Miru'
-                  : location.pathname === '/contact'
-                    ? 'Contact | Miru'
-                    : location.pathname === '/references'
-                      ? 'References | Miru'
-                      : 'Miru';
+              : location.pathname === '/camp-pack'
+                ? 'Camp Pack | Miru'
+                : location.pathname === '/history'
+                  ? 'History | Miru'
+                  : location.pathname.startsWith('/mimu-forms')
+                    ? 'Mimu forms | Miru'
+                    : location.pathname === '/settings'
+                      ? 'Settings | Miru'
+                      : location.pathname === '/account-settings'
+                        ? 'Account settings | Miru'
+                        : location.pathname === '/privacy'
+                          ? 'Privacy | Miru'
+                          : location.pathname === '/about'
+                            ? 'About | Miru'
+                            : location.pathname === '/contact'
+                              ? 'Contact | Miru'
+                              : location.pathname === '/references'
+                                ? 'References | Miru'
+                                : 'Miru';
     }, [location.pathname]);
     return (
         <div

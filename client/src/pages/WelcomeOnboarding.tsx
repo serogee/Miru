@@ -52,7 +52,7 @@ const steps: {
         id: 'height',
         label: 'Height',
         prompt: 'How tall are you?',
-        help: 'Optional. Pick your preferred unit—you can switch between centimetres and feet & inches anytime.',
+        help: 'Optional. Pick your preferred unit, and switch between centimetres and feet & inches anytime.',
         tone: 'bg-[#acb87c]',
     },
     {
