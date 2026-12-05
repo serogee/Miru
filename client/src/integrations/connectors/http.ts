@@ -6,6 +6,7 @@ import {
     BadgesResponseSchema,
     FormSchema,
     HistoryPageSchema,
+    MetFormsResponseSchema,
     PreferencesSchema,
     PreviewSchema,
     ProfileResponseSchema,
@@ -474,6 +475,18 @@ export function createHttpServices(
             request('POST', '/wardrobe/unlock', WalletSchema, { itemId }),
         setDefaultOutfit: (outfit) =>
             request('PUT', '/wardrobe/default', WalletSchema, { outfit }),
+        setTodayOutfit: (outfit) =>
+            request('PUT', '/wardrobe/today', ReflectionSchema, { outfit }),
+        getMetForms: async (signal) =>
+            (
+                await request(
+                    'GET',
+                    '/met-forms',
+                    MetFormsResponseSchema,
+                    undefined,
+                    signal,
+                )
+            ).codes,
         openRecap: (weekStart) =>
             request(
                 'POST',
