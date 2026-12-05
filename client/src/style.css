@@ -70,6 +70,13 @@
     --fill-bar: #346757;
     --fill-primary: #2d6254;
     --ink-on-primary: #f4f3df;
+    --trend-rest: #21634a;
+    --trend-feelings: #356a8a;
+    --trend-pressure: #9a4e3c;
+    --trend-energy: #806a18;
+    --trend-movement: #2f7773;
+    --trend-food-drinks: #76527d;
+    --trend-access: #4f6470;
     --dot-grid:
         radial-gradient(
             circle at 50% 45%,
@@ -98,6 +105,13 @@
     --fill-bar: #9fcf8f;
     --fill-primary: #c6e6a8;
     --ink-on-primary: #153d3c;
+    --trend-rest: #7fd1a6;
+    --trend-feelings: #8cc3e8;
+    --trend-pressure: #f0a08c;
+    --trend-energy: #e2c766;
+    --trend-movement: #73cfc8;
+    --trend-food-drinks: #d3a6dc;
+    --trend-access: #a9bccb;
     --dot-grid:
         radial-gradient(
             circle at 50% 45%,
