@@ -1,6 +1,7 @@
 // Renders a contact sheet of every Mimu still for visual review.
-// Usage: npm run mimu:sheet [-- --proportions | --undecided]
+// Usage: npm run mimu:sheet [-- --proportions | --undecided | --outfits]
 // --undecided draws all 81 shape codes (each letter decided or ?) instead.
+// --outfits draws sitting forms and a standing reference wearing hand cosmetics.
 // Writes .local/mimu-sheet/ and never touches tracked files.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -14,6 +15,7 @@ import {
     renderMimu,
     type BodyProportion,
     type BuildVariant,
+    type CosmeticSelection,
     type FormKey,
 } from '../shared/mimu-rig/index.ts';
 
@@ -21,6 +23,7 @@ const SCALE = 4;
 const GAP = 4;
 const BUILDS: BuildVariant[] = ['slender', 'medium', 'fuller'];
 const undecided = process.argv.includes('--undecided');
+const outfits = process.argv.includes('--outfits');
 const proportions: BodyProportion[] = process.argv.includes('--proportions')
     ? BODY_PROPORTIONS
     : ['original'];
@@ -40,6 +43,31 @@ if (undecided) {
                 groundRow: null,
             })),
         );
+} else if (outfits) {
+    const sampleForms: FormKey[] = [
+        'cozy',
+        'sleepy',
+        'lantern',
+        'cloudy',
+        'sunny',
+    ];
+    const handOutfits: (CosmeticSelection | null)[] = [
+        null,
+        { hand: 'pond-lantern' },
+        { hand: 'dandelion' },
+        { hand: 'tiny-umbrella' },
+        { head: 'acorn-cap', neck: 'campfire-scarf', hand: 'pond-lantern' },
+    ];
+    for (const key of sampleForms) {
+        const code = FORMS[key].code;
+        const groundRow = Math.floor(groundFor(key));
+        rows.push(
+            handOutfits.map((outfit) => ({
+                pixels: renderMimu({ code, outfit }),
+                groundRow,
+            })),
+        );
+    }
 } else {
     for (const key of Object.keys(FORMS) as FormKey[]) {
         const code = key === 'unassigned' ? null : FORMS[key].code;
@@ -129,11 +157,17 @@ const outDir = resolve(import.meta.dirname, '../.local/mimu-sheet');
 mkdirSync(outDir, { recursive: true });
 const file = resolve(
     outDir,
-    undecided ? 'mimu-undecided-sheet.png' : 'mimu-sheet.png',
+    undecided
+        ? 'mimu-undecided-sheet.png'
+        : outfits
+          ? 'mimu-outfits-sheet.png'
+          : 'mimu-sheet.png',
 );
 writeFileSync(file, png);
 console.log(
     undecided
         ? `Wrote 81 shape codes to ${file}`
-        : `Wrote ${rows.length} forms × ${columns} stills (${proportions.join(', ')}) to ${file}`,
+        : outfits
+          ? `Wrote ${rows.length} forms × ${columns} outfit stills to ${file}`
+          : `Wrote ${rows.length} forms × ${columns} stills (${proportions.join(', ')}) to ${file}`,
 );

@@ -599,7 +599,6 @@ export function buildRig(
         return floating;
     }
     const rig = buildRigRaw(p, f, fKey, asset, bf, wear, t, opt);
-    opt.cosmetics?.(rig);
 
     // Drop rig so the lowest body/leg/foot point rests on targetGround
     const targetGround = opt.ground ?? GROUND;
@@ -663,6 +662,10 @@ export function buildRig(
     }
     for (const a of Object.values(rig.anchors)) a.y = Y(a.y);
     for (const j of Object.values(rig.joints)) j.y = Y(j.y);
+
+    // Apply cosmetics after the ground drop so sitting-pose hand checks
+    // (anchor.y > 74) and ground-clearance lifts see final ground coordinates.
+    opt.cosmetics?.(rig);
 
     // Keep held items above ground when sitting. Worn hand items move
     // together so their parts stay joined.
