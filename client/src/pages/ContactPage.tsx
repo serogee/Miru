@@ -161,11 +161,11 @@ export function ContactPage() {
                     aria-label="Contact overview"
                     className="mx-auto max-w-xl text-center"
                 >
-                    <span className="inline-flex items-center gap-2 rounded-full border border-[#496b60] bg-[#0d373b] px-3 py-1 font-mono text-xs text-mint">
+                    <span className="inline-flex items-center gap-2 rounded-full border border-chrome-border bg-chrome-raised px-3 py-1 font-mono text-xs text-mint">
                         // miru / contact
                     </span>
                     <h1 className={title + ' mt-3'}>Write to the clearing.</h1>
-                    <p className="mt-2.5 text-sm leading-relaxed text-[#c4d7c7]">
+                    <p className="mt-2.5 text-sm leading-relaxed text-chrome-muted">
                         Questions, bug reports, or kind notes: drop a letter
                         below or reach out directly.
                     </p>
@@ -380,7 +380,7 @@ export function ContactPage() {
 
                     <aside className="flex flex-col justify-between space-y-5 border-t border-paper-border bg-paper-sunken p-5 text-paper-ink md:border-l md:border-t-0 sm:p-6">
                         <div>
-                            <div className="relative h-32 overflow-hidden rounded-lg border border-[#496b60] bg-[#07282c]">
+                            <div className="relative h-32 overflow-hidden rounded-lg border border-chrome-border bg-forest-deep">
                                 <img
                                     src={clearingBanner}
                                     alt=""
@@ -388,7 +388,7 @@ export function ContactPage() {
                                 />
                                 <div
                                     aria-hidden="true"
-                                    className="absolute inset-0 bg-gradient-to-t from-[#07282c]/90 via-transparent to-transparent"
+                                    className="absolute inset-0 bg-gradient-to-t from-forest-deep/90 via-transparent to-transparent"
                                 />
                                 <SeatedMimu className="absolute bottom-1 right-3 h-20 w-auto" />
                                 <span className="absolute bottom-2.5 left-3 font-mono text-xs text-mint">
@@ -474,7 +474,7 @@ export function ContactPage() {
                     </p>
                 </section>
 
-                <footer className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-[#496b60]/70 pt-5 text-xs text-[#c4d7c7]">
+                <footer className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-chrome-border/70 pt-5 text-xs text-chrome-muted">
                     <span>
                         Made with care for quieter days by{' '}
                         <strong className="font-semibold text-cream">

@@ -50,9 +50,31 @@
     --color-bar-fill: var(--fill-bar);
     --color-paper-primary: var(--fill-primary);
     --color-paper-primary-ink: var(--ink-on-primary);
+    --color-chrome-muted: var(--chrome-muted);
+    --color-chrome-soft: var(--chrome-soft);
+    --color-chrome-border: var(--chrome-border);
+    --color-chrome-edge: var(--chrome-edge);
+    --color-chrome-moss: var(--chrome-moss);
+    --color-chrome-raised: var(--chrome-raised);
+    --color-chrome-notice: var(--chrome-notice);
+    --color-chrome-menu: var(--chrome-menu);
+    --color-chrome-selected: var(--chrome-selected);
+    --color-chrome-hover: var(--chrome-hover);
+    --color-mint-hover: var(--mint-hover);
 }
 
 :root {
+    --chrome-muted: #c4d7c7;
+    --chrome-soft: #d6e6d3;
+    --chrome-border: #496b60;
+    --chrome-edge: #6e8975;
+    --chrome-moss: #759174;
+    --chrome-raised: #0d373b;
+    --chrome-notice: #123d3e;
+    --chrome-menu: #0d3a3d;
+    --chrome-selected: #174a4d;
+    --chrome-hover: #1a5052;
+    --mint-hover: #dcf0c3;
     --surface-paper: #f4f3df;
     --surface-raised: #faf9ed;
     --surface-sunken: #e8edd9;

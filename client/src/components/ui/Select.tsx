@@ -394,7 +394,7 @@ export function Select({
                             className={`flex min-h-10 cursor-pointer items-center justify-between gap-2 rounded-lg px-3 py-2 text-sm transition-colors ${
                                 index === active
                                     ? 'bg-[#1c5556] text-mint'
-                                    : 'text-cream hover:bg-[#174a4d]'
+                                    : 'text-cream hover:bg-chrome-selected'
                             } ${index === selected ? 'font-semibold text-mint' : ''} ${
                                 option.disabled
                                     ? 'cursor-not-allowed opacity-50'

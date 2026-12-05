@@ -112,7 +112,7 @@ export function PrivacyPage() {
                     className="flex items-start justify-between gap-4 sm:gap-8"
                 >
                     <div className="min-w-0 flex-1">
-                        <span className="inline-flex items-center gap-2 rounded-full border border-[#496b60] bg-[#0d373b] px-3 py-1 text-xs font-medium text-[#d6e6d3]">
+                        <span className="inline-flex items-center gap-2 rounded-full border border-chrome-border bg-chrome-raised px-3 py-1 text-xs font-medium text-chrome-soft">
                             <span
                                 aria-hidden="true"
                                 className="size-2 rounded-full bg-mint"
@@ -124,7 +124,7 @@ export function PrivacyPage() {
                                 ? 'About your demo data.'
                                 : 'About your data.'}
                         </h1>
-                        <p className="mt-3 max-w-xl text-sm leading-relaxed text-[#c4d7c7]">
+                        <p className="mt-3 max-w-xl text-sm leading-relaxed text-chrome-muted">
                             Plain words on what Miru keeps, what Mimu AI sees,
                             and how you stay in control.
                         </p>
@@ -136,14 +136,14 @@ export function PrivacyPage() {
                     aria-label="Privacy highlights"
                     className="mt-5 grid gap-3 text-xs text-cream sm:grid-cols-3"
                 >
-                    <div className="flex h-full items-center gap-2.5 rounded-xl border border-[#496b60] bg-[#0d373b] px-4 py-3.5">
+                    <div className="flex h-full items-center gap-2.5 rounded-xl border border-chrome-border bg-chrome-raised px-4 py-3.5">
                         <ShieldCheck
                             className="size-4 shrink-0 text-mint"
                             aria-hidden="true"
                         />
                         <span>No ads or tracking scripts</span>
                     </div>
-                    <div className="flex h-full items-center gap-2.5 rounded-xl border border-[#496b60] bg-[#0d373b] px-4 py-3.5">
+                    <div className="flex h-full items-center gap-2.5 rounded-xl border border-chrome-border bg-chrome-raised px-4 py-3.5">
                         <Sparkles
                             className="size-4 shrink-0 text-mint"
                             aria-hidden="true"
@@ -152,7 +152,7 @@ export function PrivacyPage() {
                             AI never sees your name, DOB, or measurements
                         </span>
                     </div>
-                    <div className="flex h-full items-center gap-2.5 rounded-xl border border-[#496b60] bg-[#0d373b] px-4 py-3.5">
+                    <div className="flex h-full items-center gap-2.5 rounded-xl border border-chrome-border bg-chrome-raised px-4 py-3.5">
                         <Trash2
                             className="size-4 shrink-0 text-mint"
                             aria-hidden="true"
@@ -175,7 +175,7 @@ export function PrivacyPage() {
                                 className={`inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-full border px-3.5 py-2 text-xs font-medium transition-colors ${
                                     active
                                         ? 'border-mint bg-mint text-ink'
-                                        : 'border-[#496b60] bg-[#0d373b] text-[#d6e6d3] hover:border-mint hover:text-cream'
+                                        : 'border-chrome-border bg-chrome-raised text-chrome-soft hover:border-mint hover:text-cream'
                                 }`}
                             >
                                 {section.label}
@@ -203,7 +203,7 @@ export function PrivacyPage() {
                                                 className={`block border-l-2 py-2 pl-3 text-xs leading-snug transition-colors ${
                                                     active
                                                         ? 'border-mint font-semibold text-cream'
-                                                        : 'border-[#496b60] text-[#c4d7c7] hover:border-[#8db39a] hover:text-cream'
+                                                        : 'border-chrome-border text-chrome-muted hover:border-[#8db39a] hover:text-cream'
                                                 }`}
                                             >
                                                 {section.label}
@@ -213,7 +213,7 @@ export function PrivacyPage() {
                                 })}
                             </ul>
                         </nav>
-                        <div className="mt-6 rounded-xl border border-[#496b60] bg-[#0d373b] p-4">
+                        <div className="mt-6 rounded-xl border border-chrome-border bg-chrome-raised p-4">
                             <p className="text-xs font-semibold text-cream">
                                 Quick actions
                             </p>
@@ -225,7 +225,7 @@ export function PrivacyPage() {
                                     Account settings
                                 </Link>
                                 <Link
-                                    className="inline-flex min-h-11 items-center text-xs text-[#c4d7c7] underline-offset-4 hover:text-cream hover:underline"
+                                    className="inline-flex min-h-11 items-center text-xs text-chrome-muted underline-offset-4 hover:text-cream hover:underline"
                                     to="/"
                                 >
                                     Back to Miru

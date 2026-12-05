@@ -20,7 +20,7 @@ class ErrorBoundary extends Component<
                     <h1 className="font-display text-3xl">
                         Something unexpected happened.
                     </h1>
-                    <p className="mt-3 text-sm leading-relaxed text-[#c4d7c7]">
+                    <p className="mt-3 text-sm leading-relaxed text-chrome-muted">
                         Your saved check-ins are safe. Reload this page or
                         return to the homepage.
                     </p>

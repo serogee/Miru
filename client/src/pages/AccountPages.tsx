@@ -248,7 +248,7 @@ function SettingsNav() {
         'relative inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-t-xl border border-b-0 px-2.5 py-2.5 text-xs transition-colors sm:gap-2 sm:px-4 ' +
         (isActive
             ? '-mb-px z-10 border-paper-border bg-paper font-semibold text-paper-ink'
-            : 'border-[#496b60] bg-[#0d373b] font-medium text-[#c4d7c7] hover:bg-[#123c3f] hover:text-cream');
+            : 'border-chrome-border bg-chrome-raised font-medium text-chrome-muted hover:bg-forest-light hover:text-cream');
 
     return (
         <nav aria-label="Settings pages" className="flex items-end gap-1.5">
@@ -269,7 +269,7 @@ function SettingsNav() {
                 </NavLink>
             </div>
             <Link
-                className="ml-auto inline-flex min-h-11 shrink-0 items-center gap-2 rounded-lg px-2 py-2 text-xs font-medium text-[#c4d7c7] transition-colors hover:bg-[#123c3f] hover:text-mint sm:px-2.5"
+                className="ml-auto inline-flex min-h-11 shrink-0 items-center gap-2 rounded-lg px-2 py-2 text-xs font-medium text-chrome-muted transition-colors hover:bg-forest-light hover:text-mint sm:px-2.5"
                 to="/dashboard"
                 aria-label="Back to my clearing"
                 title="Back to my clearing"
@@ -391,13 +391,13 @@ export function ProfilePage() {
                     )
                 )}
             </div>
-            <section className="mt-6 rounded-xl border border-[#496b60] bg-[#0d373b] p-5 text-cream sm:px-7">
+            <section className="mt-6 rounded-xl border border-chrome-border bg-chrome-raised p-5 text-cream sm:px-7">
                 <div className="flex flex-wrap items-center justify-between gap-4">
                     <div className="max-w-lg">
                         <h2 className="font-display text-2xl">
                             {isDemo ? 'Demo data' : 'Your data'}
                         </h2>
-                        <p className="mt-2 text-xs leading-relaxed text-[#c4d7c7]">
+                        <p className="mt-2 text-xs leading-relaxed text-chrome-muted">
                             {isDemo
                                 ? 'You are using a local demo account.'
                                 : signedIn

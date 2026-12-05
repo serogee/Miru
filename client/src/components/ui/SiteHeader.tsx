@@ -71,7 +71,7 @@ export function AppTabs({
     const navClass =
         variant === 'bar'
             ? `desktop-nav flex h-full items-stretch gap-1 ${className}`.trim()
-            : `flex h-11 items-stretch justify-between gap-1 overflow-x-auto border-b border-[#496b60] px-3 [scrollbar-width:none] ${className}`.trim();
+            : `flex h-11 items-stretch justify-between gap-1 overflow-x-auto border-b border-chrome-border px-3 [scrollbar-width:none] ${className}`.trim();
 
     return (
         <nav aria-label="Main navigation" className={navClass}>
@@ -175,7 +175,7 @@ export function SiteHeader({
     mobileDrawer,
     notice,
     className = 'relative z-30 shrink-0 bg-forest/95',
-    barClassName = 'flex h-[90px] items-stretch gap-4 border-b border-[#496b60] px-[30px] compact:h-[77px] compact:px-4 short-view:h-14 [@media(max-height:450px)]:h-12 lg:gap-8',
+    barClassName = 'flex h-[90px] items-stretch gap-4 border-b border-chrome-border px-[30px] compact:h-[77px] compact:px-4 short-view:h-14 [@media(max-height:450px)]:h-12 lg:gap-8',
     actionsClassName = 'ml-auto flex items-center gap-2 sm:gap-3',
     figmaLayer,
 }: {
@@ -205,7 +205,7 @@ export function SiteHeader({
                     </div>
                 ) : (
                     caption && (
-                        <span className="hidden self-center text-xs text-[#c4d7c7] sm:block">
+                        <span className="hidden self-center text-xs text-chrome-muted sm:block">
                             {caption}
                         </span>
                     )

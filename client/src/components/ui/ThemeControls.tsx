@@ -30,7 +30,7 @@ export function ThemeChoiceRow({
             role="radiogroup"
             aria-label="Theme"
             className={`grid grid-cols-3 gap-1 rounded-xl p-1 ${
-                tone === 'dark' ? 'bg-[#07282c]/75' : 'bg-paper-sunken'
+                tone === 'dark' ? 'bg-forest-deep/75' : 'bg-paper-sunken'
             }`}
         >
             {OPTIONS.map(({ id, label, Icon }) => {
@@ -51,7 +51,7 @@ export function ThemeChoiceRow({
                                     ? 'bg-mint text-ink'
                                     : 'bg-paper-primary text-paper-primary-ink'
                                 : tone === 'dark'
-                                  ? 'text-cream hover:bg-[#174a4d]'
+                                  ? 'text-cream hover:bg-chrome-selected'
                                   : 'text-paper-ink hover:bg-paper-accent'
                         }`}
                     >
