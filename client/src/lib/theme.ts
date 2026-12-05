@@ -28,6 +28,13 @@ export const THEME_TOKENS = {
         barFill: '#346757',
         paperPrimary: '#2d6254',
         paperPrimaryInk: '#f4f3df',
+        trendRest: '#21634a',
+        trendFeelings: '#356a8a',
+        trendPressure: '#9a4e3c',
+        trendEnergy: '#806a18',
+        trendMovement: '#2f7773',
+        trendFoodDrinks: '#76527d',
+        trendAccess: '#4f6470',
     },
     dark: {
         paper: '#0d373b',
@@ -47,6 +54,13 @@ export const THEME_TOKENS = {
         barFill: '#9fcf8f',
         paperPrimary: '#c6e6a8',
         paperPrimaryInk: '#153d3c',
+        trendRest: '#7fd1a6',
+        trendFeelings: '#8cc3e8',
+        trendPressure: '#f0a08c',
+        trendEnergy: '#e2c766',
+        trendMovement: '#73cfc8',
+        trendFoodDrinks: '#d3a6dc',
+        trendAccess: '#a9bccb',
     },
 } as const;
 

@@ -11,13 +11,17 @@ import {
 } from '../components/ui/primitives';
 
 export const trendSeries = [
-    { id: 'rest', label: 'Rest', color: '#21634A' },
-    { id: 'feelings', label: 'Feelings', color: '#356A8A' },
-    { id: 'pressure', label: 'Pressure', color: '#9A4E3C' },
-    { id: 'energy', label: 'Energy', color: '#806A18' },
-    { id: 'movement', label: 'Movement', color: '#2F7773' },
-    { id: 'food-drinks', label: 'Food & drinks', color: '#76527D' },
-    { id: 'access', label: 'Access', color: '#4F6470' },
+    { id: 'rest', label: 'Rest', color: 'var(--trend-rest)' },
+    { id: 'feelings', label: 'Feelings', color: 'var(--trend-feelings)' },
+    { id: 'pressure', label: 'Pressure', color: 'var(--trend-pressure)' },
+    { id: 'energy', label: 'Energy', color: 'var(--trend-energy)' },
+    { id: 'movement', label: 'Movement', color: 'var(--trend-movement)' },
+    {
+        id: 'food-drinks',
+        label: 'Food & drinks',
+        color: 'var(--trend-food-drinks)',
+    },
+    { id: 'access', label: 'Access', color: 'var(--trend-access)' },
 ];
 
 export function entryProvenance(record: Reflection) {
@@ -476,7 +480,7 @@ export function ReflectionTrends({
                                 key={series.id}
                                 data-trend-series={series.id}
                                 fill="none"
-                                stroke={series.color}
+                                style={{ stroke: series.color }}
                                 strokeWidth={2}
                             >
                                 {trendEdges(
@@ -513,11 +517,11 @@ export function ReflectionTrends({
                                                     ? 4.5
                                                     : 3
                                             }
-                                            fill={
-                                                record.sample
-                                                    ? '#f4f3df'
-                                                    : series.color
-                                            }
+                                            style={{
+                                                fill: record.sample
+                                                    ? 'var(--surface-paper)'
+                                                    : series.color,
+                                            }}
                                             vectorEffect="non-scaling-stroke"
                                         >
                                             <title>
