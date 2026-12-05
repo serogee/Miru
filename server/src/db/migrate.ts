@@ -154,26 +154,56 @@ export async function runMigrations(
             }
         }
 
-        // If this Supabase database was originally created from supabase/schema.sql
-        // before the migration table existed, record the baseline as applied.
+        // If this Supabase database was created from supabase/schema.sql before
+        // the migration table existed, adopt the baseline (or every migration
+        // up to schema.sql's embedded schema_baseline marker when present).
         let baselineAdopted = false;
         if (appliedVersions.size === 0) {
             const check = await client.query<{ existing: string | null }>(
                 "SELECT to_regclass('public.profiles') AS existing",
             );
             if (check.rows[0]?.existing) {
+                let adoptUpTo = baseline.version;
+                const markerTable = await client.query<{
+                    existing: string | null;
+                }>(
+                    "SELECT to_regclass('miru_internal.schema_baseline') AS existing",
+                );
+                if (markerTable.rows[0]?.existing) {
+                    const marker = await client.query<{
+                        version: string | null;
+                    }>(
+                        'SELECT max(version) AS version FROM miru_internal.schema_baseline',
+                    );
+                    const markedVersion = marker.rows[0]?.version;
+                    if (markedVersion) {
+                        if (markedVersion > newestKnown) {
+                            throw new Error(
+                                `The database is newer than this server (found schema baseline ${markedVersion}, newest known is ${newestKnown}). Deploy a newer server.`,
+                            );
+                        }
+                        adoptUpTo = markedVersion;
+                    }
+                }
+                const toAdopt = migrations.filter(
+                    (migration) => migration.version <= adoptUpTo,
+                );
                 await client.query('BEGIN');
                 try {
-                    await client.query(
-                        'INSERT INTO miru_internal.schema_migrations (version, filename) VALUES ($1, $2)',
-                        [baseline.version, baseline.filename],
-                    );
+                    for (const migration of toAdopt) {
+                        await client.query(
+                            'INSERT INTO miru_internal.schema_migrations (version, filename) VALUES ($1, $2)',
+                            [migration.version, migration.filename],
+                        );
+                    }
                     await client.query('COMMIT');
                 } catch (error) {
                     await client.query('ROLLBACK');
                     throw error;
                 }
-                appliedVersions.add(baseline.version);
+                for (const migration of toAdopt) {
+                    appliedVersions.add(migration.version);
+                }
                 baselineAdopted = true;
             }
         }
