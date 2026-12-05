@@ -9,8 +9,13 @@ import {
     FORMS,
     H,
     W,
+    applyCosmetics,
+    groundFor,
+    poseFor,
     renderMimu,
+    type FormKey,
 } from '../../../../shared/mimu-rig';
+import { BUILD, buildRig } from '../../../../shared/mimu-rig/engine';
 
 const sum = (pixels: Uint8ClampedArray) =>
     pixels.reduce((total, value) => total + value, 0);
@@ -67,6 +72,55 @@ describe('Camp Pack', () => {
             expect(bottom.every((value, i) => i % 4 !== 3 || value === 0)).toBe(
                 true,
             );
+        }
+    });
+
+    it('renders sitting hand cosmetics in front of sitting feet after ground drop', () => {
+        const sittingForms: FormKey[] = ['cozy', 'sleepy', 'lantern', 'cloudy'];
+        const handItems = [
+            'pond-lantern',
+            'dandelion',
+            'tiny-umbrella',
+        ] as const;
+        for (const formKey of sittingForms) {
+            const pose = poseFor(formKey, 'form');
+            for (const hand of handItems) {
+                const rig = buildRig(
+                    { ...pose, wave: 0, bob: 0 },
+                    formKey,
+                    BUILD.medium,
+                    {},
+                    1,
+                    {
+                        snap: true,
+                        prop: 'original',
+                        headsize: 'drawn',
+                        ground: groundFor(formKey, 'form'),
+                        staticPose: true,
+                        cosmetics: (target) =>
+                            applyCosmetics(
+                                target,
+                                { hand },
+                                { bf: BUILD.medium },
+                            ),
+                    },
+                );
+                expect(
+                    rig.anchors.hand.y,
+                    `${formKey}/${hand}`,
+                ).toBeGreaterThan(74);
+                const cosmeticLayers = rig.layers.filter((layer) =>
+                    Boolean(layer.groundClamp),
+                );
+                expect(
+                    cosmeticLayers.length,
+                    `${formKey}/${hand}`,
+                ).toBeGreaterThan(0);
+                expect(
+                    Math.max(...cosmeticLayers.map((layer) => layer.rank)),
+                    `${formKey}/${hand}`,
+                ).toBeGreaterThan(5.5);
+            }
         }
     });
 });
