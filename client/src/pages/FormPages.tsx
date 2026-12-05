@@ -14,12 +14,47 @@ import {
     secondary,
     SeatedMimu,
 } from '../components/ui/primitives';
-import { formRig } from '../../../shared/presentation';
+import {
+    formRig,
+    undecidedAlt,
+    undecidedShapeName,
+} from '../../../shared/presentation';
+import type { MimuRig } from '../../../shared/contracts';
+
+const FILTERS = [
+    'All forms',
+    'Rested',
+    'Sleepy',
+    'Taking it slow',
+    'Still taking shape',
+];
+const SHAPING = 'Still taking shape';
+
+/** Example shapes with one to four open letters. */
+const OPEN_SHAPES = [
+    { code: 'RPC?', caption: 'One letter is still open.' },
+    { code: 'RP??', caption: 'Two letters are still open.' },
+    { code: 'R???', caption: 'Three letters are still open.' },
+    { code: '????', caption: 'Every letter is still open.' },
+];
+
+/** What each open letter changes, shown on its own. */
+const OPEN_CUES = [
+    { code: '?PCE', letter: 'Rest', cue: 'Small dot eyes' },
+    { code: 'R?CE', letter: 'Feelings', cue: 'A wavy mouth' },
+    { code: 'RP?E', letter: 'Pressure', cue: 'One shoulder shrugs' },
+    { code: 'RPC?', letter: 'Energy', cue: 'Legs melt into a puddle' },
+];
+
+function shapeRig(code: string): MimuRig {
+    return { code, build: 'medium', alt: undecidedAlt(code) };
+}
 
 export function FormsPage() {
     const { api } = useServices();
     const forms = useResource((signal) => api.getForms(signal), [api]);
     const [filter, setFilter] = useState('All forms');
+    const shaping = filter === SHAPING;
     const cards =
         forms.value?.filter(
             (f) =>
@@ -71,7 +106,9 @@ export function FormsPage() {
                         A familiar <em className="text-mint">feeling.</em>
                     </h2>
                     <p role="status" className="text-xs">
-                        {cards.length} forms shown
+                        {shaping
+                            ? `${OPEN_SHAPES.length} shapes shown`
+                            : `${cards.length} forms shown`}
                     </p>
                 </div>
                 <div
@@ -79,26 +116,50 @@ export function FormsPage() {
                     aria-label="Filter Mimu forms"
                     className="my-6 flex flex-wrap gap-2"
                 >
-                    {['All forms', 'Rested', 'Sleepy', 'Taking it slow'].map(
-                        (label) => (
-                            <button
-                                key={label}
-                                type="button"
-                                aria-pressed={filter === label}
-                                onClick={() => setFilter(label)}
+                    {FILTERS.map((label) => (
+                        <button
+                            key={label}
+                            type="button"
+                            aria-pressed={filter === label}
+                            onClick={() => setFilter(label)}
+                            className={
+                                'inline-flex min-h-11 cursor-pointer items-center justify-center rounded-[4px] border px-4 py-2 text-xs font-medium active:translate-y-px focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cream ' +
+                                (label === filter
+                                    ? 'border-mint bg-mint text-ink hover:bg-[#dcf0c3]'
+                                    : 'border-[#6e8975] bg-forest text-cream hover:border-mint hover:bg-forest-light')
+                            }
+                        >
+                            {label}
+                        </button>
+                    ))}
+                </div>
+                {shaping ? (
+                    <ul className="grid gap-4 min-[480px]:grid-cols-2 lg:grid-cols-4">
+                        {OPEN_SHAPES.map(({ code, caption }) => (
+                            <li
+                                key={code}
                                 className={
-                                    'inline-flex min-h-11 cursor-pointer items-center justify-center rounded-[4px] border px-4 py-2 text-xs font-medium active:translate-y-px focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cream ' +
-                                    (label === filter
-                                        ? 'border-mint bg-mint text-ink hover:bg-[#dcf0c3]'
-                                        : 'border-[#6e8975] bg-forest text-cream hover:border-mint hover:bg-forest-light')
+                                    paper + ' flex h-full flex-col p-4 sm:p-5'
                                 }
                             >
-                                {label}
-                            </button>
-                        ),
-                    )}
-                </div>
-                {forms.loading ? (
+                                <span className="text-xs font-semibold">
+                                    {code}
+                                </span>
+                                <Portrait
+                                    rig={shapeRig(code)}
+                                    animated
+                                    className="my-2 h-44 w-full"
+                                />
+                                <h3 className="font-display text-2xl">
+                                    {undecidedShapeName(code)}
+                                </h3>
+                                <p className="mt-3 text-sm leading-relaxed">
+                                    {caption}
+                                </p>
+                            </li>
+                        ))}
+                    </ul>
+                ) : forms.loading ? (
                     <Loading message="Loading the form guide…" />
                 ) : forms.error ? (
                     <Notice error={forms.error} onRetry={forms.reload} />
@@ -136,6 +197,42 @@ export function FormsPage() {
                         ))}
                     </ul>
                 )}
+            </section>
+            <section
+                id="still-taking-shape"
+                aria-labelledby="still-taking-shape-title"
+                className="mt-16"
+            >
+                <h2
+                    id="still-taking-shape-title"
+                    className="font-display text-3xl sm:text-4xl"
+                >
+                    Still <em className="text-mint">taking shape.</em>
+                </h2>
+                <p className="mt-4 max-w-2xl text-sm leading-relaxed text-[#c4d7c7]">
+                    When you answer Not sure, that letter stays open. Your Mimu
+                    shows it as a ? in its code, turns a soft cyan and tilts its
+                    head while it wonders. Nothing is missing from your
+                    check-in, and the letter can settle next time.
+                </p>
+                <div className="mt-6 grid gap-4 min-[480px]:grid-cols-2 lg:grid-cols-4">
+                    {OPEN_CUES.map(({ code, letter, cue }) => (
+                        <div
+                            key={code}
+                            className={paper + ' flex flex-col p-4 sm:p-5'}
+                        >
+                            <span className="text-xs font-semibold">
+                                {letter} is open: {code}
+                            </span>
+                            <Portrait
+                                rig={shapeRig(code)}
+                                animated
+                                className="my-2 h-40 w-full"
+                            />
+                            <p className="text-sm font-semibold">{cue}</p>
+                        </div>
+                    ))}
+                </div>
             </section>
             <section className="my-16 grid gap-6 md:grid-cols-2">
                 <h2 className="font-display text-3xl leading-tight">
