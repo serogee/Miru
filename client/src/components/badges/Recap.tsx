@@ -81,10 +81,12 @@ export function RecapNotice({
 export function RecapDialog({
     week,
     items,
+    onOpened,
     onClose,
 }: {
     week: RecapWeek;
     items: Reflection[];
+    onOpened?: () => void;
     onClose: () => void;
 }) {
     const { api } = useServices();
@@ -98,15 +100,13 @@ export function RecapDialog({
         // Open once per dialog, even when React runs effects twice.
         if (opened.current) return;
         opened.current = true;
-        const key = `recap:${week.weekStart}`;
-        api.getWallet()
-            .then(async (before) => {
-                const held = before.entries.some((e) => e.eventKey === key);
-                await api.openRecap(week.weekStart);
-                setEarned(held ? 'held' : 'earned');
+        api.openRecap(week.weekStart)
+            .then((result) => {
+                setEarned(result.awarded ? 'earned' : 'held');
+                onOpened?.();
             })
             .catch((reason) => setError(asError(reason)));
-    }, [api, week.weekStart]);
+    }, [api, onOpened, week.weekStart]);
     return (
         <Dialog title="Last week in review" onClose={onClose}>
             <div data-recap-dialog>

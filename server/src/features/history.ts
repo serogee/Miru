@@ -146,6 +146,7 @@ export function registerHistoryRoutes(
                     request.params.id,
                     liveCaller.userId,
                     liveCaller.token,
+                    input.expectedRevision,
                 );
                 if (!removed)
                     throw new ServiceError(

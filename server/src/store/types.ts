@@ -216,6 +216,7 @@ export interface LiveStore {
         id: string,
         userId: string,
         accessToken: string,
+        expectedRevision?: number,
     ): Promise<boolean>;
     clearUserData(userId: string, accessToken: string): Promise<void>;
     readCheckin(

@@ -526,10 +526,14 @@ export function DashboardPage() {
         saveReminderDismissedDay(welcomeBackKey, todayStr);
         setReminderDismissedDay(todayStr);
     }
-    function finishRecapNotice(open: boolean) {
+    function markRecapDone() {
         if (!recapWeek) return;
         saveRecapDoneWeek(welcomeBackKey, recapWeek.weekStart);
         setRecapDoneWeek(recapWeek.weekStart);
+    }
+    function finishRecapNotice(open: boolean) {
+        if (!recapWeek) return;
+        if (!open) markRecapDone();
         setRecapOpen(open);
     }
     const historyContent = (
@@ -826,6 +830,7 @@ export function DashboardPage() {
                 <RecapDialog
                     week={recapWeek}
                     items={items}
+                    onOpened={markRecapDone}
                     onClose={() => setRecapOpen(false)}
                 />
             )}
