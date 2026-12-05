@@ -1,7 +1,13 @@
 import { Dices, Droplet, Shirt } from 'lucide-react';
-import { useEffect, useState } from 'react';
-import { Link } from 'react-router';
-import type { MimuRig, Outfit, Wallet } from '../../../shared/contracts';
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useSearchParams } from 'react-router';
+import type {
+    MimuForm,
+    MimuRig,
+    Outfit,
+    Reflection,
+    Wallet,
+} from '../../../shared/contracts';
 import {
     COSMETIC_CATALOGUE,
     COSMETIC_SLOTS,
@@ -9,14 +15,15 @@ import {
     type CosmeticEntry,
     type CosmeticSlot,
 } from '../../../shared/cosmetics';
-import { resultRig } from '../../../shared/presentation';
+import { formRig, resultRig } from '../../../shared/presentation';
 import { DEW } from '../../../shared/rewards';
 import { asError, useServices } from '../app/Services';
 import { BadgeShelf } from '../components/badges/BadgeShelf';
 import { CosmeticIcon } from '../components/camp/CosmeticIcon';
-import { publishDewBalance, useDewBalance } from '../lib/dew';
+import { Select } from '../components/ui/Select';
 import {
     Loading,
+    localToday,
     Notice,
     Page,
     Portrait,
@@ -24,6 +31,7 @@ import {
     quiet,
     secondary,
 } from '../components/ui/primitives';
+import { publishDewBalance, useDewBalance } from '../lib/dew';
 
 const SLOT_NAMES: Record<CosmeticSlot, string> = {
     head: 'Head',
@@ -49,14 +57,23 @@ function isClassic(outfit: Outfit | null) {
 }
 
 /**
- * The Camp Pack: try items on Mimu, unlock them with Dew and choose the
- * outfit each new day starts from. Trying on never spends Dew.
+ * The Camp Pack: try items on Mimu, unlock them with Dew, dress today's Mimu,
+ * and choose the outfit each new day starts from. Trying on never spends Dew.
  */
 export function CampPackPage() {
-    const { api, signedIn } = useServices();
+    const { api, account, signedIn } = useServices();
+    const [params, setParams] = useSearchParams();
+    const requestedForm = params.get('form')?.trim().toUpperCase() || null;
+    const todayStr = localToday(account?.preferences.timeZone);
     const [wallet, setWallet] = useState<Wallet | null>(null);
     const sharedBalance = useDewBalance({ signedIn, fetch: false });
-    const [rig, setRig] = useState<MimuRig>(CLASSIC_RIG);
+    const [latestRig, setLatestRig] = useState<MimuRig>(CLASSIC_RIG);
+    const [todayEntry, setTodayEntry] = useState<Reflection | null>(null);
+    const [forms, setForms] = useState<MimuForm[]>([]);
+    const [metCodes, setMetCodes] = useState<string[]>([]);
+    const [selectedForm, setSelectedForm] = useState<string>(
+        requestedForm ?? '',
+    );
     const [tryOn, setTryOn] = useState<Outfit>({});
     const [tab, setTab] = useState<'pack' | 'finds'>('pack');
     const [busy, setBusy] = useState(false);
@@ -64,27 +81,62 @@ export function CampPackPage() {
     const [message, setMessage] = useState('');
 
     useEffect(() => {
+        if (requestedForm) setSelectedForm(requestedForm);
+    }, [requestedForm]);
+
+    useEffect(() => {
         if (!signedIn) return;
         const controller = new AbortController();
-        api.getWallet(controller.signal)
-            .then((loaded) => {
+        Promise.all([
+            api.getWallet(controller.signal),
+            api.listHistory({ limit: 10 }, controller.signal).catch(() => null),
+        ])
+            .then(([loaded, historyPage]) => {
+                if (controller.signal.aborted) return;
                 setWallet(loaded);
                 publishDewBalance(loaded.balance);
-                setTryOn(loaded.defaultOutfit ?? {});
+                const latest = historyPage?.items[0] ?? null;
+                if (latest) setLatestRig(resultRig(latest.result));
+                const matchToday =
+                    historyPage?.items.find(
+                        (item) => !item.sample && item.entryDate === todayStr,
+                    ) ?? null;
+                setTodayEntry(matchToday);
+                setTryOn(matchToday?.outfit ?? loaded.defaultOutfit ?? {});
             })
             .catch((reason) => {
                 if (!controller.signal.aborted) setError(asError(reason));
             });
-        api.listHistory({ limit: 1 }, controller.signal)
-            .then((page) => {
-                const latest = page.items[0];
-                if (latest) setRig(resultRig(latest.result));
+        api.getForms(controller.signal)
+            .then((loaded) => {
+                if (!controller.signal.aborted) setForms(loaded);
             })
             .catch(() => {
-                // Try-on falls back to the classic slime.
+                // Form switcher is optional if catalog lookup fails.
+            });
+        api.getMetForms(controller.signal)
+            .then((codes) => {
+                if (!controller.signal.aborted) setMetCodes(codes);
+            })
+            .catch(() => {
+                // Met forms list is optional.
             });
         return () => controller.abort();
-    }, [api, signedIn]);
+    }, [api, signedIn, todayStr]);
+
+    const switcherForms = useMemo(() => {
+        const codes = new Set(metCodes);
+        if (selectedForm) codes.add(selectedForm);
+        return forms.filter((form) => codes.has(form.code));
+    }, [forms, metCodes, selectedForm]);
+
+    const activeRig = useMemo(() => {
+        if (selectedForm) {
+            const matched = forms.find((form) => form.code === selectedForm);
+            if (matched) return formRig(matched);
+        }
+        return latestRig;
+    }, [forms, latestRig, selectedForm]);
 
     if (!signedIn)
         return (
@@ -114,6 +166,26 @@ export function CampPackPage() {
     );
     const savedDefault = wallet?.defaultOutfit ?? null;
     const isDefault = sameOutfit(tryOn, savedDefault);
+    const isTodayOutfit =
+        Boolean(todayEntry) && sameOutfit(tryOn, todayEntry?.outfit ?? null);
+
+    async function wearToday() {
+        if (!todayEntry) return;
+        setBusy(true);
+        setError(null);
+        setMessage('');
+        try {
+            const updated = await api.setTodayOutfit(
+                isClassic(tryOn) ? null : tryOn,
+            );
+            setTodayEntry(updated);
+            setMessage("Updated today's Mimu outfit.");
+        } catch (reason) {
+            setError(asError(reason));
+        } finally {
+            setBusy(false);
+        }
+    }
 
     function toggle(item: CosmeticEntry) {
         setMessage('');
@@ -169,11 +241,44 @@ export function CampPackPage() {
                             {displayedBalance} Dew
                         </p>
                         <Portrait
-                            rig={rig}
+                            rig={activeRig}
                             outfit={tryOn}
                             animated
                             className="my-4 h-[220px] w-[150px]"
                         />
+                        {switcherForms.length > 0 && (
+                            <label className="mb-3 grid w-full gap-1 text-left text-xs text-chrome-muted">
+                                <span>Try on as</span>
+                                <Select
+                                    aria-label="Try on as form"
+                                    data-camp-form-switcher
+                                    value={selectedForm}
+                                    className="min-h-10 w-full cursor-pointer rounded border border-chrome-border bg-forest-deep px-3 py-1.5 text-xs text-cream"
+                                    onChange={(event) => {
+                                        const next = event.target.value;
+                                        setSelectedForm(next);
+                                        if (next)
+                                            setParams(
+                                                { form: next },
+                                                { replace: true },
+                                            );
+                                        else setParams({}, { replace: true });
+                                    }}
+                                >
+                                    <option value="">
+                                        Latest check-in Mimu
+                                    </option>
+                                    {switcherForms.map((form) => (
+                                        <option
+                                            key={form.code}
+                                            value={form.code}
+                                        >
+                                            {form.code} — {form.name}
+                                        </option>
+                                    ))}
+                                </Select>
+                            </label>
+                        )}
                         <div className="flex flex-wrap justify-center gap-2">
                             <button
                                 type="button"
@@ -200,29 +305,64 @@ export function CampPackPage() {
                                 Classic Mimu
                             </button>
                         </div>
-                        <button
-                            type="button"
-                            className={primary + ' mt-4 w-full'}
-                            disabled={busy || tryingUnowned || isDefault}
-                            onClick={() =>
-                                run(
-                                    () =>
-                                        api.setDefaultOutfit(
-                                            isClassic(tryOn) ? null : tryOn,
-                                        ),
-                                    'Mimu will wear this on each new day.',
-                                )
-                            }
-                        >
-                            <Shirt className="mr-2 size-4" aria-hidden="true" />
-                            Wear on each new day
-                        </button>
+                        <div className="mt-4 grid w-full gap-2">
+                            <button
+                                type="button"
+                                data-wear-today
+                                className={primary + ' w-full'}
+                                disabled={
+                                    busy ||
+                                    tryingUnowned ||
+                                    !todayEntry ||
+                                    isTodayOutfit
+                                }
+                                title={
+                                    !todayEntry
+                                        ? "Check in first to choose today's outfit."
+                                        : undefined
+                                }
+                                onClick={() => void wearToday()}
+                            >
+                                <Shirt
+                                    className="mr-2 size-4"
+                                    aria-hidden="true"
+                                />
+                                {todayEntry ? 'Wear today' : 'Check in first'}
+                            </button>
+                            <button
+                                type="button"
+                                data-wear-default
+                                className={secondary + ' w-full'}
+                                disabled={busy || tryingUnowned || isDefault}
+                                onClick={() =>
+                                    run(
+                                        () =>
+                                            api.setDefaultOutfit(
+                                                isClassic(tryOn) ? null : tryOn,
+                                            ),
+                                        'Mimu will wear this on each new day.',
+                                    )
+                                }
+                            >
+                                <Shirt
+                                    className="mr-2 size-4"
+                                    aria-hidden="true"
+                                />
+                                Wear on each new day
+                            </button>
+                        </div>
                         <p className="mt-2 text-center text-xs leading-relaxed text-chrome-muted">
                             {tryingUnowned
-                                ? 'Unlock the items you are trying on to wear them each day.'
-                                : isDefault
-                                  ? 'This is the outfit each new day starts with.'
-                                  : 'Saved check-ins keep the outfit they started with.'}
+                                ? 'Unlock the items you are trying on to wear them.'
+                                : !todayEntry
+                                  ? 'Check in first to change today’s outfit, or save a default for each new day.'
+                                  : isTodayOutfit && isDefault
+                                    ? 'Today’s Mimu and each new day both use this outfit.'
+                                    : isTodayOutfit
+                                      ? 'Today’s Mimu is wearing this. Earlier days keep their own outfit.'
+                                      : isDefault
+                                        ? 'Each new day starts with this outfit. Use Wear today to dress today’s Mimu.'
+                                        : 'Dress today’s Mimu or set the default for future days. Earlier days keep what they wore.'}
                         </p>
                         <div role="status" className="mt-2 text-xs text-mint">
                             {message}

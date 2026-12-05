@@ -450,6 +450,9 @@ export const BadgesResponseSchema = z
 export const RecapOpenResponseSchema = z
     .object({ wallet: WalletSchema, awarded: z.boolean() })
     .strict();
+export const MetFormsResponseSchema = z
+    .object({ codes: z.array(z.string()) })
+    .strict();
 export type Profile = z.infer<typeof ProfileSchema>;
 export type Preferences = z.infer<typeof PreferencesSchema>;
 export type Answer = z.infer<typeof AnswerSchema>;
@@ -477,3 +480,4 @@ export type Wallet = z.infer<typeof WalletSchema>;
 export type EarnedBadgeRecord = z.infer<typeof EarnedBadgeSchema>;
 export type BadgesResponse = z.infer<typeof BadgesResponseSchema>;
 export type RecapOpenResponse = z.infer<typeof RecapOpenResponseSchema>;
+export type MetFormsResponse = z.infer<typeof MetFormsResponseSchema>;

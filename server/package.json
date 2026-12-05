@@ -7,7 +7,7 @@
         "build": "tsc --noEmit && esbuild src/main.ts --bundle --platform=node --format=esm --packages=external --outfile=dist/main.js",
         "start": "node dist/main.js",
         "db:migrate": "tsx src/db/migrate-cli.ts",
-        "test": "tsx --test tests/assessment.test.ts tests/calculators-and-routing.test.ts tests/promis-releases.test.ts tests/dates-and-timezone.test.ts tests/daily-edit-lock.test.ts tests/server.test.ts tests/session.test.ts tests/guest-history.test.ts tests/ai.test.ts tests/connectors.test.ts tests/mimu-context.test.ts tests/migrate.test.ts tests/dew.test.ts tests/badges.test.ts",
+        "test": "tsx --test tests/assessment.test.ts tests/calculators-and-routing.test.ts tests/promis-releases.test.ts tests/dates-and-timezone.test.ts tests/daily-edit-lock.test.ts tests/server.test.ts tests/session.test.ts tests/guest-history.test.ts tests/ai.test.ts tests/connectors.test.ts tests/mimu-context.test.ts tests/migrate.test.ts tests/dew.test.ts tests/badges.test.ts tests/account-export.test.ts tests/outfit-of-the-day.test.ts",
         "config:check": "tsx src/config-cli.ts check",
         "config:publish": "tsx src/config-cli.ts publish",
         "mimu:sheet": "tsx ../scripts/render-mimu-sheet.ts"
