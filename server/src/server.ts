@@ -28,6 +28,7 @@ import { registerHistoryRoutes } from './features/history.ts';
 import { registerWardrobeRoutes } from './features/wardrobe.ts';
 import { registerBadgeRoutes } from './features/badges.ts';
 import { registerRecapRoutes } from './features/recaps.ts';
+import { registerPulseRoutes } from './features/pulse.ts';
 import { createClientStaticHandler } from './features/static.ts';
 import type { Release, ReleaseTarget } from './model.ts';
 import { loadSampleRecipes } from './samples.ts';
@@ -68,6 +69,12 @@ type Options = {
           }
         | undefined;
     ai?: AiOptions;
+    pulse?: {
+        demoMode?: 'true' | 'false' | 'auto';
+        minUsers?: number;
+        cacheTtlMs?: number;
+        rateLimit?: number;
+    };
 };
 
 const HTTP_STATUS: Record<ApiError['code'], number> = {
@@ -228,7 +235,13 @@ export async function createApp(options: Options) {
                 rateNow,
             ),
             allowChatIp: createRateLimiter(150, 60 * 60 * 1000, rateNow),
+            allowPulseIp: createRateLimiter(
+                options.pulse?.rateLimit ?? 180,
+                60 * 60 * 1000,
+                rateNow,
+            ),
         },
+        pulse: options.pulse,
         requestBrowser: new WeakMap<FastifyRequest, string>(),
     };
 
@@ -309,6 +322,18 @@ export async function createApp(options: Options) {
             .find((part) => part.startsWith('miru-demo='))
             ?.slice(10);
         const existing = token && store.snapshot().browserSessions[token];
+
+        // Keep public Clearing Pulse reads write-free for guests while still
+        // attaching an active demo session cookie when present.
+        if (
+            pathname === '/api/v1/pulse' ||
+            pathname.startsWith('/api/v1/pulse/')
+        ) {
+            if (existing && existing.expiresAt > now().getTime()) {
+                ctx.requestBrowser.set(request, token!);
+            }
+            return;
+        }
 
         // In live mode, keep anonymous account/history/profile reads and
         // Bearer-authenticated requests free of local JSON store writes when no
@@ -391,6 +416,7 @@ export async function createApp(options: Options) {
     registerWardrobeRoutes(app, ctx);
     registerBadgeRoutes(app, ctx);
     registerRecapRoutes(app, ctx);
+    registerPulseRoutes(app, ctx);
     registerAiRoutes(app, ctx);
 
     const serveClientStatic = createClientStaticHandler(options.clientDistDir);

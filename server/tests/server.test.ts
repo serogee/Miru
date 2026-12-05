@@ -1432,9 +1432,11 @@ test('readLiveSettings and writeLiveSettings persist the theme column through Su
         assert.equal(read?.timeZone, 'Asia/Manila');
         assert.equal(read?.reminderEnabled, true);
         assert.equal(read?.reminderTime, '07:45');
+        assert.equal(read?.shareAnonymousPulse, true);
         assert.match(requests[0]!.url, /select=.*theme/);
         assert.match(requests[0]!.url, /select=.*time_zone/);
         assert.match(requests[0]!.url, /select=.*reminder_time/);
+        assert.match(requests[0]!.url, /select=.*share_anonymous_pulse/);
 
         const written = await writeLiveSettings(
             'user-a',
@@ -1449,11 +1451,13 @@ test('readLiveSettings and writeLiveSettings persist the theme column through Su
                 timeZone: 'America/New_York',
                 reminderEnabled: true,
                 reminderTime: '21:15',
+                shareAnonymousPulse: false,
             },
             config,
         );
         assert.equal(written.theme, 'dark');
         assert.equal(written.timeZone, 'America/New_York');
+        assert.equal(written.shareAnonymousPulse, false);
         assert.equal(JSON.parse(requests[1]!.body!).theme, 'dark');
         assert.equal(
             JSON.parse(requests[1]!.body!).time_zone,
@@ -1461,6 +1465,10 @@ test('readLiveSettings and writeLiveSettings persist the theme column through Su
         );
         assert.equal(JSON.parse(requests[1]!.body!).reminder_enabled, true);
         assert.equal(JSON.parse(requests[1]!.body!).reminder_time, '21:15');
+        assert.equal(
+            JSON.parse(requests[1]!.body!).share_anonymous_pulse,
+            false,
+        );
     } finally {
         globalThis.fetch = originalFetch;
     }

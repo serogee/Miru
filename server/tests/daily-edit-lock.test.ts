@@ -471,6 +471,7 @@ test('live midnight-rollover update-today requires matching expectedTargetRevisi
         timeZone: 'UTC',
         reminderEnabled: false,
         reminderTime: '19:00',
+        shareAnonymousPulse: true,
     };
 
     const liveStore: LiveStore = {

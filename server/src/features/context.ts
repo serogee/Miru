@@ -57,6 +57,12 @@ export type ServerContext = {
         allowIp: (key: string) => boolean;
         allowChatUser: (key: string) => boolean;
         allowChatIp: (key: string) => boolean;
+        allowPulseIp: (key: string) => boolean;
+    };
+    pulse?: {
+        demoMode?: 'true' | 'false' | 'auto';
+        minUsers?: number;
+        cacheTtlMs?: number;
     };
     requestBrowser: WeakMap<FastifyRequest, string>;
 };

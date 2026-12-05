@@ -24,6 +24,7 @@ import {
     type CheckinRecord,
     type LiveStore,
     type LiveWallet,
+    type PulseSourceRow,
     type SaveCheckinOptions,
     type StoredReflection,
 } from './types.ts';
@@ -63,6 +64,7 @@ type SettingsRow = {
     time_zone?: string | null;
     reminder_enabled?: boolean | null;
     reminder_time?: string | null;
+    share_anonymous_pulse?: boolean | null;
 };
 
 type CheckinSessionRow = {
@@ -229,7 +231,7 @@ export async function readLiveSettings(
     const rest = userRestConfig(config);
     if (!rest) return null;
     try {
-        const url = `${rest.base}/rest/v1/user_settings?user_id=eq.${encodeURIComponent(userId)}&select=week_starts_on,reduced_motion,suggestions,auto_advance,body_proportion,theme,time_zone,reminder_enabled,reminder_time&limit=1`;
+        const url = `${rest.base}/rest/v1/user_settings?user_id=eq.${encodeURIComponent(userId)}&select=week_starts_on,reduced_motion,suggestions,auto_advance,body_proportion,theme,time_zone,reminder_enabled,reminder_time,share_anonymous_pulse&limit=1`;
         const response = await fetch(url, {
             headers: userHeaders(accessToken, rest.anonKey),
             signal: AbortSignal.timeout(8000),
@@ -251,6 +253,7 @@ export async function readLiveSettings(
             ...(row.reminder_time
                 ? { reminderTime: row.reminder_time.slice(0, 5) }
                 : {}),
+            shareAnonymousPulse: row.share_anonymous_pulse ?? true,
         });
         return parsed.success ? parsed.data : null;
     } catch {
@@ -292,6 +295,7 @@ export async function writeLiveSettings(
                 time_zone: preferences.timeZone,
                 reminder_enabled: preferences.reminderEnabled,
                 reminder_time: preferences.reminderTime,
+                share_anonymous_pulse: preferences.shareAnonymousPulse,
                 updated_at: new Date().toISOString(),
             }),
             signal: AbortSignal.timeout(8000),
@@ -1149,6 +1153,117 @@ export async function grantLiveBadges(
 }
 
 /**
+ * Read minimal non-PII check-in fields across non-opted-out users using the
+ * server-only service-role key for k-anonymized Clearing Pulse aggregation.
+ * Never selects note, answers, date_of_birth, or measurement_context.
+ */
+export async function readLivePulseSourceRows(
+    sinceDate: string | null,
+    config: SupabaseStoreConfig = {
+        supabaseUrl: process.env.SUPABASE_URL,
+        supabaseServiceRoleKey: process.env.SUPABASE_SERVICE_ROLE_KEY,
+    },
+): Promise<PulseSourceRow[]> {
+    const supabaseUrl = config.supabaseUrl?.trim();
+    const serviceRoleKey = config.supabaseServiceRoleKey?.trim();
+    if (!supabaseUrl || !serviceRoleKey) return [];
+    const base = supabaseUrl.replace(/\/$/, '');
+    const headers: Record<string, string> = {
+        Accept: 'application/json',
+        apikey: serviceRoleKey,
+    };
+    if (!serviceRoleKey.startsWith('sb_secret_')) {
+        headers.Authorization = `Bearer ${serviceRoleKey}`;
+    }
+
+    const optOutRes = await fetch(
+        `${base}/rest/v1/user_settings?share_anonymous_pulse=eq.false&select=user_id&limit=10000`,
+        { headers, signal: AbortSignal.timeout(8000) },
+    );
+    const optedOut = new Set<string>();
+    if (optOutRes.ok) {
+        const optRows = (await optOutRes.json()) as Array<{ user_id?: string }>;
+        if (Array.isArray(optRows)) {
+            for (const row of optRows) {
+                if (typeof row.user_id === 'string') optedOut.add(row.user_id);
+            }
+        }
+    }
+
+    const query = new URLSearchParams({
+        select: 'user_id,entry_date,release_version,result',
+        order: 'entry_date.desc',
+        limit: '5000',
+    });
+    if (sinceDate) query.set('entry_date', `gte.${sinceDate}`);
+    const response = await fetch(`${base}/rest/v1/weekly_checkins?${query}`, {
+        headers,
+        signal: AbortSignal.timeout(8000),
+    });
+    if (!response.ok) {
+        throw new ServiceError(
+            'UNAVAILABLE',
+            'Clearing Pulse data could not be loaded right now.',
+        );
+    }
+    const rawRows = (await response.json()) as Array<{
+        user_id?: string;
+        entry_date?: string;
+        release_version?: string;
+        result?: {
+            code?: string | null;
+            contextCode?: string | null;
+            dimensions?: Array<{
+                id?: string;
+                letter?: string | null;
+                tScore?: number | null;
+                orientation?: 'high' | 'low';
+            }>;
+        };
+    }>;
+    if (!Array.isArray(rawRows)) return [];
+
+    const out: PulseSourceRow[] = [];
+    for (const row of rawRows) {
+        if (
+            typeof row.user_id !== 'string' ||
+            typeof row.entry_date !== 'string' ||
+            typeof row.release_version !== 'string' ||
+            optedOut.has(row.user_id)
+        ) {
+            continue;
+        }
+        const dims = Array.isArray(row.result?.dimensions)
+            ? row
+                  .result!.dimensions.filter(
+                      (d): d is NonNullable<typeof d> & { id: string } =>
+                          typeof d?.id === 'string',
+                  )
+                  .map((d) => ({
+                      id: d.id,
+                      letter: typeof d.letter === 'string' ? d.letter : null,
+                      tScore: typeof d.tScore === 'number' ? d.tScore : null,
+                      ...(d.orientation === 'high' || d.orientation === 'low'
+                          ? { orientation: d.orientation }
+                          : {}),
+                  }))
+            : [];
+        out.push({
+            userId: row.user_id,
+            entryDate: row.entry_date,
+            releaseVersion: row.release_version,
+            code: typeof row.result?.code === 'string' ? row.result.code : null,
+            contextCode:
+                typeof row.result?.contextCode === 'string'
+                    ? row.result.contextCode
+                    : null,
+            dimensions: dims,
+        });
+    }
+    return out;
+}
+
+/**
  * Updates today's saved check-in outfit with the service-role key, since
  * weekly_checkins writes are server-only in live mode. Updating an outfit is
  * purely cosmetic and leaves weekly_checkins.revision unchanged.
@@ -1280,6 +1395,8 @@ export function createSupabaseLiveStore(
             listLiveBadgeDays(userId, accessToken, config),
         grantBadges: (userId, badges) =>
             grantLiveBadges(userId, badges, config),
+        readPulseSourceRows: (sinceDate) =>
+            readLivePulseSourceRows(sinceDate, config),
     };
 }
 
