@@ -1,6 +1,7 @@
 // Renders a contact sheet of every Mimu still for visual review.
-// Usage: npm run mimu:sheet [-- --proportions]
-// Writes .local/mimu-sheet/mimu-sheet.png and never touches tracked files.
+// Usage: npm run mimu:sheet [-- --proportions | --undecided]
+// --undecided draws all 81 shape codes (each letter decided or ?) instead.
+// Writes .local/mimu-sheet/ and never touches tracked files.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { deflateSync } from 'node:zlib';
@@ -19,15 +20,45 @@ import {
 const SCALE = 4;
 const GAP = 4;
 const BUILDS: BuildVariant[] = ['slender', 'medium', 'fuller'];
+const undecided = process.argv.includes('--undecided');
 const proportions: BodyProportion[] = process.argv.includes('--proportions')
     ? BODY_PROPORTIONS
     : ['original'];
-const keys = Object.keys(FORMS) as FormKey[];
-const columns = BUILDS.length * proportions.length;
+
+type Cell = { pixels: Uint8ClampedArray; groundRow: number | null };
+const rows: Cell[][] = [];
+if (undecided) {
+    const codes: string[] = [];
+    for (const r of 'RS?')
+        for (const f of 'PL?')
+            for (const p of 'CT?')
+                for (const e of 'ED?') codes.push(r + f + p + e);
+    for (let i = 0; i < codes.length; i += 9)
+        rows.push(
+            codes.slice(i, i + 9).map((code) => ({
+                pixels: renderMimu({ code }),
+                groundRow: null,
+            })),
+        );
+} else {
+    for (const key of Object.keys(FORMS) as FormKey[]) {
+        const code = key === 'unassigned' ? null : FORMS[key].code;
+        const groundRow = Math.floor(groundFor(key));
+        rows.push(
+            proportions.flatMap((proportion) =>
+                BUILDS.map((build) => ({
+                    pixels: renderMimu({ code, build, proportion }),
+                    groundRow,
+                })),
+            ),
+        );
+    }
+}
+const columns = Math.max(...rows.map((row) => row.length));
 const cellW = W * SCALE + GAP;
 const cellH = H * SCALE + GAP;
 const sheetW = columns * cellW + GAP;
-const sheetH = keys.length * cellH + GAP;
+const sheetH = rows.length * cellH + GAP;
 const sheet = new Uint8Array(sheetW * sheetH * 4);
 
 function fill(x: number, y: number, rgba: number[]) {
@@ -37,33 +68,27 @@ function fill(x: number, y: number, rgba: number[]) {
 for (let y = 0; y < sheetH; y++)
     for (let x = 0; x < sheetW; x++) fill(x, y, [236, 240, 230, 255]);
 
-keys.forEach((key, row) => {
-    const code = key === 'unassigned' ? null : FORMS[key].code;
-    const groundRow = Math.floor(groundFor(key));
-    proportions.forEach((proportion, p) =>
-        BUILDS.forEach((build, b) => {
-            const pixels = renderMimu({ code, build, proportion });
-            const ox = GAP + (p * BUILDS.length + b) * cellW;
-            const oy = GAP + row * cellH;
-            for (let y = 0; y < H; y++)
-                for (let x = 0; x < W; x++) {
-                    const i = (y * W + x) * 4;
-                    const a = pixels[i + 3] / 255;
-                    const bg =
-                        y === groundRow ? [200, 90, 80] : [250, 250, 246];
-                    const rgba = [0, 1, 2].map((c) =>
-                        Math.round(pixels[i + c] * a + bg[c] * (1 - a)),
-                    );
-                    for (let sy = 0; sy < SCALE; sy++)
-                        for (let sx = 0; sx < SCALE; sx++)
-                            fill(ox + x * SCALE + sx, oy + y * SCALE + sy, [
-                                ...rgba,
-                                255,
-                            ]);
-                }
-        }),
-    );
-});
+rows.forEach((row, r) =>
+    row.forEach(({ pixels, groundRow }, c) => {
+        const ox = GAP + c * cellW;
+        const oy = GAP + r * cellH;
+        for (let y = 0; y < H; y++)
+            for (let x = 0; x < W; x++) {
+                const i = (y * W + x) * 4;
+                const a = pixels[i + 3] / 255;
+                const bg = y === groundRow ? [200, 90, 80] : [250, 250, 246];
+                const rgba = [0, 1, 2].map((ch) =>
+                    Math.round(pixels[i + ch] * a + bg[ch] * (1 - a)),
+                );
+                for (let sy = 0; sy < SCALE; sy++)
+                    for (let sx = 0; sx < SCALE; sx++)
+                        fill(ox + x * SCALE + sx, oy + y * SCALE + sy, [
+                            ...rgba,
+                            255,
+                        ]);
+            }
+    }),
+);
 
 const crcTable = Array.from({ length: 256 }, (_, n) => {
     let c = n;
@@ -102,8 +127,13 @@ const png = Buffer.concat([
 
 const outDir = resolve(import.meta.dirname, '../.local/mimu-sheet');
 mkdirSync(outDir, { recursive: true });
-const file = resolve(outDir, 'mimu-sheet.png');
+const file = resolve(
+    outDir,
+    undecided ? 'mimu-undecided-sheet.png' : 'mimu-sheet.png',
+);
 writeFileSync(file, png);
 console.log(
-    `Wrote ${keys.length} forms × ${columns} stills (${proportions.join(', ')}) to ${file}`,
+    undecided
+        ? `Wrote 81 shape codes to ${file}`
+        : `Wrote ${rows.length} forms × ${columns} stills (${proportions.join(', ')}) to ${file}`,
 );

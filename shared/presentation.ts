@@ -50,11 +50,30 @@ export function undecidedShapeName(shapeCode: string): string | null {
  * the result itself, so weeks saved before the rig existed are drawn too.
  */
 export function resultRig(result: AssessmentResult): MimuRig {
+    const shape = result.code ? null : openShapeCode(result);
     return {
-        code: result.code,
+        code: result.code ?? shape,
         build: result.body.variant,
-        alt: displayCopy(result.rig?.alt ?? result.artwork?.alt ?? result.name),
+        alt: shape
+            ? undecidedAlt(shape)
+            : displayCopy(
+                  result.rig?.alt ?? result.artwork?.alt ?? result.name,
+              ),
     };
+}
+
+/** Returns the shape code when it has undecided letters, otherwise null. */
+function openShapeCode(result: AssessmentResult): string | null {
+    if (!result.shapeCode && !result.dimensions?.length) return null;
+    const shape = shapeCodeOf(result);
+    return undecidedCount(shape) > 0 ? shape : null;
+}
+
+/** Describes an undecided Mimu for screen readers, without any scores. */
+export function undecidedAlt(shapeCode: string): string {
+    const open = undecidedCount(shapeCode);
+    const name = undecidedShapeName(shapeCode) ?? 'Still taking shape';
+    return `${name} Mimu tilts its head, with ${open} of ${shapeCode.length} letters still open.`;
 }
 
 /** Returns how to draw a catalog form's Mimu, defaulting to the medium build. */

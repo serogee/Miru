@@ -53,8 +53,15 @@ for (const viewport of [
             const filters = page.getByRole('group', {
                 name: 'Filter Mimu forms',
             });
-            const labels = ['All forms', 'Rested', 'Sleepy', 'Taking it slow'];
-            await expect(page.locator('main li')).toHaveCount(16);
+            const labels = [
+                'All forms',
+                'Rested',
+                'Sleepy',
+                'Taking it slow',
+                'Still taking shape',
+            ];
+            const cards = page.locator('#all-forms li');
+            await expect(cards).toHaveCount(16);
             const sizes = await filters
                 .getByRole('button')
                 .evaluateAll((buttons) =>
@@ -74,8 +81,12 @@ for (const viewport of [
                 if (viewport.width === 320) await button.tap();
                 else await button.click();
                 await expect(button).toHaveAttribute('aria-pressed', 'true');
-                await expect(page.locator('main li')).toHaveCount(
-                    label === 'All forms' ? 16 : 8,
+                await expect(cards).toHaveCount(
+                    label === 'All forms'
+                        ? 16
+                        : label === 'Still taking shape'
+                          ? 4
+                          : 8,
                 );
                 await button.hover();
                 expect(
@@ -116,7 +127,7 @@ for (const viewport of [
             await filters
                 .getByRole('button', { name: 'All forms', exact: true })
                 .click();
-            await expect(page.locator('main li')).toHaveCount(16);
+            await expect(cards).toHaveCount(16);
             const width = await page.evaluate(() => ({
                 scroll: document.documentElement.scrollWidth,
                 available: document.documentElement.clientWidth,
