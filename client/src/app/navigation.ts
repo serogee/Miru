@@ -13,6 +13,7 @@ export function returnDestination(
             '/checkin',
             '/dashboard',
             '/mimu-forms',
+            '/camp-pack',
             '/account-settings',
             '/settings',
         ].includes(url.pathname) ||

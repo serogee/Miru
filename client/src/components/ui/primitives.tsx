@@ -1,7 +1,7 @@
 import { ArrowRight, X } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router';
-import type { MimuRig, Theme } from '../../../../shared/contracts';
+import type { MimuRig, Outfit, Theme } from '../../../../shared/contracts';
 import { useServices } from '../../app/Services';
 import { MimuDoll } from '../mimu/MimuDoll';
 import { ApiFailure } from '../../integrations/contracts';
@@ -270,9 +270,22 @@ type PortraitProps = {
     className?: string;
     /** Animates the main Mimu on a page. Lists and grids stay still. */
     animated?: boolean;
+    outfit?: Outfit | null;
 };
-export function Portrait({ rig, className = '', animated }: PortraitProps) {
-    return <MimuDoll rig={rig} className={className} animated={animated} />;
+export function Portrait({
+    rig,
+    className = '',
+    animated,
+    outfit,
+}: PortraitProps) {
+    return (
+        <MimuDoll
+            rig={rig}
+            className={className}
+            animated={animated}
+            outfit={outfit}
+        />
+    );
 }
 export function SeatedMimu({ className = '' }: { className?: string }) {
     return (

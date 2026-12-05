@@ -1244,6 +1244,7 @@ export function ReflectionOverview({
                     />
                     <Portrait
                         rig={resultRig(record.result)}
+                        outfit={record.outfit}
                         animated
                         className="absolute bottom-[var(--ground-line)] left-1/2 h-[min(58%,280px)] w-[min(64%,255px)] -translate-x-1/2 object-bottom sm:h-[min(72%,370px)]"
                     />

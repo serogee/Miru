@@ -8,6 +8,7 @@ import type {
     DraftInput,
     HistoryPage,
     MimuForm,
+    Outfit,
     Preferences,
     Preview,
     Profile,
@@ -123,6 +124,10 @@ export interface ApplicationServices {
     getWallet(signal?: AbortSignal): Promise<Wallet>;
     /** Reads earned badges, filling in any that past check-ins qualify for. */
     getBadges(signal?: AbortSignal): Promise<BadgesResponse>;
+    /** Spends Dew on a Camp Pack item. Owned items cost nothing. */
+    unlockItem(itemId: string): Promise<Wallet>;
+    /** Sets the outfit each new day starts from. Null is Classic Mimu. */
+    setDefaultOutfit(outfit: Outfit | null): Promise<Wallet>;
     exportReflection(
         id: string,
         input: { answers: boolean; result: boolean; format: 'json' | 'text' },

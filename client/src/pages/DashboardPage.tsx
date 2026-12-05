@@ -482,6 +482,7 @@ export function DashboardPage() {
                                                         rig={resultRig(
                                                             item.result,
                                                         )}
+                                                        outfit={item.outfit}
                                                         className="h-14 w-12 shrink-0"
                                                     />
                                                     <span className="min-w-0">
