@@ -120,7 +120,8 @@ function liveWallet(
         LiveStore,
         'readWallet' | 'grantDew' | 'unlockItem' | 'writeDefaultOutfit'
     >
-> {
+> &
+    Pick<LiveStore, 'grantStarter'> {
     const store = ctx.liveStore;
     if (
         !store.readWallet ||
@@ -135,6 +136,7 @@ function liveWallet(
     return {
         readWallet: store.readWallet.bind(store),
         grantDew: store.grantDew.bind(store),
+        grantStarter: store.grantStarter?.bind(store),
         unlockItem: store.unlockItem.bind(store),
         writeDefaultOutfit: store.writeDefaultOutfit.bind(store),
     };
@@ -146,8 +148,17 @@ export async function readLiveWallet(
 ): Promise<Wallet> {
     const live = liveWallet(ctx);
     let wallet = await live.readWallet(caller.userId, caller.token);
-    if (!wallet.entries.some((entry) => entry.eventKey === STARTER_EVENT)) {
-        await live.grantDew(caller.userId, [STARTER_AWARD], STARTER_ITEMS);
+    const missingStarter =
+        !wallet.entries.some((entry) => entry.eventKey === STARTER_EVENT) ||
+        !STARTER_ITEMS.every((item) => wallet.owned.includes(item));
+    if (missingStarter) {
+        if (live.grantStarter) {
+            await live.grantStarter(caller.userId, STARTER_AWARD.amount, [
+                ...STARTER_ITEMS,
+            ]);
+        } else {
+            await live.grantDew(caller.userId, [STARTER_AWARD], STARTER_ITEMS);
+        }
         wallet = await live.readWallet(caller.userId, caller.token);
     }
     return toWallet(wallet.entries, wallet.owned, wallet.defaultOutfit);

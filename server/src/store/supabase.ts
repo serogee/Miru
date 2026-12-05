@@ -639,9 +639,10 @@ export async function pruneExpiredLiveCheckinSessions(
 export async function clearLiveUserData(
     userId: string,
     accessToken: string,
-    config: SupabaseReadConfig = {
+    config: SupabaseStoreConfig = {
         supabaseUrl: process.env.SUPABASE_URL,
         supabaseAnonKey: process.env.SUPABASE_ANON_KEY,
+        supabaseServiceRoleKey: process.env.SUPABASE_SERVICE_ROLE_KEY,
     },
 ): Promise<void> {
     const rest = userRestConfig(config);
@@ -650,20 +651,36 @@ export async function clearLiveUserData(
             'UNAVAILABLE',
             'Live storage is not configured.',
         );
-    for (const table of [
+    const service = serviceRest(config);
+    const userFilter = `user_id=eq.${encodeURIComponent(userId)}`;
+    const userTables = [
         'checkin_sessions',
         'weekly_checkins',
-        'dew_ledger',
-        'wardrobe_items',
-        'user_badges',
         'profiles',
         'user_settings',
-    ]) {
+    ];
+    const serverOnlyTables = ['dew_ledger', 'wardrobe_items', 'user_badges'];
+    for (const table of userTables) {
         const response = await fetch(
-            `${rest.base}/rest/v1/${table}?user_id=eq.${encodeURIComponent(userId)}`,
+            `${rest.base}/rest/v1/${table}?${userFilter}`,
             {
                 method: 'DELETE',
                 headers: userHeaders(accessToken, rest.anonKey),
+                signal: AbortSignal.timeout(8000),
+            },
+        );
+        if (!response.ok)
+            throw new ServiceError(
+                'UNAVAILABLE',
+                'Your data could not be cleared right now. Please try again.',
+            );
+    }
+    for (const table of serverOnlyTables) {
+        const response = await fetch(
+            `${service.base}/rest/v1/${table}?${userFilter}`,
+            {
+                method: 'DELETE',
+                headers: service.headers,
                 signal: AbortSignal.timeout(8000),
             },
         );
@@ -885,6 +902,31 @@ export async function grantLiveDew(
     );
 }
 
+/** Grants starter Dew and starter items atomically and idempotently. */
+export async function grantLiveStarter(
+    userId: string,
+    amount: number,
+    items: string[],
+    config: SupabaseStoreConfig,
+): Promise<void> {
+    const { base, headers } = serviceRest(config);
+    const response = await fetch(`${base}/rest/v1/rpc/miru_grant_starter`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+            p_user_id: userId,
+            p_amount: amount,
+            p_items: items,
+        }),
+        signal: AbortSignal.timeout(8000),
+    });
+    if (!response.ok)
+        throw new ServiceError(
+            'UNAVAILABLE',
+            'Your starter Dew could not be saved right now.',
+        );
+}
+
 /** Spends Dew on an item in one database transaction. */
 export async function unlockLiveItem(
     userId: string,
@@ -1088,6 +1130,8 @@ export function createSupabaseLiveStore(
             readLiveWallet(userId, accessToken, config),
         grantDew: (userId, awards, items = []) =>
             grantLiveDew(userId, awards, items, config),
+        grantStarter: (userId, amount, items) =>
+            grantLiveStarter(userId, amount, items, config),
         unlockItem: (userId, itemId, price) =>
             unlockLiveItem(userId, itemId, price, config),
         writeDefaultOutfit: (userId, accessToken, outfit) =>
