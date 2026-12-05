@@ -104,7 +104,7 @@ export function awardDemoCheckin(
     );
 }
 
-function demoWallet(state: State, ownerId: string): Wallet {
+export function demoWallet(state: State, ownerId: string): Wallet {
     const account = state.owners[ownerId];
     return toWallet(
         state.dew[ownerId] ?? [],
@@ -140,7 +140,7 @@ function liveWallet(
     };
 }
 
-async function readLiveWallet(
+export async function readLiveWallet(
     ctx: ServerContext,
     caller: LiveCaller,
 ): Promise<Wallet> {
