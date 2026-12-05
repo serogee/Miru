@@ -63,6 +63,7 @@ export type ServerContext = {
         demoMode?: 'true' | 'false' | 'auto';
         minUsers?: number;
         cacheTtlMs?: number;
+        overviewCacheTtlMs?: number;
     };
     requestBrowser: WeakMap<FastifyRequest, string>;
 };

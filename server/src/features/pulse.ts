@@ -8,12 +8,21 @@ import {
     PulseDriftScopeSchema,
     PulseDriftWindowSchema,
     PulseLeanFiltersSchema,
+    PulseOverviewResponseSchema,
     PulseReleaseKindSchema,
     PulseResponseSchema,
     PulseWaveWindowSchema,
     type PulseDimensionId,
     type PulseReleaseKind,
 } from '../../../shared/pulse.ts';
+import {
+    buildFallbackPulseOverview,
+    buildPulseOverviewPayload,
+    buildPulseOverviewPrompt,
+    PULSE_OVERVIEW_RESPONSE_SCHEMA,
+    validatePulseOverview,
+    type PulseOverviewNarrative,
+} from '../ai.ts';
 import { today } from '../dates.ts';
 import { ServiceError } from '../errors.ts';
 import {
@@ -43,6 +52,13 @@ type CachedSource = {
 };
 
 const DEFAULT_PULSE_CACHE_MS = 5 * 60 * 1000;
+const DEFAULT_PULSE_OVERVIEW_CACHE_MS = 6 * 60 * 60 * 1000;
+
+type CachedOverview = {
+    source: 'ai' | 'fallback';
+    narrative: PulseOverviewNarrative;
+    generatedAt: number;
+};
 
 export type PulseSourceResolution = {
     rows: PulseSourceRow[];
@@ -277,6 +293,8 @@ export async function loadPulseOverviewContext(
 
 export function registerPulseRoutes(app: FastifyInstance, ctx: ServerContext) {
     const loadSource = createPulseSourceLoader(ctx);
+    const overviewCache = new Map<string, CachedOverview>();
+    const overviewInFlight = new Map<string, Promise<CachedOverview>>();
 
     const enforcePulseRateLimit = (request: FastifyRequest) => {
         if (!ctx.rateLimiters.allowPulseIp(request.ip || 'unknown')) {
@@ -413,6 +431,122 @@ export function registerPulseRoutes(app: FastifyInstance, ctx: ServerContext) {
                 demoData: source.demoData,
             }),
         );
+    });
+
+    app.get('/api/v1/pulse/overview', async (request) => {
+        enforcePulseRateLimit(request);
+        const query = z
+            .object({
+                window: z.enum(['7d', '30d']).optional(),
+            })
+            .strict()
+            .parse(request.query ?? {});
+
+        const preferredWindow = query.window ?? '7d';
+        const context = await loadPulseOverviewContext(
+            loadSource,
+            ctx,
+            request,
+            preferredWindow,
+        );
+
+        if (!context.overviewInput) {
+            return PulseOverviewResponseSchema.parse({
+                status: 'insufficient',
+                source: null,
+                demoData: context.source.demoData,
+                windowLabel: context.windowLabel,
+                updatedAt: context.source.updatedAt,
+                distinctUsers: context.distinctUsers,
+                entries: context.entries,
+                headline: null,
+                summary: null,
+                highlights: [],
+                gentleLine: null,
+                personalTieIn: null,
+            });
+        }
+
+        const nowMs = ctx.now().getTime();
+        const overviewTtlMs =
+            ctx.pulse?.overviewCacheTtlMs ?? DEFAULT_PULSE_OVERVIEW_CACHE_MS;
+        const cacheKey = `${context.windowLabel}:${context.source.todayDate}:${context.source.demoData ? 'demo' : 'live'}`;
+
+        let entry = overviewCache.get(cacheKey);
+        if (!entry || nowMs - entry.generatedAt >= overviewTtlMs) {
+            let pending = overviewInFlight.get(cacheKey);
+            if (!pending) {
+                const safePayload = buildPulseOverviewPayload(
+                    context.overviewInput,
+                );
+                const fallback = buildFallbackPulseOverview(safePayload);
+                pending = (async (): Promise<CachedOverview> => {
+                    if (!ctx.aiProvider) {
+                        return {
+                            source: 'fallback',
+                            narrative: fallback,
+                            generatedAt: nowMs,
+                        };
+                    }
+                    try {
+                        const prompt = buildPulseOverviewPrompt(safePayload);
+                        const raw = await ctx.aiProvider({
+                            system: prompt.system,
+                            user: prompt.user,
+                            maxTokens: 420,
+                            responseMimeType: 'application/json',
+                            responseSchema: PULSE_OVERVIEW_RESPONSE_SCHEMA,
+                            minorLikely: true,
+                        });
+                        const validated = validatePulseOverview(raw, fallback);
+                        return {
+                            source:
+                                validated.status === 'ok' ? 'ai' : 'fallback',
+                            narrative: {
+                                headline: validated.headline,
+                                summary: validated.summary,
+                                highlights: validated.highlights,
+                                gentleLine: validated.gentleLine,
+                            },
+                            generatedAt: nowMs,
+                        };
+                    } catch {
+                        return {
+                            source: 'fallback',
+                            narrative: fallback,
+                            generatedAt: nowMs,
+                        };
+                    }
+                })().finally(() => {
+                    overviewInFlight.delete(cacheKey);
+                });
+                overviewInFlight.set(cacheKey, pending);
+            }
+            entry = await pending;
+            overviewCache.set(cacheKey, entry);
+            if (overviewCache.size > 16) {
+                for (const [key, value] of overviewCache) {
+                    if (nowMs - value.generatedAt >= overviewTtlMs) {
+                        overviewCache.delete(key);
+                    }
+                }
+            }
+        }
+
+        return PulseOverviewResponseSchema.parse({
+            status: 'ready',
+            source: entry.source,
+            demoData: context.source.demoData,
+            windowLabel: context.windowLabel,
+            updatedAt: new Date(entry.generatedAt).toISOString(),
+            distinctUsers: context.distinctUsers,
+            entries: context.entries,
+            headline: entry.narrative.headline,
+            summary: entry.narrative.summary,
+            highlights: entry.narrative.highlights,
+            gentleLine: entry.narrative.gentleLine,
+            personalTieIn: context.personalTieIn,
+        });
     });
 
     return { loadSource };
