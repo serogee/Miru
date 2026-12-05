@@ -70,8 +70,13 @@ test.describe('mobile responsiveness regressions', () => {
             await expect(
                 page
                     .locator('#mobile-menu')
-                    .getByRole('link', { name: 'Clearing', exact: true }),
+                    .getByRole('link', { name: 'How it works', exact: true }),
             ).toBeVisible();
+            await expect(
+                page
+                    .locator('#mobile-menu')
+                    .getByRole('link', { name: 'Clearing', exact: true }),
+            ).toHaveCount(0);
             await expect(
                 mobileAccount.getByRole('link', { name: 'Saved check-ins' }),
             ).toBeVisible();
