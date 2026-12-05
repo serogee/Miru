@@ -1,7 +1,10 @@
 import {
     ArrowRight,
+    Backpack,
     BookOpen,
+    CalendarDays,
     ChevronDown,
+    Droplet,
     LogIn,
     LogOut,
     Menu,
@@ -12,6 +15,7 @@ import {
 import { useEffect, useId, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router';
 import type { Theme } from '../../../../shared/contracts';
+import { useDewBalance } from '../../lib/dew';
 import { ThemeChoiceRow } from './ThemeControls';
 
 export function UserAvatar({
@@ -91,6 +95,7 @@ export function AccountMenuContent({
         displayName?.trim() || (isDemo ? 'Demo account' : 'Miru account');
     const resolvedSubtitle =
         email?.trim() || (isDemo ? 'Local demo session' : null);
+    const dewBalance = useDewBalance({ signedIn, fetch: false });
 
     return (
         <>
@@ -144,6 +149,17 @@ export function AccountMenuContent({
                 </Link>
                 <Link
                     className={menuItemClass}
+                    to="/history"
+                    onClick={onNavigate}
+                >
+                    <CalendarDays
+                        className="size-4 text-mint/85"
+                        aria-hidden="true"
+                    />
+                    History
+                </Link>
+                <Link
+                    className={menuItemClass}
                     to="/mimu-forms"
                     onClick={onNavigate}
                 >
@@ -152,6 +168,30 @@ export function AccountMenuContent({
                         aria-hidden="true"
                     />
                     Mimu forms
+                </Link>
+                <Link
+                    className={menuItemClass}
+                    to="/camp-pack"
+                    onClick={onNavigate}
+                >
+                    <Backpack
+                        className="size-4 text-mint/85"
+                        aria-hidden="true"
+                    />
+                    <span>Camp Pack</span>
+                    {signedIn && dewBalance !== null && (
+                        <span
+                            data-menu-dew
+                            className="ml-auto inline-flex items-center gap-1 rounded-full border border-[#496b60] px-2 py-0.5 text-[11px] font-semibold tabular-nums text-cream"
+                        >
+                            <Droplet
+                                className="size-3 text-mint"
+                                aria-hidden="true"
+                            />
+                            {dewBalance}
+                            <span className="sr-only"> Dew</span>
+                        </span>
+                    )}
                 </Link>
             </div>
 

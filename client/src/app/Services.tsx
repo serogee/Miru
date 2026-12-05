@@ -22,6 +22,7 @@ import {
     type AuthUser,
 } from '../lib/auth';
 import { clearStoredAiSuggestions } from '../lib/chat-session';
+import { publishDewBalance, resetDewBalance } from '../lib/dew';
 import { setStoredTheme } from '../lib/theme';
 
 type ContextValue = {
@@ -147,6 +148,7 @@ function ServicesInner({
         }
         if (!signedIn && !accountLoading) {
             clearStoredAiSuggestions();
+            publishDewBalance(null);
         }
     }, [
         isDemo,
@@ -159,6 +161,7 @@ function ServicesInner({
     async function signOut() {
         saveDemoHeaderAccount(null);
         clearStoredAiSuggestions();
+        resetDewBalance();
         if (liveSignedIn) {
             await auth.signOut();
             await refreshAccount();
@@ -217,6 +220,10 @@ export function useServices() {
     const value = useContext(Context);
     if (!value) throw new Error('Application services are unavailable.');
     return value;
+}
+/** Returns the services context when inside the app shell, or null outside it. */
+export function useOptionalServices() {
+    return useContext(Context);
 }
 /** Returns the signed-in account's preferences, or null outside the app shell. */
 export function useOptionalPreferences() {
