@@ -13,17 +13,19 @@ const NOW = new Date('2026-12-05T10:15:00Z');
 describe('reminderCalendar', () => {
     const ics = reminderCalendar({
         time: '19:30',
-        timeZone: 'Asia/Manila',
         startDay: '2026-12-05',
         origin: 'https://miru.example/',
         now: NOW,
     });
     const lines = ics.split('\r\n');
 
-    it('is one daily event at the chosen time in the chosen time zone', () => {
+    it('is one daily floating-time event at the chosen local time', () => {
         expect(lines[0]).toBe('BEGIN:VCALENDAR');
-        expect(lines).toContain('X-WR-TIMEZONE:Asia/Manila');
-        expect(lines).toContain('DTSTART;TZID=Asia/Manila:20261205T193000');
+        expect(lines).toContain('DTSTART:20261205T193000');
+        expect(lines.some((line) => line.includes('TZID'))).toBe(false);
+        expect(lines.some((line) => line.startsWith('X-WR-TIMEZONE:'))).toBe(
+            false,
+        );
         expect(lines).toContain('RRULE:FREQ=DAILY');
         expect(lines).toContain('DTSTAMP:20261205T101500Z');
         expect(lines.filter((line) => line === 'BEGIN:VEVENT')).toHaveLength(1);
@@ -47,24 +49,18 @@ describe('reminderCalendar', () => {
         expect(ics.replaceAll('\r\n', '')).not.toMatch(/[\r\n]/);
     });
 
-    it('floats with the device when no time zone is known', () => {
-        const floating = reminderCalendar({
-            time: '07:05',
-            timeZone: null,
-            startDay: '2027-01-02',
-            origin: 'https://miru.example',
-            now: NOW,
-        }).split('\r\n');
-        expect(floating).toContain('DTSTART:20270102T070500');
-        expect(floating.some((line) => line.includes('TZID'))).toBe(false);
-    });
-
-    it('refuses a time that is not HH:MM', () => {
+    it('refuses invalid time or startDay inputs', () => {
         expect(() =>
             reminderCalendar({
                 time: '7pm',
-                timeZone: 'UTC',
                 startDay: '2026-12-05',
+                origin: 'https://miru.example',
+            }),
+        ).toThrow();
+        expect(() =>
+            reminderCalendar({
+                time: '19:00',
+                startDay: '12/05/2026',
                 origin: 'https://miru.example',
             }),
         ).toThrow();

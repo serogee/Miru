@@ -35,6 +35,15 @@ test('the history timeline opens entries, steps through them and filters by form
         .locator('p.font-semibold')
         .first()
         .textContent();
+    await page.keyboard.press('ArrowRight');
+    await expect(dialog.locator('p.font-semibold').first()).not.toHaveText(
+        firstDay!,
+    );
+    await expect(dialog.getByRole('button', { name: 'Newer' })).toBeEnabled();
+    await page.keyboard.press('ArrowLeft');
+    await expect(dialog.locator('p.font-semibold').first()).toHaveText(
+        firstDay!,
+    );
     await dialog.getByRole('button', { name: 'Older' }).click();
     await expect(dialog.locator('p.font-semibold').first()).not.toHaveText(
         firstDay!,
