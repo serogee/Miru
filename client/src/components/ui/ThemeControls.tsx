@@ -12,39 +12,6 @@ const OPTIONS: readonly {
     { id: 'system', label: 'System', Icon: Monitor },
 ];
 
-/** Header icon button: switches directly between Light and Dark themes. */
-export function ThemeToggle({
-    className = '',
-    onSelect,
-}: {
-    className?: string;
-    onSelect?: (theme: Theme) => void;
-}) {
-    const { resolved, setChoice } = useTheme();
-    const next: Theme = resolved === 'dark' ? 'light' : 'dark';
-    return (
-        <span className={className}>
-            <button
-                type="button"
-                data-theme-toggle
-                aria-label={`Switch to ${next} theme`}
-                title={`Switch to ${next} theme`}
-                onClick={() => {
-                    setChoice(next);
-                    onSelect?.(next);
-                }}
-                className="relative inline-grid size-9 shrink-0 cursor-pointer place-items-center rounded-full border border-[#496b60] text-cream transition-colors hover:border-mint hover:text-mint after:absolute after:-inset-1 after:content-['']"
-            >
-                {resolved === 'dark' ? (
-                    <Moon className="size-4" aria-hidden="true" />
-                ) : (
-                    <Sun className="size-4" aria-hidden="true" />
-                )}
-            </button>
-        </span>
-    );
-}
-
 /** Light / Dark / System selector for menus and Settings. */
 export function ThemeChoiceRow({
     tone = 'dark',
