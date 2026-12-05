@@ -12,6 +12,7 @@ import {
 import { resultRig } from '../../../shared/presentation';
 import { DEW } from '../../../shared/rewards';
 import { asError, useServices } from '../app/Services';
+import { BadgeShelf } from '../components/badges/BadgeShelf';
 import { CosmeticIcon } from '../components/camp/CosmeticIcon';
 import {
     Loading,
@@ -367,6 +368,7 @@ export function CampPackPage() {
                     </section>
                 </div>
             )}
+            <BadgeShelf className="mt-8" />
         </Page>
     );
 }
