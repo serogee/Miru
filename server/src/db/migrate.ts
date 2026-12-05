@@ -47,6 +47,10 @@ export const MIGRATIONS: readonly MigrationDefinition[] = [
         version: '20261205020000',
         filename: '20261205020000_add_system_theme.sql',
     },
+    {
+        version: '20261206000000',
+        filename: '20261206000000_add_dew_and_wardrobe.sql',
+    },
 ] as const;
 
 export const BASELINE_VERSION = MIGRATIONS[0]!.version;

@@ -33,6 +33,7 @@ import { ReflectionTrends, entryProvenance } from './ReflectionTrends';
 import trees from '../assets/images/home/distant-trees.webp';
 import clearing from '../assets/images/home/clearing-base-wide.webp';
 import { resultRig } from '../../../shared/presentation';
+import { DEW } from '../../../shared/rewards';
 
 type Panel =
     | 'answers'
@@ -618,7 +619,9 @@ export function DashboardPage() {
                                                 little while since your last
                                                 check-in. You can pick up
                                                 whenever you feel ready, with no
-                                                catch-up needed.
+                                                catch-up needed. Your next
+                                                check-in brings a {DEW.welcome}{' '}
+                                                Dew welcome gift.
                                             </p>
                                             <button
                                                 type="button"

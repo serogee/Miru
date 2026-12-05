@@ -34,6 +34,7 @@ import {
     type LiveCaller,
     type ServerContext,
 } from './context.ts';
+import { awardDemoCheckin, awardLiveCheckin } from './wardrobe.ts';
 
 const CHECKIN_TTL_MS = 86_400_000;
 const PAST_ENTRY_LOCKED_MESSAGE =
@@ -1029,6 +1030,7 @@ export function registerCheckinRoutes(
                         toSave,
                         saveOptions,
                     );
+                    await awardLiveCheckin(ctx, liveCaller, saved.entryDate);
                     return reflectionDto(saved);
                 } catch (reason) {
                     if (
@@ -1293,6 +1295,13 @@ export function registerCheckinRoutes(
                     fingerprint,
                     reflectionId: next.summary.id,
                 };
+                if (!next.summary.sample)
+                    awardDemoCheckin(
+                        state,
+                        account.id,
+                        next.summary.entryDate,
+                        next.summary.updatedAt,
+                    );
                 return next.summary;
             });
             return reflectionDto(saved);

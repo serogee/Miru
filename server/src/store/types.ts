@@ -2,10 +2,14 @@ import { z } from 'zod';
 import {
     AnswerRowSchema,
     AnswerSchema,
+    DewEntrySchema,
+    OutfitSchema,
     PreferencesSchema,
     ProfileSchema,
     ReflectionSchema,
+    type DewEntry,
     type HistoryPage,
+    type Outfit,
     type Preferences,
     type Profile,
     type Reflection,
@@ -32,6 +36,7 @@ export const OwnerSchema = z
             .default('not-started'),
         hasSignedIn: z.boolean().default(false),
         seededSamplesVersion: z.string().nullable().default(null),
+        defaultOutfit: OutfitSchema.nullable().default(null),
     })
     .strict();
 
@@ -100,6 +105,12 @@ export const StateSchema = z
                 .object({ fingerprint: z.string(), reflectionId: z.string() })
                 .strict(),
         ),
+        /** Dew ledger rows by owner id, oldest first. */
+        dew: z.record(z.string(), z.array(DewEntrySchema)).default({}),
+        /** Unlocked item ids by owner id, each with its unlock time. */
+        wardrobe: z
+            .record(z.string(), z.record(z.string(), z.string()))
+            .default({}),
     })
     .strict();
 
@@ -117,6 +128,8 @@ export const newState = (): State => ({
     examples: {},
     revisions: {},
     saveKeys: {},
+    dew: {},
+    wardrobe: {},
 });
 
 export interface DemoRepository {
@@ -212,4 +225,28 @@ export interface LiveStore {
         record: StoredReflection,
         options?: SaveCheckinOptions,
     ): Promise<Reflection>;
+    /** Reads the caller's Dew ledger, unlocked items and default outfit. */
+    readWallet?(userId: string, accessToken: string): Promise<LiveWallet>;
+    /**
+     * Adds Dew awards and items with the service-role key. Awards whose event
+     * key already exists are skipped.
+     */
+    grantDew?(
+        userId: string,
+        awards: { eventKey: string; amount: number }[],
+        items?: string[],
+    ): Promise<void>;
+    /** Spends Dew on an item in one transaction. Owned items cost nothing. */
+    unlockItem?(userId: string, itemId: string, price: number): Promise<void>;
+    writeDefaultOutfit?(
+        userId: string,
+        accessToken: string,
+        outfit: Outfit | null,
+    ): Promise<void>;
 }
+
+export type LiveWallet = {
+    entries: DewEntry[];
+    owned: string[];
+    defaultOutfit: Outfit | null;
+};

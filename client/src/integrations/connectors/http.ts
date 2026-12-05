@@ -11,6 +11,7 @@ import {
     ReferencesResponseSchema,
     ReflectionSchema,
     SessionSchema,
+    WalletSchema,
     type AiTarget,
 } from '../../../../shared/contracts';
 import {
@@ -461,6 +462,8 @@ export function createHttpServices(
             request('POST', '/account/clear', AccountSchema, {
                 confirm: 'clear-demo-data',
             }),
+        getWallet: (signal) =>
+            request('GET', '/wallet', WalletSchema, undefined, signal),
         exportReflection: async (key, input) =>
             (
                 await send('POST', `/reflections/${id(key)}/export`, input)

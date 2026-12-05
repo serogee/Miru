@@ -124,6 +124,9 @@ test('settings time zone and week start regroup history headers and welcome-back
     const welcome = page.locator('[data-welcome-back]');
     await expect(welcome).toBeVisible();
     await expect(welcome).toContainText(/Welcome back/i);
+    await expect(welcome).toContainText('20 Dew welcome gift');
+    // Sample entries earn nothing, so the header shows the starter gift.
+    await expect(page.locator('[data-dew-pill]')).toHaveText('50 Dew');
     await welcome.getByRole('button', { name: 'Dismiss', exact: true }).click();
     await expect(welcome).toHaveCount(0);
 });

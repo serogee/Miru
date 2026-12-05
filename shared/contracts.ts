@@ -401,6 +401,32 @@ export const AppErrorSchema = z
             .strict(),
     })
     .strict();
+/** One item per slot, by catalogue id. A missing slot is left bare. */
+export const OutfitSchema = z
+    .object({
+        head: z.string().max(40).optional(),
+        face: z.string().max(40).optional(),
+        neck: z.string().max(40).optional(),
+        hand: z.string().max(40).optional(),
+    })
+    .strict();
+export const DewEntrySchema = z
+    .object({
+        eventKey: z.string(),
+        amount: z.number().int(),
+        createdAt: z.string(),
+    })
+    .strict();
+export const WalletSchema = z
+    .object({
+        balance: z.number().int(),
+        /** Newest first. */
+        entries: z.array(DewEntrySchema),
+        owned: z.array(z.string()),
+        /** Null draws Classic Mimu with no cosmetics. */
+        defaultOutfit: OutfitSchema.nullable(),
+    })
+    .strict();
 export type Profile = z.infer<typeof ProfileSchema>;
 export type Preferences = z.infer<typeof PreferencesSchema>;
 export type Answer = z.infer<typeof AnswerSchema>;
@@ -422,3 +448,6 @@ export type ReferenceEntry = z.infer<typeof ReferenceEntrySchema>;
 export type ReferencesGroup = z.infer<typeof ReferencesGroupSchema>;
 export type ReferencesResponse = z.infer<typeof ReferencesResponseSchema>;
 export type ApiError = z.infer<typeof AppErrorSchema>['error'];
+export type Outfit = z.infer<typeof OutfitSchema>;
+export type DewEntry = z.infer<typeof DewEntrySchema>;
+export type Wallet = z.infer<typeof WalletSchema>;

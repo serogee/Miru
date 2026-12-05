@@ -90,6 +90,7 @@ export function newOwner(state: State) {
         setupStatus: 'not-started',
         hasSignedIn: false,
         seededSamplesVersion: null,
+        defaultOutfit: null,
     };
     return id;
 }

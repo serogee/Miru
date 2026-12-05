@@ -14,6 +14,7 @@ import type {
     ReferencesResponse,
     Reflection,
     SampleReplacement,
+    Wallet,
 } from '../../../shared/contracts';
 
 export type Suggestions = {
@@ -117,6 +118,8 @@ export interface ApplicationServices {
     getForm(code: string, signal?: AbortSignal): Promise<MimuForm>;
     removeReflection(id: string, expectedRevision: number): Promise<void>;
     clearData(): Promise<Account>;
+    /** Reads Dew, unlocked items and the default outfit for a signed-in account. */
+    getWallet(signal?: AbortSignal): Promise<Wallet>;
     exportReflection(
         id: string,
         input: { answers: boolean; result: boolean; format: 'json' | 'text' },
