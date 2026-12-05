@@ -76,6 +76,15 @@ test.describe('mobile responsiveness regressions', () => {
                 mobileAccount.getByRole('link', { name: 'Saved check-ins' }),
             ).toBeVisible();
             await expect(
+                mobileAccount.getByRole('link', { name: 'History' }),
+            ).toBeVisible();
+            await expect(
+                mobileAccount.getByRole('link', { name: /Camp Pack/ }),
+            ).toBeVisible();
+            await expect(
+                mobileAccount.locator('[data-menu-dew]'),
+            ).toContainText(/\d+\s*Dew/);
+            await expect(
                 mobileAccount.getByRole('link', { name: 'Account settings' }),
             ).toBeVisible();
             await expect(

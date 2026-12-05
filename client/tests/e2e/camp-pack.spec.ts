@@ -24,6 +24,10 @@ test('the Camp Pack tries items on for free, unlocks with Dew and sets the daily
 
     await sprout.getByRole('button', { name: 'Unlock for 25 Dew' }).click();
     await expect(balance).toHaveText('25 Dew');
+    await expect(page.locator('[data-dew-pill]')).toHaveText('25 Dew');
+    await expect(
+        page.getByText(/25 Dew when you open last week's recap/i),
+    ).toBeVisible();
     await expect(
         page.locator('[data-item="leaf-hood"]').getByRole('button', {
             name: 'Unlock for 40 Dew',
@@ -49,4 +53,7 @@ test('the Camp Pack tries items on for free, unlocks with Dew and sets the daily
                     .defaultOutfit,
         )
         .toBe(null);
+
+    await page.goto('/');
+    await expect(page.locator('[data-dew-pill]')).toHaveText('25 Dew');
 });

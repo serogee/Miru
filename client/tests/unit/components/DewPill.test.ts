@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { createElement } from 'react';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -14,9 +14,15 @@ const wallet = {
 async function renderPill(services: object) {
     vi.doMock('../../../src/app/Services', () => ({
         useServices: () => services,
+        useOptionalServices: () => services,
     }));
+    const dew = await import('../../../src/lib/dew');
+    dew.resetDewBalance();
     const { DewPill } = await import('../../../src/components/ui/DewPill');
-    return render(createElement(MemoryRouter, null, createElement(DewPill)));
+    return {
+        ...render(createElement(MemoryRouter, null, createElement(DewPill))),
+        dew,
+    };
 }
 
 describe('DewPill', () => {
@@ -27,15 +33,37 @@ describe('DewPill', () => {
         vi.doUnmock('../../../src/app/Services');
     });
 
-    it('shows the balance for a signed-in account', async () => {
+    it('shows the balance for a signed-in account and updates live from the Dew store', async () => {
         const getWallet = vi.fn(async () => wallet);
-        await renderPill({ api: { getWallet }, signedIn: true });
+        const { dew } = await renderPill({
+            api: { getWallet },
+            signedIn: true,
+        });
         await waitFor(() =>
             expect(
                 screen.getByTitle(/Dew comes from daily check-ins/).textContent,
             ).toBe('65 Dew'),
         );
         expect(getWallet).toHaveBeenCalledTimes(1);
+
+        act(() => {
+            dew.publishDewBalance(90);
+        });
+        expect(
+            screen.getByTitle(/Dew comes from daily check-ins/).textContent,
+        ).toBe('90 Dew');
+        expect(getWallet).toHaveBeenCalledTimes(1);
+
+        getWallet.mockResolvedValueOnce({ ...wallet, balance: 115 });
+        act(() => {
+            dew.invalidateDewBalance();
+        });
+        await waitFor(() =>
+            expect(
+                screen.getByTitle(/Dew comes from daily check-ins/).textContent,
+            ).toBe('115 Dew'),
+        );
+        expect(getWallet).toHaveBeenCalledTimes(2);
     });
 
     it('stays hidden while signed out or when the wallet fails', async () => {
