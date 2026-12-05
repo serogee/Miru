@@ -11,6 +11,12 @@ import {
     renderPixelRGBA,
 } from './engine.ts';
 import { FITTED } from './poses.ts';
+import {
+    UNDECIDED_FRAMES,
+    isUndecidedCode,
+    renderUndecided,
+    undecidedTilt,
+} from './undecided.ts';
 import type {
     BodyProportion,
     BuildVariant,
@@ -20,6 +26,7 @@ import type {
 } from './types.ts';
 
 export { BUILD, FORMS, GROUND, H, PROPS, W, buildRig, renderPixelRGBA };
+export { UNDECIDED_FRAMES, isUndecidedCode, renderUndecided, undecidedTilt };
 export type * from './types.ts';
 
 export type MimuPose = 'form' | 'wave' | 'sit' | 'stand';
@@ -91,6 +98,7 @@ export function groundFor(key: FormKey, pose: MimuPose = 'form'): number {
 }
 
 export interface MimuDrawing {
+    /** A full form code, a shape code with `?` letters, or null. */
     code: string | null;
     build?: BuildVariant;
     proportion?: BodyProportion;
@@ -100,6 +108,7 @@ export interface MimuDrawing {
 
 /** Returns whether the form moves when animation is allowed. */
 export function isAnimated({ code, pose = 'form' }: MimuDrawing): boolean {
+    if (isUndecidedCode(code)) return true;
     const key = formKeyFor(code);
     const form = FORMS[key];
     return !!form.blinkable || !!form.floating || !!poseFor(key, pose).wave;
@@ -112,13 +121,21 @@ export function frameAt(seconds: number): number {
 
 /**
  * Draws one 64×96 RGBA frame. Without `seconds` it draws the still: eyes
- * open, no wave and no bob, at the form's own ground row.
+ * open, no wave and no bob, at the form's own ground row. Shape codes with
+ * undecided letters draw their own tilted, melting body.
  */
 export function renderMimu(
     drawing: MimuDrawing,
     seconds?: number,
     out = new Uint8ClampedArray(W * H * 4),
 ): Uint8ClampedArray {
+    if (isUndecidedCode(drawing.code))
+        return renderUndecided(
+            drawing.code!,
+            seconds === undefined ? 0 : frameAt(seconds),
+            seconds === undefined,
+            out,
+        );
     const key = formKeyFor(drawing.code);
     const form = FORMS[key];
     const pose = drawing.pose ?? 'form';
