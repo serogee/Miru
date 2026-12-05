@@ -529,7 +529,10 @@ export function CheckinPage() {
                                 </div>
                             </>
                         ) : (
-                            <Loading message="Opening the questionnaire…" />
+                            <Loading
+                                message="Opening the questionnaire…"
+                                shape="question"
+                            />
                         ))
                     )}
                 </main>

@@ -955,7 +955,10 @@ export function WelcomeOnboarding() {
             <>
                 <Header caption="Welcome to Miru" />
                 <main id="main" className="mx-auto max-w-xl p-8">
-                    <Loading message="Preparing your welcome setup…" />
+                    <Loading
+                        message="Preparing your welcome setup…"
+                        shape="question"
+                    />
                 </main>
             </>
         );

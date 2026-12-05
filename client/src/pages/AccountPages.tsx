@@ -375,7 +375,7 @@ export function ProfilePage() {
                     </section>
                 ) : loading ? (
                     <section className="rounded-b-xl rounded-tr-xl border border-paper-border bg-paper text-paper-ink">
-                        <Loading />
+                        <Loading shape="form" />
                     </section>
                 ) : loadError ? (
                     <section className="rounded-b-xl rounded-tr-xl border border-paper-border bg-paper p-5 text-paper-ink sm:p-7">
@@ -930,7 +930,7 @@ export function SettingsPage() {
             <div>
                 {authLoading ? (
                     <section className="rounded-b-xl rounded-tl-xl rounded-tr-xl border border-paper-border bg-paper text-paper-ink">
-                        <Loading />
+                        <Loading shape="form" />
                     </section>
                 ) : !signedIn ? (
                     <section className="rounded-b-xl rounded-tl-xl rounded-tr-xl border border-paper-border bg-paper p-5 text-paper-ink sm:p-7">
@@ -952,7 +952,7 @@ export function SettingsPage() {
                     <PreferencesEditor initial={account.preferences} />
                 ) : (
                     <section className="rounded-b-xl rounded-tl-xl rounded-tr-xl border border-paper-border bg-paper text-paper-ink">
-                        <Loading />
+                        <Loading shape="form" />
                     </section>
                 )}
             </div>

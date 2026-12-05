@@ -137,7 +137,7 @@ export function DashboardPage() {
     const [cursor, setCursor] = useState<string | null>(null);
     const [panel, setPanel] = useState<Panel>(null);
     const [loginReason, setLoginReason] = useState('history');
-    const [historyLoading, setHistoryLoading] = useState(false);
+    const [historyLoading, setHistoryLoading] = useState(signedIn);
     const [earlierLoading, setEarlierLoading] = useState(false);
     const [actionBusy, setActionBusy] = useState(false);
     const [historyError, setHistoryError] = useState<Error | null>(null);
@@ -288,6 +288,11 @@ export function DashboardPage() {
     useEffect(() => {
         void loadPreviewReflection();
     }, [isPreview, sessionId, previewId, api]);
+    const findingClearing =
+        signedIn &&
+        !isPreview &&
+        !loadError &&
+        (selectedId ? selectedReflection === null : historyLoading);
     const record =
         !signedIn && !isPreview && !previewReflection
             ? null
@@ -549,7 +554,7 @@ export function DashboardPage() {
         <>
             <h2 className="font-display text-2xl">Saved check-ins</h2>
             {historyLoading ? (
-                <Loading message="Loading check-ins…" />
+                <Loading message="Loading check-ins…" shape="list" />
             ) : historyError ? (
                 <Notice error={historyError} onRetry={fetchAndSetHistory} />
             ) : (
@@ -727,12 +732,11 @@ export function DashboardPage() {
                                 Open my history
                             </button>
                         </div>
-                    ) : selectedReflection === null &&
-                      !loadError &&
-                      signedIn &&
-                      !isPreview &&
-                      selectedId ? (
-                        <Loading message="Finding your clearing…" />
+                    ) : findingClearing ? (
+                        <Loading
+                            message="Finding your clearing…"
+                            shape="clearing"
+                        />
                     ) : record ? (
                         <ReflectionOverview
                             record={record}

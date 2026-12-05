@@ -206,7 +206,11 @@ export function HistoryPage() {
             )}
             {error && <Notice error={error} />}
             {loading && !items.length ? (
-                <Loading message="Gathering your check-ins…" />
+                <Loading
+                    message="Gathering your check-ins…"
+                    shape="list"
+                    count={5}
+                />
             ) : !shown.length ? (
                 <p className="mt-8 text-sm text-chrome-muted">
                     {items.length

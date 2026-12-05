@@ -151,7 +151,7 @@ export function CampPackPage() {
             caption="Cozy things for Mimu to wear. Try anything on for free."
         >
             {!wallet && !error ? (
-                <Loading message="Opening the Camp Pack…" />
+                <Loading message="Opening the Camp Pack…" shape="feature" />
             ) : (
                 <div className="mt-8 grid gap-6 lg:grid-cols-[minmax(260px,340px)_1fr]">
                     <section

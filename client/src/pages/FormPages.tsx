@@ -160,7 +160,7 @@ export function FormsPage() {
                         ))}
                     </ul>
                 ) : forms.loading ? (
-                    <Loading message="Loading the form guide…" />
+                    <Loading message="Loading the form guide…" shape="cards" />
                 ) : forms.error ? (
                     <Notice error={forms.error} onRetry={forms.reload} />
                 ) : (
@@ -279,7 +279,7 @@ export function FormDetailPage() {
                 Back to all forms
             </Link>
             {form.loading ? (
-                <Loading />
+                <Loading message="Loading this form…" shape="feature" />
             ) : form.error ? (
                 <Notice error={form.error} onRetry={form.reload} />
             ) : (
