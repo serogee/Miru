@@ -59,7 +59,7 @@ export function BadgeShelf({ className = '' }: { className?: string }) {
                 Badges count the days you show up, in any order and at any pace.
                 Nothing resets when you take a break.
             </p>
-            <ul className="mt-5 grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-3">
+            <ul className="mt-5 grid grid-cols-1 gap-3 auto-rows-fr sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
                 {BADGE_CATALOGUE.map((badge) => {
                     const held = byId.get(badge.id);
                     return (
@@ -67,22 +67,22 @@ export function BadgeShelf({ className = '' }: { className?: string }) {
                             key={badge.id}
                             data-badge={badge.id}
                             data-earned={held ? 'true' : 'false'}
-                            className="flex gap-3 rounded-lg border border-paper-border/70 p-3"
+                            className="flex h-full min-h-[124px] items-start gap-3 rounded-lg border border-paper-border/70 p-3"
                         >
                             <img
                                 src={badgeArt(badge.id, Boolean(held))}
                                 width={32}
                                 height={32}
                                 alt=""
-                                className="size-10 shrink-0 [image-rendering:pixelated]"
+                                className="size-10 shrink-0 object-contain [image-rendering:pixelated]"
                             />
-                            <div className="min-w-0 text-xs leading-snug">
+                            <div className="flex h-full min-w-0 flex-1 flex-col text-xs leading-snug">
                                 <p className="font-semibold">{badge.name}</p>
                                 <p className="mt-1 text-paper-muted">
                                     {held ? badge.description : badge.howToEarn}
                                 </p>
                                 {held && (
-                                    <p className="mt-1 text-paper-muted">
+                                    <p className="mt-auto pt-1.5 text-[11px] text-paper-muted">
                                         Earned {formatDay(held.earnedOn)}
                                     </p>
                                 )}

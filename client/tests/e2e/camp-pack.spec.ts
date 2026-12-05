@@ -16,6 +16,37 @@ test('the Camp Pack tries items on for free, unlocks with Dew and sets the daily
     await expect(wearToday).toContainText('Check in first');
 
     await page.getByRole('tab', { name: 'Pond Finds' }).click();
+
+    // Try-on Mimu panel stays pinned in view on desktop while scrolling items.
+    await page.evaluate(() => window.scrollTo(0, 500));
+    const tryOnBox = await page
+        .getByRole('region', { name: 'Try-on' })
+        .boundingBox();
+    expect(tryOnBox).not.toBeNull();
+    expect(tryOnBox!.y).toBeGreaterThanOrEqual(0);
+    expect(tryOnBox!.y).toBeLessThanOrEqual(40);
+    await page.evaluate(() => window.scrollTo(0, 0));
+
+    // All badge cards share a constant width and height across the shelf.
+    const badgeSizes = await page.evaluate(() =>
+        Array.from(document.querySelectorAll('[data-badge]')).map((el) => {
+            const rect = el.getBoundingClientRect();
+            return {
+                width: Math.round(rect.width),
+                height: Math.round(rect.height),
+            };
+        }),
+    );
+    expect(badgeSizes.length).toBeGreaterThan(1);
+    for (const size of badgeSizes) {
+        expect(Math.abs(size.width - badgeSizes[0]!.width)).toBeLessThanOrEqual(
+            1,
+        );
+        expect(
+            Math.abs(size.height - badgeSizes[0]!.height),
+        ).toBeLessThanOrEqual(1);
+    }
+
     const sprout = page.locator('[data-item="clover-sprout"]');
     await sprout.getByRole('button', { name: /Clover Sprout/ }).click();
     await expect(

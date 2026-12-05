@@ -75,6 +75,12 @@ export function PulseDriftFlow({
     onLeansChange: (next: PulseLeanFilters) => void;
 }) {
     const [hoveredRibbon, setHoveredRibbon] = useState<string | null>(null);
+    const [hoverPos, setHoverPos] = useState<{
+        x: number;
+        y: number;
+        flipBelow: boolean;
+    } | null>(null);
+    const chartRef = useRef<HTMLDivElement>(null);
     const [filterMenuOpen, setFilterMenuOpen] = useState(false);
     const [menuPos, setMenuPos] = useState<{
         top: number;
@@ -247,11 +253,24 @@ export function PulseDriftFlow({
         };
     }, [drift]);
 
-    const activeRibbon =
-        layout?.ribbons.find((r) => r.key === hoveredRibbon) ??
-        layout?.ribbons.find((r) => r.isLatest) ??
-        layout?.ribbons[0] ??
-        null;
+    const hoveredRibbonData =
+        layout?.ribbons.find((r) => r.key === hoveredRibbon) ?? null;
+
+    function updateHoverPosition(clientX: number, clientY: number) {
+        const container = chartRef.current;
+        if (!container) return;
+        const rect = container.getBoundingClientRect();
+        const pad = 110;
+        const x = Math.max(
+            Math.min(pad, rect.width / 2),
+            Math.min(
+                rect.width - Math.min(pad, rect.width / 2),
+                clientX - rect.left,
+            ),
+        );
+        const y = Math.max(8, Math.min(rect.height - 8, clientY - rect.top));
+        setHoverPos({ x, y, flipBelow: y < 72 });
+    }
 
     function toggleDim(id: PulseDimensionId) {
         if (dims.includes(id)) {
@@ -636,39 +655,62 @@ export function PulseDriftFlow({
                 </div>
             ) : (
                 <>
-                    {activeRibbon && (
-                        <div
-                            className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-paper-subtle bg-paper-raised px-3.5 py-2 text-xs"
-                            aria-live="polite"
-                        >
-                            <span>
-                                <strong className="text-paper-ink">
-                                    {activeRibbon.fromLabel}
-                                </strong>{' '}
-                                to{' '}
-                                <strong className="text-paper-ink">
-                                    {activeRibbon.toLabel}
-                                </strong>
-                                {activeRibbon.isLatest && (
-                                    <span className="ml-2 rounded-full bg-paper-accent px-2 py-0.5 text-[10px] font-semibold text-paper-accent-ink">
-                                        Latest pair
-                                    </span>
-                                )}
-                            </span>
-                            <span className="tabular-nums text-paper-muted">
-                                {activeRibbon.shareOfFromPct}% of starting group
-                                ({activeRibbon.count}{' '}
-                                {activeRibbon.count === 1 ? 'pair' : 'pairs'})
-                            </span>
-                        </div>
-                    )}
+                    <span className="sr-only" aria-live="polite">
+                        {hoveredRibbonData
+                            ? `${hoveredRibbonData.fromLabel} to ${hoveredRibbonData.toLabel}, ${hoveredRibbonData.shareOfFromPct}% of starting group (${hoveredRibbonData.count} ${hoveredRibbonData.count === 1 ? 'pair' : 'pairs'})`
+                            : ''}
+                    </span>
 
-                    <div className="mt-4 w-full overflow-hidden">
+                    <div
+                        ref={chartRef}
+                        className="relative mt-4 w-full"
+                        onMouseLeave={() => {
+                            setHoveredRibbon(null);
+                            setHoverPos(null);
+                        }}
+                    >
+                        {hoveredRibbonData && hoverPos && (
+                            <div
+                                data-drift-tooltip
+                                role="tooltip"
+                                style={{
+                                    left: hoverPos.x,
+                                    top: hoverPos.y,
+                                    transform: hoverPos.flipBelow
+                                        ? 'translate(-50%, 14px)'
+                                        : 'translate(-50%, calc(-100% - 14px))',
+                                }}
+                                className="pointer-events-none absolute z-20 max-w-[260px] rounded-lg border border-paper-border bg-paper px-3 py-2 text-xs text-paper-ink shadow-lg"
+                            >
+                                <p className="font-medium leading-snug">
+                                    <strong className="text-paper-ink">
+                                        {hoveredRibbonData.fromLabel}
+                                    </strong>{' '}
+                                    to{' '}
+                                    <strong className="text-paper-ink">
+                                        {hoveredRibbonData.toLabel}
+                                    </strong>
+                                    {hoveredRibbonData.isLatest && (
+                                        <span className="ml-1.5 inline-block rounded-full bg-paper-accent px-2 py-0.5 text-[10px] font-semibold text-paper-accent-ink">
+                                            Latest pair
+                                        </span>
+                                    )}
+                                </p>
+                                <p className="mt-0.5 tabular-nums text-paper-muted">
+                                    {hoveredRibbonData.shareOfFromPct}% of
+                                    starting group ({hoveredRibbonData.count}{' '}
+                                    {hoveredRibbonData.count === 1
+                                        ? 'pair'
+                                        : 'pairs'}
+                                    )
+                                </p>
+                            </div>
+                        )}
                         <svg
                             viewBox={`0 0 ${W} ${H}`}
                             role="img"
                             aria-label={`7-Day Drift Flow from ${drift.leftAxisLabel} to ${drift.rightAxisLabel}`}
-                            className="h-auto w-full select-none"
+                            className="h-auto w-full select-none stroke-none"
                         >
                             <text
                                 x={LEFT_X + NODE_W / 2}
@@ -720,15 +762,30 @@ export function PulseDriftFlow({
                                         }
                                         strokeWidth={ribbon.isLatest ? 1.2 : 0}
                                         className="cursor-pointer transition-opacity"
-                                        onMouseEnter={() =>
-                                            setHoveredRibbon(ribbon.key)
-                                        }
-                                        onMouseLeave={() =>
-                                            setHoveredRibbon(null)
-                                        }
-                                        onClick={() =>
-                                            setHoveredRibbon(ribbon.key)
-                                        }
+                                        onMouseEnter={(event) => {
+                                            setHoveredRibbon(ribbon.key);
+                                            updateHoverPosition(
+                                                event.clientX,
+                                                event.clientY,
+                                            );
+                                        }}
+                                        onMouseMove={(event) => {
+                                            updateHoverPosition(
+                                                event.clientX,
+                                                event.clientY,
+                                            );
+                                        }}
+                                        onMouseLeave={() => {
+                                            setHoveredRibbon(null);
+                                            setHoverPos(null);
+                                        }}
+                                        onClick={(event) => {
+                                            setHoveredRibbon(ribbon.key);
+                                            updateHoverPosition(
+                                                event.clientX,
+                                                event.clientY,
+                                            );
+                                        }}
                                     />
                                 );
                             })}

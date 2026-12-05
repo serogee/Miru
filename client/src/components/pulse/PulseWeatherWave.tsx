@@ -298,7 +298,7 @@ export function PulseWeatherWave({
                             viewBox={`0 0 ${W} ${H}`}
                             role="img"
                             aria-label={`Clearing Weather Wave across ${windowChoice} for ${releaseChoice === 'adult' ? '18+' : '13-17'} norms`}
-                            className="h-auto w-full select-none"
+                            className="h-auto w-full select-none stroke-none"
                         >
                             {/* T 45-55 typical mid-band */}
                             <rect

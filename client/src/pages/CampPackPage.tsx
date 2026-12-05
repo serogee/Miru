@@ -225,10 +225,10 @@ export function CampPackPage() {
             {!wallet && !error ? (
                 <Loading message="Opening the Camp Pack…" shape="feature" />
             ) : (
-                <div className="mt-8 grid gap-6 lg:grid-cols-[minmax(260px,340px)_1fr]">
+                <div className="mt-8 grid items-start gap-6 lg:grid-cols-[minmax(260px,340px)_1fr]">
                     <section
                         aria-label="Try-on"
-                        className="flex flex-col items-center rounded-xl border border-chrome-border bg-chrome-raised p-5"
+                        className="flex flex-col items-center rounded-xl border border-chrome-border bg-chrome-raised p-5 lg:sticky lg:top-6"
                     >
                         <p
                             data-camp-balance

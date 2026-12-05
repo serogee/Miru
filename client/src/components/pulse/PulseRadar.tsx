@@ -87,7 +87,7 @@ export function PulseRadar({
                                     ? `Radar comparing your ${radar.user.name} check-in with the clearing median`
                                     : 'Radar showing the clearing median across Rested, Positive, Calm, and Energized'
                             }
-                            className="h-auto w-full"
+                            className="h-auto w-full stroke-none"
                         >
                             {rings.map((ringT) => {
                                 const r = radiusForT(ringT);

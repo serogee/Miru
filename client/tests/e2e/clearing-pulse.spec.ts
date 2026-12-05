@@ -31,6 +31,32 @@ test('guests can explore Clearing Pulse from the landing preview and AccountMenu
         page.locator('[data-pulse-drift-flow] svg[role="img"]'),
     ).toBeVisible();
 
+    // Chart SVGs must not inherit global icon stroke onto hit rects or labels.
+    const chartStrokes = await page.evaluate(() => {
+        const waveRect = document.querySelector(
+            '[data-pulse-weather-wave] svg rect',
+        );
+        const driftText = document.querySelector(
+            '[data-pulse-drift-flow] svg[role="img"] text',
+        );
+        return {
+            waveRect: waveRect ? getComputedStyle(waveRect).stroke : null,
+            driftText: driftText ? getComputedStyle(driftText).stroke : null,
+        };
+    });
+    expect(chartStrokes).toEqual({ waveRect: 'none', driftText: 'none' });
+
+    // Hovering a drift ribbon shows the floating tooltip card.
+    await expect(page.locator('[data-drift-tooltip]')).toHaveCount(0);
+    await page
+        .locator('[data-pulse-drift-flow] svg[role="img"] path')
+        .first()
+        .hover();
+    await expect(page.locator('[data-drift-tooltip]')).toBeVisible();
+    await expect(page.locator('[data-drift-tooltip]')).toContainText(
+        'of starting group',
+    );
+
     // Switch Weather Wave release norms and Drift Flow dimensions & scope.
     await page.getByRole('button', { name: '13-17 norms' }).click();
     await expect(

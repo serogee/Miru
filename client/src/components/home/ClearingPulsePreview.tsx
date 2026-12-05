@@ -147,7 +147,7 @@ export function ClearingPulsePreview() {
                                     viewBox="0 0 220 58"
                                     role="img"
                                     aria-label="14-day clearing weather wave sparkline"
-                                    className="h-14 w-56 shrink-0"
+                                    className="h-14 w-56 shrink-0 stroke-none"
                                 >
                                     <line
                                         x1="0"
