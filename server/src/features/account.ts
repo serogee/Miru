@@ -347,6 +347,8 @@ export function registerAccountRoutes(
                 if (record.ownerId === id) delete state.checkins[key];
             for (const key of Object.keys(state.saveKeys))
                 if (key.startsWith(id + ':')) delete state.saveKeys[key];
+            delete state.dew[id];
+            delete state.wardrobe[id];
             browser.ownerId = newOwner(state);
             browser.lastAccountId = null;
             browser.signedIn = false;

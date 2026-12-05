@@ -2,11 +2,14 @@ import { z } from 'zod';
 import {
     AnswerRowSchema,
     AnswerSchema,
+    DewEntrySchema,
     emptyProfile,
+    OutfitSchema,
     PreferencesSchema,
     ProfileSchema,
     ReflectionSchema,
     type HistoryPage,
+    type Outfit,
     type Preferences,
     type Profile,
     type Reflection,
@@ -18,6 +21,7 @@ import {
     type ActiveCheckinFilter,
     type CheckinRecord,
     type LiveStore,
+    type LiveWallet,
     type SaveCheckinOptions,
     type StoredReflection,
 } from './types.ts';
@@ -635,6 +639,8 @@ export async function clearLiveUserData(
     for (const table of [
         'checkin_sessions',
         'weekly_checkins',
+        'dew_ledger',
+        'wardrobe_items',
         'profiles',
         'user_settings',
     ]) {
@@ -751,6 +757,181 @@ export async function writeCanonicalCheckin(
     return mapCheckinRow(rows[0]);
 }
 
+function serviceRest(config: SupabaseStoreConfig) {
+    const supabaseUrl = config.supabaseUrl?.trim();
+    const serviceRoleKey = config.supabaseServiceRoleKey?.trim();
+    if (!supabaseUrl || !serviceRoleKey)
+        throw new ServiceError(
+            'UNAVAILABLE',
+            'Live Dew storage is not configured on this server.',
+        );
+    // `sb_secret_*` keys go only in `apikey`; legacy JWT keys use both headers.
+    const headers: Record<string, string> = {
+        Accept: 'application/json',
+        'Content-Type': 'application/json',
+        apikey: serviceRoleKey,
+    };
+    if (!serviceRoleKey.startsWith('sb_secret_'))
+        headers.Authorization = `Bearer ${serviceRoleKey}`;
+    return { base: supabaseUrl.replace(/\/$/, ''), headers };
+}
+
+type DewRow = { event_key: string; amount: number; created_at: string };
+type WardrobeRow = { item_id: string };
+
+/** Reads the caller's Dew ledger, items and default outfit with their own JWT. */
+export async function readLiveWallet(
+    userId: string,
+    accessToken: string,
+    config: SupabaseReadConfig,
+): Promise<LiveWallet> {
+    const rest = userRestConfig(config);
+    if (!rest)
+        throw new ServiceError(
+            'UNAVAILABLE',
+            'Live storage is not configured.',
+        );
+    const user = encodeURIComponent(userId);
+    const read = async <T>(path: string): Promise<T[]> => {
+        const response = await fetch(`${rest.base}/rest/v1/${path}`, {
+            headers: userHeaders(accessToken, rest.anonKey),
+            signal: AbortSignal.timeout(8000),
+        });
+        if (!response.ok)
+            throw new ServiceError(
+                'UNAVAILABLE',
+                'Your Dew could not be loaded right now. Please try again.',
+            );
+        const rows = (await response.json()) as T[];
+        return Array.isArray(rows) ? rows : [];
+    };
+    const [ledger, items, settings] = await Promise.all([
+        read<DewRow>(
+            `dew_ledger?user_id=eq.${user}&select=event_key,amount,created_at&order=created_at.asc,id.asc`,
+        ),
+        read<WardrobeRow>(`wardrobe_items?user_id=eq.${user}&select=item_id`),
+        read<{ default_outfit: unknown }>(
+            `user_settings?user_id=eq.${user}&select=default_outfit&limit=1`,
+        ),
+    ]);
+    const outfit = OutfitSchema.nullable().safeParse(
+        settings[0]?.default_outfit ?? null,
+    );
+    return {
+        entries: ledger.map((row) =>
+            DewEntrySchema.parse({
+                eventKey: row.event_key,
+                amount: row.amount,
+                createdAt: new Date(row.created_at).toISOString(),
+            }),
+        ),
+        owned: items.map((row) => row.item_id),
+        defaultOutfit: outfit.success ? outfit.data : null,
+    };
+}
+
+/** Adds awards and items with the service-role key, skipping existing keys. */
+export async function grantLiveDew(
+    userId: string,
+    awards: { eventKey: string; amount: number }[],
+    items: string[],
+    config: SupabaseStoreConfig,
+): Promise<void> {
+    const { base, headers } = serviceRest(config);
+    const post = async (path: string, rows: object[]) => {
+        if (!rows.length) return;
+        const response = await fetch(`${base}/rest/v1/${path}`, {
+            method: 'POST',
+            headers: {
+                ...headers,
+                Prefer: 'resolution=ignore-duplicates,return=minimal',
+            },
+            body: JSON.stringify(rows),
+            signal: AbortSignal.timeout(8000),
+        });
+        if (!response.ok)
+            throw new ServiceError(
+                'UNAVAILABLE',
+                'Your Dew could not be saved right now.',
+            );
+    };
+    await post(
+        'dew_ledger?on_conflict=user_id,event_key',
+        awards.map((award) => ({
+            user_id: userId,
+            event_key: award.eventKey,
+            amount: award.amount,
+        })),
+    );
+    await post(
+        'wardrobe_items?on_conflict=user_id,item_id',
+        items.map((item) => ({ user_id: userId, item_id: item })),
+    );
+}
+
+/** Spends Dew on an item in one database transaction. */
+export async function unlockLiveItem(
+    userId: string,
+    itemId: string,
+    price: number,
+    config: SupabaseStoreConfig,
+): Promise<void> {
+    const { base, headers } = serviceRest(config);
+    const response = await fetch(`${base}/rest/v1/rpc/miru_unlock_item`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+            p_user_id: userId,
+            p_item_id: itemId,
+            p_price: price,
+        }),
+        signal: AbortSignal.timeout(8000),
+    });
+    if (response.ok) return;
+    const text = await response.text().catch(() => '');
+    if (text.includes('insufficient_dew'))
+        throw new ServiceError(
+            'CONFLICT',
+            'You need a little more Dew for this item.',
+        );
+    throw new ServiceError(
+        'UNAVAILABLE',
+        'This item could not be unlocked right now. Please try again.',
+    );
+}
+
+/** Saves the default outfit on the caller's own settings row. */
+export async function writeLiveDefaultOutfit(
+    userId: string,
+    accessToken: string,
+    outfit: Outfit | null,
+    config: SupabaseReadConfig,
+): Promise<void> {
+    const rest = userRestConfig(config);
+    if (!rest)
+        throw new ServiceError(
+            'UNAVAILABLE',
+            'Live storage is not configured.',
+        );
+    const response = await fetch(
+        `${rest.base}/rest/v1/user_settings?on_conflict=user_id`,
+        {
+            method: 'POST',
+            headers: userHeaders(accessToken, rest.anonKey, {
+                'Content-Type': 'application/json',
+                Prefer: 'resolution=merge-duplicates,return=minimal',
+            }),
+            body: JSON.stringify({ user_id: userId, default_outfit: outfit }),
+            signal: AbortSignal.timeout(8000),
+        },
+    );
+    if (!response.ok)
+        throw new ServiceError(
+            'UNAVAILABLE',
+            'Your default outfit could not be saved right now.',
+        );
+}
+
 export function createSupabaseLiveStore(
     config: SupabaseStoreConfig = {
         supabaseUrl: process.env.SUPABASE_URL,
@@ -794,6 +975,14 @@ export function createSupabaseLiveStore(
             ),
         saveCheckin: (userId, record, options) =>
             writeCanonicalCheckin(userId, record, config, options),
+        readWallet: (userId, accessToken) =>
+            readLiveWallet(userId, accessToken, config),
+        grantDew: (userId, awards, items = []) =>
+            grantLiveDew(userId, awards, items, config),
+        unlockItem: (userId, itemId, price) =>
+            unlockLiveItem(userId, itemId, price, config),
+        writeDefaultOutfit: (userId, accessToken, outfit) =>
+            writeLiveDefaultOutfit(userId, accessToken, outfit, config),
     };
 }
 
