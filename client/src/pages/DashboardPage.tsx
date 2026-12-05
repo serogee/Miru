@@ -6,6 +6,7 @@ import { daysBetween, groupEntriesByWeek } from '../../../shared/dates';
 import { asError, useServices } from '../app/Services';
 import { ApiFailure } from '../integrations/contracts';
 import { clearGuestDraft, saveGuestDraft } from '../lib/draft';
+import { invalidateDewBalance, publishDewBalance } from '../lib/dew';
 import {
     Dialog,
     DialogActions,
@@ -407,8 +408,15 @@ export function DashboardPage() {
             setParams({ id: saved.id }, { replace: !isDemo });
             await fetchAndSetHistory();
             const after = before ? await readRewards() : null;
-            if (before && after && epoch === accessEpoch.current)
-                setReward(rewardBetween(before, after.wallet, after.badges));
+            if (after && epoch === accessEpoch.current) {
+                publishDewBalance(after.wallet.balance);
+                if (before)
+                    setReward(
+                        rewardBetween(before, after.wallet, after.badges),
+                    );
+            } else if (epoch === accessEpoch.current) {
+                invalidateDewBalance();
+            }
         } catch (reason) {
             if (epoch !== accessEpoch.current) return;
             if (

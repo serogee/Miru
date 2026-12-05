@@ -29,12 +29,17 @@ test('last week comes back as one recap notice that opens the week in review', a
     await page.clock.install({
         time: new Date(`${addDays(saved.entryDate, 7)}T12:00:00`),
     });
+    let expectedAfterRecap = 0;
     await page.route('**/api/v1/recaps/*/open', async (route) => {
         const wallet = await (await page.request.get('/api/v1/wallet')).json();
+        expectedAfterRecap = wallet.balance + 25;
         await route.fulfill({
             status: 200,
             contentType: 'application/json',
-            body: JSON.stringify({ wallet, awarded: true }),
+            body: JSON.stringify({
+                wallet: { ...wallet, balance: expectedAfterRecap },
+                awarded: true,
+            }),
         });
     });
     await page.goto('/dashboard');
@@ -49,6 +54,9 @@ test('last week comes back as one recap notice that opens the week in review', a
     await expect(dialog.locator('ol > li')).toHaveCount(1);
     await expect(dialog).toContainText('Nothing moved more than the usual');
     await expect(dialog.locator('[data-recap-dew]')).toContainText('+25 Dew');
+    await expect(page.locator('[data-dew-pill]')).toHaveText(
+        `${expectedAfterRecap} Dew`,
+    );
     await dialog.getByRole('button', { name: 'Done' }).click();
     await expect(dialog).toHaveCount(0);
     await expect(notice).toHaveCount(0);

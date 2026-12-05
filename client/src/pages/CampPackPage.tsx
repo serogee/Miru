@@ -14,6 +14,7 @@ import { DEW } from '../../../shared/rewards';
 import { asError, useServices } from '../app/Services';
 import { BadgeShelf } from '../components/badges/BadgeShelf';
 import { CosmeticIcon } from '../components/camp/CosmeticIcon';
+import { publishDewBalance, useDewBalance } from '../lib/dew';
 import {
     Loading,
     Notice,
@@ -54,6 +55,7 @@ function isClassic(outfit: Outfit | null) {
 export function CampPackPage() {
     const { api, signedIn } = useServices();
     const [wallet, setWallet] = useState<Wallet | null>(null);
+    const sharedBalance = useDewBalance({ signedIn, fetch: false });
     const [rig, setRig] = useState<MimuRig>(CLASSIC_RIG);
     const [tryOn, setTryOn] = useState<Outfit>({});
     const [tab, setTab] = useState<'pack' | 'finds'>('pack');
@@ -67,6 +69,7 @@ export function CampPackPage() {
         api.getWallet(controller.signal)
             .then((loaded) => {
                 setWallet(loaded);
+                publishDewBalance(loaded.balance);
                 setTryOn(loaded.defaultOutfit ?? {});
             })
             .catch((reason) => {
@@ -104,6 +107,7 @@ export function CampPackPage() {
             </Page>
         );
 
+    const displayedBalance = sharedBalance ?? wallet?.balance ?? 0;
     const owned = new Set(wallet?.owned ?? []);
     const tryingUnowned = COSMETIC_SLOTS.some(
         (slot) => tryOn[slot] && !owned.has(tryOn[slot]!),
@@ -126,7 +130,9 @@ export function CampPackPage() {
         setError(null);
         setMessage('');
         try {
-            setWallet(await action());
+            const next = await action();
+            setWallet(next);
+            publishDewBalance(next.balance);
             setMessage(done);
         } catch (reason) {
             setError(asError(reason));
@@ -160,7 +166,7 @@ export function CampPackPage() {
                                 className="size-3.5 text-mint"
                                 aria-hidden="true"
                             />
-                            {wallet?.balance ?? 0} Dew
+                            {displayedBalance} Dew
                         </p>
                         <Portrait
                             rig={rig}
@@ -274,7 +280,7 @@ export function CampPackPage() {
                                                     tryOn[item.slot] ===
                                                     item.id;
                                                 const short =
-                                                    (wallet?.balance ?? 0) <
+                                                    displayedBalance <
                                                     item.price;
                                                 return (
                                                     <li
@@ -320,7 +326,7 @@ export function CampPackPage() {
                                                                 }
                                                                 title={
                                                                     short
-                                                                        ? `${item.price - (wallet?.balance ?? 0)} more Dew needed`
+                                                                        ? `${item.price - displayedBalance} more Dew needed`
                                                                         : undefined
                                                                 }
                                                                 onClick={() =>
@@ -357,6 +363,10 @@ export function CampPackPage() {
                                 <li>
                                     {DEW.welcome} Dew as a welcome gift when you
                                     come back after more than a week.
+                                </li>
+                                <li>
+                                    {DEW.recap} Dew when you open last
+                                    week&apos;s recap once a week ends.
                                 </li>
                                 <li>
                                     Items cost 20 to 40 Dew, so each one is a

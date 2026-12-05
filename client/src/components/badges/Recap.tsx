@@ -8,6 +8,7 @@ import {
 } from '../../../../shared/presentation';
 import { DEW } from '../../../../shared/rewards';
 import { asError, useServices } from '../../app/Services';
+import { publishDewBalance } from '../../lib/dew';
 import { recapShifts, type RecapWeek } from '../../lib/recap';
 import {
     Dialog,
@@ -102,6 +103,7 @@ export function RecapDialog({
         opened.current = true;
         api.openRecap(week.weekStart)
             .then((result) => {
+                publishDewBalance(result.wallet.balance);
                 setEarned(result.awarded ? 'earned' : 'held');
                 onOpened?.();
             })

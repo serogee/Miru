@@ -1,31 +1,27 @@
 import { Droplet } from 'lucide-react';
-import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router';
 import { useServices } from '../../app/Services';
+import {
+    getFallbackDewLoader,
+    useDewBalance,
+    type DewWalletLoader,
+} from '../../lib/dew';
 
-/**
- * Shows the signed-in account's Dew balance in the header. It reads the wallet
- * again after each navigation, including the one that follows a save.
- * Nothing shows while signed out, while loading or when the wallet fails.
- */
-export function DewPill({ className = '' }: { className?: string }) {
-    const { api, signedIn } = useServices();
+function DewPillView({
+    className = '',
+    signedIn,
+    loadWallet,
+}: {
+    className?: string;
+    signedIn: boolean;
+    loadWallet: DewWalletLoader | null;
+}) {
     const location = useLocation();
-    const [balance, setBalance] = useState<number | null>(null);
-
-    useEffect(() => {
-        if (!signedIn || !api?.getWallet) {
-            setBalance(null);
-            return;
-        }
-        const controller = new AbortController();
-        api.getWallet(controller.signal)
-            .then((wallet) => setBalance(wallet.balance))
-            .catch(() => {
-                if (!controller.signal.aborted) setBalance(null);
-            });
-        return () => controller.abort();
-    }, [api, signedIn, location.key]);
+    const balance = useDewBalance({
+        signedIn,
+        loadWallet,
+        refreshKey: location.key,
+    });
 
     if (balance === null) return null;
     return (
@@ -41,5 +37,46 @@ export function DewPill({ className = '' }: { className?: string }) {
                 <span className="sr-only"> Dew</span>
             </Link>
         </span>
+    );
+}
+
+/**
+ * Shows the signed-in account's Dew balance in the app header. It reads from
+ * the shared Dew store so unlocks, saves, and recaps update the pill
+ * immediately, and refreshes after navigations. Nothing shows while signed
+ * out, while loading, or when the wallet fails.
+ */
+export function DewPill({ className = '' }: { className?: string }) {
+    const { api, signedIn } = useServices();
+    const loader = api?.getWallet
+        ? (signal?: AbortSignal) => api.getWallet(signal)
+        : null;
+    return (
+        <DewPillView
+            className={className}
+            signedIn={signedIn}
+            loadWallet={loader}
+        />
+    );
+}
+
+/**
+ * Dew pill for headers mounted outside ServicesProvider (such as the homepage).
+ */
+export function StandaloneDewPill({
+    className = '',
+    signedIn,
+    loadWallet,
+}: {
+    className?: string;
+    signedIn: boolean;
+    loadWallet?: DewWalletLoader;
+}) {
+    return (
+        <DewPillView
+            className={className}
+            signedIn={signedIn}
+            loadWallet={loadWallet ?? getFallbackDewLoader()}
+        />
     );
 }

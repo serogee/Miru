@@ -7,7 +7,9 @@ import {
     useOptionalAuth,
 } from '../../lib/auth';
 import { clearStoredAiSuggestions } from '../../lib/chat-session';
+import { resetDewBalance } from '../../lib/dew';
 import { AccountMenu, AccountMenuContent } from '../ui/AccountMenu';
+import { StandaloneDewPill } from '../ui/DewPill';
 import { AppTabs, MobileTabLinks, SiteHeader } from '../ui/SiteHeader';
 import { ThemeChoiceRow, ThemeToggle } from '../ui/ThemeControls';
 import { homeAssets } from './assets';
@@ -26,6 +28,7 @@ export function Header() {
     async function handleSignOut() {
         saveDemoHeaderAccount(null);
         clearStoredAiSuggestions();
+        resetDewBalance();
         setDemoAccount(null);
         window.dispatchEvent(new Event('miru-demo-account-change'));
         if (liveUser && auth) {
@@ -67,6 +70,14 @@ export function Header() {
                 />
             }
             themeButton={<ThemeToggle className="hidden expanded:flex" />}
+            dewPill={
+                signedIn ? (
+                    <StandaloneDewPill
+                        className="hidden expanded:flex"
+                        signedIn
+                    />
+                ) : undefined
+            }
             actions={
                 !signedIn ? (
                     <Link className={styles.textButton} to="/login">
