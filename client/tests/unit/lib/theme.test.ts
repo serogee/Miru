@@ -130,6 +130,27 @@ describe('theme utilities and semantic token contrast', () => {
             }
         }
     });
+
+    it('keeps every trend line at 3:1 contrast on the chart paper in light and dark themes', () => {
+        for (const mode of ['light', 'dark'] as const) {
+            const t = THEME_TOKENS[mode];
+            const lines = {
+                rest: t.trendRest,
+                feelings: t.trendFeelings,
+                pressure: t.trendPressure,
+                energy: t.trendEnergy,
+                movement: t.trendMovement,
+                foodDrinks: t.trendFoodDrinks,
+                access: t.trendAccess,
+            };
+            for (const [label, color] of Object.entries(lines)) {
+                expect(
+                    contrastRatio(color, t.paper),
+                    `${mode} ${label} (${color} on ${t.paper})`,
+                ).toBeGreaterThanOrEqual(3);
+            }
+        }
+    });
 });
 
 describe('shared theme store', () => {
