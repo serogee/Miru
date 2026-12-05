@@ -250,21 +250,17 @@ export function SiteHeader({
             className={`theme-chrome ${className}`}
             data-figma-layer={figmaLayer}
         >
-            <div
-                className={`${barClassName} expanded:grid expanded:grid-cols-[minmax(max-content,1fr)_auto_minmax(max-content,1fr)]`}
-            >
+            <div className={barClassName}>
                 <div className="flex shrink-0 items-center">{brand}</div>
                 {tabs ? (
-                    <div className="hidden h-full justify-center self-stretch expanded:flex">
+                    <div className="hidden h-full self-stretch expanded:flex">
                         {tabs}
                     </div>
                 ) : caption ? (
                     <span className="hidden self-center text-xs text-chrome-muted sm:block">
                         {caption}
                     </span>
-                ) : (
-                    <span aria-hidden="true" />
-                )}
+                ) : null}
                 <div className={actionsClassName}>
                     {dewPill}
                     {actions}

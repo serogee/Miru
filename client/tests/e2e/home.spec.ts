@@ -589,7 +589,7 @@ test.describe('guest header menu', () => {
     });
 });
 
-test('the landing nav keeps its section links, centered, and marks the section in view', async ({
+test('the landing nav keeps its section links beside the logo and marks the section in view', async ({
     page,
 }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -602,8 +602,13 @@ test('the landing nav keeps its section links, centered, and marks the section i
         'Meet Mimu',
         'Our little story',
     ]);
+    const brand = page
+        .locator('header')
+        .getByRole('link', { name: 'Miru home' });
+    const brandBox = (await brand.boundingBox())!;
     const box = (await nav.boundingBox())!;
-    expect(Math.abs(box.x + box.width / 2 - 720)).toBeLessThanOrEqual(2);
+    expect(box.x).toBeGreaterThanOrEqual(brandBox.x + brandBox.width);
+    expect(box.x).toBeLessThan(brandBox.x + brandBox.width + 80);
     await expect(nav.locator('[aria-current="page"]')).toHaveCount(0);
 
     await page.evaluate(() =>
