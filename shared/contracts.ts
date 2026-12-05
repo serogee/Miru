@@ -97,7 +97,7 @@ export const BodyProportionSchema = z.enum([
     'stubby',
     'sprout',
 ]);
-export const ThemeSchema = z.enum(['light', 'dark', 'system']);
+export const ThemeSchema = z.enum(['light', 'mixed', 'dark', 'system']);
 export type Theme = z.infer<typeof ThemeSchema>;
 export const PreferencesSchema = z
     .object({
@@ -106,7 +106,7 @@ export const PreferencesSchema = z
         suggestions: z.boolean(),
         autoAdvance: z.boolean().default(true),
         bodyProportion: BodyProportionSchema.default('original'),
-        theme: ThemeSchema.default('system'),
+        theme: ThemeSchema.default('mixed'),
         timeZone: z.string().min(1).nullable().default(null),
         reminderEnabled: z.boolean().default(false),
         reminderTime: z
