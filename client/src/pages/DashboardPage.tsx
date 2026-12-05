@@ -4,6 +4,12 @@ import { History, LogIn } from 'lucide-react';
 import type { ApiError, Reflection } from '../../../shared/contracts';
 import { daysBetween, groupEntriesByWeek } from '../../../shared/dates';
 import { asError, useServices } from '../app/Services';
+import {
+    IDLE_NAVIGATION_BLOCKER,
+    isPreviewLeaveLoss,
+    NavigationGuard,
+    type NavigationBlockerState,
+} from '../app/navigationGuard';
 import { ApiFailure } from '../integrations/contracts';
 import { clearGuestDraft, saveGuestDraft } from '../lib/draft';
 import { invalidateDewBalance, publishDewBalance } from '../lib/dew';
@@ -148,6 +154,13 @@ export function DashboardPage() {
         ApiError['midnightRollover']
     > | null>(null);
     const [reward, setReward] = useState<Reward | null>(null);
+    const [blocker, setBlocker] = useState<NavigationBlockerState>(
+        IDLE_NAVIGATION_BLOCKER,
+    );
+    const bypassGuard = useRef(false);
+    useEffect(() => {
+        bypassGuard.current = false;
+    }, [sessionId, previewId]);
     const rewardsBefore = useRef<Promise<RewardSnapshot | null> | null>(null);
     /** Reads Dew and badges; null when either is unavailable. */
     async function readRewards() {
@@ -359,8 +372,15 @@ export function DashboardPage() {
         };
         rolloverAction?: 'save-for-today' | 'update-today';
         expectedTargetRevision?: number;
-    }) {
-        if (!sessionId || !previewId) return;
+        skipNavigate?: boolean;
+    }): Promise<
+        | { status: 'saved'; savedId: string }
+        | { status: 'conflict' }
+        | { status: 'login' }
+        | { status: 'error' }
+        | { status: 'noop' }
+    > {
+        if (!sessionId || !previewId) return { status: 'noop' };
         if (!signedIn) {
             // Preserve the guest draft across the OAuth redirect so the user
             // returns to their unsaved result and can press Save again.
@@ -390,8 +410,9 @@ export function DashboardPage() {
                 // Best-effort draft preservation; the result page can still be
                 // rebuilt from the session after sign-in.
             }
+            bypassGuard.current = true;
             navigate(loginUrl);
-            return;
+            return { status: 'login' };
         }
         const epoch = accessEpoch.current;
         setActionBusy(true);
@@ -406,25 +427,29 @@ export function DashboardPage() {
                   : saveKey.current;
             const before = await rewardsBefore.current;
             const saved = await api.save(sessionId, previewId, key, options);
-            if (epoch !== accessEpoch.current) return;
+            if (epoch !== accessEpoch.current) return { status: 'noop' };
             clearGuestDraft();
             setPanel(null);
             setCollision(null);
             setRollover(null);
-            setParams({ id: saved.id }, { replace: !isDemo });
-            await fetchAndSetHistory();
+            if (!options?.skipNavigate) {
+                bypassGuard.current = true;
+                setParams({ id: saved.id }, { replace: !isDemo });
+                await fetchAndSetHistory();
+            }
             const after = before ? await readRewards() : null;
             if (after && epoch === accessEpoch.current) {
                 publishDewBalance(after.wallet.balance);
-                if (before)
+                if (before && !options?.skipNavigate)
                     setReward(
                         rewardBetween(before, after.wallet, after.badges),
                     );
             } else if (epoch === accessEpoch.current) {
                 invalidateDewBalance();
             }
+            return { status: 'saved', savedId: saved.id };
         } catch (reason) {
-            if (epoch !== accessEpoch.current) return;
+            if (epoch !== accessEpoch.current) return { status: 'noop' };
             if (
                 reason instanceof ApiFailure &&
                 reason.detail.code === 'CONFLICT' &&
@@ -433,7 +458,7 @@ export function DashboardPage() {
                 setRollover(reason.detail.midnightRollover);
                 rolloverKey.current = crypto.randomUUID();
                 setPanel('rollover');
-                return;
+                return { status: 'conflict' };
             }
             if (
                 reason instanceof ApiFailure &&
@@ -443,20 +468,22 @@ export function DashboardPage() {
             ) {
                 try {
                     const other = await findEntry(record.entryDate);
-                    if (epoch !== accessEpoch.current) return;
+                    if (epoch !== accessEpoch.current)
+                        return { status: 'noop' };
                     if (other) {
                         setCollision(other);
                         replaceKey.current = crypto.randomUUID();
                         setPanel('collision');
-                        return;
+                        return { status: 'conflict' };
                     }
                 } catch (lookupError) {
                     if (epoch === accessEpoch.current)
                         setActionError(asError(lookupError));
-                    return;
+                    return { status: 'error' };
                 }
             }
             setActionError(asError(reason));
+            return { status: 'error' };
         } finally {
             if (epoch === accessEpoch.current) setActionBusy(false);
         }
@@ -655,11 +682,55 @@ export function DashboardPage() {
             ? 'Today already has a saved entry'
             : 'Save this draft for today?',
     };
+    const hasUnsavedPreview = Boolean(
+        isPreview && sessionId && previewId && record && !loadError,
+    );
+    async function saveAndContinueFromBlocker() {
+        if (!signedIn) {
+            blocker.reset?.();
+            await save();
+            return;
+        }
+        const target = blocker.location;
+        const isBareDashboard =
+            target?.pathname === '/dashboard' && !target.search;
+        const outcome = await save({ skipNavigate: true });
+        if (outcome.status === 'saved') {
+            bypassGuard.current = true;
+            if (isBareDashboard) {
+                blocker.reset?.();
+                setParams({ id: outcome.savedId }, { replace: !isDemo });
+                void fetchAndSetHistory();
+            } else {
+                blocker.proceed?.();
+            }
+        } else if (outcome.status === 'conflict') {
+            blocker.reset?.();
+        }
+    }
     return (
         <div
             data-dashboard-frame
             className="theme-art fixed inset-0 flex h-dvh flex-col overflow-hidden bg-forest"
         >
+            <NavigationGuard
+                warnBeforeUnload={hasUnsavedPreview}
+                shouldBlock={(nextLocation) => {
+                    if (
+                        bypassGuard.current ||
+                        !hasUnsavedPreview ||
+                        !sessionId ||
+                        !previewId
+                    )
+                        return false;
+                    return isPreviewLeaveLoss(
+                        nextLocation,
+                        sessionId,
+                        previewId,
+                    );
+                }}
+                onStateChange={setBlocker}
+            />
             <img
                 src={trees}
                 width={1671}
@@ -791,7 +862,9 @@ export function DashboardPage() {
                                     />
                                 ) : null
                             }
-                            save={() => save()}
+                            save={async () => {
+                                await save();
+                            }}
                             open={open}
                         />
                     ) : (
@@ -914,6 +987,9 @@ export function DashboardPage() {
                                     <Link
                                         className={primary}
                                         to={`/checkin?retake=${encodeURIComponent(collision.id)}`}
+                                        onClick={() => {
+                                            bypassGuard.current = true;
+                                        }}
                                     >
                                         Update today&apos;s entry
                                     </Link>
@@ -974,6 +1050,7 @@ export function DashboardPage() {
                                     className={secondary}
                                     disabled={actionBusy}
                                     onClick={() => {
+                                        bypassGuard.current = true;
                                         clearGuestDraft();
                                         setRollover(null);
                                         setPanel(null);
@@ -1083,6 +1160,61 @@ export function DashboardPage() {
                             </DialogActions>
                         </>
                     ) : null}
+                </Dialog>
+            )}
+            {blocker.state === 'blocked' && (
+                <Dialog
+                    title="Save your check-in before leaving?"
+                    compact
+                    onClose={() => {
+                        if (actionBusy) return;
+                        setActionError(null);
+                        blocker.reset?.();
+                    }}
+                >
+                    <p className="text-sm leading-relaxed">
+                        {signedIn
+                            ? 'This check-in has not been saved yet. Save it to your clearing before you leave, or leave without saving.'
+                            : 'This check-in preview has not been saved yet. Log in to save it to your clearing, or leave without saving.'}
+                    </p>
+                    {actionError && <Notice error={actionError} />}
+                    <DialogActions>
+                        <button
+                            type="button"
+                            className={primary}
+                            disabled={actionBusy}
+                            onClick={() => void saveAndContinueFromBlocker()}
+                        >
+                            {actionBusy
+                                ? 'Saving…'
+                                : signedIn
+                                  ? 'Save and continue'
+                                  : 'Log in to save'}
+                        </button>
+                        <button
+                            type="button"
+                            className={secondary}
+                            disabled={actionBusy}
+                            onClick={() => {
+                                setActionError(null);
+                                bypassGuard.current = true;
+                                blocker.proceed?.();
+                            }}
+                        >
+                            Leave without saving
+                        </button>
+                        <button
+                            type="button"
+                            className={quiet}
+                            disabled={actionBusy}
+                            onClick={() => {
+                                setActionError(null);
+                                blocker.reset?.();
+                            }}
+                        >
+                            Stay
+                        </button>
+                    </DialogActions>
                 </Dialog>
             )}
         </div>

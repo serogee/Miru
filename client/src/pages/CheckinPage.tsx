@@ -3,6 +3,13 @@ import { Check, CircleHelp, LogOut, RotateCcw } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { useCheckinDraft } from '../app/useCheckinDraft';
+import {
+    hasUnsavedDraftChanges,
+    IDLE_NAVIGATION_BLOCKER,
+    isDraftLeaveLoss,
+    NavigationGuard,
+    type NavigationBlockerState,
+} from '../app/navigationGuard';
 import { asError, useServices } from '../app/Services';
 import { ApiFailure } from '../integrations/contracts';
 import {
@@ -177,13 +184,33 @@ export function CheckinPage() {
     useEffect(() => {
         heading.current?.focus({ preventScroll: true });
     }, [index]);
+    const [blocker, setBlocker] = useState<NavigationBlockerState>(
+        IDLE_NAVIGATION_BLOCKER,
+    );
+    const bypassGuard = useRef(false);
     useEffect(() => {
-        const warn = (event: BeforeUnloadEvent) => {
-            if (session) event.preventDefault();
-        };
-        window.addEventListener('beforeunload', warn);
-        return () => window.removeEventListener('beforeunload', warn);
-    }, [session]);
+        bypassGuard.current = false;
+    }, [sessionId, retakeId]);
+    const hasUnsavedDraft = hasUnsavedDraftChanges(
+        session,
+        answers,
+        note,
+        Boolean(draft.pendingAdvance) || draft.busy,
+    );
+    useEffect(() => {
+        if (blocker.state === 'blocked') draft.cancelNavigation(true);
+    }, [blocker.state]);
+    const navigationGuard = (
+        <NavigationGuard
+            warnBeforeUnload={hasUnsavedDraft}
+            shouldBlock={(nextLocation) => {
+                if (bypassGuard.current || !hasUnsavedDraft || !session)
+                    return false;
+                return isDraftLeaveLoss(nextLocation, session.id);
+            }}
+            onStateChange={setBlocker}
+        />
+    );
     async function retryOpening() {
         if (busy) return;
         setBusy(true);
@@ -301,10 +328,12 @@ export function CheckinPage() {
                     expectedRevision: saved.revision,
                     idempotencyKey: submitKey.current,
                 });
-                if (epoch === draft.generation.current)
+                if (epoch === draft.generation.current) {
+                    bypassGuard.current = true;
                     navigate(
                         `/dashboard?session=${encodeURIComponent(saved.id)}&preview=${encodeURIComponent(value.previewId)}`,
                     );
+                }
             } else goTo(target);
         } catch (reason) {
             if (epoch === draft.generation.current) setError(asError(reason));
@@ -1383,6 +1412,7 @@ export function CheckinPage() {
                                             setDialog(null);
                                         } else {
                                             await persist();
+                                            bypassGuard.current = true;
                                             navigate('/dashboard');
                                         }
                                     } catch (reason) {
@@ -1401,7 +1431,11 @@ export function CheckinPage() {
                             {dialog === 'exit' && (
                                 <button
                                     className={secondary}
-                                    onClick={() => navigate('/dashboard')}
+                                    onClick={() => {
+                                        draft.cancelNavigation(true);
+                                        bypassGuard.current = true;
+                                        navigate('/dashboard');
+                                    }}
                                 >
                                     Exit now
                                 </button>
@@ -1415,6 +1449,72 @@ export function CheckinPage() {
                         </DialogActions>
                     </Dialog>
                 )
+            )}
+            {navigationGuard}
+            {blocker.state === 'blocked' && (
+                <Dialog
+                    title="Save your check-in draft before leaving?"
+                    compact
+                    onClose={() => {
+                        if (busy) return;
+                        setError(null);
+                        blocker.reset?.();
+                    }}
+                >
+                    <p className="text-sm leading-relaxed">
+                        You have unsaved changes in this check-in draft. Save
+                        them before leaving so you can pick up here later, or
+                        leave without saving.
+                    </p>
+                    {error && <Notice error={error} />}
+                    <DialogActions>
+                        <button
+                            type="button"
+                            className={primary}
+                            disabled={busy}
+                            onClick={async () => {
+                                draft.cancelNavigation(true);
+                                setBusy(true);
+                                setError(null);
+                                try {
+                                    await persist();
+                                    bypassGuard.current = true;
+                                    blocker.proceed?.();
+                                } catch (reason) {
+                                    setError(asError(reason));
+                                } finally {
+                                    setBusy(false);
+                                }
+                            }}
+                        >
+                            {busy ? 'Saving…' : 'Save draft and leave'}
+                        </button>
+                        <button
+                            type="button"
+                            className={secondary}
+                            disabled={busy}
+                            onClick={() => {
+                                draft.cancelNavigation(true);
+                                setError(null);
+                                bypassGuard.current = true;
+                                blocker.proceed?.();
+                            }}
+                        >
+                            Leave without saving
+                        </button>
+                        <button
+                            type="button"
+                            className={quiet}
+                            disabled={busy}
+                            onClick={() => {
+                                setError(null);
+                                blocker.reset?.();
+                            }}
+                        >
+                            Keep answering
+                        </button>
+                    </DialogActions>
+                </Dialog>
             )}
             {editLockedDialog}
         </div>
