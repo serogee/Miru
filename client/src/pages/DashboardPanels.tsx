@@ -329,7 +329,8 @@ export function AnswersPanel({
     record: Reflection;
 }) {
     const data = useResource(load, [recordId]);
-    if (data.loading) return <Loading message="Loading answers…" />;
+    if (data.loading)
+        return <Loading message="Loading answers…" shape="list" count={5} />;
     if (data.error) return <Notice error={data.error} onRetry={data.reload} />;
     if (!data.value) return null;
     const answers = data.value.answers;

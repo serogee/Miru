@@ -223,16 +223,16 @@ export function CampPackPage() {
             caption="Cozy things for Mimu to wear. Try anything on for free."
         >
             {!wallet && !error ? (
-                <Loading message="Opening the Camp Pack…" />
+                <Loading message="Opening the Camp Pack…" shape="feature" />
             ) : (
                 <div className="mt-8 grid gap-6 lg:grid-cols-[minmax(260px,340px)_1fr]">
                     <section
                         aria-label="Try-on"
-                        className="flex flex-col items-center rounded-xl border border-[#496b60] bg-[#0d373b] p-5"
+                        className="flex flex-col items-center rounded-xl border border-chrome-border bg-chrome-raised p-5"
                     >
                         <p
                             data-camp-balance
-                            className="inline-flex items-center gap-2 self-start rounded-full border border-[#496b60] px-3 py-1.5 text-xs font-semibold tabular-nums"
+                            className="inline-flex items-center gap-2 self-start rounded-full border border-chrome-border px-3 py-1.5 text-xs font-semibold tabular-nums"
                         >
                             <Droplet
                                 className="size-3.5 text-mint"
@@ -351,7 +351,7 @@ export function CampPackPage() {
                                 Wear on each new day
                             </button>
                         </div>
-                        <p className="mt-2 text-center text-xs leading-relaxed text-[#c4d7c7]">
+                        <p className="mt-2 text-center text-xs leading-relaxed text-chrome-muted">
                             {tryingUnowned
                                 ? 'Unlock the items you are trying on to wear them.'
                                 : !todayEntry
@@ -398,7 +398,7 @@ export function CampPackPage() {
                         </div>
                         <div role="tabpanel" className="mt-4 space-y-6">
                             {shown.length === 0 && (
-                                <p className="text-sm text-[#c4d7c7]">
+                                <p className="text-sm text-chrome-muted">
                                     {tab === 'pack'
                                         ? 'Nothing here yet. Pond Finds has items to unlock.'
                                         : 'You have unlocked every item.'}
@@ -411,7 +411,7 @@ export function CampPackPage() {
                                 if (!items.length) return null;
                                 return (
                                     <div key={slot}>
-                                        <h3 className="text-xs font-semibold uppercase tracking-wide text-[#c4d7c7]">
+                                        <h3 className="text-xs font-semibold uppercase tracking-wide text-chrome-muted">
                                             {SLOT_NAMES[slot]}
                                         </h3>
                                         <ul className="mt-2 grid grid-cols-[repeat(auto-fill,minmax(170px,1fr))] gap-3">
@@ -426,7 +426,7 @@ export function CampPackPage() {
                                                     <li
                                                         key={item.id}
                                                         data-item={item.id}
-                                                        className={`flex flex-col gap-2 rounded-lg border p-3 ${worn ? 'border-mint bg-[#123d3e]' : 'border-[#496b60]'}`}
+                                                        className={`flex flex-col gap-2 rounded-lg border p-3 ${worn ? 'border-mint bg-chrome-notice' : 'border-chrome-border'}`}
                                                     >
                                                         <button
                                                             type="button"
@@ -444,7 +444,7 @@ export function CampPackPage() {
                                                                 <span className="block font-semibold">
                                                                     {item.name}
                                                                 </span>
-                                                                <span className="block text-xs text-[#c4d7c7]">
+                                                                <span className="block text-xs text-chrome-muted">
                                                                     {worn
                                                                         ? 'Trying on'
                                                                         : 'Try on'}

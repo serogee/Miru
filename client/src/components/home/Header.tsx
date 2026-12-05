@@ -11,7 +11,7 @@ import { resetDewBalance } from '../../lib/dew';
 import { AccountMenu, AccountMenuContent } from '../ui/AccountMenu';
 import { StandaloneDewPill } from '../ui/DewPill';
 import { AppTabs, MobileTabLinks, SiteHeader } from '../ui/SiteHeader';
-import { ThemeChoiceRow, ThemeToggle } from '../ui/ThemeControls';
+import { ThemeChoiceRow } from '../ui/ThemeControls';
 import { homeAssets } from './assets';
 import { Icon } from './Icons';
 
@@ -43,7 +43,7 @@ export function Header() {
 
     return (
         <SiteHeader
-            className="site-header fixed left-0 right-0 top-0 z-30 bg-forest"
+            className="site-header theme-chrome fixed left-0 right-0 top-0 z-30 bg-forest"
             barClassName={styles.navWrap}
             actionsClassName={styles.navActions}
             figmaLayer="Navigation"
@@ -62,14 +62,7 @@ export function Header() {
                     </span>
                 </a>
             }
-            tabs={
-                <AppTabs
-                    signedIn={signedIn}
-                    isHome
-                    className="ml-[60px] below-wide:ml-[10px]"
-                />
-            }
-            themeButton={<ThemeToggle className="hidden expanded:flex" />}
+            tabs={<AppTabs signedIn={signedIn} isHome />}
             dewPill={
                 signedIn ? (
                     <StandaloneDewPill
@@ -86,21 +79,17 @@ export function Header() {
                 ) : undefined
             }
             accountMenu={
-                signedIn ? (
-                    <AccountMenu
-                        showCheckin={false}
-                        signedIn
-                        isDemo={isDemo}
-                        displayName={
-                            liveUser?.fullName || demoAccount?.displayName
-                        }
-                        email={liveUser?.email}
-                        avatarUrl={liveUser?.avatarUrl}
-                        loginHref="/login"
-                        onSignOut={handleSignOut}
-                        className="compact:hidden"
-                    />
-                ) : undefined
+                <AccountMenu
+                    showCheckin={false}
+                    signedIn={signedIn}
+                    isDemo={isDemo}
+                    displayName={liveUser?.fullName || demoAccount?.displayName}
+                    email={liveUser?.email}
+                    avatarUrl={liveUser?.avatarUrl}
+                    loginHref="/login"
+                    onSignOut={handleSignOut}
+                    className="compact:hidden"
+                />
             }
             mobileToggle={
                 <button

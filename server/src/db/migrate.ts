@@ -63,6 +63,10 @@ export const MIGRATIONS: readonly MigrationDefinition[] = [
         version: '20261209000000',
         filename: '20261209000000_restrict_retention_deletes.sql',
     },
+    {
+        version: '20261210000000',
+        filename: '20261210000000_add_mixed_theme.sql',
+    },
 ] as const;
 
 export const BASELINE_VERSION = MIGRATIONS[0]!.version;

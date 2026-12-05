@@ -28,7 +28,7 @@ function DewPillView({
                 to="/camp-pack"
                 data-dew-pill
                 title="Dew comes from daily check-ins. Spend it in the Camp Pack."
-                className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-[#496b60] px-3 text-xs font-semibold tabular-nums text-cream transition-colors hover:border-mint hover:text-mint"
+                className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-chrome-border px-3 text-xs font-semibold tabular-nums text-cream transition-colors hover:border-mint hover:text-mint"
             >
                 <Droplet className="size-3.5 text-mint" aria-hidden="true" />
                 {balance}

@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Link, NavLink, useLocation } from 'react-router';
 
 export type HeaderTab = {
@@ -12,9 +12,7 @@ export type HeaderTab = {
 
 export const APP_TABS: readonly HeaderTab[] = [
     { to: '/dashboard', label: 'Clearing' },
-    { to: '/history', label: 'History' },
     { to: '/mimu-forms', label: 'Mimu forms', matchPrefix: '/mimu-forms' },
-    { to: '/camp-pack', label: 'Camp Pack' },
     {
         to: '/settings',
         label: 'Settings',
@@ -43,6 +41,57 @@ export const GUEST_TABS: readonly HeaderTab[] = [
     },
 ];
 
+const SECTION_HASHES = GUEST_TABS.map((tab) => tab.hash).join(' ');
+
+/** The landing page always shows its own section links, signed in or not. */
+function tabsFor(signedIn: boolean, isHome: boolean): readonly HeaderTab[] {
+    return isHome || !signedIn ? GUEST_TABS : APP_TABS;
+}
+
+/**
+ * Follows which landing section the visitor is reading: the last one whose
+ * top has passed a line a third of the way down the screen, or the last
+ * one once the page is scrolled to the bottom. Null above the first section.
+ */
+function useActiveSection(sectionHashes: string, enabled: boolean) {
+    const [active, setActive] = useState<string | null>(null);
+    useEffect(() => {
+        if (!enabled) return;
+        const hashes = sectionHashes.split(' ');
+        let frame = 0;
+        const measure = () => {
+            frame = 0;
+            const line = window.innerHeight / 3;
+            const atBottom =
+                window.innerHeight + window.scrollY >=
+                document.documentElement.scrollHeight - 2;
+            let current: string | null = null;
+            for (const hash of hashes) {
+                const section = document.getElementById(hash.slice(1));
+                if (!section) continue;
+                if (section.getBoundingClientRect().top <= line) current = hash;
+            }
+            if (atBottom && window.scrollY > 0) {
+                const last = hashes[hashes.length - 1];
+                if (document.getElementById(last.slice(1))) current = last;
+            }
+            setActive(current);
+        };
+        const schedule = () => {
+            if (!frame) frame = requestAnimationFrame(measure);
+        };
+        measure();
+        window.addEventListener('scroll', schedule, { passive: true });
+        window.addEventListener('resize', schedule);
+        return () => {
+            if (frame) cancelAnimationFrame(frame);
+            window.removeEventListener('scroll', schedule);
+            window.removeEventListener('resize', schedule);
+        };
+    }, [sectionHashes, enabled]);
+    return active;
+}
+
 function isTabActive(tab: HeaderTab, pathname: string, hash: string): boolean {
     if (tab.hash) return pathname === '/' && hash === tab.hash;
     if (tab.matchPaths) return tab.matchPaths.includes(pathname);
@@ -67,25 +116,26 @@ export function AppTabs({
     className?: string;
 }) {
     const location = useLocation();
-    const tabs = signedIn ? APP_TABS : GUEST_TABS;
+    const tabs = tabsFor(signedIn, isHome);
+    const onLanding = isHome && location.pathname === '/';
+    const section = useActiveSection(SECTION_HASHES, onLanding);
     const navClass =
         variant === 'bar'
             ? `desktop-nav flex h-full items-stretch gap-1 ${className}`.trim()
-            : `flex h-11 items-stretch justify-between gap-1 overflow-x-auto border-b border-[#496b60] px-3 [scrollbar-width:none] ${className}`.trim();
+            : `flex h-11 items-stretch justify-between gap-1 overflow-x-auto border-b border-chrome-border px-3 [scrollbar-width:none] ${className}`.trim();
 
     return (
         <nav aria-label="Main navigation" className={navClass}>
             {tabs.map((tab) => {
-                const active = isTabActive(
-                    tab,
-                    location.pathname,
-                    location.hash,
-                );
+                const active =
+                    onLanding && tab.hash
+                        ? section === tab.hash
+                        : isTabActive(tab, location.pathname, location.hash);
                 const itemClass = `relative flex items-center whitespace-nowrap px-3 text-[13px] font-medium transition-colors ${
                     variant === 'row'
                         ? 'flex-1 justify-center px-1 text-xs'
                         : ''
-                } ${active ? 'text-mint' : 'text-[#d5e0d4] hover:text-mint'}`;
+                } ${active ? 'text-mint' : 'text-chrome-soft hover:text-mint'}`;
                 const underline = (
                     <span
                         aria-hidden="true"
@@ -95,7 +145,7 @@ export function AppTabs({
                     />
                 );
 
-                if (isHome && !signedIn && tab.href) {
+                if (isHome && tab.href) {
                     return (
                         <a
                             key={tab.to}
@@ -134,11 +184,11 @@ export function MobileTabLinks({
     isHome?: boolean;
     onSelect: () => void;
 }) {
-    const tabs = signedIn ? APP_TABS : GUEST_TABS;
+    const tabs = tabsFor(signedIn, isHome);
     return (
         <>
             {tabs.map((tab) =>
-                isHome && !signedIn && tab.href ? (
+                isHome && tab.href ? (
                     <a
                         className="block px-0 py-[12px] text-[14px]"
                         key={tab.to}
@@ -166,7 +216,6 @@ export function SiteHeader({
     brand,
     tabs,
     caption,
-    themeButton,
     dewPill,
     actions,
     accountMenu,
@@ -176,14 +225,13 @@ export function SiteHeader({
     mobileDrawer,
     notice,
     className = 'relative z-30 shrink-0 bg-forest/95',
-    barClassName = 'flex h-[90px] items-stretch gap-4 border-b border-[#496b60] px-[30px] compact:h-[77px] compact:px-4 short-view:h-14 [@media(max-height:450px)]:h-12 lg:gap-8',
+    barClassName = 'flex h-[90px] items-stretch gap-4 border-b border-chrome-border px-[30px] compact:h-[77px] compact:px-4 short-view:h-14 [@media(max-height:450px)]:h-12 lg:gap-8',
     actionsClassName = 'ml-auto flex items-center gap-2 sm:gap-3',
     figmaLayer,
 }: {
     brand: ReactNode;
     tabs?: ReactNode;
     caption?: ReactNode;
-    themeButton?: ReactNode;
     dewPill?: ReactNode;
     actions?: ReactNode;
     accountMenu?: ReactNode;
@@ -198,22 +246,26 @@ export function SiteHeader({
     figmaLayer?: string;
 }) {
     return (
-        <header className={className} data-figma-layer={figmaLayer}>
-            <div className={barClassName}>
+        <header
+            className={`theme-chrome ${className}`}
+            data-figma-layer={figmaLayer}
+        >
+            <div
+                className={`${barClassName} expanded:grid expanded:grid-cols-[minmax(max-content,1fr)_auto_minmax(max-content,1fr)]`}
+            >
                 <div className="flex shrink-0 items-center">{brand}</div>
                 {tabs ? (
-                    <div className="hidden h-full self-stretch expanded:flex">
+                    <div className="hidden h-full justify-center self-stretch expanded:flex">
                         {tabs}
                     </div>
+                ) : caption ? (
+                    <span className="hidden self-center text-xs text-chrome-muted sm:block">
+                        {caption}
+                    </span>
                 ) : (
-                    caption && (
-                        <span className="hidden self-center text-xs text-[#c4d7c7] sm:block">
-                            {caption}
-                        </span>
-                    )
+                    <span aria-hidden="true" />
                 )}
                 <div className={actionsClassName}>
-                    {themeButton}
                     {dewPill}
                     {actions}
                     {accountMenu}

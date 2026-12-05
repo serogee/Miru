@@ -559,3 +559,71 @@ for (const [width, height] of [
         });
     });
 }
+
+test.describe('guest header menu', () => {
+    test.use({ viewport: { width: 1440, height: 900 } });
+    test('guests choose a theme and log in from the Menu, with no header theme button', async ({
+        page,
+    }) => {
+        await page.goto('/');
+        await expect(page.locator('[data-theme-toggle]')).toHaveCount(0);
+        const trigger = page
+            .locator('.site-header')
+            .getByRole('button', { name: 'Menu', exact: true });
+        await trigger.click();
+        await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+        const menu = page.getByRole('navigation', {
+            name: 'Account navigation',
+        });
+        await expect(menu.getByRole('link', { name: 'Log in' })).toBeVisible();
+        await menu.getByRole('radio', { name: 'Dark' }).click();
+        await expect(page.locator('html')).toHaveAttribute(
+            'data-theme',
+            'dark',
+        );
+        await menu.getByRole('radio', { name: 'Light' }).click();
+        await expect(page.locator('html')).toHaveAttribute(
+            'data-theme',
+            'light',
+        );
+    });
+});
+
+test('the landing nav keeps its section links, centered, and marks the section in view', async ({
+    page,
+}) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await previewLogin(page, 'returning');
+    await page.goto('/');
+    await ready(page);
+    const nav = page.locator('header nav[aria-label="Main navigation"]');
+    await expect(nav.getByRole('link')).toHaveText([
+        'How it works',
+        'Meet Mimu',
+        'Our little story',
+    ]);
+    const box = (await nav.boundingBox())!;
+    expect(Math.abs(box.x + box.width / 2 - 720)).toBeLessThanOrEqual(2);
+    await expect(nav.locator('[aria-current="page"]')).toHaveCount(0);
+
+    await page.evaluate(() =>
+        document.getElementById('meet-mimu')!.scrollIntoView(),
+    );
+    await expect(nav.getByRole('link', { name: 'Meet Mimu' })).toHaveAttribute(
+        'aria-current',
+        'page',
+    );
+    await page.evaluate(() =>
+        window.scrollTo(0, document.documentElement.scrollHeight),
+    );
+    await expect(
+        nav.getByRole('link', { name: 'Our little story' }),
+    ).toHaveAttribute('aria-current', 'page');
+
+    await page.goto('/dashboard');
+    await expect(nav.getByRole('link')).toHaveText([
+        'Clearing',
+        'Mimu forms',
+        'Settings',
+    ]);
+});

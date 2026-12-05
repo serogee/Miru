@@ -151,12 +151,12 @@ export function HistoryPage() {
             {forms.length > 0 && (
                 <section
                     aria-labelledby="met-heading"
-                    className="mt-8 rounded-xl border border-[#496b60] bg-[#0d373b] p-4"
+                    className="mt-8 rounded-xl border border-chrome-border bg-chrome-raised p-4"
                 >
                     <h2 id="met-heading" className="font-display text-xl">
                         Forms you've met
                     </h2>
-                    <p className="mt-1 text-xs text-[#c4d7c7]">
+                    <p className="mt-1 text-xs text-chrome-muted">
                         Choose a form to show only its check-ins.
                     </p>
                     <div
@@ -177,7 +177,7 @@ export function HistoryPage() {
                                     onClick={() =>
                                         setFilter(active ? null : form.code)
                                     }
-                                    className={`flex shrink-0 flex-col items-center rounded-lg border px-2 py-1.5 text-[11px] disabled:cursor-default ${active ? 'border-mint bg-[#123d3e]' : 'border-[#496b60]'}`}
+                                    className={`flex shrink-0 flex-col items-center rounded-lg border px-2 py-1.5 text-[11px] disabled:cursor-default ${active ? 'border-mint bg-chrome-notice' : 'border-chrome-border'}`}
                                 >
                                     <Portrait
                                         rig={formRig(form)}
@@ -197,7 +197,7 @@ export function HistoryPage() {
                             onClick={() =>
                                 setFilter(filter === SHAPING ? null : SHAPING)
                             }
-                            className={`shrink-0 self-stretch rounded-lg border px-3 text-[11px] disabled:opacity-50 ${filter === SHAPING ? 'border-mint bg-[#123d3e]' : 'border-[#496b60]'}`}
+                            className={`shrink-0 self-stretch rounded-lg border px-3 text-[11px] disabled:opacity-50 ${filter === SHAPING ? 'border-mint bg-chrome-notice' : 'border-chrome-border'}`}
                         >
                             Still taking shape
                         </button>
@@ -206,9 +206,13 @@ export function HistoryPage() {
             )}
             {error && <Notice error={error} />}
             {loading && !items.length ? (
-                <Loading message="Gathering your check-ins…" />
+                <Loading
+                    message="Gathering your check-ins…"
+                    shape="list"
+                    count={5}
+                />
             ) : !shown.length ? (
-                <p className="mt-8 text-sm text-[#c4d7c7]">
+                <p className="mt-8 text-sm text-chrome-muted">
                     {items.length
                         ? 'No check-ins with this form yet.'
                         : 'Your saved check-ins will gather here.'}
@@ -222,7 +226,7 @@ export function HistoryPage() {
                 >
                     <span
                         aria-hidden="true"
-                        className="absolute bottom-0 left-1/2 top-0 w-0.5 -translate-x-1/2 bg-[#496b60]"
+                        className="absolute bottom-0 left-1/2 top-0 w-0.5 -translate-x-1/2 bg-chrome-border"
                     />
                     {recall && (
                         <span
@@ -251,7 +255,7 @@ export function HistoryPage() {
                                 aria-hidden="true"
                                 className="absolute inset-y-2 left-0 w-2 -translate-x-1/2 bg-forest [background-image:radial-gradient(circle,#6e8975_1px,transparent_1.5px)] [background-size:4px_6px]"
                             />
-                            <span className="relative ml-3 whitespace-nowrap text-[11px] text-[#98b4a1]">
+                            <span className="relative ml-3 whitespace-nowrap text-[11px] text-chrome-muted">
                                 {gap.days} days
                             </span>
                         </span>
@@ -260,7 +264,7 @@ export function HistoryPage() {
                         <span
                             key={week.weekStart}
                             data-week-label
-                            className="absolute left-0 hidden -translate-y-1/2 whitespace-nowrap text-[11px] text-[#98b4a1] sm:block"
+                            className="absolute left-0 hidden -translate-y-1/2 whitespace-nowrap text-[11px] text-chrome-muted sm:block"
                             style={{ top: week.y }}
                         >
                             {formatDay(week.weekStart)} to{' '}
@@ -271,7 +275,7 @@ export function HistoryPage() {
                         <div key={entry.id}>
                             <span
                                 aria-hidden="true"
-                                className={`absolute left-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 ${lit?.id === entry.id ? 'border-mint bg-mint' : 'border-[#c4d7c7] bg-forest'}`}
+                                className={`absolute left-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 ${lit?.id === entry.id ? 'border-mint bg-mint' : 'border-chrome-muted bg-forest'}`}
                                 style={{ top: y }}
                             />
                             <button
@@ -283,7 +287,7 @@ export function HistoryPage() {
                                 onFocus={() => setFocused(entry.id)}
                                 onBlur={() => setFocused(null)}
                                 onClick={() => setOpenId(entry.id)}
-                                className={`absolute flex -translate-y-1/2 items-center gap-2 rounded-lg px-2 py-1 text-left text-xs hover:bg-[#123d3e] ${side === 'left' ? 'right-[calc(50%+20px)] flex-row-reverse text-right' : 'left-[calc(50%+20px)]'}`}
+                                className={`absolute flex -translate-y-1/2 items-center gap-2 rounded-lg px-2 py-1 text-left text-xs hover:bg-chrome-notice ${side === 'left' ? 'right-[calc(50%+20px)] flex-row-reverse text-right' : 'left-[calc(50%+20px)]'}`}
                                 style={{ top: y }}
                             >
                                 <Portrait
@@ -295,7 +299,7 @@ export function HistoryPage() {
                                     <span className="block font-semibold">
                                         {formatDay(entry.entryDate)}
                                     </span>
-                                    <span className="block text-[#c4d7c7]">
+                                    <span className="block text-chrome-muted">
                                         {nameOf(entry)}
                                         {entry.sample ? ' | Sample' : ''}
                                     </span>

@@ -1,17 +1,20 @@
 import { expect, test } from '@playwright/test';
 import { previewLogin } from './setup';
 
-test('guests can switch themes without an account, reload without flashing, and follow system preference', async ({
+test('guests start on mixed, can switch themes without an account, reload without flashing, and follow system preference', async ({
     page,
 }) => {
     await page.emulateMedia({ colorScheme: 'light' });
     await page.goto('/about');
-    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'mixed');
     await expect(page.getByRole('main')).toHaveAttribute(
         'data-about-theme',
-        'light',
+        'mixed',
     );
 
+    await page.getByRole('button', { name: 'Menu', exact: true }).click();
+    await page.getByRole('radio', { name: 'System' }).click();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
     await page.emulateMedia({ colorScheme: 'dark' });
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
     await expect(page.getByRole('main')).toHaveAttribute(
@@ -19,7 +22,7 @@ test('guests can switch themes without an account, reload without flashing, and 
         'dark',
     );
 
-    await page.locator('[data-theme-toggle]').click();
+    await page.getByRole('radio', { name: 'Light' }).click();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
     await expect(page.getByRole('main')).toHaveAttribute(
         'data-about-theme',
@@ -54,11 +57,11 @@ test('saving theme in settings persists across reload and applies site-wide acro
     await previewLogin(page);
 
     await page.goto('/settings');
-    const systemRadio = page.getByRole('radio', { name: 'System' });
+    const mixedRadio = page.getByRole('radio', { name: 'Mixed' });
     const darkRadio = page.getByRole('radio', { name: 'Dark' });
     const lightRadio = page.getByRole('radio', { name: 'Light' });
-    await expect(systemRadio).toHaveAttribute('aria-checked', 'true');
-    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+    await expect(mixedRadio).toHaveAttribute('aria-checked', 'true');
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'mixed');
 
     await darkRadio.click();
     await expect(darkRadio).toHaveAttribute('aria-checked', 'true');
@@ -157,6 +160,25 @@ test('saving theme in settings persists across reload and applies site-wide acro
     await expect(page.locator('[data-permission-note]')).toBeVisible();
 
     await page.goto('/settings');
+    await mixedRadio.click();
+    await page.getByRole('button', { name: 'Save preferences' }).click();
+    await expect(page.getByRole('status')).toContainText('Preferences saved');
+
+    await page.goto('/dashboard');
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'mixed');
+    const mixedCardBg = await page
+        .locator('[aria-label="Overview statistics"]')
+        .evaluate((el) => getComputedStyle(el).backgroundColor);
+    expect(mixedCardBg).toBe('rgb(244, 243, 223)');
+    const mixedHeaderForest = await page
+        .locator('header')
+        .first()
+        .evaluate((el) =>
+            getComputedStyle(el).getPropertyValue('--color-forest').trim(),
+        );
+    expect(mixedHeaderForest).toBe('#092f33');
+
+    await page.goto('/settings');
     await lightRadio.click();
     await page.getByRole('button', { name: 'Save preferences' }).click();
     await expect(page.getByRole('status')).toContainText('Preferences saved');
@@ -166,7 +188,18 @@ test('saving theme in settings persists across reload and applies site-wide acro
     const lightCardBg = await page
         .locator('[aria-label="Overview statistics"]')
         .evaluate((el) => getComputedStyle(el).backgroundColor);
-    expect(lightCardBg).toBe('rgb(244, 243, 223)');
+    expect(lightCardBg).toBe('rgb(251, 250, 240)');
+    const lightHeaderForest = await page
+        .locator('header')
+        .first()
+        .evaluate((el) =>
+            getComputedStyle(el).getPropertyValue('--color-forest').trim(),
+        );
+    expect(lightHeaderForest).toBe('#e6ebd6');
+    const artBg = await page
+        .locator('[data-dashboard-frame]')
+        .evaluate((el) => getComputedStyle(el).backgroundColor);
+    expect(artBg).toBe('rgb(9, 47, 51)');
 });
 
 test('contact form opens Gmail compose in a new tab with encoded note details', async ({

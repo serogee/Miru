@@ -6,6 +6,7 @@ import {
     render,
     screen,
     waitFor,
+    within,
 } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -73,6 +74,11 @@ describe('SettingsPage preferences', () => {
         const darkRadio = screen.getByRole('radio', { name: 'Dark' });
         expect(lightRadio.getAttribute('aria-checked')).toBe('true');
         expect(darkRadio.getAttribute('aria-checked')).toBe('false');
+        expect(
+            within(screen.getByRole('radiogroup', { name: 'Theme' }))
+                .getAllByRole('radio')
+                .map((radio) => radio.textContent?.trim()),
+        ).toEqual(['Light', 'Mixed', 'Dark', 'System']);
 
         fireEvent.click(darkRadio);
         expect(darkRadio.getAttribute('aria-checked')).toBe('true');
