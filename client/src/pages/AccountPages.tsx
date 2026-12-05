@@ -2,7 +2,7 @@ import { Select } from '../components/ui/Select';
 import { ThemeChoiceRow } from '../components/ui/ThemeControls';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, NavLink, useNavigate, useSearchParams } from 'react-router';
-import { ArrowLeft, Settings, UserRound } from 'lucide-react';
+import { ArrowLeft, Download, Settings, UserRound } from 'lucide-react';
 import {
     emptyProfile,
     type Preferences,
@@ -299,7 +299,8 @@ function AccountLayout({
     );
 }
 export function ProfilePage() {
-    const { api, signedIn, isDemo, signOut, setAccount } = useServices();
+    const { api, account, signedIn, isDemo, signOut, setAccount } =
+        useServices();
     const [profile, setProfile] = useState<ProfileResponse | null>(null);
     const [resetVersion, setResetVersion] = useState(0);
     const [loading, setLoading] = useState(true);
@@ -307,6 +308,28 @@ export function ProfilePage() {
     const [clear, setClear] = useState(false);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<Error | null>(null);
+    const [exportBusy, setExportBusy] = useState(false);
+    const [exportError, setExportError] = useState<Error | null>(null);
+
+    async function downloadAccountData() {
+        setExportBusy(true);
+        setExportError(null);
+        try {
+            const blob = await api.exportAccount();
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = `miru-account-export-${localToday(account?.preferences.timeZone)}.json`;
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+        } catch (reason) {
+            setExportError(asError(reason));
+        } finally {
+            setExportBusy(false);
+        }
+    }
     useEffect(() => {
         if (!signedIn) {
             setLoading(false);
@@ -368,29 +391,47 @@ export function ProfilePage() {
                     )
                 )}
             </div>
-            <section className="mt-6 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[#496b60] bg-[#0d373b] p-5 text-cream sm:px-7">
-                <div className="max-w-lg">
-                    <h2 className="font-display text-2xl">
-                        {isDemo ? 'Demo data' : 'Your data'}
-                    </h2>
-                    <p className="mt-2 text-xs leading-relaxed text-[#c4d7c7]">
-                        {isDemo
-                            ? 'You are using a local demo account.'
-                            : signedIn
-                              ? 'Your profile and saved check-ins are stored with your account.'
-                              : 'You are browsing as a guest.'}{' '}
-                        Clear your profile, settings, saved check-ins, Dew,
-                        items and badges.
-                    </p>
+            <section className="mt-6 rounded-xl border border-[#496b60] bg-[#0d373b] p-5 text-cream sm:px-7">
+                <div className="flex flex-wrap items-center justify-between gap-4">
+                    <div className="max-w-lg">
+                        <h2 className="font-display text-2xl">
+                            {isDemo ? 'Demo data' : 'Your data'}
+                        </h2>
+                        <p className="mt-2 text-xs leading-relaxed text-[#c4d7c7]">
+                            {isDemo
+                                ? 'You are using a local demo account.'
+                                : signedIn
+                                  ? 'Your profile and saved check-ins are stored with your account.'
+                                  : 'You are browsing as a guest.'}{' '}
+                            Download a JSON copy of your profile, settings,
+                            saved check-ins, Dew, items and badges, or clear
+                            them.
+                        </p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-3">
+                        <button
+                            type="button"
+                            data-export-account
+                            className={secondary + ' gap-2'}
+                            disabled={!signedIn || exportBusy}
+                            onClick={() => void downloadAccountData()}
+                        >
+                            <Download className="size-4" aria-hidden="true" />
+                            {exportBusy
+                                ? 'Preparing…'
+                                : 'Download all my data (JSON)'}
+                        </button>
+                        <button
+                            type="button"
+                            className="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-md border border-[#e3a38c]/65 px-4 py-2 text-xs font-medium text-[#f5c7b8] transition-colors hover:bg-[#e3a38c]/15 disabled:cursor-not-allowed disabled:opacity-45"
+                            disabled={!signedIn}
+                            onClick={() => setClear(true)}
+                        >
+                            {isDemo ? 'Clear my demo data' : 'Clear my data'}
+                        </button>
+                    </div>
                 </div>
-                <button
-                    type="button"
-                    className="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-md border border-[#e3a38c]/65 px-4 py-2 text-xs font-medium text-[#f5c7b8] transition-colors hover:bg-[#e3a38c]/15 disabled:cursor-not-allowed disabled:opacity-45"
-                    disabled={!signedIn}
-                    onClick={() => setClear(true)}
-                >
-                    {isDemo ? 'Clear my demo data' : 'Clear my data'}
-                </button>
+                {exportError && <Notice error={exportError} />}
             </section>
             {clear && (
                 <Dialog

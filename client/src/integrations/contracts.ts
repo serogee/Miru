@@ -120,6 +120,7 @@ export interface ApplicationServices {
     getForms(signal?: AbortSignal): Promise<MimuForm[]>;
     getForm(code: string, signal?: AbortSignal): Promise<MimuForm>;
     removeReflection(id: string, expectedRevision: number): Promise<void>;
+    exportAccount(): Promise<Blob>;
     clearData(): Promise<Account>;
     /** Reads Dew, unlocked items and the default outfit for a signed-in account. */
     getWallet(signal?: AbortSignal): Promise<Wallet>;

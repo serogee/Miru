@@ -410,6 +410,26 @@ export async function findLiveReflectionByDate(
     }
 }
 
+function mapStoredCheckinRow(
+    userId: string,
+    row: CheckinRow,
+): StoredReflection {
+    const summary = mapCheckinRow(row);
+    const parsedAnswers = AnswerRowSchema.array().safeParse(row.answers ?? []);
+    const answers = parsedAnswers.success ? parsedAnswers.data : [];
+    return {
+        ownerId: userId,
+        profileId: '',
+        summary,
+        selections: answers.map((a) => ({
+            questionId: a.questionId,
+            choiceId: a.choiceId,
+        })),
+        answers,
+        note: typeof row.note === 'string' ? row.note : '',
+    };
+}
+
 export async function readLiveStoredReflection(
     id: string,
     userId: string,
@@ -433,26 +453,27 @@ export async function readLiveStoredReflection(
         if (!response.ok) return null;
         const rows = (await response.json()) as CheckinRow[];
         if (!Array.isArray(rows) || !rows[0]) return null;
-        const row = rows[0];
-        const summary = mapCheckinRow(row);
-        const parsedAnswers = AnswerRowSchema.array().safeParse(
-            row.answers ?? [],
-        );
-        const answers = parsedAnswers.success ? parsedAnswers.data : [];
-        return {
-            ownerId: userId,
-            profileId: '',
-            summary,
-            selections: answers.map((a) => ({
-                questionId: a.questionId,
-                choiceId: a.choiceId,
-            })),
-            answers,
-            note: typeof row.note === 'string' ? row.note : '',
-        };
+        return mapStoredCheckinRow(userId, rows[0]);
     } catch {
         return null;
     }
+}
+
+export async function listAllLiveStoredReflections(
+    userId: string,
+    accessToken: string,
+    config: SupabaseReadConfig = {
+        supabaseUrl: process.env.SUPABASE_URL,
+        supabaseAnonKey: process.env.SUPABASE_ANON_KEY,
+    },
+): Promise<StoredReflection[]> {
+    const rows = await readAllUserRows<CheckinRow>(
+        `weekly_checkins?user_id=eq.${encodeURIComponent(userId)}&select=id,entry_date,revision,release_version,answers,note,result,outfit,created_at,updated_at&order=entry_date.desc,id.asc`,
+        accessToken,
+        config,
+        'Your saved check-ins could not be loaded right now.',
+    );
+    return rows.map((row) => mapStoredCheckinRow(userId, row));
 }
 
 export async function deleteLiveReflection(
@@ -1151,6 +1172,8 @@ export function createSupabaseLiveStore(
             findLiveReflectionByDate(userId, accessToken, entryDate, config),
         readStoredReflection: (id, userId, accessToken) =>
             readLiveStoredReflection(id, userId, accessToken, config),
+        listAllStoredReflections: (userId, accessToken) =>
+            listAllLiveStoredReflections(userId, accessToken, config),
         deleteReflection: (id, userId, accessToken, expectedRevision) =>
             deleteLiveReflection(
                 id,

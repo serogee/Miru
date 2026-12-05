@@ -10,11 +10,13 @@ import {
     ThemeSchema,
 } from '../../../shared/contracts.ts';
 import { REMINDER_TIME_PATTERN } from '../../../shared/reminder.ts';
+import { shapeCodeOf } from '../../../shared/presentation.ts';
+import { balanceOf } from '../../../shared/rewards.ts';
 import { validateProfile } from '../assessment.ts';
 import { completedYears, normalizeTimeZone, today } from '../dates.ts';
 import { ServiceError } from '../errors.ts';
 import { seedSampleWeeks } from '../samples.ts';
-import { defaultPreferences } from '../store/types.ts';
+import { defaultPreferences, type StoredReflection } from '../store/types.ts';
 import {
     accountDto,
     actor,
@@ -26,6 +28,23 @@ import {
     resolveLiveBearer,
     type ServerContext,
 } from './context.ts';
+import { demoWallet } from './wardrobe.ts';
+
+function serializeExportReflection(record: StoredReflection) {
+    return {
+        id: record.summary.id,
+        entryDate: record.summary.entryDate,
+        revision: record.summary.revision,
+        createdAt: record.summary.createdAt,
+        updatedAt: record.summary.updatedAt,
+        sample: record.summary.sample,
+        shapeCode: shapeCodeOf(record.summary.result),
+        outfit: record.summary.outfit ?? null,
+        result: record.summary.result,
+        answers: record.answers,
+        note: record.note,
+    };
+}
 
 export function registerAccountRoutes(
     app: FastifyInstance,
@@ -327,6 +346,135 @@ export function registerAccountRoutes(
             account.preferences = preferences;
         });
         return preferences;
+    });
+
+    app.get('/api/v1/account/export', async (request, reply) => {
+        const liveCaller = await resolveLiveBearer(ctx, request);
+        if (liveCaller) {
+            const [profileData, settings, reflections, wallet, badges] =
+                await Promise.all([
+                    ctx.liveStore.readProfile(
+                        liveCaller.userId,
+                        liveCaller.token,
+                    ),
+                    ctx.liveStore.readSettings(
+                        liveCaller.userId,
+                        liveCaller.token,
+                    ),
+                    ctx.liveStore.listAllStoredReflections
+                        ? ctx.liveStore.listAllStoredReflections(
+                              liveCaller.userId,
+                              liveCaller.token,
+                          )
+                        : Promise.resolve([]),
+                    ctx.liveStore.readWallet
+                        ? ctx.liveStore.readWallet(
+                              liveCaller.userId,
+                              liveCaller.token,
+                          )
+                        : Promise.resolve({
+                              entries: [],
+                              owned: [],
+                              defaultOutfit: null,
+                          }),
+                    ctx.liveStore.readBadges
+                        ? ctx.liveStore.readBadges(
+                              liveCaller.userId,
+                              liveCaller.token,
+                          )
+                        : Promise.resolve([]),
+                ]);
+            const preferences = settings ?? defaultPreferences;
+            const ledger = [...wallet.entries]
+                .reverse()
+                .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+            const owned = [...wallet.owned].sort();
+            const earnedBadges = [...badges].sort(
+                (a, b) =>
+                    a.earnedOn.localeCompare(b.earnedOn) ||
+                    a.id.localeCompare(b.id),
+            );
+            const filename = `miru-account-export-${today(ctx.now(), preferences.timeZone)}.json`;
+            reply
+                .header('Content-Type', 'application/json; charset=utf-8')
+                .header(
+                    'Content-Disposition',
+                    `attachment; filename="${filename}"`,
+                )
+                .header('Cache-Control', 'no-store');
+            return JSON.stringify(
+                {
+                    exportedAt: ctx.now().toISOString(),
+                    profile: profileData ?? emptyProfile,
+                    preferences: {
+                        ...preferences,
+                        defaultOutfit: wallet.defaultOutfit,
+                    },
+                    reflections: reflections.map(serializeExportReflection),
+                    dew: {
+                        balance: balanceOf(wallet.entries),
+                        ledger,
+                    },
+                    wardrobe: {
+                        owned,
+                        defaultOutfit: wallet.defaultOutfit,
+                    },
+                    badges: earnedBadges,
+                },
+                null,
+                2,
+            );
+        }
+        if (ctx.mode === 'live')
+            throw new ServiceError('UNAUTHENTICATED', 'Sign in to continue.');
+        const state = ctx.store.snapshot();
+        const browser = actor(ctx, state, request, true);
+        const account = state.owners[browser.ownerId]!;
+        const profile = state.profiles[account.profileId] ?? emptyProfile;
+        const reflections = Object.values(state.reflections)
+            .filter((record) => record.ownerId === browser.ownerId)
+            .sort(
+                (a, b) =>
+                    b.summary.entryDate.localeCompare(a.summary.entryDate) ||
+                    a.summary.id.localeCompare(b.summary.id),
+            );
+        const wallet = demoWallet(state, browser.ownerId);
+        const badges = Object.entries(state.badges[browser.ownerId] ?? {})
+            .map(([id, badge]) => ({ id, ...badge }))
+            .sort(
+                (a, b) =>
+                    a.earnedOn.localeCompare(b.earnedOn) ||
+                    a.id.localeCompare(b.id),
+            );
+        const timeZone =
+            account.preferences.timeZone ?? browser.timeZone ?? null;
+        const filename = `miru-account-export-${today(ctx.now(), timeZone)}.json`;
+        reply
+            .header('Content-Type', 'application/json; charset=utf-8')
+            .header('Content-Disposition', `attachment; filename="${filename}"`)
+            .header('Cache-Control', 'no-store');
+        return JSON.stringify(
+            {
+                exportedAt: ctx.now().toISOString(),
+                profile,
+                preferences: {
+                    ...account.preferences,
+                    defaultOutfit: wallet.defaultOutfit,
+                },
+                reflections: reflections.map(serializeExportReflection),
+                dew: {
+                    balance: wallet.balance,
+                    ledger: wallet.entries,
+                },
+                wardrobe: {
+                    owned: wallet.owned,
+                    defaultOutfit: wallet.defaultOutfit,
+                },
+                badges,
+            },
+            null,
+            2,
+        );
     });
 
     app.post('/api/v1/account/clear', async (request) => {
