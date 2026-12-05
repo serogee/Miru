@@ -18,6 +18,7 @@ type RecordedQuery = { sql: string; params?: unknown[] };
 function createMockSqlClient(options?: {
     initialApplied?: string[];
     existingProfilesTable?: boolean;
+    schemaBaselineVersion?: string | null;
     failOnSqlContaining?: string;
 }) {
     const queries: RecordedQuery[] = [];
@@ -76,6 +77,32 @@ function createMockSqlClient(options?: {
                             existing: options?.existingProfilesTable
                                 ? 'profiles'
                                 : null,
+                        } as unknown as T,
+                    ],
+                };
+            }
+            if (
+                trimmed.includes("to_regclass('miru_internal.schema_baseline')")
+            ) {
+                return {
+                    rows: [
+                        {
+                            existing: options?.schemaBaselineVersion
+                                ? 'miru_internal.schema_baseline'
+                                : null,
+                        } as unknown as T,
+                    ],
+                };
+            }
+            if (
+                trimmed.startsWith(
+                    'SELECT max(version) AS version FROM miru_internal.schema_baseline',
+                )
+            ) {
+                return {
+                    rows: [
+                        {
+                            version: options?.schemaBaselineVersion ?? null,
                         } as unknown as T,
                     ],
                 };
@@ -188,6 +215,44 @@ test('existing schema.sql database adopts baseline and applies only newer migrat
     assert.equal(mock.isUnlocked(), true);
 });
 
+test('versioned schema.sql baseline adopts every migration up to its marker and stays in sync with MIGRATIONS', async () => {
+    const schemaSql = readFileSync(
+        join(serverRoot, '../supabase/schema.sql'),
+        'utf8',
+    );
+    const match = schemaSql.match(
+        /insert into miru_internal\.schema_baseline \(version\)\s+values \('(\d{14})'\)/i,
+    );
+    assert.ok(match, 'schema.sql must embed miru_internal.schema_baseline');
+    const latest = MIGRATIONS.at(-1)!.version;
+    assert.equal(match[1], latest);
+
+    const dir = resolveMigrationsDir(serverRoot);
+    const full = createMockSqlClient({
+        existingProfilesTable: true,
+        schemaBaselineVersion: latest,
+    });
+    const fullResult = await runMigrations(full.client, { migrationsDir: dir });
+    assert.equal(fullResult.baselineAdopted, true);
+    assert.equal(fullResult.alreadyCurrent, true);
+    assert.deepEqual(fullResult.applied, []);
+    assert.deepEqual(
+        [...full.committed].sort(),
+        MIGRATIONS.map((m) => m.version),
+    );
+
+    const midVersion = MIGRATIONS[MIGRATIONS.length - 2]!.version;
+    const partial = createMockSqlClient({
+        existingProfilesTable: true,
+        schemaBaselineVersion: midVersion,
+    });
+    const partialResult = await runMigrations(partial.client, {
+        migrationsDir: dir,
+    });
+    assert.equal(partialResult.baselineAdopted, true);
+    assert.deepEqual(partialResult.applied, [MIGRATIONS.at(-1)!.filename]);
+});
+
 test('failed migration rolls back cleanly and still releases advisory lock', async () => {
     const mock = createMockSqlClient({
         failOnSqlContaining: 'checkin_sessions',
@@ -262,4 +327,20 @@ test('destructive daily entry_date migration clears check-in tables without back
     assert.match(sql, /unique \(user_id, entry_date\)/i);
     assert.match(sql, /add column if not exists time_zone text/i);
     assert.doesNotMatch(sql, /set entry_date = week_start/i);
+});
+
+test('the check-in reminder migration adds an opt-in reminder that starts off', () => {
+    const dir = resolveMigrationsDir(serverRoot);
+    const entry = MIGRATIONS.find((m) =>
+        m.filename.includes('add_checkin_reminder'),
+    );
+    assert.ok(entry, 'check-in reminder migration must be registered');
+    const sql = readFileSync(join(dir, entry.filename), 'utf8');
+    assert.match(
+        sql,
+        /add column if not exists reminder_enabled boolean not null default false/i,
+    );
+    assert.match(sql, /add column if not exists reminder_time time/i);
+    // Only the rollback comment may mention dropping anything.
+    assert.doesNotMatch(sql, /^(?!--).*(drop|delete from)/im);
 });

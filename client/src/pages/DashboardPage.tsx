@@ -6,6 +6,7 @@ import { daysBetween, groupEntriesByWeek } from '../../../shared/dates';
 import { asError, useServices } from '../app/Services';
 import { ApiFailure } from '../integrations/contracts';
 import { clearGuestDraft, saveGuestDraft } from '../lib/draft';
+import { invalidateDewBalance, publishDewBalance } from '../lib/dew';
 import {
     Dialog,
     DialogActions,
@@ -18,6 +19,7 @@ import {
     primary,
     quiet,
     secondary,
+    secondaryOnArt,
     SeatedMimu,
     weekLabel,
 } from '../components/ui/primitives';
@@ -28,11 +30,24 @@ import {
     ResultDetails,
     weeklyCodeLabel,
 } from './DashboardPanels';
-import { ReflectionOverview } from './ReflectionOverview';
+import { ClearingNotice, ReflectionOverview } from './ReflectionOverview';
 import { ReflectionTrends, entryProvenance } from './ReflectionTrends';
 import trees from '../assets/images/home/distant-trees.webp';
 import clearing from '../assets/images/home/clearing-base-wide.webp';
 import { resultRig } from '../../../shared/presentation';
+import { DEW } from '../../../shared/rewards';
+import { RecapDialog, RecapNotice } from '../components/badges/Recap';
+import { RewardNotice } from '../components/badges/RewardNotice';
+import { ReminderNotice } from '../components/reminder/ReminderNotice';
+import { lastWeekRecap } from '../lib/recap';
+import { localClock } from '../lib/reminder';
+import { DEFAULT_REMINDER_TIME, reminderDue } from '../../../shared/reminder';
+import {
+    rewardBetween,
+    snapshotOf,
+    type Reward,
+    type RewardSnapshot,
+} from '../lib/rewards';
 
 type Panel =
     | 'answers'
@@ -48,6 +63,42 @@ type Panel =
     | null;
 
 const WELCOME_BACK_DISMISS_PREFIX = 'miru-welcome-back-dismissed:';
+const RECAP_DONE_PREFIX = 'miru-recap-done:';
+const REMINDER_DISMISS_PREFIX = 'miru-reminder-dismissed:';
+
+/** Reads the day the check-in nudge was put off with Not today or ×. */
+function readReminderDismissedDay(accountKey: string): string | null {
+    try {
+        return localStorage.getItem(REMINDER_DISMISS_PREFIX + accountKey);
+    } catch {
+        return null;
+    }
+}
+
+function saveReminderDismissedDay(accountKey: string, day: string): void {
+    try {
+        localStorage.setItem(REMINDER_DISMISS_PREFIX + accountKey, day);
+    } catch {
+        // The nudge may come back on the next visit; nothing else breaks.
+    }
+}
+
+/** Reads the week whose recap notice was opened or put off for later. */
+function readRecapDoneWeek(accountKey: string): string | null {
+    try {
+        return localStorage.getItem(RECAP_DONE_PREFIX + accountKey);
+    } catch {
+        return null;
+    }
+}
+
+function saveRecapDoneWeek(accountKey: string, weekStart: string): void {
+    try {
+        localStorage.setItem(RECAP_DONE_PREFIX + accountKey, weekStart);
+    } catch {
+        // The notice may come back on the next visit; nothing else breaks.
+    }
+}
 
 function readWelcomeBackDismissedDay(accountKey: string): string | null {
     try {
@@ -86,7 +137,7 @@ export function DashboardPage() {
     const [cursor, setCursor] = useState<string | null>(null);
     const [panel, setPanel] = useState<Panel>(null);
     const [loginReason, setLoginReason] = useState('history');
-    const [historyLoading, setHistoryLoading] = useState(false);
+    const [historyLoading, setHistoryLoading] = useState(signedIn);
     const [earlierLoading, setEarlierLoading] = useState(false);
     const [actionBusy, setActionBusy] = useState(false);
     const [historyError, setHistoryError] = useState<Error | null>(null);
@@ -96,13 +147,56 @@ export function DashboardPage() {
     const [rollover, setRollover] = useState<NonNullable<
         ApiError['midnightRollover']
     > | null>(null);
+    const [reward, setReward] = useState<Reward | null>(null);
+    const rewardsBefore = useRef<Promise<RewardSnapshot | null> | null>(null);
+    /** Reads Dew and badges; null when either is unavailable. */
+    async function readRewards() {
+        try {
+            const [wallet, badges] = await Promise.all([
+                api.getWallet(),
+                api.getBadges(),
+            ]);
+            return { wallet, badges };
+        } catch {
+            return null;
+        }
+    }
+    useEffect(() => {
+        // Remember what the account held before saving this preview, so the
+        // notice after saving shows only what the save earned.
+        rewardsBefore.current =
+            signedIn && sessionId && previewId
+                ? readRewards().then(
+                      (held) => held && snapshotOf(held.wallet, held.badges),
+                  )
+                : null;
+    }, [api, signedIn, sessionId, previewId]);
     const welcomeBackKey = authUser?.id || (account?.demo ? 'demo' : 'account');
     const [welcomeBackDismissedDay, setWelcomeBackDismissedDay] = useState<
         string | null
     >(() => readWelcomeBackDismissedDay(welcomeBackKey));
+    const [recapDoneWeek, setRecapDoneWeek] = useState<string | null>(() =>
+        readRecapDoneWeek(welcomeBackKey),
+    );
+    const [recapOpen, setRecapOpen] = useState(false);
+    const [reminderDismissedDay, setReminderDismissedDay] = useState<
+        string | null
+    >(() => readReminderDismissedDay(welcomeBackKey));
     useEffect(() => {
         setWelcomeBackDismissedDay(readWelcomeBackDismissedDay(welcomeBackKey));
+        setRecapDoneWeek(readRecapDoneWeek(welcomeBackKey));
+        setReminderDismissedDay(readReminderDismissedDay(welcomeBackKey));
     }, [welcomeBackKey]);
+    const reminderZone = account?.preferences.timeZone;
+    const [clock, setClock] = useState(() => localClock(reminderZone));
+    useEffect(() => {
+        setClock(localClock(reminderZone));
+        const timer = window.setInterval(
+            () => setClock(localClock(reminderZone)),
+            60_000,
+        );
+        return () => window.clearInterval(timer);
+    }, [reminderZone]);
     const saveKey = useRef(crypto.randomUUID()),
         replaceKey = useRef(crypto.randomUUID()),
         rolloverKey = useRef(crypto.randomUUID());
@@ -194,6 +288,11 @@ export function DashboardPage() {
     useEffect(() => {
         void loadPreviewReflection();
     }, [isPreview, sessionId, previewId, api]);
+    const findingClearing =
+        signedIn &&
+        !isPreview &&
+        !loadError &&
+        (selectedId ? selectedReflection === null : historyLoading);
     const record =
         !signedIn && !isPreview && !previewReflection
             ? null
@@ -305,6 +404,7 @@ export function DashboardPage() {
                 : options?.replaceSample
                   ? replaceKey.current
                   : saveKey.current;
+            const before = await rewardsBefore.current;
             const saved = await api.save(sessionId, previewId, key, options);
             if (epoch !== accessEpoch.current) return;
             clearGuestDraft();
@@ -313,6 +413,16 @@ export function DashboardPage() {
             setRollover(null);
             setParams({ id: saved.id }, { replace: !isDemo });
             await fetchAndSetHistory();
+            const after = before ? await readRewards() : null;
+            if (after && epoch === accessEpoch.current) {
+                publishDewBalance(after.wallet.balance);
+                if (before)
+                    setReward(
+                        rewardBetween(before, after.wallet, after.badges),
+                    );
+            } else if (epoch === accessEpoch.current) {
+                invalidateDewBalance();
+            }
         } catch (reason) {
             if (epoch !== accessEpoch.current) return;
             if (
@@ -407,11 +517,44 @@ export function DashboardPage() {
         saveWelcomeBackDismissedDay(welcomeBackKey, todayStr);
         setWelcomeBackDismissedDay(todayStr);
     }
+    const recapWeek =
+        signedIn && !isPreview
+            ? lastWeekRecap(items, todayStr, weekStartsOn)
+            : null;
+    const showRecap = Boolean(
+        recapWeek && recapDoneWeek !== recapWeek.weekStart,
+    );
+    const showReminder =
+        signedIn &&
+        !isPreview &&
+        reminderDismissedDay !== todayStr &&
+        reminderDue({
+            enabled: account?.preferences.reminderEnabled ?? false,
+            time: account?.preferences.reminderTime ?? DEFAULT_REMINDER_TIME,
+            clock,
+            checkedInToday: items.some(
+                (item) => !item.sample && item.entryDate === todayStr,
+            ),
+        });
+    function dismissReminder() {
+        saveReminderDismissedDay(welcomeBackKey, todayStr);
+        setReminderDismissedDay(todayStr);
+    }
+    function markRecapDone() {
+        if (!recapWeek) return;
+        saveRecapDoneWeek(welcomeBackKey, recapWeek.weekStart);
+        setRecapDoneWeek(recapWeek.weekStart);
+    }
+    function finishRecapNotice(open: boolean) {
+        if (!recapWeek) return;
+        if (!open) markRecapDone();
+        setRecapOpen(open);
+    }
     const historyContent = (
         <>
             <h2 className="font-display text-2xl">Saved check-ins</h2>
             {historyLoading ? (
-                <Loading message="Loading check-ins…" />
+                <Loading message="Loading check-ins…" shape="list" />
             ) : historyError ? (
                 <Notice error={historyError} onRetry={fetchAndSetHistory} />
             ) : (
@@ -424,7 +567,7 @@ export function DashboardPage() {
                             >
                                 <h3
                                     data-week-group-header
-                                    className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-[#c4d7c7]"
+                                    className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-chrome-muted"
                                 >
                                     {weekLabel(group.weekStart, group.weekEnd)}
                                 </h3>
@@ -432,7 +575,7 @@ export function DashboardPage() {
                                     {group.items.map((item) => (
                                         <li key={item.id}>
                                             <button
-                                                className={`w-full cursor-pointer rounded border px-3 py-3 text-left hover:border-mint ${!isPreview && item.id === selectedId ? 'border-mint bg-[#254f48] text-cream' : 'border-[#6e8975]'}`}
+                                                className={`w-full cursor-pointer rounded border px-3 py-3 text-left hover:border-mint ${!isPreview && item.id === selectedId ? 'border-mint bg-chrome-selected text-cream' : 'border-chrome-edge'}`}
                                                 aria-label={`${entryDateLabel(item.entryDate)} | ${item.result.name} | ${entryProvenance(item)}`}
                                                 onClick={() => {
                                                     setParams({ id: item.id });
@@ -446,6 +589,7 @@ export function DashboardPage() {
                                                         rig={resultRig(
                                                             item.result,
                                                         )}
+                                                        outfit={item.outfit}
                                                         className="h-14 w-12 shrink-0"
                                                     />
                                                     <span className="min-w-0">
@@ -457,7 +601,7 @@ export function DashboardPage() {
                                                         <span className="mt-1 block text-sm font-medium">
                                                             {item.result.name}
                                                         </span>
-                                                        <span className="mt-1 block text-xs text-[#c4d7c7]">
+                                                        <span className="mt-1 block text-xs text-chrome-muted">
                                                             {weeklyCodeLabel(
                                                                 item.result,
                                                             )}
@@ -514,7 +658,7 @@ export function DashboardPage() {
     return (
         <div
             data-dashboard-frame
-            className="fixed inset-0 flex h-dvh flex-col overflow-hidden bg-forest"
+            className="theme-art fixed inset-0 flex h-dvh flex-col overflow-hidden bg-forest"
         >
             <img
                 src={trees}
@@ -548,7 +692,7 @@ export function DashboardPage() {
             <div className="relative flex min-h-0 flex-1">
                 <aside
                     aria-label="Reflection history"
-                    className="hidden w-[240px] shrink-0 overflow-y-auto border-r border-[#496b60] bg-[#0b3435]/90 px-4 py-6 lg:block"
+                    className="hidden w-[240px] shrink-0 overflow-y-auto border-r border-chrome-border bg-chrome-sidebar/90 px-4 py-6 lg:block theme-chrome"
                 >
                     {signedIn ? historyContent : loginPrompt('history')}
                 </aside>
@@ -588,12 +732,11 @@ export function DashboardPage() {
                                 Open my history
                             </button>
                         </div>
-                    ) : selectedReflection === null &&
-                      !loadError &&
-                      signedIn &&
-                      !isPreview &&
-                      selectedId ? (
-                        <Loading message="Finding your clearing…" />
+                    ) : findingClearing ? (
+                        <Loading
+                            message="Finding your clearing…"
+                            shape="clearing"
+                        />
                     ) : record ? (
                         <ReflectionOverview
                             record={record}
@@ -606,11 +749,16 @@ export function DashboardPage() {
                                 !isPreview && record.entryDate === todayStr
                             }
                             notice={
-                                showWelcomeBack ? (
+                                reward ? (
+                                    <RewardNotice
+                                        reward={reward}
+                                        onClose={() => setReward(null)}
+                                    />
+                                ) : showWelcomeBack ? (
                                     <div
                                         data-welcome-back
                                         role="status"
-                                        className="miru-toast pointer-events-auto w-full max-w-[340px] rounded border border-[#6e8975] bg-[#123d3e] px-3.5 py-3 text-xs text-cream shadow-[0_6px_20px_rgba(4,30,32,0.35)]"
+                                        className="miru-toast pointer-events-auto w-full max-w-[340px] rounded border border-chrome-edge bg-chrome-notice px-3.5 py-3 text-xs text-cream shadow-[0_6px_20px_rgba(4,30,32,0.35)]"
                                     >
                                         <div className="flex items-start gap-3">
                                             <p className="min-w-0 flex-1 leading-relaxed">
@@ -618,7 +766,9 @@ export function DashboardPage() {
                                                 little while since your last
                                                 check-in. You can pick up
                                                 whenever you feel ready, with no
-                                                catch-up needed.
+                                                catch-up needed. Your next
+                                                check-in brings a {DEW.welcome}{' '}
+                                                Dew welcome gift.
                                             </p>
                                             <button
                                                 type="button"
@@ -630,45 +780,71 @@ export function DashboardPage() {
                                             </button>
                                         </div>
                                     </div>
+                                ) : showRecap ? (
+                                    <RecapNotice
+                                        onOpen={() => finishRecapNotice(true)}
+                                        onLater={() => finishRecapNotice(false)}
+                                    />
+                                ) : showReminder ? (
+                                    <ReminderNotice
+                                        onDismiss={dismissReminder}
+                                    />
                                 ) : null
                             }
                             save={() => save()}
                             open={open}
                         />
                     ) : (
-                        <div className="m-auto grid max-w-lg justify-items-center text-center">
-                            <SeatedMimu className="h-[min(24dvh,180px)] w-40" />
-                            <h1 className="font-display text-3xl">
-                                {signedIn
-                                    ? 'Room for your next check-in.'
-                                    : params.has('id')
-                                      ? 'Log in to open your saved check-in.'
-                                      : 'A little space for today.'}
-                            </h1>
-                            <p className="mt-3 text-sm leading-relaxed">
-                                {signedIn
-                                    ? 'Start a check-in to add an entry to your clearing.'
-                                    : 'Answer the check-in to meet today’s Mimu. You can see your result before logging in.'}
-                            </p>
-                            <div className="mt-4 flex flex-wrap justify-center gap-3">
-                                <Link className={primary} to="/checkin">
-                                    Start my check-in
-                                </Link>
-                                {!signedIn && (
-                                    <Link
-                                        className={secondary + ' bg-forest/85'}
-                                        to={loginUrl}
-                                    >
-                                        {isDemo
-                                            ? 'Log in to a test account'
-                                            : 'Log in with Google'}
+                        <div className="relative mx-auto flex min-h-0 w-full max-w-[1130px] flex-1 flex-col">
+                            <ClearingNotice>
+                                {showReminder ? (
+                                    <ReminderNotice
+                                        onDismiss={dismissReminder}
+                                    />
+                                ) : null}
+                            </ClearingNotice>
+                            <div className="m-auto grid max-w-lg justify-items-center text-center">
+                                <SeatedMimu className="h-[min(24dvh,180px)] w-40" />
+                                <h1 className="font-display text-3xl">
+                                    {signedIn
+                                        ? 'Room for your next check-in.'
+                                        : params.has('id')
+                                          ? 'Log in to open your saved check-in.'
+                                          : 'A little space for today.'}
+                                </h1>
+                                <p className="mt-3 text-sm leading-relaxed">
+                                    {signedIn
+                                        ? 'Start a check-in to add an entry to your clearing.'
+                                        : 'Answer the check-in to meet today’s Mimu. You can see your result before logging in.'}
+                                </p>
+                                <div className="mt-4 flex flex-wrap justify-center gap-3">
+                                    <Link className={primary} to="/checkin">
+                                        Start my check-in
                                     </Link>
-                                )}
+                                    {!signedIn && (
+                                        <Link
+                                            className={secondaryOnArt}
+                                            to={loginUrl}
+                                        >
+                                            {isDemo
+                                                ? 'Log in to a test account'
+                                                : 'Log in with Google'}
+                                        </Link>
+                                    )}
+                                </div>
                             </div>
                         </div>
                     )}
                 </main>
             </div>
+            {recapOpen && recapWeek && (
+                <RecapDialog
+                    week={recapWeek}
+                    items={items}
+                    onOpened={markRecapDone}
+                    onClose={() => setRecapOpen(false)}
+                />
+            )}
             {actionError && !panel && (
                 <Dialog
                     title="This action could not finish"

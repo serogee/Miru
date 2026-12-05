@@ -2,14 +2,21 @@ import { z } from 'zod';
 import {
     AnswerRowSchema,
     AnswerSchema,
+    DewEntrySchema,
+    OutfitSchema,
     PreferencesSchema,
     ProfileSchema,
     ReflectionSchema,
+    type DewEntry,
+    type EarnedBadgeRecord,
     type HistoryPage,
+    type Outfit,
     type Preferences,
     type Profile,
     type Reflection,
 } from '../../../shared/contracts.ts';
+import type { BadgeDay, EarnedBadge } from '../../../shared/badges.ts';
+import { DEFAULT_REMINDER_TIME } from '../../../shared/reminder.ts';
 
 export const defaultPreferences: Preferences = {
     weekStartsOn: 1,
@@ -17,8 +24,11 @@ export const defaultPreferences: Preferences = {
     suggestions: false,
     autoAdvance: true,
     bodyProportion: 'original',
-    theme: 'system',
+    theme: 'mixed',
     timeZone: null,
+    reminderEnabled: false,
+    reminderTime: DEFAULT_REMINDER_TIME,
+    shareAnonymousPulse: true,
 };
 
 export const OwnerSchema = z
@@ -32,6 +42,7 @@ export const OwnerSchema = z
             .default('not-started'),
         hasSignedIn: z.boolean().default(false),
         seededSamplesVersion: z.string().nullable().default(null),
+        defaultOutfit: OutfitSchema.nullable().default(null),
     })
     .strict();
 
@@ -100,6 +111,24 @@ export const StateSchema = z
                 .object({ fingerprint: z.string(), reflectionId: z.string() })
                 .strict(),
         ),
+        /** Dew ledger rows by owner id, oldest first. */
+        dew: z.record(z.string(), z.array(DewEntrySchema)).default({}),
+        /** Unlocked item ids by owner id, each with its unlock time. */
+        wardrobe: z
+            .record(z.string(), z.record(z.string(), z.string()))
+            .default({}),
+        /** Earned badges by owner id, then badge id. */
+        badges: z
+            .record(
+                z.string(),
+                z.record(
+                    z.string(),
+                    z
+                        .object({ earnedOn: z.string(), awardedAt: z.string() })
+                        .strict(),
+                ),
+            )
+            .default({}),
     })
     .strict();
 
@@ -117,6 +146,9 @@ export const newState = (): State => ({
     examples: {},
     revisions: {},
     saveKeys: {},
+    dew: {},
+    wardrobe: {},
+    badges: {},
 });
 
 export interface DemoRepository {
@@ -181,10 +213,15 @@ export interface LiveStore {
         userId: string,
         accessToken: string,
     ): Promise<StoredReflection | null>;
+    listAllStoredReflections?(
+        userId: string,
+        accessToken: string,
+    ): Promise<StoredReflection[]>;
     deleteReflection(
         id: string,
         userId: string,
         accessToken: string,
+        expectedRevision?: number,
     ): Promise<boolean>;
     clearUserData(userId: string, accessToken: string): Promise<void>;
     readCheckin(
@@ -212,4 +249,70 @@ export interface LiveStore {
         record: StoredReflection,
         options?: SaveCheckinOptions,
     ): Promise<Reflection>;
+    /** Reads the caller's Dew ledger, unlocked items and default outfit. */
+    readWallet?(userId: string, accessToken: string): Promise<LiveWallet>;
+    /**
+     * Adds Dew awards and items with the service-role key. Awards whose event
+     * key already exists are skipped.
+     */
+    grantDew?(
+        userId: string,
+        awards: { eventKey: string; amount: number }[],
+        items?: string[],
+    ): Promise<void>;
+    /** Grants starter Dew and starter items atomically and idempotently. */
+    grantStarter?(
+        userId: string,
+        amount: number,
+        items: string[],
+    ): Promise<void>;
+    /** Spends Dew on an item in one transaction. Owned items cost nothing. */
+    unlockItem?(userId: string, itemId: string, price: number): Promise<void>;
+    writeDefaultOutfit?(
+        userId: string,
+        accessToken: string,
+        outfit: Outfit | null,
+    ): Promise<void>;
+    /** Updates today's saved reflection outfit via server key without bumping revision. */
+    writeTodayOutfit?(
+        userId: string,
+        entryDate: string,
+        outfit: Outfit | null,
+    ): Promise<Reflection | null>;
+    /** Lists every distinct resolved 4-letter form code saved by the caller. */
+    listMetFormCodes?(userId: string, accessToken: string): Promise<string[]>;
+    /** Reads the caller's earned badges. */
+    readBadges?(
+        userId: string,
+        accessToken: string,
+    ): Promise<EarnedBadgeRecord[]>;
+    /** Lists every saved check-in day, as the badge rules see it. */
+    listBadgeDays?(userId: string, accessToken: string): Promise<BadgeDay[]>;
+    /** Stores badges with the service-role key, skipping ones already held. */
+    grantBadges?(userId: string, badges: EarnedBadge[]): Promise<void>;
+    /**
+     * Reads minimal non-PII rows across non-opted-out users via the server-only
+     * service-role key for k-anonymized Clearing Pulse aggregation.
+     */
+    readPulseSourceRows?(sinceDate: string | null): Promise<PulseSourceRow[]>;
 }
+
+export type PulseSourceRow = {
+    userId: string;
+    entryDate: string;
+    releaseVersion: string;
+    code: string | null;
+    contextCode: string | null;
+    dimensions: Array<{
+        id: string;
+        letter: string | null;
+        tScore?: number | null;
+        orientation?: 'high' | 'low';
+    }>;
+};
+
+export type LiveWallet = {
+    entries: DewEntry[];
+    owned: string[];
+    defaultOutfit: Outfit | null;
+};

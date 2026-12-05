@@ -34,7 +34,21 @@ begin
     (gen_random_uuid(), user_a, '2026-11-16', 'test', now() + interval '1 day'),
     (gen_random_uuid(), user_b, '2026-11-17', 'test', now() + interval '1 day');
 
-  -- As user A, only A's weekly_checkins and checkin_sessions rows are visible.
+  -- Seed retention rows for each user as privileged role.
+  insert into dew_ledger (user_id, event_key, amount)
+  values
+    (user_a, 'starter', 50),
+    (user_b, 'starter', 50);
+  insert into wardrobe_items (user_id, item_id)
+  values
+    (user_a, 'acorn-cap'),
+    (user_b, 'acorn-cap');
+  insert into user_badges (user_id, badge_id, earned_on)
+  values
+    (user_a, 'first-checkin', '2026-11-16'),
+    (user_b, 'first-checkin', '2026-11-17');
+
+  -- As user A, only A's weekly_checkins, checkin_sessions, and retention rows are visible.
   perform set_config('request.jwt.claim.sub', user_a::text, true);
   perform set_config('role', 'authenticated', true);
   select count(*) into row_count from weekly_checkins;
@@ -44,6 +58,18 @@ begin
   select count(*) into row_count from checkin_sessions;
   if row_count <> 1 then
     raise exception 'RLS checkin_sessions read failed: user A sees % rows', row_count;
+  end if;
+  select count(*) into row_count from dew_ledger;
+  if row_count <> 1 then
+    raise exception 'RLS dew_ledger read failed: user A sees % rows', row_count;
+  end if;
+  select count(*) into row_count from wardrobe_items;
+  if row_count <> 1 then
+    raise exception 'RLS wardrobe_items read failed: user A sees % rows', row_count;
+  end if;
+  select count(*) into row_count from user_badges;
+  if row_count <> 1 then
+    raise exception 'RLS user_badges read failed: user A sees % rows', row_count;
   end if;
 
   -- As user A, direct INSERT into weekly_checkins is denied even for own user_id.
@@ -72,7 +98,77 @@ begin
     raise exception 'RLS delete isolation failed: user A sees % rows', row_count;
   end if;
 
-  -- As anonymous, no rows are visible in weekly_checkins or checkin_sessions.
+  -- As user A, direct INSERT/UPDATE/DELETE on retention tables is denied even for own rows.
+  insert_blocked := false;
+  begin
+    insert into dew_ledger (user_id, event_key, amount) values (user_a, 'forged', 999);
+  exception when insufficient_privilege then
+    insert_blocked := true;
+  end;
+  if not insert_blocked then
+    raise exception 'RLS dew_ledger insert restriction failed';
+  end if;
+  update dew_ledger set amount = 999 where user_id = user_a;
+  delete from dew_ledger where user_id = user_a;
+  select count(*) into row_count from dew_ledger where amount = 50;
+  if row_count <> 1 then
+    raise exception 'RLS dew_ledger update/delete restriction failed: % rows remain', row_count;
+  end if;
+
+  insert_blocked := false;
+  begin
+    insert into wardrobe_items (user_id, item_id) values (user_a, 'leaf-hood');
+  exception when insufficient_privilege then
+    insert_blocked := true;
+  end;
+  if not insert_blocked then
+    raise exception 'RLS wardrobe_items insert restriction failed';
+  end if;
+  update wardrobe_items set item_id = 'leaf-hood' where user_id = user_a;
+  delete from wardrobe_items where user_id = user_a;
+  select count(*) into row_count from wardrobe_items where item_id = 'acorn-cap';
+  if row_count <> 1 then
+    raise exception 'RLS wardrobe_items update/delete restriction failed: % rows remain', row_count;
+  end if;
+
+  insert_blocked := false;
+  begin
+    insert into user_badges (user_id, badge_id, earned_on) values (user_a, 'checkins-365', '2026-11-16');
+  exception when insufficient_privilege then
+    insert_blocked := true;
+  end;
+  if not insert_blocked then
+    raise exception 'RLS user_badges insert restriction failed';
+  end if;
+  update user_badges set badge_id = 'checkins-365' where user_id = user_a;
+  delete from user_badges where user_id = user_a;
+  select count(*) into row_count from user_badges where badge_id = 'first-checkin';
+  if row_count <> 1 then
+    raise exception 'RLS user_badges update/delete restriction failed: % rows remain', row_count;
+  end if;
+
+  -- As user A, server-only retention RPCs cannot be executed directly.
+  insert_blocked := false;
+  begin
+    perform miru_unlock_item(user_a, 'leaf-hood', 0);
+  exception when insufficient_privilege then
+    insert_blocked := true;
+  end;
+  if not insert_blocked then
+    raise exception 'RPC miru_unlock_item execute restriction failed for authenticated';
+  end if;
+
+  insert_blocked := false;
+  begin
+    perform miru_grant_starter(user_a, 50, array['acorn-cap']);
+  exception when insufficient_privilege then
+    insert_blocked := true;
+  end;
+  if not insert_blocked then
+    raise exception 'RPC miru_grant_starter execute restriction failed for authenticated';
+  end if;
+
+  -- As anonymous, no rows are visible and RPCs cannot be executed.
   perform set_config('request.jwt.claim.sub', '', true);
   perform set_config('role', 'anon', true);
   select count(*) into row_count from weekly_checkins;
@@ -82,6 +178,18 @@ begin
   select count(*) into row_count from checkin_sessions;
   if row_count <> 0 then
     raise exception 'RLS checkin_sessions anonymous failed: anon sees % rows', row_count;
+  end if;
+  select count(*) into row_count from dew_ledger;
+  if row_count <> 0 then
+    raise exception 'RLS dew_ledger anonymous failed: anon sees % rows', row_count;
+  end if;
+  select count(*) into row_count from wardrobe_items;
+  if row_count <> 0 then
+    raise exception 'RLS wardrobe_items anonymous failed: anon sees % rows', row_count;
+  end if;
+  select count(*) into row_count from user_badges;
+  if row_count <> 0 then
+    raise exception 'RLS user_badges anonymous failed: anon sees % rows', row_count;
   end if;
 
   raise notice 'RLS checks passed: isolation, canonical write restriction, and anonymous denial verified';

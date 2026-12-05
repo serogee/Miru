@@ -7,6 +7,9 @@ import { DashboardPage } from '../pages/DashboardPage';
 import { LoginPage, ProfilePage, SettingsPage } from '../pages/AccountPages';
 import { WelcomeOnboarding } from '../pages/WelcomeOnboarding';
 import { FormDetailPage, FormsPage, NotFoundPage } from '../pages/FormPages';
+import { CampPackPage } from '../pages/CampPackPage';
+import { HistoryPage } from '../pages/HistoryPage';
+import { PulsePage } from '../pages/PulsePage';
 import { PrivacyPage } from '../pages/PrivacyPage';
 import { AboutPage } from '../pages/AboutPage';
 import { ContactPage } from '../pages/ContactPage';
@@ -61,15 +64,27 @@ function RouteContent() {
             ? 'Check-in | Miru'
             : location.pathname.includes('dashboard')
               ? 'My clearing | Miru'
-              : location.pathname === '/privacy'
-                ? 'Privacy | Miru'
-                : location.pathname === '/about'
-                  ? 'About | Miru'
-                  : location.pathname === '/contact'
-                    ? 'Contact | Miru'
-                    : location.pathname === '/references'
-                      ? 'References | Miru'
-                      : 'Miru';
+              : location.pathname === '/camp-pack'
+                ? 'Camp Pack | Miru'
+                : location.pathname === '/history'
+                  ? 'History | Miru'
+                  : location.pathname === '/pulse'
+                    ? 'Clearing Pulse | Miru'
+                    : location.pathname.startsWith('/mimu-forms')
+                      ? 'Mimu forms | Miru'
+                      : location.pathname === '/settings'
+                        ? 'Settings | Miru'
+                        : location.pathname === '/account-settings'
+                          ? 'Account settings | Miru'
+                          : location.pathname === '/privacy'
+                            ? 'Privacy | Miru'
+                            : location.pathname === '/about'
+                              ? 'About | Miru'
+                              : location.pathname === '/contact'
+                                ? 'Contact | Miru'
+                                : location.pathname === '/references'
+                                  ? 'References | Miru'
+                                  : 'Miru';
     }, [location.pathname]);
     return (
         <div
@@ -100,6 +115,9 @@ function RouteContent() {
                 <Route path="/mimu" element={<Alias to="/mimu-forms" />} />
                 <Route path="/mimu-forms" element={<FormsPage />} />
                 <Route path="/mimu-forms/:code" element={<FormDetailPage />} />
+                <Route path="/camp-pack" element={<CampPackPage />} />
+                <Route path="/history" element={<HistoryPage />} />
+                <Route path="/pulse" element={<PulsePage />} />
                 <Route path="/privacy" element={<PrivacyPage />} />
                 <Route path="/about" element={<AboutPage />} />
                 <Route path="/contact" element={<ContactPage />} />

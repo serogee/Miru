@@ -2,7 +2,7 @@ import { Select } from '../components/ui/Select';
 import { ThemeChoiceRow } from '../components/ui/ThemeControls';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, NavLink, useNavigate, useSearchParams } from 'react-router';
-import { ArrowLeft, Settings, UserRound } from 'lucide-react';
+import { ArrowLeft, Download, Settings, UserRound } from 'lucide-react';
 import {
     emptyProfile,
     type Preferences,
@@ -14,6 +14,8 @@ import { resumeAfterProfile, returnDestination } from '../app/navigation';
 import { clearGuestDraft, restoreGuestDraft } from '../lib/draft';
 import { clearOAuthReturnTo, consumeOAuthReturnTo } from '../lib/auth';
 import { clearStoredAiSuggestions } from '../lib/chat-session';
+import { downloadReminder } from '../lib/reminder';
+import { REMINDER_TIME_PATTERN } from '../../../shared/reminder';
 import { ProfileSettingsCard } from './ProfileSettingsCard';
 import {
     Dialog,
@@ -21,6 +23,7 @@ import {
     Header,
     inputStyle,
     Loading,
+    localToday,
     Notice,
     Page,
     paper,
@@ -245,7 +248,7 @@ function SettingsNav() {
         'relative inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-t-xl border border-b-0 px-2.5 py-2.5 text-xs transition-colors sm:gap-2 sm:px-4 ' +
         (isActive
             ? '-mb-px z-10 border-paper-border bg-paper font-semibold text-paper-ink'
-            : 'border-[#496b60] bg-[#0d373b] font-medium text-[#c4d7c7] hover:bg-[#123c3f] hover:text-cream');
+            : 'border-chrome-border bg-chrome-raised font-medium text-chrome-muted hover:bg-forest-light hover:text-cream');
 
     return (
         <nav aria-label="Settings pages" className="flex items-end gap-1.5">
@@ -266,7 +269,7 @@ function SettingsNav() {
                 </NavLink>
             </div>
             <Link
-                className="ml-auto inline-flex min-h-11 shrink-0 items-center gap-2 rounded-lg px-2 py-2 text-xs font-medium text-[#c4d7c7] transition-colors hover:bg-[#123c3f] hover:text-mint sm:px-2.5"
+                className="ml-auto inline-flex min-h-11 shrink-0 items-center gap-2 rounded-lg px-2 py-2 text-xs font-medium text-chrome-muted transition-colors hover:bg-forest-light hover:text-mint sm:px-2.5"
                 to="/dashboard"
                 aria-label="Back to my clearing"
                 title="Back to my clearing"
@@ -296,7 +299,8 @@ function AccountLayout({
     );
 }
 export function ProfilePage() {
-    const { api, signedIn, isDemo, signOut, setAccount } = useServices();
+    const { api, account, signedIn, isDemo, signOut, setAccount } =
+        useServices();
     const [profile, setProfile] = useState<ProfileResponse | null>(null);
     const [resetVersion, setResetVersion] = useState(0);
     const [loading, setLoading] = useState(true);
@@ -304,6 +308,28 @@ export function ProfilePage() {
     const [clear, setClear] = useState(false);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<Error | null>(null);
+    const [exportBusy, setExportBusy] = useState(false);
+    const [exportError, setExportError] = useState<Error | null>(null);
+
+    async function downloadAccountData() {
+        setExportBusy(true);
+        setExportError(null);
+        try {
+            const blob = await api.exportAccount();
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = `miru-account-export-${localToday(account?.preferences.timeZone)}.json`;
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+        } catch (reason) {
+            setExportError(asError(reason));
+        } finally {
+            setExportBusy(false);
+        }
+    }
     useEffect(() => {
         if (!signedIn) {
             setLoading(false);
@@ -349,7 +375,7 @@ export function ProfilePage() {
                     </section>
                 ) : loading ? (
                     <section className="rounded-b-xl rounded-tr-xl border border-paper-border bg-paper text-paper-ink">
-                        <Loading />
+                        <Loading shape="form" />
                     </section>
                 ) : loadError ? (
                     <section className="rounded-b-xl rounded-tr-xl border border-paper-border bg-paper p-5 text-paper-ink sm:p-7">
@@ -365,28 +391,47 @@ export function ProfilePage() {
                     )
                 )}
             </div>
-            <section className="mt-6 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[#496b60] bg-[#0d373b] p-5 text-cream sm:px-7">
-                <div className="max-w-lg">
-                    <h2 className="font-display text-2xl">
-                        {isDemo ? 'Demo data' : 'Your data'}
-                    </h2>
-                    <p className="mt-2 text-xs leading-relaxed text-[#c4d7c7]">
-                        {isDemo
-                            ? 'You are using a local demo account.'
-                            : signedIn
-                              ? 'Your profile and saved check-ins are stored with your account.'
-                              : 'You are browsing as a guest.'}{' '}
-                        Clear your profile, settings and saved check-ins.
-                    </p>
+            <section className="mt-6 rounded-xl border border-chrome-border bg-chrome-raised p-5 text-cream sm:px-7">
+                <div className="flex flex-wrap items-center justify-between gap-4">
+                    <div className="max-w-lg">
+                        <h2 className="font-display text-2xl">
+                            {isDemo ? 'Demo data' : 'Your data'}
+                        </h2>
+                        <p className="mt-2 text-xs leading-relaxed text-chrome-muted">
+                            {isDemo
+                                ? 'You are using a local demo account.'
+                                : signedIn
+                                  ? 'Your profile and saved check-ins are stored with your account.'
+                                  : 'You are browsing as a guest.'}{' '}
+                            Download a JSON copy of your profile, settings,
+                            saved check-ins, Dew, items and badges, or clear
+                            them.
+                        </p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-3">
+                        <button
+                            type="button"
+                            data-export-account
+                            className={secondary + ' gap-2'}
+                            disabled={!signedIn || exportBusy}
+                            onClick={() => void downloadAccountData()}
+                        >
+                            <Download className="size-4" aria-hidden="true" />
+                            {exportBusy
+                                ? 'Preparing…'
+                                : 'Download all my data (JSON)'}
+                        </button>
+                        <button
+                            type="button"
+                            className="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-md border border-chrome-danger-edge/65 px-4 py-2 text-xs font-medium text-chrome-danger transition-colors hover:bg-chrome-danger-edge/15 disabled:cursor-not-allowed disabled:opacity-45"
+                            disabled={!signedIn}
+                            onClick={() => setClear(true)}
+                        >
+                            {isDemo ? 'Clear my demo data' : 'Clear my data'}
+                        </button>
+                    </div>
                 </div>
-                <button
-                    type="button"
-                    className="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-md border border-[#e3a38c]/65 px-4 py-2 text-xs font-medium text-[#f5c7b8] transition-colors hover:bg-[#e3a38c]/15 disabled:cursor-not-allowed disabled:opacity-45"
-                    disabled={!signedIn}
-                    onClick={() => setClear(true)}
-                >
-                    {isDemo ? 'Clear my demo data' : 'Clear my data'}
-                </button>
+                {exportError && <Notice error={exportError} />}
             </section>
             {clear && (
                 <Dialog
@@ -396,7 +441,8 @@ export function ProfilePage() {
                     onClose={() => setClear(false)}
                 >
                     <p className="text-sm leading-relaxed">
-                        This deletes your profile, settings and saved check-ins
+                        This deletes your profile, settings, saved check-ins,
+                        Dew, items and badges
                         {isDemo ? ' from this demo server' : ''}. It cannot be
                         undone.
                     </p>
@@ -631,6 +677,94 @@ function PreferencesEditor({ initial }: { initial: Preferences }) {
                     </div>
                 </div>
 
+                <div data-reminder-settings className="px-5 py-1 sm:px-7">
+                    <label className="relative flex min-h-16 cursor-pointer items-center justify-between gap-4 py-4">
+                        <span className="min-w-0">
+                            <span className="block text-sm font-semibold">
+                                Remind me to check in
+                            </span>
+                            <span className="mt-0.5 block text-xs leading-relaxed text-paper-muted">
+                                Off unless you turn it on. After your reminder
+                                time, the clearing shows one gentle nudge if you
+                                have not checked in that day. Turn it off any
+                                time to pause it.
+                            </span>
+                        </span>
+                        <input
+                            type="checkbox"
+                            role="switch"
+                            aria-label="Remind me to check in"
+                            className="peer absolute inset-0 z-10 size-full cursor-pointer opacity-0"
+                            checked={draft.reminderEnabled}
+                            onChange={(event) => {
+                                setSaved(false);
+                                setDraft({
+                                    ...draft,
+                                    reminderEnabled: event.target.checked,
+                                });
+                            }}
+                        />
+                        <span
+                            aria-hidden="true"
+                            className="flex h-6 w-11 shrink-0 items-center rounded-full bg-bar-track p-0.5 transition-colors peer-checked:justify-end peer-checked:bg-paper-primary peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-paper-accent-ink"
+                        >
+                            <span
+                                className={`size-5 rounded-full shadow-sm transition-colors ${draft.reminderEnabled ? 'bg-paper-primary-ink' : 'bg-paper-raised'}`}
+                            />
+                        </span>
+                    </label>
+                    {draft.reminderEnabled && (
+                        <div className="flex flex-wrap items-end justify-between gap-4 pb-5">
+                            <div>
+                                <label
+                                    htmlFor="pref-reminder-time"
+                                    className="block text-sm font-semibold"
+                                >
+                                    Reminder time
+                                </label>
+                                <input
+                                    id="pref-reminder-time"
+                                    type="time"
+                                    required
+                                    className={inputStyle + ' mt-2 w-40'}
+                                    value={draft.reminderTime}
+                                    onChange={(event) => {
+                                        setSaved(false);
+                                        setDraft({
+                                            ...draft,
+                                            reminderTime: event.target.value,
+                                        });
+                                    }}
+                                />
+                            </div>
+                            <div className="max-w-xs">
+                                <button
+                                    type="button"
+                                    className={secondary}
+                                    disabled={
+                                        !REMINDER_TIME_PATTERN.test(
+                                            draft.reminderTime,
+                                        )
+                                    }
+                                    onClick={() =>
+                                        downloadReminder(
+                                            draft,
+                                            localToday(draft.timeZone),
+                                        )
+                                    }
+                                >
+                                    Add to calendar
+                                </button>
+                                <p className="mt-2 text-xs leading-relaxed text-paper-muted">
+                                    Downloads one daily event at this time on
+                                    your device&apos;s clock. To stop it there,
+                                    delete the event from your calendar.
+                                </p>
+                            </div>
+                        </div>
+                    )}
+                </div>
+
                 <div className="divide-y divide-paper-border/40 px-5 sm:px-7">
                     <label className="relative flex min-h-16 cursor-pointer items-center justify-between gap-4 py-4">
                         <span className="min-w-0">
@@ -698,14 +832,53 @@ function PreferencesEditor({ initial }: { initial: Preferences }) {
                             />
                         </span>
                     </label>
+                    <label className="relative flex min-h-16 cursor-pointer items-center justify-between gap-4 py-4">
+                        <span className="min-w-0">
+                            <span className="block text-sm font-semibold">
+                                Don&apos;t include my check-ins in Clearing
+                                Pulse
+                            </span>
+                            <span className="mt-0.5 block text-xs text-paper-muted">
+                                Clearing Pulse shows anonymous, grouped trends
+                                across at least 10 people and never includes
+                                notes or personal details. Turn this on to leave
+                                your check-ins out.
+                            </span>
+                        </span>
+                        <input
+                            type="checkbox"
+                            role="switch"
+                            aria-checked={draft.shareAnonymousPulse === false}
+                            className="peer absolute inset-0 z-10 size-full cursor-pointer opacity-0"
+                            checked={draft.shareAnonymousPulse === false}
+                            onChange={(event) => {
+                                setSaved(false);
+                                setDraft({
+                                    ...draft,
+                                    shareAnonymousPulse: !event.target.checked,
+                                });
+                            }}
+                        />
+                        <span
+                            aria-hidden="true"
+                            className="flex h-6 w-11 shrink-0 items-center rounded-full bg-bar-track p-0.5 transition-colors peer-checked:justify-end peer-checked:bg-paper-primary peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-paper-accent-ink"
+                        >
+                            <span
+                                className={`size-5 rounded-full shadow-sm transition-colors ${draft.shareAnonymousPulse === false ? 'bg-paper-primary-ink' : 'bg-paper-raised'}`}
+                            />
+                        </span>
+                    </label>
                     <div className="flex flex-wrap items-center justify-between gap-4 py-4">
                         <span className="min-w-0">
                             <span className="block text-sm font-semibold">
                                 Theme
                             </span>
                             <span className="mt-0.5 block text-xs text-paper-muted">
-                                Light keeps the cream cards. Dark turns every
-                                card deep pine. System follows your device.
+                                Light brightens the menus and pages. Mixed keeps
+                                the forest menus with cream cards. Dark turns
+                                every card deep pine. System picks Light or Dark
+                                from your device. The clearing art stays dark in
+                                every theme.
                             </span>
                         </span>
                         <div className="w-full sm:w-72">
@@ -793,7 +966,7 @@ export function SettingsPage() {
             <div>
                 {authLoading ? (
                     <section className="rounded-b-xl rounded-tl-xl rounded-tr-xl border border-paper-border bg-paper text-paper-ink">
-                        <Loading />
+                        <Loading shape="form" />
                     </section>
                 ) : !signedIn ? (
                     <section className="rounded-b-xl rounded-tl-xl rounded-tr-xl border border-paper-border bg-paper p-5 text-paper-ink sm:p-7">
@@ -815,7 +988,7 @@ export function SettingsPage() {
                     <PreferencesEditor initial={account.preferences} />
                 ) : (
                     <section className="rounded-b-xl rounded-tl-xl rounded-tr-xl border border-paper-border bg-paper text-paper-ink">
-                        <Loading />
+                        <Loading shape="form" />
                     </section>
                 )}
             </div>

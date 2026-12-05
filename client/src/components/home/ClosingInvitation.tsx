@@ -55,7 +55,7 @@ const styles = {
     ].join(' '),
     content: [
         containerPresentation,
-        'closing-content flex items-center gap-[38px] compact:gap-y-[16px]',
+        'closing-content theme-art flex items-center gap-[38px] compact:gap-y-[16px]',
         'compact:flex-wrap mid-size:gap-[20px]',
         'phone:gap-x-[14px] tablet:gap-x-[16px]',
     ].join(' '),

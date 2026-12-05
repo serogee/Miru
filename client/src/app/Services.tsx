@@ -22,6 +22,7 @@ import {
     type AuthUser,
 } from '../lib/auth';
 import { clearStoredAiSuggestions } from '../lib/chat-session';
+import { publishDewBalance, resetDewBalance } from '../lib/dew';
 import { setStoredTheme } from '../lib/theme';
 
 type ContextValue = {
@@ -147,6 +148,7 @@ function ServicesInner({
         }
         if (!signedIn && !accountLoading) {
             clearStoredAiSuggestions();
+            publishDewBalance(null);
         }
     }, [
         isDemo,
@@ -159,6 +161,7 @@ function ServicesInner({
     async function signOut() {
         saveDemoHeaderAccount(null);
         clearStoredAiSuggestions();
+        resetDewBalance();
         if (liveSignedIn) {
             await auth.signOut();
             await refreshAccount();

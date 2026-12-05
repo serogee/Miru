@@ -254,7 +254,7 @@ test('examples, trends, comparison, form filters and data controls work', async 
             .locator('[data-trend-series]')
             .evaluateAll(
                 (nodes) =>
-                    new Set(nodes.map((node) => node.getAttribute('stroke')))
+                    new Set(nodes.map((node) => getComputedStyle(node).stroke))
                         .size,
             ),
     ).toBe(4);

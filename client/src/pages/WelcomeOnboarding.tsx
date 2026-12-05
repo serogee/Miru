@@ -52,7 +52,7 @@ const steps: {
         id: 'height',
         label: 'Height',
         prompt: 'How tall are you?',
-        help: 'Optional. Pick your preferred unit—you can switch between centimetres and feet & inches anytime.',
+        help: 'Optional. Pick your preferred unit, and switch between centimetres and feet & inches anytime.',
         tone: 'bg-[#acb87c]',
     },
     {
@@ -72,7 +72,7 @@ const steps: {
 ];
 
 const darkInput =
-    'min-h-12 w-full max-w-md rounded-lg border border-[#6e8975] bg-[#123c3f] px-4 py-3 text-base text-cream placeholder:text-sage/75 focus-visible:border-mint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cream';
+    'min-h-12 w-full max-w-md rounded-lg border border-chrome-edge bg-forest-light px-4 py-3 text-base text-cream placeholder:text-sage/75 focus-visible:border-mint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cream';
 
 function formatSex(value: Profile['referenceSex']): string {
     if (value === 'female') return 'Female reference';
@@ -245,9 +245,9 @@ function OnboardingFlow({ initial }: { initial: ProfileResponse }) {
             <div className="flex min-h-0 flex-1">
                 <aside
                     aria-label="Profile setup steps"
-                    className="hidden min-h-0 w-[232px] shrink-0 flex-col overflow-y-auto overscroll-contain border-r border-[#496b60] px-4 py-5 md:flex"
+                    className="hidden min-h-0 w-[232px] shrink-0 flex-col overflow-y-auto overscroll-contain border-r border-chrome-border px-4 py-5 md:flex"
                 >
-                    <p className="text-xs text-[#c4d7c7]">Account setup</p>
+                    <p className="text-xs text-chrome-muted">Account setup</p>
                     <nav aria-label="Setup steps" className="mt-4 grid gap-1">
                         {steps.map((item, idx) => {
                             const active = idx === navState.index;
@@ -261,10 +261,10 @@ function OnboardingFlow({ initial }: { initial: ProfileResponse }) {
                                     disabled={busy}
                                     aria-current={active ? 'step' : undefined}
                                     onClick={() => goTo(idx)}
-                                    className={`flex min-h-11 cursor-pointer items-center gap-3 rounded px-2 text-left text-sm transition-colors hover:bg-[#234f4b] disabled:opacity-50 ${
+                                    className={`flex min-h-11 cursor-pointer items-center gap-3 rounded px-2 text-left text-sm transition-colors hover:bg-chrome-hover disabled:opacity-50 ${
                                         active
                                             ? 'font-semibold text-cream'
-                                            : 'text-[#c4d7c7]'
+                                            : 'text-chrome-muted'
                                     }`}
                                 >
                                     <span
@@ -273,7 +273,7 @@ function OnboardingFlow({ initial }: { initial: ProfileResponse }) {
                                                 ? 'border-mint bg-mint text-ink'
                                                 : done
                                                   ? 'border-mint/60 text-mint'
-                                                  : 'border-[#759174] text-[#c4d7c7]'
+                                                  : 'border-chrome-moss text-chrome-muted'
                                         }`}
                                     >
                                         {done && !active ? (
@@ -290,7 +290,7 @@ function OnboardingFlow({ initial }: { initial: ProfileResponse }) {
                             );
                         })}
                     </nav>
-                    <p className="mt-auto pt-5 text-xs leading-relaxed text-[#c4d7c7]">
+                    <p className="mt-auto pt-5 text-xs leading-relaxed text-chrome-muted">
                         Everything here is optional. You can update these
                         anytime in Account settings.
                         {isDemo
@@ -305,7 +305,7 @@ function OnboardingFlow({ initial }: { initial: ProfileResponse }) {
                     className="flex min-h-0 min-w-0 flex-1 flex-col"
                 >
                     <div className="shrink-0 px-4 pt-5 sm:px-8 sm:pt-8 md:px-10 short-view:pt-2.5">
-                        <div className="mb-3 flex items-center justify-between gap-2 text-xs text-[#c4d7c7]">
+                        <div className="mb-3 flex items-center justify-between gap-2 text-xs text-chrome-muted">
                             <span>{step.label}</span>
                             <span>
                                 Step {navState.index + 1} of {steps.length}
@@ -340,7 +340,7 @@ function OnboardingFlow({ initial }: { initial: ProfileResponse }) {
                                         className={`relative h-1.5 min-w-0 flex-1 cursor-pointer rounded-full border-0 p-0 transition-opacity duration-200 before:absolute before:-inset-y-2.5 before:inset-x-0 before:content-[''] hover:opacity-100 disabled:cursor-not-allowed ${
                                             passed
                                                 ? item.tone
-                                                : 'bg-[#496b60] opacity-70'
+                                                : 'bg-chrome-border opacity-70'
                                         } ${current ? 'outline outline-offset-2 outline-cream' : ''}`}
                                     />
                                 );
@@ -365,7 +365,7 @@ function OnboardingFlow({ initial }: { initial: ProfileResponse }) {
                                       : ''
                             }`}
                         >
-                            <p className="mb-2 text-xs text-[#c4d7c7]">
+                            <p className="mb-2 text-xs text-chrome-muted">
                                 A little about you
                             </p>
                             <h1
@@ -375,7 +375,7 @@ function OnboardingFlow({ initial }: { initial: ProfileResponse }) {
                             >
                                 {step.prompt}
                             </h1>
-                            <p className="mt-3 max-w-xl text-sm leading-relaxed text-[#c4d7c7]">
+                            <p className="mt-3 max-w-xl text-sm leading-relaxed text-chrome-muted">
                                 {step.help}
                             </p>
 
@@ -456,7 +456,7 @@ function OnboardingFlow({ initial }: { initial: ProfileResponse }) {
                                                     className={`flex min-h-14 cursor-pointer items-center justify-between gap-2 rounded-lg border px-4 py-3 text-left text-sm transition-colors ${
                                                         checked
                                                             ? 'border-mint bg-mint font-semibold text-ink'
-                                                            : 'border-[#6e8975] bg-[#123c3f] text-cream hover:border-mint hover:bg-[#174a4d]'
+                                                            : 'border-chrome-edge bg-forest-light text-cream hover:border-mint hover:bg-chrome-selected'
                                                     }`}
                                                 >
                                                     <span>{label}</span>
@@ -477,7 +477,7 @@ function OnboardingFlow({ initial }: { initial: ProfileResponse }) {
                                         <div
                                             role="group"
                                             aria-label="Height units"
-                                            className="inline-flex justify-self-start rounded-lg border border-[#496b60] bg-[#07282c] p-1 text-xs"
+                                            className="inline-flex justify-self-start rounded-lg border border-chrome-border bg-forest-deep p-1 text-xs"
                                         >
                                             <button
                                                 type="button"
@@ -490,7 +490,7 @@ function OnboardingFlow({ initial }: { initial: ProfileResponse }) {
                                                 className={`min-h-9 cursor-pointer rounded-md px-3.5 py-1.5 font-medium transition-colors ${
                                                     heightUnit === 'cm'
                                                         ? 'bg-mint text-ink'
-                                                        : 'text-[#c4d7c7] hover:text-cream'
+                                                        : 'text-chrome-muted hover:text-cream'
                                                 }`}
                                             >
                                                 Centimetres (cm)
@@ -506,7 +506,7 @@ function OnboardingFlow({ initial }: { initial: ProfileResponse }) {
                                                 className={`min-h-9 cursor-pointer rounded-md px-3.5 py-1.5 font-medium transition-colors ${
                                                     heightUnit === 'ft-in'
                                                         ? 'bg-mint text-ink'
-                                                        : 'text-[#c4d7c7] hover:text-cream'
+                                                        : 'text-chrome-muted hover:text-cream'
                                                 }`}
                                             >
                                                 Feet and inches
@@ -515,7 +515,7 @@ function OnboardingFlow({ initial }: { initial: ProfileResponse }) {
 
                                         {heightUnit === 'ft-in' ? (
                                             <div className="grid grid-cols-2 gap-3">
-                                                <label className="grid gap-1.5 text-xs text-[#c4d7c7]">
+                                                <label className="grid gap-1.5 text-xs text-chrome-muted">
                                                     Feet
                                                     <input
                                                         className={darkInput}
@@ -569,7 +569,7 @@ function OnboardingFlow({ initial }: { initial: ProfileResponse }) {
                                                         }}
                                                     />
                                                 </label>
-                                                <label className="grid gap-1.5 text-xs text-[#c4d7c7]">
+                                                <label className="grid gap-1.5 text-xs text-chrome-muted">
                                                     Inches
                                                     <input
                                                         className={darkInput}
@@ -626,7 +626,7 @@ function OnboardingFlow({ initial }: { initial: ProfileResponse }) {
                                                 </label>
                                             </div>
                                         ) : (
-                                            <label className="grid gap-1.5 text-xs text-[#c4d7c7]">
+                                            <label className="grid gap-1.5 text-xs text-chrome-muted">
                                                 Height in centimetres
                                                 <input
                                                     className={darkInput}
@@ -667,7 +667,7 @@ function OnboardingFlow({ initial }: { initial: ProfileResponse }) {
                                         <div
                                             role="group"
                                             aria-label="Weight units"
-                                            className="inline-flex justify-self-start rounded-lg border border-[#496b60] bg-[#07282c] p-1 text-xs"
+                                            className="inline-flex justify-self-start rounded-lg border border-chrome-border bg-forest-deep p-1 text-xs"
                                         >
                                             <button
                                                 type="button"
@@ -680,7 +680,7 @@ function OnboardingFlow({ initial }: { initial: ProfileResponse }) {
                                                 className={`min-h-9 cursor-pointer rounded-md px-3.5 py-1.5 font-medium transition-colors ${
                                                     weightUnit === 'kg'
                                                         ? 'bg-mint text-ink'
-                                                        : 'text-[#c4d7c7] hover:text-cream'
+                                                        : 'text-chrome-muted hover:text-cream'
                                                 }`}
                                             >
                                                 Kilograms (kg)
@@ -696,14 +696,14 @@ function OnboardingFlow({ initial }: { initial: ProfileResponse }) {
                                                 className={`min-h-9 cursor-pointer rounded-md px-3.5 py-1.5 font-medium transition-colors ${
                                                     weightUnit === 'lb'
                                                         ? 'bg-mint text-ink'
-                                                        : 'text-[#c4d7c7] hover:text-cream'
+                                                        : 'text-chrome-muted hover:text-cream'
                                                 }`}
                                             >
                                                 Pounds (lb)
                                             </button>
                                         </div>
 
-                                        <label className="grid gap-1.5 text-xs text-[#c4d7c7]">
+                                        <label className="grid gap-1.5 text-xs text-chrome-muted">
                                             Weight in{' '}
                                             {weightUnit === 'lb'
                                                 ? 'pounds'
@@ -748,7 +748,7 @@ function OnboardingFlow({ initial }: { initial: ProfileResponse }) {
                                 {step.id === 'review' && (
                                     <div className="grid max-w-xl gap-5">
                                         <div className="grid gap-4 sm:grid-cols-2">
-                                            <label className="grid gap-1.5 text-xs text-[#c4d7c7]">
+                                            <label className="grid gap-1.5 text-xs text-chrome-muted">
                                                 Measurement date
                                                 <input
                                                     className={darkInput}
@@ -765,10 +765,10 @@ function OnboardingFlow({ initial }: { initial: ProfileResponse }) {
                                                     }
                                                 />
                                             </label>
-                                            <label className="grid gap-1.5 text-xs text-[#c4d7c7]">
+                                            <label className="grid gap-1.5 text-xs text-chrome-muted">
                                                 Measurement source
                                                 <Select
-                                                    className="min-h-12 w-full rounded-lg border border-[#6e8975] bg-[#123c3f] px-4 py-3 text-sm text-cream"
+                                                    className="min-h-12 w-full rounded-lg border border-chrome-edge bg-forest-light px-4 py-3 text-sm text-cream"
                                                     value={profile.provenance}
                                                     onChange={(event) =>
                                                         change(
@@ -835,9 +835,9 @@ function OnboardingFlow({ initial }: { initial: ProfileResponse }) {
                                                     onClick={() =>
                                                         goTo(stepIdx)
                                                     }
-                                                    className="cursor-pointer rounded-lg border border-[#496b60] bg-[#123c3f]/70 p-3 text-left transition-colors hover:border-mint"
+                                                    className="cursor-pointer rounded-lg border border-chrome-border bg-forest-light/70 p-3 text-left transition-colors hover:border-mint"
                                                 >
-                                                    <span className="block text-[11px] text-[#c4d7c7]">
+                                                    <span className="block text-[11px] text-chrome-muted">
                                                         {label}
                                                     </span>
                                                     <span className="mt-0.5 block truncate text-sm font-medium text-cream">
@@ -848,7 +848,7 @@ function OnboardingFlow({ initial }: { initial: ProfileResponse }) {
                                         </div>
 
                                         {initial.measurementGuidance && (
-                                            <p className="text-xs leading-relaxed text-[#c4d7c7]">
+                                            <p className="text-xs leading-relaxed text-chrome-muted">
                                                 {initial.measurementGuidance}
                                             </p>
                                         )}
@@ -860,11 +860,11 @@ function OnboardingFlow({ initial }: { initial: ProfileResponse }) {
                         </form>
                     </div>
 
-                    <footer className="flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1.5 border-t border-[#496b60] px-4 pt-3 pb-[max(12px,env(safe-area-inset-bottom))] sm:flex-nowrap sm:px-8 sm:py-4 md:px-10 short-view:py-1.5">
+                    <footer className="flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1.5 border-t border-chrome-border px-4 pt-3 pb-[max(12px,env(safe-area-inset-bottom))] sm:flex-nowrap sm:px-8 sm:py-4 md:px-10 short-view:py-1.5">
                         <button
                             type="button"
                             className={
-                                secondary + ' shrink-0 gap-2 bg-[#123d3e]'
+                                secondary + ' shrink-0 gap-2 bg-chrome-notice'
                             }
                             disabled={isFirst || busy}
                             onClick={() => goTo(navState.index - 1)}
@@ -876,7 +876,7 @@ function OnboardingFlow({ initial }: { initial: ProfileResponse }) {
                             type="button"
                             className={
                                 quiet +
-                                ' order-last w-full justify-center text-[#c4d7c7] sm:order-none sm:mr-auto sm:w-auto sm:justify-start'
+                                ' order-last w-full justify-center text-chrome-muted sm:order-none sm:mr-auto sm:w-auto sm:justify-start'
                             }
                             disabled={busy}
                             onClick={() => void handleSkipAll()}
@@ -888,7 +888,7 @@ function OnboardingFlow({ initial }: { initial: ProfileResponse }) {
                             {!isLast && (
                                 <button
                                     type="button"
-                                    className={quiet + ' text-[#c4d7c7]'}
+                                    className={quiet + ' text-chrome-muted'}
                                     disabled={busy}
                                     onClick={() => goTo(navState.index + 1)}
                                 >
@@ -955,7 +955,10 @@ export function WelcomeOnboarding() {
             <>
                 <Header caption="Welcome to Miru" />
                 <main id="main" className="mx-auto max-w-xl p-8">
-                    <Loading message="Preparing your welcome setup…" />
+                    <Loading
+                        message="Preparing your welcome setup…"
+                        shape="question"
+                    />
                 </main>
             </>
         );

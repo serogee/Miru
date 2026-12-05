@@ -50,9 +50,37 @@
     --color-bar-fill: var(--fill-bar);
     --color-paper-primary: var(--fill-primary);
     --color-paper-primary-ink: var(--ink-on-primary);
+    --color-chrome-muted: var(--chrome-muted);
+    --color-chrome-soft: var(--chrome-soft);
+    --color-chrome-border: var(--chrome-border);
+    --color-chrome-edge: var(--chrome-edge);
+    --color-chrome-moss: var(--chrome-moss);
+    --color-chrome-raised: var(--chrome-raised);
+    --color-chrome-notice: var(--chrome-notice);
+    --color-chrome-menu: var(--chrome-menu);
+    --color-chrome-selected: var(--chrome-selected);
+    --color-chrome-hover: var(--chrome-hover);
+    --color-chrome-sidebar: var(--chrome-sidebar);
+    --color-chrome-danger: var(--chrome-danger);
+    --color-chrome-danger-edge: var(--chrome-danger-edge);
+    --color-mint-hover: var(--mint-hover);
 }
 
 :root {
+    --chrome-muted: #c4d7c7;
+    --chrome-soft: #d6e6d3;
+    --chrome-border: #496b60;
+    --chrome-edge: #6e8975;
+    --chrome-moss: #759174;
+    --chrome-raised: #0d373b;
+    --chrome-notice: #123d3e;
+    --chrome-menu: #0d3a3d;
+    --chrome-selected: #174a4d;
+    --chrome-hover: #1a5052;
+    --chrome-sidebar: #0b3435;
+    --chrome-danger: #f5c7b8;
+    --chrome-danger-edge: #e3a38c;
+    --mint-hover: #dcf0c3;
     --surface-paper: #f4f3df;
     --surface-raised: #faf9ed;
     --surface-sunken: #e8edd9;
@@ -70,6 +98,13 @@
     --fill-bar: #346757;
     --fill-primary: #2d6254;
     --ink-on-primary: #f4f3df;
+    --trend-rest: #21634a;
+    --trend-feelings: #356a8a;
+    --trend-pressure: #9a4e3c;
+    --trend-energy: #806a18;
+    --trend-movement: #2f7773;
+    --trend-food-drinks: #76527d;
+    --trend-access: #4f6470;
     --dot-grid:
         radial-gradient(
             circle at 50% 45%,
@@ -98,6 +133,13 @@
     --fill-bar: #9fcf8f;
     --fill-primary: #c6e6a8;
     --ink-on-primary: #153d3c;
+    --trend-rest: #7fd1a6;
+    --trend-feelings: #8cc3e8;
+    --trend-pressure: #f0a08c;
+    --trend-energy: #e2c766;
+    --trend-movement: #73cfc8;
+    --trend-food-drinks: #d3a6dc;
+    --trend-access: #a9bccb;
     --dot-grid:
         radial-gradient(
             circle at 50% 45%,
@@ -105,6 +147,201 @@
             transparent 70%
         ),
         radial-gradient(rgba(198, 230, 168, 0.16) 1px, transparent 1px);
+}
+
+/*
+ * Light: the chrome around the paper cards turns pale too. Mixed is the
+ * default look in :root (forest chrome, cream cards) and Dark only changes
+ * the paper tokens above. .theme-chrome lets chrome that sits inside a
+ * .theme-art area follow the theme again.
+ */
+[data-theme='light'] {
+    color-scheme: light;
+    --surface-paper: #fbfaf0;
+    --surface-raised: #ffffff;
+    --surface-sunken: #eef1df;
+    --surface-accent: #e3ecce;
+    --border-paper: #c6d3ae;
+    --border-subtle: #dfe6cf;
+    --ink-muted: #4a6257;
+    --track-bar: #dfe6cf;
+    --ink-on-primary: #f7f6e8;
+}
+
+[data-theme='light'],
+[data-theme='light'] .home-page,
+[data-theme='light'] .theme-chrome {
+    --color-forest: #e6ebd6;
+    --color-forest-deep: #eef1df;
+    --color-forest-light: #f7f6e8;
+    --color-cream: #153d3c;
+    --color-mint: #2d6254;
+    --color-sage: #4a6257;
+    --color-line: rgba(21, 61, 60, 0.16);
+    --color-ink: #f7f6e8;
+    --chrome-muted: #4a6257;
+    --chrome-soft: #385247;
+    --chrome-border: #c6d3ae;
+    --chrome-edge: #9fb08a;
+    --chrome-moss: #9fb08a;
+    --chrome-raised: #fbfaf0;
+    --chrome-notice: #fbfaf0;
+    --chrome-menu: #fbfaf0;
+    --chrome-selected: #dcebc6;
+    --chrome-hover: #e3ecce;
+    --chrome-sidebar: #eef1df;
+    --chrome-danger: #9a3d24;
+    --chrome-danger-edge: #c4775c;
+    --mint-hover: #24564a;
+    --forest: #e6ebd6;
+    --forest-deep: #eef1df;
+    --forest-light: #f7f6e8;
+    --cream: #153d3c;
+    --mint: #2d6254;
+    --sage: #4a6257;
+    --ink: #f7f6e8;
+    --line: rgba(21, 61, 60, 0.16);
+}
+
+[data-theme='light'] .theme-chrome {
+    color: var(--color-cream);
+}
+
+/* Artwork and the text drawn on it stay dark in every theme. */
+.theme-art {
+    --color-forest: #092f33;
+    --color-forest-deep: #07282c;
+    --color-forest-light: #123c3f;
+    --color-cream: #f4f3df;
+    --color-mint: #c6e6a8;
+    --color-sage: #a6bdb0;
+    --color-line: rgba(201, 225, 201, 0.16);
+    --color-ink: #153d3c;
+    --chrome-muted: #c4d7c7;
+    --chrome-soft: #d6e6d3;
+    --chrome-border: #496b60;
+    --chrome-edge: #6e8975;
+    --chrome-moss: #759174;
+    --chrome-raised: #0d373b;
+    --chrome-notice: #123d3e;
+    --chrome-menu: #0d3a3d;
+    --chrome-selected: #174a4d;
+    --chrome-hover: #1a5052;
+    --chrome-sidebar: #0b3435;
+    --chrome-danger: #f5c7b8;
+    --chrome-danger-edge: #e3a38c;
+    --mint-hover: #dcf0c3;
+    --forest: #092f33;
+    --forest-deep: #07282c;
+    --forest-light: #123c3f;
+    --cream: #f4f3df;
+    --mint: #c6e6a8;
+    --sage: #a6bdb0;
+    --ink: #153d3c;
+    --line: rgba(201, 225, 201, 0.16);
+    color: var(--color-cream);
+}
+
+/* Landing page sections that keep fixed colors of their own. */
+[data-theme='light'] .how-section {
+    background-color: #092f33;
+}
+[data-theme='light'] .how-section .step {
+    --color-cream: #153d3c;
+    --color-mint: #2d6254;
+    --color-sage: #4a6257;
+    color: #153d3c;
+    background-color: #fbfaf0;
+    border-color: #fbfaf0;
+}
+[data-theme='light'] .how-section .step-number {
+    background-color: #eef1df;
+    border-color: #9fb08a;
+}
+[data-theme='light'] .how-section .pixel-chat,
+[data-theme='light'] .how-section .pixel-chat::after {
+    background-color: #fbfaf0;
+    border-color: #2d6254;
+}
+[data-theme='light'] .how-section .pixel-chat > span {
+    background-color: #2d6254;
+}
+[data-theme='light'] .how-section .reflection-water {
+    background-color: #d6e5dc;
+    border-color: #b6c59b;
+}
+[data-theme='light'] .gallery-section {
+    margin-top: -28px;
+    border-radius: 28px 28px 0 0;
+    background-color: #eef1df;
+    color: #153d3c;
+}
+[data-theme='light'] .closing-content {
+    padding: 28px 48px;
+    border-radius: 20px;
+    background-color: #0a2c30;
+}
+[data-theme='light'] .site-footer .footer-story p,
+[data-theme='light'] .site-footer .footer-links {
+    color: #2b4a40;
+}
+[data-theme='light'] .site-footer .footer-disclaimer,
+[data-theme='light'] .site-footer .footer-bottom {
+    color: #4a6257;
+}
+[data-theme='light'] .site-footer .footer-heart {
+    color: #2d6254;
+}
+
+/* Dark: Meet Mimu leaves its cream page for deep pine too. */
+[data-theme='dark'] .gallery-section {
+    --color-ink: #f4f3df;
+    background-color: #0d373b;
+}
+[data-theme='dark'] .gallery-section .eyebrow,
+[data-theme='dark'] .gallery-section .slime-card-top,
+[data-theme='dark'] .gallery-section .gallery-intro,
+[data-theme='dark'] .gallery-section .slime-card-copy p,
+[data-theme='dark'] .gallery-section .gallery-bottom p {
+    color: #c4d7c7;
+}
+[data-theme='dark'] .gallery-section em,
+[data-theme='dark'] .gallery-section .gallery-bottom span {
+    color: #c6e6a8;
+}
+[data-theme='dark'] .gallery-section .slime-card {
+    background-color: #123d3e;
+    border-color: #3a5d54;
+}
+[data-theme='dark'] .gallery-section .slime-card:is(:hover, :focus-visible) {
+    box-shadow: #07282c 0 9px 0;
+}
+[data-theme='dark'] .gallery-section .slime-card.sunny-card {
+    background-color: #1c4238;
+}
+[data-theme='dark'] .gallery-section .slime-card.sleepy-card {
+    background-color: #1b3a44;
+}
+[data-theme='dark'] .gallery-section .slime-card.stormy-card {
+    background-color: #18393e;
+}
+[data-theme='dark'] .gallery-section .slime-card.ember-card {
+    background-color: #36392c;
+}
+[data-theme='dark'] .gallery-section .mimu-code {
+    color: #d6e6d3;
+    border-color: #6e8975;
+}
+[data-theme='dark'] .gallery-section .sprite-ground {
+    background-color: rgba(7, 40, 44, 0.6);
+}
+[data-theme='dark'] .gallery-section .button-forms {
+    color: #f4f3df;
+    border-color: #6e8975;
+}
+[data-theme='dark'] .gallery-section .button-forms:hover {
+    background-color: #174a4d;
+    border-color: #c6e6a8;
 }
 
 .paper-dot-grid {
@@ -411,25 +648,24 @@
     }
 }
 
-.miru-toast {
-    animation: miru-toast-in 220ms ease-out both;
-}
-
-.miru-toast-timer {
-    transform-origin: left;
-    animation: miru-toast-timer 9s linear forwards;
-}
-
-.miru-toast:hover .miru-toast-timer,
-.miru-toast:focus-within .miru-toast-timer {
-    animation-play-state: paused;
-}
-
-@media (prefers-reduced-motion: reduce) {
+@layer components {
     .miru-toast {
-        animation: none;
+        animation: miru-toast-in 220ms ease-out both;
     }
+
     .miru-toast-timer {
-        animation-duration: 9s;
+        transform-origin: left;
+        animation: miru-toast-timer 9s linear forwards;
+    }
+
+    .miru-toast:hover .miru-toast-timer,
+    .miru-toast:focus-within .miru-toast-timer {
+        animation-play-state: paused;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .miru-toast {
+            animation: none;
+        }
     }
 }

@@ -139,7 +139,7 @@ export function ReferencesPage() {
                     className="grid items-start gap-8 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]"
                 >
                     <div>
-                        <span className="inline-flex items-center gap-2 rounded-full border border-[#496b60] bg-[#0d373b] px-3 py-1 font-mono text-xs text-mint">
+                        <span className="inline-flex items-center gap-2 rounded-full border border-chrome-border bg-chrome-raised px-3 py-1 font-mono text-xs text-mint">
                             <span
                                 aria-hidden="true"
                                 className="size-2 rounded-full bg-mint"
@@ -149,7 +149,7 @@ export function ReferencesPage() {
                         <h1 className={title + ' mt-3.5'}>
                             References &amp; scoring.
                         </h1>
-                        <p className="mt-4 text-sm leading-relaxed text-[#d6e6d3]">
+                        <p className="mt-4 text-sm leading-relaxed text-chrome-soft">
                             Miru is a personal reflection tool, not a medical or
                             diagnostic service. Every check-in records the exact
                             questionnaire release and scoring method used when
@@ -158,7 +158,7 @@ export function ReferencesPage() {
                         {releaseId ? (
                             <p
                                 data-selected-release
-                                className="mt-3 text-sm leading-relaxed text-[#c4d7c7]"
+                                className="mt-3 text-sm leading-relaxed text-chrome-muted"
                             >
                                 This page lists the instruments, scoring
                                 manuals, rights-holder notices, and reflection
@@ -175,28 +175,28 @@ export function ReferencesPage() {
                                 </Link>
                             </p>
                         ) : (
-                            <p className="mt-3 text-sm leading-relaxed text-[#c4d7c7]">
+                            <p className="mt-3 text-sm leading-relaxed text-chrome-muted">
                                 This page lists the instruments, scoring
                                 manuals, rights-holder notices, and reflection
                                 thresholds currently active in Miru.
                             </p>
                         )}
                         <div className="mt-5 flex flex-wrap gap-2.5 text-xs">
-                            <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#496b60] bg-[#0d373b] px-3 py-1.5 text-[#d6e6d3]">
+                            <span className="inline-flex items-center gap-1.5 rounded-lg border border-chrome-border bg-chrome-raised px-3 py-1.5 text-chrome-soft">
                                 <BookOpen
                                     className="size-4 shrink-0 text-mint"
                                     aria-hidden="true"
                                 />
                                 Versioned Releases
                             </span>
-                            <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#496b60] bg-[#0d373b] px-3 py-1.5 text-[#d6e6d3]">
+                            <span className="inline-flex items-center gap-1.5 rounded-lg border border-chrome-border bg-chrome-raised px-3 py-1.5 text-chrome-soft">
                                 <Scale
                                     className="size-4 shrink-0 text-mint"
                                     aria-hidden="true"
                                 />
                                 T 55 / T 45 Reflection Cut
                             </span>
-                            <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#496b60] bg-[#0d373b] px-3 py-1.5 text-[#d6e6d3]">
+                            <span className="inline-flex items-center gap-1.5 rounded-lg border border-chrome-border bg-chrome-raised px-3 py-1.5 text-chrome-soft">
                                 <ShieldCheck
                                     className="size-4 shrink-0 text-mint"
                                     aria-hidden="true"
@@ -209,7 +209,7 @@ export function ReferencesPage() {
                     <aside
                         className={`overflow-hidden rounded-xl border shadow-lg ${cardSurface}`}
                     >
-                        <div className="relative h-44 overflow-hidden border-b border-paper-border bg-[#07282c]">
+                        <div className="theme-art relative h-44 overflow-hidden border-b border-paper-border bg-forest-deep">
                             <img
                                 src={clearingBanner}
                                 alt=""
@@ -217,9 +217,9 @@ export function ReferencesPage() {
                             />
                             <div
                                 aria-hidden="true"
-                                className="absolute inset-0 bg-gradient-to-t from-[#07282c]/90 via-[#07282c]/20 to-transparent"
+                                className="absolute inset-0 bg-gradient-to-t from-forest-deep/90 via-forest-deep/20 to-transparent"
                             />
-                            <span className="absolute left-3 top-3 rounded border border-[#496b60] bg-[#092f33]/90 px-2 py-0.5 font-mono text-xs font-medium text-mint">
+                            <span className="absolute left-3 top-3 rounded border border-chrome-border bg-forest/90 px-2 py-0.5 font-mono text-xs font-medium text-mint">
                                 SCORING GUIDE
                             </span>
                             <div className="absolute bottom-2 right-4">
@@ -316,7 +316,11 @@ export function ReferencesPage() {
 
                     {data.loading ? (
                         <div className="mt-4">
-                            <Loading message="Loading references…" />
+                            <Loading
+                                message="Loading references…"
+                                shape="list"
+                                count={3}
+                            />
                         </div>
                     ) : data.error ? (
                         <div className="mt-4">
@@ -335,12 +339,12 @@ export function ReferencesPage() {
                                             <h3 className="font-display text-xl text-cream">
                                                 {group.label}
                                             </h3>
-                                            <p className="mt-0.5 font-mono text-xs text-[#c4d7c7]">
+                                            <p className="mt-0.5 font-mono text-xs text-chrome-muted">
                                                 Release: {group.releaseId}
                                             </p>
                                         </div>
                                         {group.ageRange && (
-                                            <span className="rounded-full border border-[#496b60] bg-[#0d373b] px-3 py-1 text-xs font-medium text-mint">
+                                            <span className="rounded-full border border-chrome-border bg-chrome-raised px-3 py-1 text-xs font-medium text-mint">
                                                 Ages {group.ageRange}
                                             </span>
                                         )}
@@ -493,7 +497,7 @@ export function ReferencesPage() {
                                     )}
 
                                     {group.scoringNotes.length > 0 && (
-                                        <ul className="grid gap-1.5 pl-5 text-xs leading-relaxed text-[#c4d7c7] list-disc">
+                                        <ul className="grid gap-1.5 pl-5 text-xs leading-relaxed text-chrome-muted list-disc">
                                             {group.scoringNotes.map(
                                                 (note, index) => (
                                                     <li key={index}>{note}</li>
@@ -651,7 +655,7 @@ export function ReferencesPage() {
                         >
                             Where official PROMIS ends &amp; Miru begins
                         </h2>
-                        <p className="mt-2 max-w-3xl text-xs leading-relaxed text-[#c4d7c7]">
+                        <p className="mt-2 max-w-3xl text-xs leading-relaxed text-chrome-muted">
                             To make evaluation clear for readers and reviewers,
                             Miru separates published HealthMeasures / PROMIS
                             standards from Miru’s own reflection design choices
@@ -791,7 +795,7 @@ export function ReferencesPage() {
                     </div>
                 </section>
 
-                <footer className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-[#496b60]/70 pt-5 text-xs text-[#c4d7c7]">
+                <footer className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-chrome-border/70 pt-5 text-xs text-chrome-muted">
                     <span>
                         Made with care for quieter days by{' '}
                         <strong className="font-semibold text-cream">

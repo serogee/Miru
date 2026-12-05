@@ -494,7 +494,7 @@ test('the theme preference persists, keeps legacy updates and rejects unknown th
             headers: { cookie },
             payload,
         });
-    assert.equal(first.json().preferences.theme, 'system');
+    assert.equal(first.json().preferences.theme, 'mixed');
     const chosen = { ...first.json().preferences, theme: 'dark' };
     assert.equal((await put(chosen)).json().theme, 'dark');
     const { theme, ...legacy } = chosen;
@@ -503,6 +503,10 @@ test('the theme preference persists, keeps legacy updates and rejects unknown th
     assert.equal(
         (await put({ ...chosen, theme: 'light' })).json().theme,
         'light',
+    );
+    assert.equal(
+        (await put({ ...chosen, theme: 'mixed' })).json().theme,
+        'mixed',
     );
     assert.equal(
         (await put({ ...chosen, theme: 'system' })).json().theme,
@@ -522,6 +526,53 @@ test('the theme preference persists, keeps legacy updates and rejects unknown th
         ).json().preferences.theme,
         'dark',
     );
+});
+
+test('the check-in reminder starts off, keeps legacy updates and rejects bad times', async (t) => {
+    const f = await fixture();
+    t.after(f.cleanup);
+    const app = await createApp({ root: f.root });
+    t.after(() => app.close());
+    const first = await app.inject('/api/v1/account');
+    const cookie = first.headers['set-cookie']!.toString().split(';')[0];
+    const put = (payload: object) =>
+        app.inject({
+            method: 'PUT',
+            url: '/api/v1/preferences',
+            headers: { cookie },
+            payload,
+        });
+    assert.equal(first.json().preferences.reminderEnabled, false);
+    assert.equal(first.json().preferences.reminderTime, '19:00');
+    const chosen = {
+        ...first.json().preferences,
+        reminderEnabled: true,
+        reminderTime: '08:30',
+    };
+    const saved = (await put(chosen)).json();
+    assert.equal(saved.reminderEnabled, true);
+    assert.equal(saved.reminderTime, '08:30');
+    const { reminderEnabled, reminderTime, ...legacy } = chosen;
+    assert.equal(reminderEnabled && reminderTime, '08:30');
+    const kept = (await put(legacy)).json();
+    assert.equal(kept.reminderEnabled, true);
+    assert.equal(kept.reminderTime, '08:30');
+    assert.equal(
+        (await put({ ...chosen, reminderEnabled: false })).json()
+            .reminderEnabled,
+        false,
+    );
+    for (const bad of ['8:30', '24:00', '19:60', 'soon'])
+        assert.equal(
+            (await put({ ...chosen, reminderTime: bad })).statusCode,
+            400,
+        );
+    const account = await app.inject({
+        url: '/api/v1/account',
+        headers: { cookie },
+    });
+    assert.equal(account.json().preferences.reminderEnabled, false);
+    assert.equal(account.json().preferences.reminderTime, '08:30');
 });
 
 test('live mode calculates with Supabase profile, persists drafts in liveStore across restarts and writes canonically', async (t) => {
@@ -762,7 +813,7 @@ test('live mode calculates with Supabase profile, persists drafts in liveStore a
     assert.equal(updatedPrefs.json().weekStartsOn, 0);
     assert.equal(updatedPrefs.json().reducedMotion, true);
     assert.equal(updatedPrefs.json().bodyProportion, 'original');
-    assert.equal(updatedPrefs.json().theme, 'system');
+    assert.equal(updatedPrefs.json().theme, 'mixed');
 
     // User A starts, edits draft, and submits -> stored in liveStore (checkin_sessions), not state.json.
     const started = await app.inject({
@@ -1362,6 +1413,8 @@ test('readLiveSettings and writeLiveSettings persist the theme column through Su
                     body_proportion: 'chibi',
                     theme: 'dark',
                     time_zone: 'Asia/Manila',
+                    reminder_enabled: true,
+                    reminder_time: '07:45:00',
                 },
             ]),
             { status: 200, headers: { 'Content-Type': 'application/json' } },
@@ -1377,8 +1430,13 @@ test('readLiveSettings and writeLiveSettings persist the theme column through Su
         assert.equal(read?.theme, 'dark');
         assert.equal(read?.bodyProportion, 'chibi');
         assert.equal(read?.timeZone, 'Asia/Manila');
+        assert.equal(read?.reminderEnabled, true);
+        assert.equal(read?.reminderTime, '07:45');
+        assert.equal(read?.shareAnonymousPulse, true);
         assert.match(requests[0]!.url, /select=.*theme/);
         assert.match(requests[0]!.url, /select=.*time_zone/);
+        assert.match(requests[0]!.url, /select=.*reminder_time/);
+        assert.match(requests[0]!.url, /select=.*share_anonymous_pulse/);
 
         const written = await writeLiveSettings(
             'user-a',
@@ -1391,15 +1449,25 @@ test('readLiveSettings and writeLiveSettings persist the theme column through Su
                 bodyProportion: 'original',
                 theme: 'dark',
                 timeZone: 'America/New_York',
+                reminderEnabled: true,
+                reminderTime: '21:15',
+                shareAnonymousPulse: false,
             },
             config,
         );
         assert.equal(written.theme, 'dark');
         assert.equal(written.timeZone, 'America/New_York');
+        assert.equal(written.shareAnonymousPulse, false);
         assert.equal(JSON.parse(requests[1]!.body!).theme, 'dark');
         assert.equal(
             JSON.parse(requests[1]!.body!).time_zone,
             'America/New_York',
+        );
+        assert.equal(JSON.parse(requests[1]!.body!).reminder_enabled, true);
+        assert.equal(JSON.parse(requests[1]!.body!).reminder_time, '21:15');
+        assert.equal(
+            JSON.parse(requests[1]!.body!).share_anonymous_pulse,
+            false,
         );
     } finally {
         globalThis.fetch = originalFetch;

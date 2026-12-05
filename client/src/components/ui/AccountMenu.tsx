@@ -1,7 +1,11 @@
 import {
+    Activity,
     ArrowRight,
+    Backpack,
     BookOpen,
+    CalendarDays,
     ChevronDown,
+    Droplet,
     LogIn,
     LogOut,
     Menu,
@@ -12,6 +16,7 @@ import {
 import { useEffect, useId, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router';
 import type { Theme } from '../../../../shared/contracts';
+import { useDewBalance } from '../../lib/dew';
 import { ThemeChoiceRow } from './ThemeControls';
 
 export function UserAvatar({
@@ -60,7 +65,7 @@ export function UserAvatar({
 }
 
 const menuItemClass =
-    'flex min-h-10 w-full cursor-pointer items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-xs font-medium text-cream transition-colors hover:bg-[#1a5052] hover:text-mint';
+    'flex min-h-10 w-full cursor-pointer items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-xs font-medium text-cream transition-colors hover:bg-chrome-hover hover:text-mint';
 
 export function AccountMenuContent({
     showCheckin = true,
@@ -91,11 +96,12 @@ export function AccountMenuContent({
         displayName?.trim() || (isDemo ? 'Demo account' : 'Miru account');
     const resolvedSubtitle =
         email?.trim() || (isDemo ? 'Local demo session' : null);
+    const dewBalance = useDewBalance({ signedIn, fetch: false });
 
     return (
         <>
             {signedIn && (
-                <div className="mb-2 flex items-center gap-2.5 rounded-xl bg-[#07282c]/75 p-2.5">
+                <div className="mb-2 flex items-center gap-2.5 rounded-xl bg-forest-deep/75 p-2.5">
                     <UserAvatar
                         avatarUrl={avatarUrl}
                         displayName={resolvedName}
@@ -120,7 +126,7 @@ export function AccountMenuContent({
                     to="/checkin"
                     data-menu-checkin
                     onClick={onNavigate}
-                    className="mb-2 flex min-h-11 items-center justify-between rounded-xl bg-mint px-3 text-xs font-semibold text-ink transition-colors hover:bg-[#dcf0c3] expanded:hidden"
+                    className="mb-2 flex min-h-11 items-center justify-between rounded-xl bg-mint px-3 text-xs font-semibold text-ink transition-colors hover:bg-mint-hover expanded:hidden"
                 >
                     New check-in
                     <ArrowRight className="size-4" aria-hidden="true" />
@@ -144,6 +150,28 @@ export function AccountMenuContent({
                 </Link>
                 <Link
                     className={menuItemClass}
+                    to="/history"
+                    onClick={onNavigate}
+                >
+                    <CalendarDays
+                        className="size-4 text-mint/85"
+                        aria-hidden="true"
+                    />
+                    History
+                </Link>
+                <Link
+                    className={menuItemClass}
+                    to="/pulse"
+                    onClick={onNavigate}
+                >
+                    <Activity
+                        className="size-4 text-mint/85"
+                        aria-hidden="true"
+                    />
+                    Clearing Pulse
+                </Link>
+                <Link
+                    className={menuItemClass}
                     to="/mimu-forms"
                     onClick={onNavigate}
                 >
@@ -152,6 +180,30 @@ export function AccountMenuContent({
                         aria-hidden="true"
                     />
                     Mimu forms
+                </Link>
+                <Link
+                    className={menuItemClass}
+                    to="/camp-pack"
+                    onClick={onNavigate}
+                >
+                    <Backpack
+                        className="size-4 text-mint/85"
+                        aria-hidden="true"
+                    />
+                    <span>Camp Pack</span>
+                    {signedIn && dewBalance !== null && (
+                        <span
+                            data-menu-dew
+                            className="ml-auto inline-flex items-center gap-1 rounded-full border border-chrome-border px-2 py-0.5 text-[11px] font-semibold tabular-nums text-cream"
+                        >
+                            <Droplet
+                                className="size-3 text-mint"
+                                aria-hidden="true"
+                            />
+                            {dewBalance}
+                            <span className="sr-only"> Dew</span>
+                        </span>
+                    )}
                 </Link>
             </div>
 
@@ -183,19 +235,19 @@ export function AccountMenuContent({
                 </Link>
             </div>
 
-            <div className="my-1.5 border-t border-[#496b60]/70" />
+            <div className="my-1.5 border-t border-chrome-border/70" />
             <p className="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-sage">
                 Theme
             </p>
             <div className="px-1 pb-1.5">
                 <ThemeChoiceRow tone="dark" onSelect={onThemeSelect} />
             </div>
-            <div className="my-1.5 border-t border-[#496b60]/70" />
+            <div className="my-1.5 border-t border-chrome-border/70" />
 
             {signedIn ? (
                 <button
                     type="button"
-                    className="flex min-h-10 w-full cursor-pointer items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-xs font-medium text-[#f5c7b8] transition-colors hover:bg-[#e3a38c]/15"
+                    className="flex min-h-10 w-full cursor-pointer items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-xs font-medium text-chrome-danger transition-colors hover:bg-chrome-danger-edge/15"
                     onClick={() => {
                         onNavigate();
                         onSignOut().catch((error: unknown) =>
@@ -295,8 +347,8 @@ export function AccountMenu({
                 onClick={() => setOpen((current) => !current)}
                 className={
                     signedIn
-                        ? 'inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-mint/40 bg-[#123c3f] py-1 pl-1.5 pr-2.5 text-xs font-medium text-cream transition-colors hover:border-mint hover:bg-[#174a4d]'
-                        : 'inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-[#688878]/70 bg-[#123c3f]/75 px-3 py-2 text-xs font-medium text-cream transition-colors hover:border-mint hover:bg-[#174a4d]'
+                        ? 'inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-mint/40 bg-forest-light py-1 pl-1.5 pr-2.5 text-xs font-medium text-cream transition-colors hover:border-mint hover:bg-chrome-selected'
+                        : 'inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-chrome-edge/70 bg-forest-light/75 px-3 py-2 text-xs font-medium text-cream transition-colors hover:border-mint hover:bg-chrome-selected'
                 }
             >
                 {signedIn ? (
@@ -322,7 +374,7 @@ export function AccountMenu({
                 <nav
                     id={menuId}
                     aria-label="Account navigation"
-                    className="absolute right-0 top-full z-40 mt-2 max-h-[calc(100dvh-76px)] w-64 overflow-y-auto overscroll-contain rounded-2xl border border-mint/20 bg-[#0d3a3d] p-2 text-left text-cream shadow-2xl"
+                    className="absolute right-0 top-full z-40 mt-2 max-h-[calc(100dvh-76px)] w-64 overflow-y-auto overscroll-contain rounded-2xl border border-mint/20 bg-chrome-menu p-2 text-left text-cream shadow-2xl"
                 >
                     <AccountMenuContent
                         showCheckin={showCheckin}

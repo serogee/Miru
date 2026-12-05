@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { ArrowLeft, ArrowRight, Copy } from 'lucide-react';
 import { useResource, useServices } from '../app/Services';
@@ -14,12 +14,69 @@ import {
     secondary,
     SeatedMimu,
 } from '../components/ui/primitives';
-import { formRig } from '../../../shared/presentation';
+import {
+    formRig,
+    undecidedAlt,
+    undecidedShapeName,
+} from '../../../shared/presentation';
+import type { MimuRig } from '../../../shared/contracts';
+
+const FILTERS = [
+    'All forms',
+    'Rested',
+    'Sleepy',
+    'Taking it slow',
+    'Still taking shape',
+];
+const SHAPING = 'Still taking shape';
+
+/** Example shapes with one to four open letters. */
+const OPEN_SHAPES = [
+    { code: 'RPC?', caption: 'One letter is still open.' },
+    { code: 'RP??', caption: 'Two letters are still open.' },
+    { code: 'R???', caption: 'Three letters are still open.' },
+    { code: '????', caption: 'Every letter is still open.' },
+];
+
+/** What each open letter changes, shown on its own. */
+const OPEN_CUES = [
+    { code: '?PCE', letter: 'Rest', cue: 'Small dot eyes' },
+    { code: 'R?CE', letter: 'Feelings', cue: 'A wavy mouth' },
+    { code: 'RP?E', letter: 'Pressure', cue: 'One shoulder shrugs' },
+    { code: 'RPC?', letter: 'Energy', cue: 'Legs melt into a puddle' },
+];
+
+function shapeRig(code: string): MimuRig {
+    return { code, build: 'medium', alt: undecidedAlt(code) };
+}
+
+function useMetFormCodes(): Set<string> {
+    const { api, signedIn } = useServices();
+    const [codes, setCodes] = useState<string[]>([]);
+    useEffect(() => {
+        if (!signedIn) {
+            setCodes([]);
+            return;
+        }
+        const controller = new AbortController();
+        api.getMetForms(controller.signal)
+            .then((loaded) => {
+                if (!controller.signal.aborted) setCodes(loaded);
+            })
+            .catch(() => {
+                if (!controller.signal.aborted) setCodes([]);
+            });
+        return () => controller.abort();
+    }, [api, signedIn]);
+    return new Set(codes);
+}
 
 export function FormsPage() {
     const { api } = useServices();
     const forms = useResource((signal) => api.getForms(signal), [api]);
+    const metCodes = useMetFormCodes();
     const [filter, setFilter] = useState('All forms');
+    const shaping = filter === SHAPING;
     const cards =
         forms.value?.filter(
             (f) =>
@@ -41,7 +98,7 @@ export function FormsPage() {
                     <a href="#all-forms" className={quiet}>
                         Look through the forms <ArrowRight className="size-4" />
                     </a>
-                    <p className="mt-5 max-w-sm text-sm leading-relaxed text-[#c4d7c7]">
+                    <p className="mt-5 max-w-sm text-sm leading-relaxed text-chrome-muted">
                         The same blue heart. A different way of being. A form
                         reflects your past 7 days, and can change with your next
                         check-in.
@@ -71,7 +128,9 @@ export function FormsPage() {
                         A familiar <em className="text-mint">feeling.</em>
                     </h2>
                     <p role="status" className="text-xs">
-                        {cards.length} forms shown
+                        {shaping
+                            ? `${OPEN_SHAPES.length} shapes shown`
+                            : `${cards.length} forms shown`}
                     </p>
                 </div>
                 <div
@@ -79,27 +138,51 @@ export function FormsPage() {
                     aria-label="Filter Mimu forms"
                     className="my-6 flex flex-wrap gap-2"
                 >
-                    {['All forms', 'Rested', 'Sleepy', 'Taking it slow'].map(
-                        (label) => (
-                            <button
-                                key={label}
-                                type="button"
-                                aria-pressed={filter === label}
-                                onClick={() => setFilter(label)}
+                    {FILTERS.map((label) => (
+                        <button
+                            key={label}
+                            type="button"
+                            aria-pressed={filter === label}
+                            onClick={() => setFilter(label)}
+                            className={
+                                'inline-flex min-h-11 cursor-pointer items-center justify-center rounded-[4px] border px-4 py-2 text-xs font-medium active:translate-y-px focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cream ' +
+                                (label === filter
+                                    ? 'border-mint bg-mint text-ink hover:bg-mint-hover'
+                                    : 'border-chrome-edge bg-forest text-cream hover:border-mint hover:bg-forest-light')
+                            }
+                        >
+                            {label}
+                        </button>
+                    ))}
+                </div>
+                {shaping ? (
+                    <ul className="grid gap-4 min-[480px]:grid-cols-2 lg:grid-cols-4">
+                        {OPEN_SHAPES.map(({ code, caption }) => (
+                            <li
+                                key={code}
                                 className={
-                                    'inline-flex min-h-11 cursor-pointer items-center justify-center rounded-[4px] border px-4 py-2 text-xs font-medium active:translate-y-px focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cream ' +
-                                    (label === filter
-                                        ? 'border-mint bg-mint text-ink hover:bg-[#dcf0c3]'
-                                        : 'border-[#6e8975] bg-forest text-cream hover:border-mint hover:bg-forest-light')
+                                    paper + ' flex h-full flex-col p-4 sm:p-5'
                                 }
                             >
-                                {label}
-                            </button>
-                        ),
-                    )}
-                </div>
-                {forms.loading ? (
-                    <Loading message="Loading the form guide…" />
+                                <span className="text-xs font-semibold">
+                                    {code}
+                                </span>
+                                <Portrait
+                                    rig={shapeRig(code)}
+                                    animated
+                                    className="my-2 h-44 w-full"
+                                />
+                                <h3 className="font-display text-2xl">
+                                    {undecidedShapeName(code)}
+                                </h3>
+                                <p className="mt-3 text-sm leading-relaxed">
+                                    {caption}
+                                </p>
+                            </li>
+                        ))}
+                    </ul>
+                ) : forms.loading ? (
+                    <Loading message="Loading the form guide…" shape="cards" />
                 ) : forms.error ? (
                     <Notice error={forms.error} onRetry={forms.reload} />
                 ) : (
@@ -114,8 +197,16 @@ export function FormsPage() {
                                         ' group flex h-full flex-col p-4 sm:p-5'
                                     }
                                 >
-                                    <span className="text-xs font-semibold">
-                                        {f.code}
+                                    <span className="flex items-center justify-between gap-2 text-xs font-semibold">
+                                        <span>{f.code}</span>
+                                        {metCodes.has(f.code) && (
+                                            <span
+                                                data-met-form-tag
+                                                className="rounded-full border border-paper-border bg-paper-accent px-2 py-0.5 text-[11px] font-medium text-paper-accent-ink"
+                                            >
+                                                You&apos;ve met this one
+                                            </span>
+                                        )}
                                     </span>
                                     <Portrait
                                         rig={formRig(f)}
@@ -136,6 +227,77 @@ export function FormsPage() {
                         ))}
                     </ul>
                 )}
+            </section>
+            <section
+                id="still-taking-shape"
+                aria-labelledby="still-taking-shape-title"
+                className="mt-16"
+            >
+                <h2
+                    id="still-taking-shape-title"
+                    className="font-display text-3xl sm:text-4xl"
+                >
+                    Still <em className="text-mint">taking shape.</em>
+                </h2>
+                <p className="mt-4 max-w-2xl text-sm leading-relaxed text-chrome-muted">
+                    When you answer Not sure, that letter stays open. Your Mimu
+                    shows it as a ? in its code, turns a soft cyan and tilts its
+                    head while it wonders. Nothing is missing from your
+                    check-in, and the letter can settle next time.
+                </p>
+                <h3 className="mt-6 text-xs font-semibold uppercase tracking-wide text-chrome-muted">
+                    From one open letter to all four
+                </h3>
+                <div
+                    data-open-progression
+                    className="mt-3 grid gap-4 min-[480px]:grid-cols-2 lg:grid-cols-4"
+                >
+                    {OPEN_SHAPES.map(({ code, caption }) => (
+                        <div
+                            key={code}
+                            className={paper + ' flex flex-col p-4 sm:p-5'}
+                        >
+                            <span className="text-xs font-semibold">
+                                {code}
+                            </span>
+                            <Portrait
+                                rig={shapeRig(code)}
+                                animated
+                                className="my-2 h-40 w-full"
+                            />
+                            <p className="font-display text-xl">
+                                {undecidedShapeName(code)}
+                            </p>
+                            <p className="mt-1 text-xs leading-relaxed text-paper-muted">
+                                {caption}
+                            </p>
+                        </div>
+                    ))}
+                </div>
+                <h3 className="mt-8 text-xs font-semibold uppercase tracking-wide text-chrome-muted">
+                    What each open letter shows
+                </h3>
+                <div
+                    data-open-cues
+                    className="mt-3 grid gap-4 min-[480px]:grid-cols-2 lg:grid-cols-4"
+                >
+                    {OPEN_CUES.map(({ code, letter, cue }) => (
+                        <div
+                            key={code}
+                            className={paper + ' flex flex-col p-4 sm:p-5'}
+                        >
+                            <span className="text-xs font-semibold">
+                                {letter} is open: {code}
+                            </span>
+                            <Portrait
+                                rig={shapeRig(code)}
+                                animated
+                                className="my-2 h-40 w-full"
+                            />
+                            <p className="text-sm font-semibold">{cue}</p>
+                        </div>
+                    ))}
+                </div>
             </section>
             <section className="my-16 grid gap-6 md:grid-cols-2">
                 <h2 className="font-display text-3xl leading-tight">
@@ -173,6 +335,8 @@ export function FormDetailPage() {
         (signal) => api.getForm(code.toUpperCase(), signal),
         [api, code],
     );
+    const metCodes = useMetFormCodes();
+    const hasMet = Boolean(form.value && metCodes.has(form.value.code));
     const [copied, setCopied] = useState(false),
         [copyError, setCopyError] = useState(false);
     return (
@@ -182,7 +346,7 @@ export function FormDetailPage() {
                 Back to all forms
             </Link>
             {form.loading ? (
-                <Loading />
+                <Loading message="Loading this form…" shape="feature" />
             ) : form.error ? (
                 <Notice error={form.error} onRetry={form.reload} />
             ) : (
@@ -200,8 +364,18 @@ export function FormDetailPage() {
                             />
                         </div>
                         <section className={paper}>
-                            <p className="text-xs font-semibold">
-                                {form.value.code} | Medium build shown
+                            <p className="flex flex-wrap items-center gap-2 text-xs font-semibold">
+                                <span>
+                                    {form.value.code} | Medium build shown
+                                </span>
+                                {hasMet && (
+                                    <span
+                                        data-met-form-tag
+                                        className="rounded-full border border-paper-border bg-paper-accent px-2 py-0.5 text-[11px] font-medium text-paper-accent-ink"
+                                    >
+                                        You&apos;ve met this one
+                                    </span>
+                                )}
                             </p>
                             <h2 className="mt-3 font-display text-3xl">
                                 {form.value.name}
@@ -239,6 +413,15 @@ export function FormDetailPage() {
                                 <Link className={primary} to="/checkin">
                                     Start my check-in
                                 </Link>
+                                {hasMet && (
+                                    <Link
+                                        className={secondary}
+                                        data-try-form-outfits
+                                        to={`/camp-pack?form=${encodeURIComponent(form.value.code)}`}
+                                    >
+                                        Try outfits on this form
+                                    </Link>
+                                )}
                                 <button
                                     className={quiet}
                                     onClick={async () => {

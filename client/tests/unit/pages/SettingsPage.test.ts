@@ -6,6 +6,7 @@ import {
     render,
     screen,
     waitFor,
+    within,
 } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -44,6 +45,7 @@ describe('SettingsPage preferences', () => {
                 bodyProportion: 'original' as const,
                 theme: 'light' as const,
                 timeZone: 'UTC',
+                shareAnonymousPulse: true,
             },
             setupStatus: 'completed' as const,
             needsProfileSetup: false,
@@ -73,6 +75,11 @@ describe('SettingsPage preferences', () => {
         const darkRadio = screen.getByRole('radio', { name: 'Dark' });
         expect(lightRadio.getAttribute('aria-checked')).toBe('true');
         expect(darkRadio.getAttribute('aria-checked')).toBe('false');
+        expect(
+            within(screen.getByRole('radiogroup', { name: 'Theme' }))
+                .getAllByRole('radio')
+                .map((radio) => radio.textContent?.trim()),
+        ).toEqual(['Light', 'Mixed', 'Dark', 'System']);
 
         fireEvent.click(darkRadio);
         expect(darkRadio.getAttribute('aria-checked')).toBe('true');
@@ -83,6 +90,13 @@ describe('SettingsPage preferences', () => {
         fireEvent.click(screen.getByRole('option', { name: 'Asia/Manila' }));
         expect(tzSelect.getAttribute('data-value')).toBe('Asia/Manila');
 
+        const pulseOptOut = screen.getByRole('switch', {
+            name: /Don't include my check-ins in Clearing Pulse/i,
+        });
+        expect(pulseOptOut.getAttribute('aria-checked')).toBe('false');
+        fireEvent.click(pulseOptOut);
+        expect(pulseOptOut.getAttribute('aria-checked')).toBe('true');
+
         fireEvent.click(
             screen.getByRole('button', { name: 'Save preferences' }),
         );
@@ -92,6 +106,7 @@ describe('SettingsPage preferences', () => {
                 expect.objectContaining({
                     theme: 'dark',
                     timeZone: 'Asia/Manila',
+                    shareAnonymousPulse: false,
                 }),
             );
         });
@@ -100,6 +115,7 @@ describe('SettingsPage preferences', () => {
                 preferences: expect.objectContaining({
                     theme: 'dark',
                     timeZone: 'Asia/Manila',
+                    shareAnonymousPulse: false,
                 }),
             }),
         );

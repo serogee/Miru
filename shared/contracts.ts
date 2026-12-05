@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { DEFAULT_REMINDER_TIME, REMINDER_TIME_PATTERN } from './reminder';
 
 export const ChoiceSchema = z
     .object({
@@ -96,7 +97,7 @@ export const BodyProportionSchema = z.enum([
     'stubby',
     'sprout',
 ]);
-export const ThemeSchema = z.enum(['light', 'dark', 'system']);
+export const ThemeSchema = z.enum(['light', 'mixed', 'dark', 'system']);
 export type Theme = z.infer<typeof ThemeSchema>;
 export const PreferencesSchema = z
     .object({
@@ -105,8 +106,14 @@ export const PreferencesSchema = z
         suggestions: z.boolean(),
         autoAdvance: z.boolean().default(true),
         bodyProportion: BodyProportionSchema.default('original'),
-        theme: ThemeSchema.default('system'),
+        theme: ThemeSchema.default('mixed'),
         timeZone: z.string().min(1).nullable().default(null),
+        reminderEnabled: z.boolean().default(false),
+        reminderTime: z
+            .string()
+            .regex(REMINDER_TIME_PATTERN)
+            .default(DEFAULT_REMINDER_TIME),
+        shareAnonymousPulse: z.boolean().default(true),
     })
     .strict();
 export const AnswerSchema = z
@@ -164,6 +171,15 @@ export const ResultSchema = z
     .object({
         status: z.enum(['complete', 'partial']),
         code: z.string().nullable(),
+        /**
+         * One character per dimension: its letter, or `?` when the answers
+         * left it undecided. Results saved before this field existed leave it
+         * out, so read it through `shapeCodeOf`.
+         */
+        shapeCode: z
+            .string()
+            .regex(/^[A-Za-z?]+$/)
+            .optional(),
         name: z.string(),
         description: z.string(),
         dimensions: z.array(DimensionSchema),
@@ -182,6 +198,15 @@ export const ResultSchema = z
         disclosure: z.string(),
     })
     .strict();
+/** One item per slot, by catalogue id. A missing slot is left bare. */
+export const OutfitSchema = z
+    .object({
+        head: z.string().max(40).optional(),
+        face: z.string().max(40).optional(),
+        neck: z.string().max(40).optional(),
+        hand: z.string().max(40).optional(),
+    })
+    .strict();
 export const ReflectionSchema = z
     .object({
         id: z.string(),
@@ -192,6 +217,8 @@ export const ReflectionSchema = z
         sample: z.boolean(),
         sampleEdited: z.boolean().default(false),
         result: ResultSchema,
+        /** Outfit of the Day: the default outfit when the entry was saved. */
+        outfit: OutfitSchema.nullable().optional(),
     })
     .strict();
 export const AnswerRowSchema = z
@@ -392,6 +419,41 @@ export const AppErrorSchema = z
             .strict(),
     })
     .strict();
+export const DewEntrySchema = z
+    .object({
+        eventKey: z.string(),
+        amount: z.number().int(),
+        createdAt: z.string(),
+    })
+    .strict();
+export const WalletSchema = z
+    .object({
+        balance: z.number().int(),
+        /** Newest first. */
+        entries: z.array(DewEntrySchema),
+        owned: z.array(z.string()),
+        /** Null draws Classic Mimu with no cosmetics. */
+        defaultOutfit: OutfitSchema.nullable(),
+    })
+    .strict();
+export const EarnedBadgeSchema = z
+    .object({
+        id: z.string(),
+        /** The entry day that first met the badge's rule. */
+        earnedOn: z.string(),
+        /** When the server stored it, which can be later for past check-ins. */
+        awardedAt: z.string(),
+    })
+    .strict();
+export const BadgesResponseSchema = z
+    .object({ earned: z.array(EarnedBadgeSchema) })
+    .strict();
+export const RecapOpenResponseSchema = z
+    .object({ wallet: WalletSchema, awarded: z.boolean() })
+    .strict();
+export const MetFormsResponseSchema = z
+    .object({ codes: z.array(z.string()) })
+    .strict();
 export type Profile = z.infer<typeof ProfileSchema>;
 export type Preferences = z.infer<typeof PreferencesSchema>;
 export type Answer = z.infer<typeof AnswerSchema>;
@@ -413,3 +475,10 @@ export type ReferenceEntry = z.infer<typeof ReferenceEntrySchema>;
 export type ReferencesGroup = z.infer<typeof ReferencesGroupSchema>;
 export type ReferencesResponse = z.infer<typeof ReferencesResponseSchema>;
 export type ApiError = z.infer<typeof AppErrorSchema>['error'];
+export type Outfit = z.infer<typeof OutfitSchema>;
+export type DewEntry = z.infer<typeof DewEntrySchema>;
+export type Wallet = z.infer<typeof WalletSchema>;
+export type EarnedBadgeRecord = z.infer<typeof EarnedBadgeSchema>;
+export type BadgesResponse = z.infer<typeof BadgesResponseSchema>;
+export type RecapOpenResponse = z.infer<typeof RecapOpenResponseSchema>;
+export type MetFormsResponse = z.infer<typeof MetFormsResponseSchema>;

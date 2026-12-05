@@ -50,13 +50,13 @@ describe('PrivacyPage', () => {
         vi.doUnmock('../../../src/app/Services');
     });
 
-    it('renders live mode heading, three separate highlight containers, sticky index, system-dark default, and AI privacy split', async () => {
+    it('renders live mode heading, three separate highlight containers, sticky index, the mixed default, and AI privacy split', async () => {
         mockServices(false);
         const { PrivacyPage } = await import('../../../src/pages/PrivacyPage');
         render(createElement(MemoryRouter, null, createElement(PrivacyPage)));
 
         const main = screen.getByRole('main');
-        expect(main.getAttribute('data-privacy-theme')).toBe('dark');
+        expect(main.getAttribute('data-privacy-theme')).toBe('mixed');
         expect(main.textContent).not.toMatch(/[\u2014\u2013\u00B7]/);
         expect(
             screen.getByRole('heading', { name: 'About your data.' }),
@@ -98,6 +98,9 @@ describe('PrivacyPage', () => {
         expect(screen.getByText('Sent to Mimu AI')).toBeTruthy();
         expect(screen.getByText('Never sent to Mimu AI')).toBeTruthy();
         expect(screen.getByText(/excluding crisis exchanges/i)).toBeTruthy();
+        expect(
+            screen.getByRole('link', { name: 'Clearing Pulse' }),
+        ).toBeTruthy();
         expect(
             screen.getByRole('link', { name: 'Manage or clear my data' }),
         ).toBeTruthy();

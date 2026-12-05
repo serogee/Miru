@@ -1,20 +1,23 @@
 import { ArrowRight, X } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router';
-import type { MimuRig, Theme } from '../../../../shared/contracts';
+import type { MimuRig, Outfit, Theme } from '../../../../shared/contracts';
 import { useServices } from '../../app/Services';
 import { MimuDoll } from '../mimu/MimuDoll';
 import { ApiFailure } from '../../integrations/contracts';
 import { AccountMenu } from './AccountMenu';
+import { DewPill } from './DewPill';
 import { AppTabs, SiteHeader } from './SiteHeader';
-import { ThemeToggle } from './ThemeControls';
 import logo from '../../assets/icons/mimu-logo-reflection.svg';
 import seated from '../../assets/characters/mimu/mimu-camp-seated.png';
 
 export const primary =
-    'inline-flex min-h-11 cursor-pointer items-center justify-center rounded-[5px] border border-transparent bg-mint px-5 py-3 text-center text-xs font-semibold leading-snug text-ink transition-colors hover:bg-[#dcf0c3] active:translate-y-px focus-visible:ring-2 focus-visible:ring-cream focus-visible:ring-offset-2 focus-visible:ring-offset-ink disabled:cursor-not-allowed disabled:opacity-45';
+    'inline-flex min-h-11 cursor-pointer items-center justify-center rounded-[5px] border border-transparent bg-mint px-5 py-3 text-center text-xs font-semibold leading-snug text-ink transition-colors hover:bg-mint-hover active:translate-y-px focus-visible:ring-2 focus-visible:ring-cream focus-visible:ring-offset-2 focus-visible:ring-offset-ink disabled:cursor-not-allowed disabled:opacity-45';
 export const secondary =
     'inline-flex min-h-11 cursor-pointer items-center justify-center rounded-[4px] border border-current/60 px-4 py-2 text-xs font-medium hover:bg-current/10 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-45';
+/** Secondary button on the clearing art: keeps a solid fill on hover so the art never shows through. */
+export const secondaryOnArt =
+    'inline-flex min-h-11 cursor-pointer items-center justify-center rounded-[4px] border border-current/60 bg-forest px-4 py-2 text-xs font-medium text-cream hover:bg-chrome-selected hover:text-mint active:translate-y-px disabled:cursor-not-allowed disabled:opacity-45';
 export const quiet =
     'inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 px-2 py-2 text-xs underline-offset-4 hover:underline active:translate-y-px disabled:cursor-not-allowed disabled:opacity-45';
 export const inputStyle =
@@ -79,11 +82,10 @@ export function Header({
             brand={<Brand />}
             tabs={!simple ? <AppTabs signedIn={signedIn} /> : undefined}
             caption={simple ? caption : undefined}
-            themeButton={
-                <ThemeToggle
-                    className="hidden expanded:flex"
-                    onSelect={handleThemeSelect}
-                />
+            dewPill={
+                !simple ? (
+                    <DewPill className="hidden expanded:flex" />
+                ) : undefined
             }
             actions={actions}
             accountMenu={
@@ -165,7 +167,7 @@ export function Dialog({
         <dialog
             ref={ref}
             aria-labelledby={id}
-            className={`fixed inset-0 m-auto max-h-[88dvh] ${compact ? 'w-[min(92vw,560px)]' : 'w-[min(92vw,760px)]'} overflow-y-auto rounded-lg border border-paper-border bg-paper p-5 text-paper-ink shadow-2xl backdrop:bg-black/60 sm:p-7`}
+            className={`theme-chrome fixed inset-0 m-auto max-h-[88dvh] ${compact ? 'w-[min(92vw,560px)]' : 'w-[min(92vw,760px)]'} overflow-y-auto rounded-lg border border-paper-border bg-paper p-5 text-paper-ink shadow-2xl backdrop:bg-black/60 sm:p-7`}
             onCancel={(event) => {
                 event.preventDefault();
                 onClose();
@@ -248,15 +250,171 @@ export function Notice({
         </div>
     );
 }
+/** A block that pulses while content loads. It takes the text color around it, so it fits every theme. */
+export function Skeleton({ className = '' }: { className?: string }) {
+    return (
+        <span
+            aria-hidden="true"
+            data-skeleton-block
+            className={`block animate-pulse rounded bg-current/10 ${className}`}
+        />
+    );
+}
+const lineWidths = ['w-3/4', 'w-full', 'w-2/3', 'w-5/6', 'w-1/2'];
+function SkeletonLines({ count }: { count: number }) {
+    return (
+        <div className="space-y-3">
+            {Array.from({ length: count }, (_, index) => (
+                <Skeleton
+                    key={index}
+                    className={`h-3 ${lineWidths[index % lineWidths.length]}`}
+                />
+            ))}
+        </div>
+    );
+}
+function SkeletonCard() {
+    return (
+        <div className="rounded-lg border border-current/15 p-3">
+            <Skeleton className="aspect-square w-full" />
+            <Skeleton className="mt-3 h-3 w-2/3" />
+            <Skeleton className="mt-2 h-2.5 w-full" />
+        </div>
+    );
+}
+/**
+ * The layout a loading area takes while it waits:
+ * lines for short text, list for check-in rows, cards for a grid,
+ * form for settings rows, question for the check-in, clearing for
+ * the dashboard result and feature for a large picture beside a grid.
+ */
+export type LoadingShape =
+    | 'lines'
+    | 'list'
+    | 'cards'
+    | 'form'
+    | 'question'
+    | 'clearing'
+    | 'feature';
+function SkeletonShape({
+    shape,
+    count,
+}: {
+    shape: LoadingShape;
+    count?: number;
+}) {
+    switch (shape) {
+        case 'list':
+            return (
+                <div className="mt-4 space-y-3">
+                    {Array.from({ length: count ?? 4 }, (_, index) => (
+                        <div
+                            key={index}
+                            className="flex items-center gap-3 rounded border border-current/15 px-3 py-3"
+                        >
+                            <Skeleton className="size-12 shrink-0" />
+                            <div className="min-w-0 flex-1 space-y-2">
+                                <Skeleton className="h-3 w-1/2" />
+                                <Skeleton className="h-3 w-3/4" />
+                                <Skeleton className="h-2.5 w-1/3" />
+                            </div>
+                        </div>
+                    ))}
+                </div>
+            );
+        case 'cards':
+            return (
+                <div className="mt-8 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+                    {Array.from({ length: count ?? 8 }, (_, index) => (
+                        <SkeletonCard key={index} />
+                    ))}
+                </div>
+            );
+        case 'form':
+            return (
+                <div className="divide-y divide-current/10 p-5 sm:p-7">
+                    {Array.from({ length: count ?? 5 }, (_, index) => (
+                        <div
+                            key={index}
+                            className="flex flex-wrap items-center justify-between gap-4 py-4"
+                        >
+                            <div className="min-w-0 flex-1 space-y-2">
+                                <Skeleton className="h-3 w-40 max-w-full" />
+                                <Skeleton className="h-2.5 w-64 max-w-full" />
+                            </div>
+                            <Skeleton className="h-10 w-full sm:w-56" />
+                        </div>
+                    ))}
+                </div>
+            );
+        case 'question':
+            return (
+                <div className="py-6">
+                    <Skeleton className="h-3 w-24" />
+                    <Skeleton className="mt-4 h-6 w-3/4" />
+                    <Skeleton className="mt-2 h-6 w-1/2" />
+                    <div className="mt-8 space-y-3">
+                        {Array.from({ length: count ?? 4 }, (_, index) => (
+                            <Skeleton key={index} className="h-12 w-full" />
+                        ))}
+                    </div>
+                </div>
+            );
+        case 'clearing':
+            return (
+                <div className="flex min-h-0 flex-1 flex-col gap-6 sm:flex-row sm:justify-between">
+                    <div className="space-y-3">
+                        <Skeleton className="h-3 w-32" />
+                        <Skeleton className="h-8 w-56 max-w-full" />
+                        <Skeleton className="h-3 w-20" />
+                    </div>
+                    <div className="hidden w-full max-w-[500px] flex-col justify-center gap-3 sm:flex">
+                        <Skeleton className="h-40 rounded-lg" />
+                        <Skeleton className="h-64 rounded-lg" />
+                    </div>
+                </div>
+            );
+        case 'feature':
+            return (
+                <div className="mt-8 grid gap-6 lg:grid-cols-[minmax(260px,340px)_1fr]">
+                    <Skeleton className="h-80 rounded-xl" />
+                    <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+                        {Array.from({ length: count ?? 6 }, (_, index) => (
+                            <SkeletonCard key={index} />
+                        ))}
+                    </div>
+                </div>
+            );
+        default:
+            return (
+                <div className="py-6">
+                    <SkeletonLines count={count ?? 3} />
+                </div>
+            );
+    }
+}
+/** A skeleton of the content on its way, with the message kept for screen readers. */
 export function Loading({
     message = 'Opening your clearing…',
+    shape = 'lines',
+    count,
 }: {
     message?: string;
+    shape?: LoadingShape;
+    count?: number;
 }) {
     return (
-        <p role="status" className="p-8 text-sm">
-            {message}
-        </p>
+        <div
+            role="status"
+            aria-busy="true"
+            data-loading={shape}
+            className={
+                shape === 'clearing' ? 'flex min-h-0 flex-1 flex-col' : ''
+            }
+        >
+            <span className="sr-only">{message}</span>
+            <SkeletonShape shape={shape} count={count} />
+        </div>
     );
 }
 type PortraitProps = {
@@ -264,9 +422,22 @@ type PortraitProps = {
     className?: string;
     /** Animates the main Mimu on a page. Lists and grids stay still. */
     animated?: boolean;
+    outfit?: Outfit | null;
 };
-export function Portrait({ rig, className = '', animated }: PortraitProps) {
-    return <MimuDoll rig={rig} className={className} animated={animated} />;
+export function Portrait({
+    rig,
+    className = '',
+    animated,
+    outfit,
+}: PortraitProps) {
+    return (
+        <MimuDoll
+            rig={rig}
+            className={className}
+            animated={animated}
+            outfit={outfit}
+        />
+    );
 }
 export function SeatedMimu({ className = '' }: { className?: string }) {
     return (
@@ -298,7 +469,7 @@ export function Page({
             >
                 <h1 className={title}>{heading}</h1>
                 {caption && (
-                    <p className="mt-3 max-w-xl text-sm leading-relaxed text-[#c4d7c7]">
+                    <p className="mt-3 max-w-xl text-sm leading-relaxed text-chrome-muted">
                         {caption}
                     </p>
                 )}

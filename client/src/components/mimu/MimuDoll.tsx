@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import type { MimuRig } from '../../../../shared/contracts';
+import type { MimuRig, Outfit } from '../../../../shared/contracts';
 import {
     H,
     W,
@@ -24,13 +24,22 @@ function paint(canvas: HTMLCanvasElement, pixels: Uint8ClampedArray) {
     return true;
 }
 
-/** Draws a still once per form, build, proportion and pose, then reuses it. */
+/** Returns a stable key for an outfit, or '' for Classic Mimu. */
+function outfitKey(outfit: MimuDrawing['outfit']): string {
+    if (!outfit) return '';
+    return (['head', 'face', 'neck', 'hand'] as const)
+        .map((slot) => outfit[slot] ?? '')
+        .join(',');
+}
+
+/** Draws a still once per form, build, proportion, pose and outfit. */
 export function mimuStill(drawing: MimuDrawing): string {
     const key = [
         drawing.code ?? 'unassigned',
         drawing.build ?? 'medium',
         drawing.proportion ?? 'original',
         drawing.pose ?? 'form',
+        outfitKey(drawing.outfit),
     ].join('|');
     const cached = stills.get(key);
     if (cached !== undefined) return cached;
@@ -63,6 +72,8 @@ export type MimuDollProps = {
     pose?: MimuPose;
     /** Defaults to the account's chosen body proportion. */
     proportion?: BodyProportion;
+    /** Camp Pack items to wear. Null or missing draws Classic Mimu. */
+    outfit?: Outfit | null;
 };
 
 /** Draws a Mimu with the pixel doll rig. Nothing is loaded over the network. */
@@ -72,6 +83,7 @@ export function MimuDoll({
     animated = false,
     pose = 'form',
     proportion,
+    outfit,
 }: MimuDollProps) {
     const preferences = useOptionalPreferences();
     const systemReduced = useSyncExternalStore(
@@ -84,6 +96,7 @@ export function MimuDoll({
         build: rig.build,
         proportion: proportion ?? preferences?.bodyProportion ?? 'original',
         pose,
+        outfit,
     };
     const moving =
         animated &&
@@ -118,7 +131,8 @@ function AnimatedMimu({
 }) {
     const canvas = useRef<HTMLCanvasElement>(null);
     const [visible, setVisible] = useState(true);
-    const { code, build, proportion, pose } = drawing;
+    const { code, build, proportion, pose, outfit } = drawing;
+    const worn = outfitKey(outfit);
     useEffect(() => {
         const node = canvas.current;
         if (!node || typeof IntersectionObserver === 'undefined') return;
@@ -131,7 +145,7 @@ function AnimatedMimu({
     useEffect(() => {
         const node = canvas.current;
         if (!node) return;
-        const current = { code, build, proportion, pose };
+        const current = { code, build, proportion, pose, outfit };
         const pixels = new Uint8ClampedArray(W * H * 4);
         const started = performance.now();
         let shown = -1;
@@ -148,7 +162,8 @@ function AnimatedMimu({
         paint(node, renderMimu(current, 1, pixels));
         if (visible) request = requestAnimationFrame(draw);
         return () => cancelAnimationFrame(request);
-    }, [code, build, proportion, pose, visible]);
+        // `worn` stands in for the outfit object, which changes identity.
+    }, [code, build, proportion, pose, worn, visible]);
     return (
         <canvas
             ref={canvas}

@@ -18,7 +18,7 @@ import {
 } from '../components/ui/primitives';
 import { CategoryIcon } from '../components/ui/CategoryIcon';
 import { entryProvenance } from './ReflectionTrends';
-import { resultRig } from '../../../shared/presentation';
+import { resultRig, shapeCodeOf } from '../../../shared/presentation';
 
 export const MEANINGFUL_TSCORE_CHANGE = 4;
 export const MIN_COMPARE_DAYS = 7;
@@ -103,12 +103,10 @@ export function compareTScoreShifts(
 }
 
 export function weeklyCodeLabel(result: AssessmentResult) {
-    return (
-        result.weeklyCode ||
-        (result.contextCode
-            ? `Form unresolved | Context ${result.contextCode}`
-            : result.code || 'Form unresolved')
-    );
+    if (result.weeklyCode) return result.weeklyCode;
+    const shape = shapeCodeOf(result);
+    if (result.contextCode) return `${shape} | Context ${result.contextCode}`;
+    return shape;
 }
 export function ContextStrip({ result }: { result: AssessmentResult }) {
     return result.contextDimensions.length ? (
@@ -140,6 +138,7 @@ export function ResultDetails({ record }: { record: Reflection }) {
             <div className="grid grid-cols-[90px_1fr] items-center gap-4 sm:grid-cols-[140px_1fr]">
                 <Portrait
                     rig={resultRig(result)}
+                    outfit={record.outfit}
                     className="h-32 w-full sm:h-44"
                 />
                 <div>
@@ -169,7 +168,7 @@ export function ResultDetails({ record }: { record: Reflection }) {
                     <div>
                         <dt>Form code</dt>
                         <dd className="mt-1 font-semibold">
-                            {result.code || 'Unresolved'}
+                            {result.code || shapeCodeOf(result)}
                         </dd>
                     </div>
                     <div>
@@ -330,7 +329,8 @@ export function AnswersPanel({
     record: Reflection;
 }) {
     const data = useResource(load, [recordId]);
-    if (data.loading) return <Loading message="Loading answers…" />;
+    if (data.loading)
+        return <Loading message="Loading answers…" shape="list" count={5} />;
     if (data.error) return <Notice error={data.error} onRetry={data.reload} />;
     if (!data.value) return null;
     const answers = data.value.answers;
@@ -488,6 +488,7 @@ export function ComparePanel({
                     >
                         <Portrait
                             rig={resultRig(item.result)}
+                            outfit={item.outfit}
                             className="mx-auto h-44 w-full"
                         />
                         <p className="mt-2 text-xs">

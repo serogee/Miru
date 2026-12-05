@@ -7,9 +7,11 @@ import {
     useOptionalAuth,
 } from '../../lib/auth';
 import { clearStoredAiSuggestions } from '../../lib/chat-session';
+import { resetDewBalance } from '../../lib/dew';
 import { AccountMenu, AccountMenuContent } from '../ui/AccountMenu';
+import { StandaloneDewPill } from '../ui/DewPill';
 import { AppTabs, MobileTabLinks, SiteHeader } from '../ui/SiteHeader';
-import { ThemeChoiceRow, ThemeToggle } from '../ui/ThemeControls';
+import { ThemeChoiceRow } from '../ui/ThemeControls';
 import { homeAssets } from './assets';
 import { Icon } from './Icons';
 
@@ -26,6 +28,7 @@ export function Header() {
     async function handleSignOut() {
         saveDemoHeaderAccount(null);
         clearStoredAiSuggestions();
+        resetDewBalance();
         setDemoAccount(null);
         window.dispatchEvent(new Event('miru-demo-account-change'));
         if (liveUser && auth) {
@@ -40,7 +43,7 @@ export function Header() {
 
     return (
         <SiteHeader
-            className="site-header fixed left-0 right-0 top-0 z-30 bg-forest"
+            className="site-header theme-chrome fixed left-0 right-0 top-0 z-30 bg-forest"
             barClassName={styles.navWrap}
             actionsClassName={styles.navActions}
             figmaLayer="Navigation"
@@ -66,7 +69,14 @@ export function Header() {
                     className="ml-[60px] below-wide:ml-[10px]"
                 />
             }
-            themeButton={<ThemeToggle className="hidden expanded:flex" />}
+            dewPill={
+                signedIn ? (
+                    <StandaloneDewPill
+                        className="hidden expanded:flex"
+                        signedIn
+                    />
+                ) : undefined
+            }
             actions={
                 !signedIn ? (
                     <Link className={styles.textButton} to="/login">
@@ -75,21 +85,17 @@ export function Header() {
                 ) : undefined
             }
             accountMenu={
-                signedIn ? (
-                    <AccountMenu
-                        showCheckin={false}
-                        signedIn
-                        isDemo={isDemo}
-                        displayName={
-                            liveUser?.fullName || demoAccount?.displayName
-                        }
-                        email={liveUser?.email}
-                        avatarUrl={liveUser?.avatarUrl}
-                        loginHref="/login"
-                        onSignOut={handleSignOut}
-                        className="compact:hidden"
-                    />
-                ) : undefined
+                <AccountMenu
+                    showCheckin={false}
+                    signedIn={signedIn}
+                    isDemo={isDemo}
+                    displayName={liveUser?.fullName || demoAccount?.displayName}
+                    email={liveUser?.email}
+                    avatarUrl={liveUser?.avatarUrl}
+                    loginHref="/login"
+                    onSignOut={handleSignOut}
+                    className="compact:hidden"
+                />
             }
             mobileToggle={
                 <button

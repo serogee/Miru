@@ -185,7 +185,7 @@ const styles = {
         'compact:w-[106px] compact:h-[22px]',
     ].join(' '),
     howSection: [
-        'how-section section-pad pt-[48px] pb-[56px] compact:pt-[36px]',
+        'how-section theme-art section-pad pt-[48px] pb-[56px] compact:pt-[36px]',
         'compact:pb-[40px]',
     ].join(' '),
     eyebrow: [

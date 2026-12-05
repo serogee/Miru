@@ -1,5 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
+import { MetFormsResponseSchema } from '../../../shared/contracts.ts';
 import { ServiceError } from '../errors.ts';
 import {
     answersDto,
@@ -11,10 +12,39 @@ import {
     type ServerContext,
 } from './context.ts';
 
+const RESOLVED_FORM_CODE = /^[A-Z]{4}$/;
+
 export function registerHistoryRoutes(
     app: FastifyInstance,
     ctx: ServerContext,
 ) {
+    // Kept outside /api/v1/forms/* because the public catalog rule skips the
+    // session hook for every path under /api/v1/forms/.
+    app.get('/api/v1/met-forms', async (request) => {
+        const liveCaller = await resolveLiveBearer(ctx, request);
+        if (liveCaller) {
+            const codes = ctx.liveStore.listMetFormCodes
+                ? await ctx.liveStore.listMetFormCodes(
+                      liveCaller.userId,
+                      liveCaller.token,
+                  )
+                : [];
+            return MetFormsResponseSchema.parse({ codes });
+        }
+        if (ctx.mode === 'live')
+            throw new ServiceError('UNAUTHENTICATED', 'Sign in to continue.');
+        const state = ctx.store.snapshot();
+        const account = owner(ctx, state, request, true);
+        const seen = new Set<string>();
+        for (const record of Object.values(state.reflections)) {
+            if (record.ownerId !== account.id || record.summary.sample)
+                continue;
+            const code = record.summary.result.code?.toUpperCase() ?? '';
+            if (RESOLVED_FORM_CODE.test(code)) seen.add(code);
+        }
+        return MetFormsResponseSchema.parse({ codes: [...seen].sort() });
+    });
+
     app.get('/api/v1/reflections', async (request) => {
         const query = z
             .object({
@@ -146,6 +176,7 @@ export function registerHistoryRoutes(
                     request.params.id,
                     liveCaller.userId,
                     liveCaller.token,
+                    input.expectedRevision,
                 );
                 if (!removed)
                     throw new ServiceError(

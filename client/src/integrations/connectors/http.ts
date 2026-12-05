@@ -3,16 +3,25 @@ import {
     AccountSchema,
     AppErrorSchema,
     AnswersResponseSchema,
+    BadgesResponseSchema,
     FormSchema,
     HistoryPageSchema,
+    MetFormsResponseSchema,
     PreferencesSchema,
     PreviewSchema,
     ProfileResponseSchema,
+    RecapOpenResponseSchema,
     ReferencesResponseSchema,
     ReflectionSchema,
     SessionSchema,
+    WalletSchema,
     type AiTarget,
 } from '../../../../shared/contracts';
+import {
+    PulseDriftResponseSchema,
+    PulseOverviewResponseSchema,
+    PulseResponseSchema,
+} from '../../../../shared/pulse';
 import {
     ApiFailure,
     type ApplicationServices,
@@ -457,10 +466,38 @@ export function createHttpServices(
                 { expectedRevision },
             );
         },
+        exportAccount: async () =>
+            (await send('GET', '/account/export')).blob(),
         clearData: () =>
             request('POST', '/account/clear', AccountSchema, {
                 confirm: 'clear-demo-data',
             }),
+        getWallet: (signal) =>
+            request('GET', '/wallet', WalletSchema, undefined, signal),
+        getBadges: (signal) =>
+            request('GET', '/badges', BadgesResponseSchema, undefined, signal),
+        unlockItem: (itemId) =>
+            request('POST', '/wardrobe/unlock', WalletSchema, { itemId }),
+        setDefaultOutfit: (outfit) =>
+            request('PUT', '/wardrobe/default', WalletSchema, { outfit }),
+        setTodayOutfit: (outfit) =>
+            request('PUT', '/wardrobe/today', ReflectionSchema, { outfit }),
+        getMetForms: async (signal) =>
+            (
+                await request(
+                    'GET',
+                    '/met-forms',
+                    MetFormsResponseSchema,
+                    undefined,
+                    signal,
+                )
+            ).codes,
+        openRecap: (weekStart) =>
+            request(
+                'POST',
+                `/recaps/${encodeURIComponent(weekStart)}/open`,
+                RecapOpenResponseSchema,
+            ),
         exportReflection: async (key, input) =>
             (
                 await send('POST', `/reflections/${id(key)}/export`, input)
@@ -475,5 +512,52 @@ export function createHttpServices(
             ).blob(),
         requestSuggestions,
         sendChatTurn,
+        getPulse: (input, signal) => {
+            const query = new URLSearchParams();
+            if (input?.window) query.set('window', input.window);
+            if (input?.release) query.set('release', input.release);
+            const suffix = query.toString() ? `?${query}` : '';
+            return request(
+                'GET',
+                `/pulse${suffix}`,
+                PulseResponseSchema,
+                undefined,
+                signal,
+            );
+        },
+        getPulseDrift: (input, signal) => {
+            const query = new URLSearchParams();
+            if (input?.scope) query.set('scope', input.scope);
+            if (input?.window) query.set('window', input.window);
+            if (input?.dims && input.dims.length > 0) {
+                query.set('dims', input.dims.join(','));
+            }
+            if (input?.leans?.rest) query.set('rest', input.leans.rest);
+            if (input?.leans?.feelings)
+                query.set('feelings', input.leans.feelings);
+            if (input?.leans?.pressure)
+                query.set('pressure', input.leans.pressure);
+            if (input?.leans?.energy) query.set('energy', input.leans.energy);
+            const suffix = query.toString() ? `?${query}` : '';
+            return request(
+                'GET',
+                `/pulse/drift${suffix}`,
+                PulseDriftResponseSchema,
+                undefined,
+                signal,
+            );
+        },
+        getPulseOverview: (input, signal) => {
+            const query = new URLSearchParams();
+            if (input?.window) query.set('window', input.window);
+            const suffix = query.toString() ? `?${query}` : '';
+            return request(
+                'GET',
+                `/pulse/overview${suffix}`,
+                PulseOverviewResponseSchema,
+                undefined,
+                signal,
+            );
+        },
     };
 }

@@ -2,8 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { emptyProfile } from '../../shared/contracts.ts';
-import { displayCopy, presentResult } from '../../shared/presentation.ts';
+import { emptyProfile, ResultSchema } from '../../shared/contracts.ts';
+import {
+    displayCopy,
+    presentResult,
+    shapeCodeOf,
+    undecidedCount,
+    undecidedShapeName,
+} from '../../shared/presentation.ts';
 import {
     calculate,
     validateProfile,
@@ -611,4 +617,84 @@ test('every published release still loads and draws its forms with the rig', asy
         if (key !== 'forms')
             assert.equal(demo7.manifest.documents[key].sha256, entry.sha256);
     }
+});
+
+test('Not sure answers keep each undecided letter as ? in the shape code', async () => {
+    const config = await draftRelease();
+    const names = [
+        null,
+        'Almost formed',
+        'Half formed',
+        'Melting into shape',
+        'Still taking shape',
+    ];
+    for (let open = 0; open <= 4; open++) {
+        const undecided = config.rules.dimensions
+            .slice(0, open)
+            .flatMap((d) => d.questionIds);
+        const answers = answersFor(config, 'RPCE').map((a) =>
+            undecided.includes(a.questionId)
+                ? { ...a, choiceId: 'not-sure' }
+                : a,
+        );
+        const result = calculate(config, answers, emptyProfile);
+        const expected = '????'.slice(0, open) + 'RPCE'.slice(open);
+        assert.equal(result.shapeCode, expected);
+        assert.equal(undecidedCount(result.shapeCode!), open);
+        assert.equal(result.code, open ? null : 'RPCE');
+        assert.equal(result.status, open ? 'partial' : 'complete');
+        if (open) assert.equal(result.name, names[open]);
+    }
+    const middle = answersFor(config, 'SLTD').map((a) =>
+        config.rules.dimensions[2]!.questionIds.includes(a.questionId)
+            ? { ...a, choiceId: 'not-sure' }
+            : a,
+    );
+    assert.equal(calculate(config, middle, emptyProfile).shapeCode, 'SL?D');
+});
+
+test('complete v1 results always give a full shape code equal to the code', async () => {
+    for (const id of ['miru-weekly-v1-adult', 'miru-weekly-v1-pediatric']) {
+        const config = await loadRelease(serverRoot, id);
+        for (const code of ['RPCE', 'SLTD', 'RLCD']) {
+            const result = calculate(
+                config,
+                answersFor(config, code),
+                emptyProfile,
+            );
+            assert.equal(result.code, code);
+            assert.equal(result.shapeCode, code);
+        }
+    }
+});
+
+test('results saved before shape codes read theirs from dimension letters', async () => {
+    const config = await draftRelease();
+    const answers = answersFor(config, 'RPCE').map((a) =>
+        config.rules.dimensions[3]!.questionIds.includes(a.questionId)
+            ? { ...a, choiceId: 'not-sure' }
+            : a,
+    );
+    const { shapeCode: _dropped, ...legacy } = calculate(
+        config,
+        answers,
+        emptyProfile,
+    );
+    const parsed = ResultSchema.parse(legacy);
+    assert.equal(parsed.shapeCode, undefined);
+    assert.equal(shapeCodeOf(parsed), 'RPC?');
+    assert.equal(presentResult(parsed).shapeCode, 'RPC?');
+    const roundTrip = ResultSchema.parse(
+        JSON.parse(JSON.stringify(presentResult(parsed))),
+    );
+    assert.equal(roundTrip.shapeCode, 'RPC?');
+    assert.throws(() => ResultSchema.parse({ ...parsed, shapeCode: 'R-C?' }));
+});
+
+test('undecided shape names follow how many letters are open', () => {
+    assert.equal(undecidedShapeName('RPCE'), null);
+    assert.equal(undecidedShapeName('RPC?'), 'Almost formed');
+    assert.equal(undecidedShapeName('R?C?'), 'Half formed');
+    assert.equal(undecidedShapeName('?P??'), 'Melting into shape');
+    assert.equal(undecidedShapeName('????'), 'Still taking shape');
 });

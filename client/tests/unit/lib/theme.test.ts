@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
     applyTheme,
+    LEGACY_THEME_STORAGE_KEY,
     readThemeChoice,
     resolveTheme,
     setStoredTheme,
@@ -62,9 +63,12 @@ describe('theme utilities and semantic token contrast', () => {
         });
     });
 
-    it('defaults to system and prefers dark unless light is explicitly preferred', () => {
-        expect(readThemeChoice()).toBe('system');
+    it('defaults to mixed and resolves system to dark unless light is explicitly preferred', () => {
+        expect(readThemeChoice()).toBe('mixed');
+        expect(applyTheme()).toBe('mixed');
+        expect(document.documentElement.dataset.theme).toBe('mixed');
 
+        localStorage.setItem(THEME_STORAGE_KEY, 'system');
         mockMatchMedia(false);
         expect(resolveTheme('system')).toBe('dark');
         expect(applyTheme()).toBe('dark');
@@ -85,10 +89,27 @@ describe('theme utilities and semantic token contrast', () => {
         expect(setStoredTheme('light')).toBe('light');
         expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe('light');
         expect(document.documentElement.dataset.theme).toBe('light');
+
+        expect(setStoredTheme('mixed')).toBe('mixed');
+        expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe('mixed');
+        expect(document.documentElement.dataset.theme).toBe('mixed');
     });
 
-    it('meets WCAG AA 4.5:1 contrast for every text token on its surfaces in light and dark themes', () => {
-        for (const mode of ['light', 'dark'] as const) {
+    it('reads the old light choice as mixed and drops the old key on the next save', () => {
+        localStorage.setItem(LEGACY_THEME_STORAGE_KEY, 'light');
+        expect(readThemeChoice()).toBe('mixed');
+        expect(applyTheme()).toBe('mixed');
+
+        localStorage.setItem(LEGACY_THEME_STORAGE_KEY, 'dark');
+        expect(readThemeChoice()).toBe('dark');
+
+        setStoredTheme('light');
+        expect(localStorage.getItem(LEGACY_THEME_STORAGE_KEY)).toBeNull();
+        expect(readThemeChoice()).toBe('light');
+    });
+
+    it('meets WCAG AA 4.5:1 contrast for every text token on its surfaces in every theme', () => {
+        for (const mode of ['light', 'mixed', 'dark'] as const) {
             const t = THEME_TOKENS[mode];
             const pairs: Array<[string, string, string]> = [
                 ['paperInk on paper', t.paperInk, t.paper],
@@ -127,6 +148,27 @@ describe('theme utilities and semantic token contrast', () => {
                     contrastRatio(fg, bg),
                     `${mode} ${label} (${fg} on ${bg})`,
                 ).toBeGreaterThanOrEqual(4.5);
+            }
+        }
+    });
+
+    it('keeps every trend line at 3:1 contrast on the chart paper in every theme', () => {
+        for (const mode of ['light', 'mixed', 'dark'] as const) {
+            const t = THEME_TOKENS[mode];
+            const lines = {
+                rest: t.trendRest,
+                feelings: t.trendFeelings,
+                pressure: t.trendPressure,
+                energy: t.trendEnergy,
+                movement: t.trendMovement,
+                foodDrinks: t.trendFoodDrinks,
+                access: t.trendAccess,
+            };
+            for (const [label, color] of Object.entries(lines)) {
+                expect(
+                    contrastRatio(color, t.paper),
+                    `${mode} ${label} (${color} on ${t.paper})`,
+                ).toBeGreaterThanOrEqual(3);
             }
         }
     });
@@ -173,6 +215,7 @@ describe('shared theme store', () => {
     }
 
     it('installs one system listener for every subscriber', async () => {
+        localStorage.setItem(THEME_STORAGE_KEY, 'system');
         const theme = await import('../../../src/lib/theme');
         const first = vi.fn();
         const second = vi.fn();
@@ -187,6 +230,7 @@ describe('shared theme store', () => {
     });
 
     it('keeps a system change made while a subscriber was resubscribing', async () => {
+        localStorage.setItem(THEME_STORAGE_KEY, 'system');
         const theme = await import('../../../src/lib/theme');
         const header = vi.fn();
         theme.subscribeTheme(header);

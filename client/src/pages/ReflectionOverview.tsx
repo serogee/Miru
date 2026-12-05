@@ -45,7 +45,7 @@ import {
     entryDateLabel,
     Portrait,
     primary,
-    secondary,
+    secondaryOnArt,
 } from '../components/ui/primitives';
 import { weeklyCodeLabel } from './DashboardPanels';
 import { resultRig } from '../../../shared/presentation';
@@ -1030,7 +1030,7 @@ function ReflectionTools({
             ).map(({ id, label, Icon }) => (
                 <button
                     key={id}
-                    className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-1 rounded-[4px] border border-[#6e8975] bg-forest px-1 py-2 text-xs text-cream hover:bg-[#254f48] hover:text-mint active:translate-y-px sm:text-[11px]"
+                    className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-1 rounded-[4px] border border-chrome-edge bg-forest px-1 py-2 text-xs text-cream hover:bg-chrome-selected hover:text-mint active:translate-y-px sm:text-[11px]"
                     onClick={() => open(id)}
                 >
                     <Icon className="size-4 shrink-0" aria-hidden="true" />
@@ -1085,7 +1085,7 @@ function ResultInformation({
         <section
             data-result-panel
             aria-label="Result information"
-            className="absolute inset-x-0 bottom-0 z-10 flex max-h-[min(76dvh,100%)] flex-col overflow-hidden rounded-t-xl border border-[#6e8975] bg-forest sm:static sm:z-auto sm:flex sm:h-full sm:min-h-0 sm:max-h-none sm:flex-col sm:overflow-hidden sm:rounded-none sm:border-0 sm:bg-transparent"
+            className="theme-chrome absolute inset-x-0 bottom-0 z-10 flex max-h-[min(76dvh,100%)] flex-col overflow-hidden rounded-t-xl border border-chrome-edge bg-forest sm:static sm:z-auto sm:flex sm:h-full sm:min-h-0 sm:max-h-none sm:flex-col sm:overflow-hidden sm:rounded-none sm:border-0 sm:bg-transparent"
             onKeyDown={(event) => {
                 if (event.key === 'Escape' && expanded) {
                     event.preventDefault();
@@ -1132,7 +1132,7 @@ function ResultInformation({
             >
                 <span
                     aria-hidden="true"
-                    className="h-1 w-9 rounded-full bg-[#93aa91]"
+                    className="h-1 w-9 rounded-full bg-chrome-moss"
                 />
                 <span className="flex items-center gap-2">
                     Results &amp; AI{' '}
@@ -1188,7 +1188,7 @@ export function ClearingNotice({ children }: { children?: ReactNode }) {
         <div
             data-clearing-notice
             aria-live="polite"
-            className="pointer-events-none absolute inset-x-0 top-1 z-20 flex justify-center px-1 sm:top-2"
+            className="theme-chrome pointer-events-none absolute inset-x-0 top-1 z-20 flex justify-center px-1 sm:top-2"
         >
             {children}
         </div>
@@ -1217,7 +1217,7 @@ export function ReflectionOverview({
             <header className="shrink-0" data-reflection-heading>
                 <p
                     data-reflection-date
-                    className="mb-1 text-[10px] text-[#c4d7c7] sm:text-[11px] [@media(min-width:640px)_and_(max-height:420px)]:mb-0"
+                    className="mb-1 text-[10px] text-chrome-muted sm:text-[11px] [@media(min-width:640px)_and_(max-height:420px)]:mb-0"
                 >
                     {entryDateLabel(record.entryDate)} (
                     {preview
@@ -1244,6 +1244,7 @@ export function ReflectionOverview({
                     />
                     <Portrait
                         rig={resultRig(record.result)}
+                        outfit={record.outfit}
                         animated
                         className="absolute bottom-[var(--ground-line)] left-1/2 h-[min(58%,280px)] w-[min(64%,255px)] -translate-x-1/2 object-bottom sm:h-[min(72%,370px)]"
                     />
@@ -1259,19 +1260,19 @@ export function ReflectionOverview({
             </div>
             <footer
                 data-reflection-actions
-                className="flex shrink-0 items-center justify-between gap-2 pt-2 sm:grid sm:grid-cols-[1fr_1.1fr] sm:gap-4 [@media(min-width:640px)_and_(max-height:420px)]:pt-0.5 [@media(min-width:640px)_and_(max-height:520px)]:grid-cols-[.8fr_1.2fr] [@media(min-width:640px)_and_(max-height:520px)]:gap-2"
+                className="theme-chrome flex shrink-0 items-center justify-between gap-2 pt-2 sm:grid sm:grid-cols-[1fr_1.1fr] sm:gap-4 [@media(min-width:640px)_and_(max-height:420px)]:pt-0.5 [@media(min-width:640px)_and_(max-height:520px)]:grid-cols-[.8fr_1.2fr] [@media(min-width:640px)_and_(max-height:520px)]:gap-2"
             >
                 <div className="flex w-full items-center justify-between gap-2 sm:w-auto sm:justify-start">
                     {preview ? (
                         <Link
-                            className={secondary + ' bg-forest'}
+                            className={secondaryOnArt}
                             to={`/checkin?session=${encodeURIComponent(sessionId!)}`}
                         >
                             Review answers
                         </Link>
                     ) : (
                         <button
-                            className={secondary + ' bg-forest'}
+                            className={secondaryOnArt}
                             onClick={() => open('delete')}
                         >
                             Delete this entry
@@ -1291,7 +1292,7 @@ export function ReflectionOverview({
                         </button>
                     ) : canUpdate ? (
                         <Link
-                            className={secondary + ' bg-forest'}
+                            className={secondaryOnArt}
                             to={`/checkin?retake=${encodeURIComponent(record.id)}`}
                         >
                             Update today&apos;s entry

@@ -16,6 +16,7 @@ import {
     presentAnswer,
     presentReflection,
     presentResult,
+    shapeCodeOf,
 } from '../../../shared/presentation.ts';
 import type { AIProvider } from '../ai.ts';
 import { displayQuestions } from '../assessment.ts';
@@ -56,6 +57,13 @@ export type ServerContext = {
         allowIp: (key: string) => boolean;
         allowChatUser: (key: string) => boolean;
         allowChatIp: (key: string) => boolean;
+        allowPulseIp: (key: string) => boolean;
+    };
+    pulse?: {
+        demoMode?: 'true' | 'false' | 'auto';
+        minUsers?: number;
+        cacheTtlMs?: number;
+        overviewCacheTtlMs?: number;
     };
     requestBrowser: WeakMap<FastifyRequest, string>;
 };
@@ -90,6 +98,7 @@ export function newOwner(state: State) {
         setupStatus: 'not-started',
         hasSignedIn: false,
         seededSamplesVersion: null,
+        defaultOutfit: null,
     };
     return id;
 }
@@ -395,7 +404,10 @@ export function sendExport(
             ? { answers: record.answers.map(presentAnswer), note: record.note }
             : {}),
         ...(input.result
-            ? { result: exportedResult(record.summary.result) }
+            ? {
+                  result: exportedResult(record.summary.result),
+                  outfit: record.summary.outfit ?? null,
+              }
             : {}),
     };
     reply.header(
@@ -422,6 +434,7 @@ function exportedResult(result: z.infer<typeof ResultSchema>) {
     return {
         status: result.status,
         code: result.code,
+        shapeCode: shapeCodeOf(result),
         contextCode: result.contextCode,
         weeklyCode: result.weeklyCode,
         contextDimensions: result.contextDimensions,
@@ -467,6 +480,7 @@ function exportText(value: {
     answers?: StoredReflection['answers'];
     note?: string;
     result?: ReturnType<typeof exportedResult>;
+    outfit?: StoredReflection['summary']['outfit'];
 }) {
     const lines = [
         value.demo ? 'Miru demo check-in' : 'Miru check-in',
@@ -486,14 +500,17 @@ function exportText(value: {
             'Note',
             value.note || '',
         );
-    if (value.result)
+    if (value.result) {
+        const outfitEntries = value.outfit
+            ? Object.entries(value.outfit).filter(([, id]) => Boolean(id))
+            : [];
         lines.push(
             '',
-            `${value.result.name}${value.result.code ? ` (${value.result.code})` : ''}`,
+            `${value.result.name} (${value.result.code ?? value.result.shapeCode})`,
             value.result.description,
             ...(value.result.contextCode
                 ? [
-                      `Check-in code: ${value.result.weeklyCode || 'Form unresolved'}; context: ${value.result.contextCode}`,
+                      `Check-in code: ${value.result.weeklyCode || value.result.shapeCode}; context: ${value.result.contextCode}`,
                   ]
                 : ['Context not recorded']),
             ...value.result.contextDimensions.map(
@@ -502,8 +519,14 @@ function exportText(value: {
             ),
             ...value.result.dimensions.map(formatExportDimension),
             `Build: ${value.result.build.variant} (${value.result.build.source})`,
+            ...(outfitEntries.length
+                ? [
+                      `Outfit: ${outfitEntries.map(([slot, id]) => `${slot}=${id}`).join(', ')}`,
+                  ]
+                : []),
             `Release: ${value.result.releaseId}`,
             value.result.disclosure,
         );
+    }
     return lines.join('\n') + '\n';
 }

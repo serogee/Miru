@@ -6,6 +6,7 @@ import {
     emptyProfile,
     SampleReplacementSchema,
     SubmitInputSchema,
+    type Outfit,
     type Reflection,
 } from '../../../shared/contracts.ts';
 import {
@@ -34,6 +35,8 @@ import {
     type LiveCaller,
     type ServerContext,
 } from './context.ts';
+import { awardDemoBadges, awardLiveBadges } from './badges.ts';
+import { awardDemoCheckin, awardLiveCheckin } from './wardrobe.ts';
 
 const CHECKIN_TTL_MS = 86_400_000;
 const PAST_ENTRY_LOCKED_MESSAGE =
@@ -41,7 +44,7 @@ const PAST_ENTRY_LOCKED_MESSAGE =
 const MIDNIGHT_RETAKE_LOCKED_MESSAGE =
     'Because it is now a new day, edits to a past entry can no longer be saved. Past entries are locked and can only be deleted.';
 
-async function resolveCallerTimeZone(
+export async function resolveCallerTimeZone(
     ctx: ServerContext,
     request: FastifyRequest,
     liveCaller: LiveCaller | null,
@@ -568,6 +571,13 @@ export function registerCheckinRoutes(
                       liveCaller.token,
                   )
                 : null;
+            const liveDefaultOutfit =
+                liveCaller && !current.retakeId
+                    ? ((await ctx.liveStore
+                          .readWallet?.(liveCaller.userId, liveCaller.token)
+                          .then((wallet) => wallet.defaultOutfit)
+                          .catch(() => null)) ?? null)
+                    : null;
             const fingerprint = sha256(
                 JSON.stringify({ answers: input.answers, note: input.note }),
             );
@@ -636,6 +646,9 @@ export function registerCheckinRoutes(
                         sample: false,
                         sampleEdited: false,
                         result,
+                        outfit: originalReflection
+                            ? (originalReflection.outfit ?? null)
+                            : liveDefaultOutfit,
                     },
                     selections: input.answers,
                     answers: answerRows(config, input.answers),
@@ -726,6 +739,20 @@ export function registerCheckinRoutes(
                     record.profileRevision,
                 );
                 const timestamp = ctx.now().toISOString();
+                const originalRecord = record.retakeId
+                    ? state.reflections[record.retakeId]
+                    : undefined;
+                const token = ctx.requestBrowser.get(request);
+                const demoSignedIn = Boolean(
+                    token && state.browserSessions[token]?.signedIn,
+                );
+                const previewOutfit = originalRecord
+                    ? (originalRecord.summary.outfit ?? null)
+                    : liveCaller
+                      ? liveDefaultOutfit
+                      : demoSignedIn
+                        ? (state.owners[record.ownerId]?.defaultOutfit ?? null)
+                        : null;
                 const preview: StoredReflection = {
                     ownerId: record.ownerId,
                     profileId: record.profileId,
@@ -735,15 +762,10 @@ export function registerCheckinRoutes(
                         createdAt: timestamp,
                         updatedAt: timestamp,
                         revision: 0,
-                        sample:
-                            !!record.retakeId &&
-                            !!state.reflections[record.retakeId]?.summary
-                                .sample,
-                        sampleEdited:
-                            !!record.retakeId &&
-                            !!state.reflections[record.retakeId]?.summary
-                                .sample,
+                        sample: !!originalRecord?.summary.sample,
+                        sampleEdited: !!originalRecord?.summary.sample,
                         result,
+                        outfit: previewOutfit,
                     },
                     selections: input.answers,
                     answers: answerRows(config, input.answers),
@@ -892,6 +914,10 @@ export function registerCheckinRoutes(
                 let saveOptions:
                     | { targetId?: string; expectedRevision?: number }
                     | undefined;
+                let preservedOutfit: { set: boolean; value: Outfit | null } = {
+                    set: false,
+                    value: null,
+                };
                 const buildRolloverMeta = (existing: Reflection | null) => ({
                     midnightRollover: {
                         targetDate: localToday,
@@ -965,6 +991,10 @@ export function registerCheckinRoutes(
                         toSave.summary.entryDate = localToday;
                         toSave.summary.createdAt = existingToday.createdAt;
                         toSave.summary.revision = existingToday.revision + 1;
+                        preservedOutfit = {
+                            set: true,
+                            value: existingToday.outfit ?? null,
+                        };
                         saveOptions = {
                             targetId: existingToday.id,
                             expectedRevision: existingToday.revision,
@@ -993,6 +1023,10 @@ export function registerCheckinRoutes(
                     toSave.summary.entryDate = existingRetake.entryDate;
                     toSave.summary.createdAt = existingRetake.createdAt;
                     toSave.summary.revision = existingRetake.revision + 1;
+                    preservedOutfit = {
+                        set: true,
+                        value: existingRetake.outfit ?? null,
+                    };
                     saveOptions = {
                         targetId: existingRetake.id,
                         expectedRevision: existingRetake.revision,
@@ -1023,12 +1057,27 @@ export function registerCheckinRoutes(
                             target.liveUserId = liveCaller.userId;
                     });
                 }
+                // Keep the day's existing outfit on retakes and rollover
+                // updates; brand-new days start from the default outfit.
+                toSave.summary.outfit = preservedOutfit.set
+                    ? preservedOutfit.value
+                    : ((await ctx.liveStore
+                          .readWallet?.(liveCaller.userId, liveCaller.token)
+                          .then((wallet) => wallet.defaultOutfit)
+                          .catch(() => null)) ?? null);
                 try {
                     const saved = await ctx.liveStore.saveCheckin(
                         liveCaller.userId,
                         toSave,
                         saveOptions,
                     );
+                    await awardLiveCheckin(
+                        ctx,
+                        liveCaller,
+                        saved.entryDate,
+                        !saveOptions?.targetId,
+                    );
+                    await awardLiveBadges(ctx, liveCaller);
                     return reflectionDto(saved);
                 } catch (reason) {
                     if (
@@ -1288,11 +1337,30 @@ export function registerCheckinRoutes(
                     !rolloverTarget;
                 next.summary.sampleEdited = next.summary.sample;
                 next.summary.updatedAt = ctx.now().toISOString();
+                // Keep the day's existing outfit on retakes and rollover
+                // updates; brand-new days (and sample replacements) start from
+                // the default outfit.
+                const preserveExistingOutfit = Boolean(
+                    old && (next.summary.sample || !old.summary.sample),
+                );
+                next.summary.outfit = preserveExistingOutfit
+                    ? (old?.summary.outfit ?? null)
+                    : account.defaultOutfit;
                 state.reflections[next.summary.id] = next;
                 state.saveKeys[key] = {
                     fingerprint,
                     reflectionId: next.summary.id,
                 };
+                if (!next.summary.sample) {
+                    awardDemoCheckin(
+                        state,
+                        account.id,
+                        next.summary.entryDate,
+                        next.summary.updatedAt,
+                        !old || old.summary.sample,
+                    );
+                    awardDemoBadges(state, account.id, next.summary.updatedAt);
+                }
                 return next.summary;
             });
             return reflectionDto(saved);

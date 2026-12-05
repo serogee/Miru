@@ -376,7 +376,7 @@ export function Select({
                     style={position}
                     onPointerDown={(event) => event.preventDefault()}
                     onMouseDown={(event) => event.preventDefault()}
-                    className="fixed z-50 overflow-y-auto overscroll-contain rounded-xl border border-mint/25 bg-[#0b3538] p-1.5 text-cream shadow-2xl"
+                    className="fixed z-50 overflow-y-auto overscroll-contain rounded-xl border border-mint/25 bg-chrome-menu p-1.5 text-cream shadow-2xl"
                 >
                     {shown.length === 0 && (
                         <div className="px-3 py-2 text-sm opacity-75">
@@ -393,8 +393,8 @@ export function Select({
                             aria-disabled={option.disabled || undefined}
                             className={`flex min-h-10 cursor-pointer items-center justify-between gap-2 rounded-lg px-3 py-2 text-sm transition-colors ${
                                 index === active
-                                    ? 'bg-[#1c5556] text-mint'
-                                    : 'text-cream hover:bg-[#174a4d]'
+                                    ? 'bg-chrome-selected text-mint'
+                                    : 'text-cream hover:bg-chrome-selected'
                             } ${index === selected ? 'font-semibold text-mint' : ''} ${
                                 option.disabled
                                     ? 'cursor-not-allowed opacity-50'

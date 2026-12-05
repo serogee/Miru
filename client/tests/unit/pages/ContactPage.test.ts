@@ -77,13 +77,13 @@ describe('ContactPage', () => {
         });
     });
 
-    it('renders Quiet Correspondence layout, Mimu Desk rail, and system-dark default', async () => {
+    it('renders Quiet Correspondence layout, Mimu Desk rail, and the mixed default', async () => {
         mockServices(false);
         const { ContactPage } = await import('../../../src/pages/ContactPage');
         render(createElement(MemoryRouter, null, createElement(ContactPage)));
 
         const main = screen.getByRole('main');
-        expect(main.getAttribute('data-contact-theme')).toBe('dark');
+        expect(main.getAttribute('data-contact-theme')).toBe('mixed');
         expect(main.textContent).not.toMatch(/[\u2014\u2013\u00B7]/);
         expect(
             screen.getByRole('heading', { name: 'Write to the clearing.' }),

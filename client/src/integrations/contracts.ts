@@ -3,18 +3,33 @@ import type {
     AiTarget,
     ApiError,
     AnswersResponse,
+    BadgesResponse,
     CheckinSession,
     DraftInput,
     HistoryPage,
     MimuForm,
+    Outfit,
     Preferences,
     Preview,
     Profile,
     ProfileResponse,
+    RecapOpenResponse,
     ReferencesResponse,
     Reflection,
     SampleReplacement,
+    Wallet,
 } from '../../../shared/contracts';
+import type {
+    PulseDimensionId,
+    PulseDriftResponse,
+    PulseDriftScope,
+    PulseDriftWindow,
+    PulseLeanFilters,
+    PulseOverviewResponse,
+    PulseReleaseKind,
+    PulseResponse,
+    PulseWaveWindow,
+} from '../../../shared/pulse';
 
 export type Suggestions = {
     intro: string;
@@ -116,7 +131,22 @@ export interface ApplicationServices {
     getForms(signal?: AbortSignal): Promise<MimuForm[]>;
     getForm(code: string, signal?: AbortSignal): Promise<MimuForm>;
     removeReflection(id: string, expectedRevision: number): Promise<void>;
+    exportAccount(): Promise<Blob>;
     clearData(): Promise<Account>;
+    /** Reads Dew, unlocked items and the default outfit for a signed-in account. */
+    getWallet(signal?: AbortSignal): Promise<Wallet>;
+    /** Reads earned badges, filling in any that past check-ins qualify for. */
+    getBadges(signal?: AbortSignal): Promise<BadgesResponse>;
+    /** Spends Dew on a Camp Pack item. Owned items cost nothing. */
+    unlockItem(itemId: string): Promise<Wallet>;
+    /** Sets the outfit each new day starts from. Null is Classic Mimu. */
+    setDefaultOutfit(outfit: Outfit | null): Promise<Wallet>;
+    /** Sets today's saved check-in outfit without changing the default outfit. */
+    setTodayOutfit(outfit: Outfit | null): Promise<Reflection>;
+    /** Lists every distinct resolved 4-letter form code the user has met. */
+    getMetForms(signal?: AbortSignal): Promise<string[]>;
+    /** Opens a finished week's recap, which awards its Dew once. */
+    openRecap(weekStart: string): Promise<RecapOpenResponse>;
     exportReflection(
         id: string,
         input: { answers: boolean; result: boolean; format: 'json' | 'text' },
@@ -136,4 +166,26 @@ export interface ApplicationServices {
         onDelta: (text: string) => void,
         signal?: AbortSignal,
     ): Promise<ChatReply>;
+    getPulse(
+        input?: {
+            window?: PulseWaveWindow;
+            release?: PulseReleaseKind;
+        },
+        signal?: AbortSignal,
+    ): Promise<PulseResponse>;
+    getPulseDrift(
+        input?: {
+            scope?: PulseDriftScope;
+            window?: PulseDriftWindow;
+            dims?: readonly PulseDimensionId[];
+            leans?: Partial<PulseLeanFilters>;
+        },
+        signal?: AbortSignal,
+    ): Promise<PulseDriftResponse>;
+    getPulseOverview(
+        input?: {
+            window?: '7d' | '30d';
+        },
+        signal?: AbortSignal,
+    ): Promise<PulseOverviewResponse>;
 }
