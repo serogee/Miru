@@ -460,6 +460,8 @@ export function createHttpServices(
                 { expectedRevision },
             );
         },
+        exportAccount: async () =>
+            (await send('GET', '/account/export')).blob(),
         clearData: () =>
             request('POST', '/account/clear', AccountSchema, {
                 confirm: 'clear-demo-data',

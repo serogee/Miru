@@ -212,6 +212,10 @@ export interface LiveStore {
         userId: string,
         accessToken: string,
     ): Promise<StoredReflection | null>;
+    listAllStoredReflections?(
+        userId: string,
+        accessToken: string,
+    ): Promise<StoredReflection[]>;
     deleteReflection(
         id: string,
         userId: string,

@@ -319,6 +319,7 @@ export async function createApp(options: Options) {
             (extractBearerToken(request) !== null ||
                 pathname === '/api/v1/account' ||
                 pathname === '/api/v1/account/clear' ||
+                pathname === '/api/v1/account/export' ||
                 pathname === '/api/v1/auth/preview' ||
                 pathname === '/api/v1/auth/signout' ||
                 pathname === '/api/v1/profile' ||
