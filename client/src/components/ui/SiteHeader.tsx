@@ -13,6 +13,7 @@ export type HeaderTab = {
 export const APP_TABS: readonly HeaderTab[] = [
     { to: '/dashboard', label: 'Clearing' },
     { to: '/mimu-forms', label: 'Mimu forms', matchPrefix: '/mimu-forms' },
+    { to: '/camp-pack', label: 'Camp Pack' },
     {
         to: '/settings',
         label: 'Settings',

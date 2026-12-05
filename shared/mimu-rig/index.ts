@@ -10,6 +10,15 @@ import {
     buildRig,
     renderPixelRGBA,
 } from './engine.ts';
+import {
+    COSMETICS,
+    COSMETIC_BY_ID,
+    COSMETICS_BY_SLOT,
+    applyCosmetics,
+    buildCosmeticIconRig,
+    cropIcon32,
+    type CosmeticSelection,
+} from './cosmetics.ts';
 import { FITTED } from './poses.ts';
 import {
     UNDECIDED_FRAMES,
@@ -17,16 +26,19 @@ import {
     renderUndecided,
     undecidedTilt,
 } from './undecided.ts';
-import type {
-    BodyProportion,
-    BuildVariant,
-    FormKey,
-    Pose,
-    Wear,
-} from './types.ts';
+import type { BodyProportion, BuildVariant, FormKey, Pose } from './types.ts';
 
 export { BUILD, FORMS, GROUND, H, PROPS, W, buildRig, renderPixelRGBA };
 export { UNDECIDED_FRAMES, isUndecidedCode, renderUndecided, undecidedTilt };
+export {
+    COSMETICS,
+    COSMETIC_BY_ID,
+    COSMETICS_BY_SLOT,
+    applyCosmetics,
+    buildCosmeticIconRig,
+    cropIcon32,
+};
+export type { CosmeticSelection };
 export type * from './types.ts';
 
 export type MimuPose = 'form' | 'wave' | 'sit' | 'stand';
@@ -103,7 +115,8 @@ export interface MimuDrawing {
     build?: BuildVariant;
     proportion?: BodyProportion;
     pose?: MimuPose;
-    wear?: Wear;
+    /** Camp Pack items by slot. Undecided shapes draw without them for now. */
+    outfit?: CosmeticSelection | null;
 }
 
 /** Returns whether the form moves when animation is allowed. */
@@ -150,7 +163,7 @@ export function renderMimu(
         still ? { ...base, wave: 0, bob: 0 } : { ...base, bob },
         key,
         BUILD[drawing.build ?? 'medium'],
-        drawing.wear ?? {},
+        {},
         t,
         {
             snap: true,
@@ -158,6 +171,12 @@ export function renderMimu(
             headsize: 'drawn',
             ground: groundFor(key, pose),
             staticPose: still,
+            cosmetics: drawing.outfit
+                ? (rig) =>
+                      applyCosmetics(rig, drawing.outfit!, {
+                          bf: BUILD[drawing.build ?? 'medium'],
+                      })
+                : undefined,
         },
     );
     renderPixelRGBA(rig, out);

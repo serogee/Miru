@@ -467,6 +467,10 @@ export function createHttpServices(
             request('GET', '/wallet', WalletSchema, undefined, signal),
         getBadges: (signal) =>
             request('GET', '/badges', BadgesResponseSchema, undefined, signal),
+        unlockItem: (itemId) =>
+            request('POST', '/wardrobe/unlock', WalletSchema, { itemId }),
+        setDefaultOutfit: (outfit) =>
+            request('PUT', '/wardrobe/default', WalletSchema, { outfit }),
         exportReflection: async (key, input) =>
             (
                 await send('POST', `/reflections/${id(key)}/export`, input)

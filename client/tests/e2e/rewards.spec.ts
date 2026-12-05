@@ -22,7 +22,7 @@ test('saving a check-in shows the Dew and badges it earned, then the shelf keeps
     await notice.getByRole('button', { name: 'Dismiss', exact: true }).click();
     await expect(notice).toHaveCount(0);
 
-    await page.goto('/account-settings');
+    await page.goto('/camp-pack');
     const shelf = page.locator('[data-badge-shelf]');
     await expect(shelf).toBeVisible();
     await expect(
