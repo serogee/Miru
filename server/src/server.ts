@@ -73,6 +73,7 @@ type Options = {
         demoMode?: 'true' | 'false' | 'auto';
         minUsers?: number;
         cacheTtlMs?: number;
+        overviewCacheTtlMs?: number;
         rateLimit?: number;
     };
 };

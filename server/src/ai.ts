@@ -798,6 +798,318 @@ export function buildChatPrompt(
     };
 }
 
+// ---- Clearing Pulse AI Field Note ----------------------------------------
+// Shared anonymous narrative over k-anonymized clearing aggregates.
+// Never receives individual check-ins, notes, user IDs, or clinical labels.
+
+export type PulseOverviewPayload = {
+    windowLabel: '7d' | '30d' | '90d';
+    distinctUsers: number;
+    entries: number;
+    topForms: Array<{ code: string; name: string; sharePct: number }>;
+    axisSplits: {
+        rested: number;
+        positive: number;
+        calm: number;
+        energized: number;
+    };
+    peakDay: { heaviest: string | null; lightest: string | null };
+    topContextLink: string | null;
+    driftHighlight: string | null;
+};
+
+export type PulseOverviewHighlight = {
+    tag: string;
+    text: string;
+};
+
+export type PulseOverviewNarrative = {
+    headline: string;
+    summary: string;
+    highlights: PulseOverviewHighlight[];
+    gentleLine: string;
+};
+
+export type PulseOverviewOutcome =
+    | ({ status: 'ok' } & PulseOverviewNarrative)
+    | ({
+          status: 'fallback';
+          reason: 'unavailable' | 'blocked' | 'error';
+      } & PulseOverviewNarrative);
+
+export const PULSE_OVERVIEW_RESPONSE_SCHEMA: Record<string, unknown> = {
+    type: 'OBJECT',
+    properties: {
+        headline: { type: 'STRING' },
+        summary: { type: 'STRING' },
+        highlights: {
+            type: 'ARRAY',
+            items: {
+                type: 'OBJECT',
+                properties: {
+                    tag: { type: 'STRING' },
+                    text: { type: 'STRING' },
+                },
+                required: ['tag', 'text'],
+            },
+        },
+        gentleLine: { type: 'STRING' },
+    },
+    required: ['headline', 'summary', 'highlights', 'gentleLine'],
+};
+
+const MAX_PULSE_HEADLINE_CHARS = 110;
+const MAX_PULSE_SUMMARY_CHARS = 340;
+const MAX_PULSE_TAG_CHARS = 40;
+const MAX_PULSE_HIGHLIGHT_CHARS = 220;
+const MAX_PULSE_GENTLE_CHARS = 180;
+
+function clampPct(value: number): number {
+    if (!Number.isFinite(value)) return 0;
+    return Math.max(0, Math.min(100, Math.round(value)));
+}
+
+function cleanPulseText(value: unknown, max: number): string | null {
+    if (typeof value !== 'string') return null;
+    const normalized = value
+        .replace(/[\r\n\t]+/g, ' ')
+        .replace(/\s*[—–·]\s*/g, ', ')
+        .replace(/\s{2,}/g, ' ')
+        .trim();
+    if (!normalized || normalized.length > max) return null;
+    return normalized;
+}
+
+/** Strict allow-list builder from anonymous clearing aggregates. */
+export function buildPulseOverviewPayload(
+    input: PulseOverviewPayload,
+): PulseOverviewPayload {
+    const windowLabel =
+        input.windowLabel === '30d' || input.windowLabel === '90d'
+            ? input.windowLabel
+            : '7d';
+    const topForms = Array.isArray(input.topForms)
+        ? input.topForms
+              .slice(0, 5)
+              .map((form) => {
+                  const code = validString(form.code, 12);
+                  const name = validString(form.name, 40);
+                  if (!code || !name || !/^[A-Z]{4}$/.test(code)) return null;
+                  return {
+                      code,
+                      name,
+                      sharePct: clampPct(form.sharePct),
+                  };
+              })
+              .filter(
+                  (
+                      item,
+                  ): item is { code: string; name: string; sharePct: number } =>
+                      item !== null,
+              )
+        : [];
+    return {
+        windowLabel,
+        distinctUsers: Math.max(0, Math.round(input.distinctUsers)),
+        entries: Math.max(0, Math.round(input.entries)),
+        topForms,
+        axisSplits: {
+            rested: clampPct(input.axisSplits.rested),
+            positive: clampPct(input.axisSplits.positive),
+            calm: clampPct(input.axisSplits.calm),
+            energized: clampPct(input.axisSplits.energized),
+        },
+        peakDay: {
+            heaviest: cleanPulseText(input.peakDay?.heaviest ?? null, 24),
+            lightest: cleanPulseText(input.peakDay?.lightest ?? null, 24),
+        },
+        topContextLink: cleanPulseText(input.topContextLink, 160),
+        driftHighlight: cleanPulseText(input.driftHighlight, 160),
+    };
+}
+
+function windowPhrase(
+    windowLabel: PulseOverviewPayload['windowLabel'],
+): string {
+    if (windowLabel === '7d') return 'the past 7 days';
+    if (windowLabel === '30d') return 'the past 30 days';
+    return 'the past 90 days';
+}
+
+export function buildFallbackPulseOverview(
+    payload: PulseOverviewPayload,
+): PulseOverviewNarrative {
+    const top = payload.topForms[0];
+    const second = payload.topForms[1];
+    const span = windowPhrase(payload.windowLabel);
+    const { rested, positive, calm, energized } = payload.axisSplits;
+
+    const headline = top
+        ? `${top.name} led the clearing across ${span}.`
+        : `A steady clearing weather note across ${span}.`;
+
+    const formNote = top
+        ? second
+            ? `${top.name} (${top.sharePct}%) and ${second.name} (${second.sharePct}%) showed up most often across ${payload.distinctUsers} people.`
+            : `${top.name} (${top.sharePct}%) showed up most often across ${payload.distinctUsers} people.`
+        : `${payload.distinctUsers} people checked in across ${payload.entries} reflections.`;
+
+    const lowestAxis = [
+        { label: 'rested', pct: rested },
+        { label: 'positive', pct: positive },
+        { label: 'calm', pct: calm },
+        { label: 'energized', pct: energized },
+    ].sort((a, b) => a.pct - b.pct)[0]!;
+    const highestAxis = [
+        { label: 'rested', pct: rested },
+        { label: 'positive', pct: positive },
+        { label: 'calm', pct: calm },
+        { label: 'energized', pct: energized },
+    ].sort((a, b) => b.pct - a.pct)[0]!;
+
+    const summary = `${formNote} ${highestAxis.pct}% leaned ${highestAxis.label}, while ${lowestAxis.pct}% leaned ${lowestAxis.label}.`;
+
+    const highlights: PulseOverviewHighlight[] = [];
+    if (payload.driftHighlight) {
+        highlights.push({
+            tag: 'Weekly drift',
+            text: payload.driftHighlight,
+        });
+    }
+    if (payload.peakDay.heaviest && payload.peakDay.lightest) {
+        highlights.push({
+            tag: 'Day rhythm',
+            text: `${payload.peakDay.heaviest} felt heaviest in the clearing, while ${payload.peakDay.lightest} felt lightest.`,
+        });
+    }
+    if (payload.topContextLink) {
+        highlights.push({
+            tag: 'Daily habits',
+            text: payload.topContextLink,
+        });
+    }
+    if (highlights.length < 2) {
+        highlights.push({
+            tag: 'Balance',
+            text: `Across ${span}, ${rested}% leaned rested, ${positive}% positive, ${calm}% calm, and ${energized}% energized.`,
+        });
+    }
+    if (highlights.length < 2) {
+        highlights.push({
+            tag: 'Shared pace',
+            text: 'Check-ins capture the past 7 days as a snapshot, so moods and energy shift naturally from week to week.',
+        });
+    }
+
+    return {
+        headline,
+        summary,
+        highlights: highlights.slice(0, 3),
+        gentleLine:
+            'Every check-in is just a weather check for the past 7 days, never a score or a label.',
+    };
+}
+
+export function buildPulseOverviewPrompt(payload: PulseOverviewPayload): {
+    system: string;
+    user: string;
+} {
+    const safe = buildPulseOverviewPayload(payload);
+    const system = [
+        'You write a short, warm, anonymous field note about the Miru clearing for readers of all ages, including teens 13 to 17.',
+        'You are summarizing anonymous group check-in patterns over the past 7 to 90 days. This is a gentle community reflection, never medical, psychological, or clinical advice.',
+        ...safetyLines(true),
+        'Write in plain, calm English at an early-teen reading level, like a nature field note written by a kind friend.',
+        'Use only the numbers and facts provided in the prompt. Never invent percentages, counts, dates, or trends.',
+        'Never use em dashes, en dashes, middle dots, markdown, HTML, or links.',
+        'Reply with only a JSON object: {"headline":"one short sentence under 95 characters","summary":"two short plain sentences summarizing the clearing weather","highlights":[{"tag":"two words","text":"one short grounded sentence"}],"gentleLine":"one short reassuring closing sentence"}. Include 2 or 3 highlights.',
+    ].join('\n');
+
+    const formsText = safe.topForms.length
+        ? safe.topForms
+              .map((f) => `${f.name} (${f.code}) ${f.sharePct}%`)
+              .join(', ')
+        : 'none dominant';
+    const parts = [
+        `Clearing Pulse summary (${safe.windowLabel}): ${safe.distinctUsers} distinct people, ${safe.entries} check-ins.`,
+        `Top Mimu forms: ${formsText}.`,
+        `Axis splits: ${safe.axisSplits.rested}% rested, ${safe.axisSplits.positive}% positive, ${safe.axisSplits.calm}% calm, ${safe.axisSplits.energized}% energized.`,
+    ];
+    if (safe.peakDay.heaviest || safe.peakDay.lightest) {
+        parts.push(
+            `Day rhythm: heaviest ${safe.peakDay.heaviest ?? 'none'}, lightest ${safe.peakDay.lightest ?? 'none'}.`,
+        );
+    }
+    if (safe.topContextLink) {
+        parts.push(`Context pattern: ${safe.topContextLink}`);
+    }
+    if (safe.driftHighlight) {
+        parts.push(`7-day drift pattern: ${safe.driftHighlight}`);
+    }
+    parts.push(
+        'Write the clearing field note JSON grounded strictly in these anonymous aggregates.',
+    );
+
+    return { system, user: parts.join(' ') };
+}
+
+export function validatePulseOverview(
+    raw: string,
+    fallback: PulseOverviewNarrative,
+): PulseOverviewOutcome {
+    try {
+        const parsed = extractJson(raw);
+        if (!parsed || typeof parsed !== 'object') throw new Error('Bad shape');
+        const value = parsed as Record<string, unknown>;
+        const headline = cleanPulseText(
+            value.headline,
+            MAX_PULSE_HEADLINE_CHARS,
+        );
+        const summary = cleanPulseText(value.summary, MAX_PULSE_SUMMARY_CHARS);
+        const gentleLine = cleanPulseText(
+            value.gentleLine,
+            MAX_PULSE_GENTLE_CHARS,
+        );
+        if (!headline || !summary || !gentleLine)
+            throw new Error('Bad narrative text');
+        if (
+            isBlockedText(headline) ||
+            isBlockedText(summary) ||
+            isBlockedText(gentleLine)
+        ) {
+            throw new Error('Blocked narrative');
+        }
+        if (!Array.isArray(value.highlights)) throw new Error('Bad highlights');
+        const highlights: PulseOverviewHighlight[] = [];
+        for (const item of value.highlights) {
+            if (!item || typeof item !== 'object')
+                throw new Error('Bad highlight item');
+            const h = item as Record<string, unknown>;
+            const tag = cleanPulseText(h.tag, MAX_PULSE_TAG_CHARS);
+            const text = cleanPulseText(h.text, MAX_PULSE_HIGHLIGHT_CHARS);
+            if (!tag || !text) throw new Error('Bad highlight fields');
+            if (isBlockedText(tag) || isBlockedText(text))
+                throw new Error('Blocked highlight');
+            highlights.push({ tag, text });
+        }
+        if (highlights.length < 2 || highlights.length > 3)
+            throw new Error('Bad highlight count');
+        return {
+            status: 'ok',
+            headline,
+            summary,
+            highlights,
+            gentleLine,
+        };
+    } catch {
+        return {
+            status: 'fallback',
+            reason: 'blocked',
+            ...fallback,
+        };
+    }
+}
+
 /** Split by code point so emoji and accents are never cut in half. */
 export function splitIntoChunks(text: string, size = 48): string[] {
     const chars = Array.from(text);

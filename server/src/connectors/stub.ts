@@ -107,12 +107,75 @@ function stubChatReply(userPrompt: string): string {
     return 'I am Mimu, your small blue slime companion. Whenever you feel ready, you can try the short check-in on the Check-in page for ideas shaped around your past 7 days.';
 }
 
+function stubPulseOverview(userPrompt: string): string {
+    const windowMatch = userPrompt.match(
+        /Clearing Pulse summary \((7d|30d|90d)\):\s*(\d+)\s+distinct people,\s*(\d+)\s+check-ins/i,
+    );
+    const windowCode = windowMatch?.[1] ?? '7d';
+    const people = windowMatch?.[2] ?? 'many';
+    const topFormMatch = userPrompt.match(
+        /Top Mimu forms:\s*([A-Za-z]+)\s*\([A-Z]{4}\)\s*(\d+)%/i,
+    );
+    const topFormName = topFormMatch?.[1];
+    const topFormPct = topFormMatch?.[2];
+    const splitMatch = userPrompt.match(
+        /Axis splits:\s*(\d+)%\s+rested,\s*(\d+)%\s+positive,\s*(\d+)%\s+calm,\s*(\d+)%\s+energized/i,
+    );
+    const rested = splitMatch?.[1] ?? '50';
+    const positive = splitMatch?.[2] ?? '50';
+    const calm = splitMatch?.[3] ?? '50';
+    const energized = splitMatch?.[4] ?? '50';
+    const driftMatch = userPrompt.match(/7-day drift pattern:\s*([^.]+\.)/i);
+    const contextMatch = userPrompt.match(/Context pattern:\s*([^.]+\.)/i);
+    const windowText =
+        windowCode === '30d'
+            ? 'the past 30 days'
+            : windowCode === '90d'
+              ? 'the past 90 days'
+              : 'the past 7 days';
+
+    const headline = topFormName
+        ? `${topFormName} shaped the clearing across ${windowText}.`
+        : `A calm look at the clearing across ${windowText}.`;
+    const summary = topFormName
+        ? `${topFormName} (${topFormPct}%) led ${people} anonymous check-ins over ${windowText}. About ${rested}% leaned rested and ${calm}% leaned calm.`
+        : `Across ${people} anonymous check-ins over ${windowText}, ${rested}% leaned rested, ${positive}% positive, ${calm}% calm, and ${energized}% energized.`;
+    const highlights = [
+        {
+            tag: 'Clearing balance',
+            text: `${rested}% leaned rested, ${positive}% positive, ${calm}% calm, and ${energized}% energized across ${windowText}.`,
+        },
+        {
+            tag: driftMatch ? 'Weekly drift' : 'Daily habits',
+            text:
+                driftMatch?.[1] ??
+                contextMatch?.[1] ??
+                'Small routines like steady sleep and unhurried breaks often show up alongside calmer check-ins.',
+        },
+    ];
+    if (driftMatch && contextMatch) {
+        highlights.push({
+            tag: 'Daily habits',
+            text: contextMatch[1]!,
+        });
+    }
+    return JSON.stringify({
+        headline,
+        summary,
+        highlights,
+        gentleLine:
+            'Every check-in is a snapshot of the past 7 days, and the weather always has room to shift.',
+    });
+}
+
 /** Deterministic zero-key adapter for local demos and automated tests. */
 export function createStubProvider(
     _config?: Partial<ConnectorConfig>,
 ): AIProvider {
     return async ({ user, responseMimeType }) => {
         if (responseMimeType === 'text/plain') return stubChatReply(user);
+        if (user.startsWith('Clearing Pulse summary ('))
+            return stubPulseOverview(user);
         return stubSuggestions(user);
     };
 }
