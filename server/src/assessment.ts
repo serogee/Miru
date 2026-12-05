@@ -7,7 +7,11 @@ import {
     type AnswerRow,
     type MimuForm,
 } from '../../shared/contracts.ts';
-import { displayCopy } from '../../shared/presentation.ts';
+import {
+    displayCopy,
+    shapeCodeOf,
+    undecidedShapeName,
+} from '../../shared/presentation.ts';
 import { canonicalMethod, resolveCalculator } from './calculators/index.ts';
 import type { Release, Reference } from './model.ts';
 import { calendarDay, completedYears, today } from './dates.ts';
@@ -243,15 +247,20 @@ export function calculate(
     const code = dimensions.every((d) => d.letter !== null)
         ? dimensions.map((d) => d.letter).join('')
         : null;
+    const shapeCode = shapeCodeOf({ dimensions });
     const body = determineBody(release, profile);
     const form = code ? publicForm(release, code, body.variant) : null;
     return ResultSchema.parse({
         status: code ? 'complete' : 'partial',
         code,
+        shapeCode,
         contextDimensions,
         contextCode,
         weeklyCode: code && contextCode ? `${code}-${contextCode}` : null,
-        name: form?.name || 'Your Mimu for this check-in',
+        name:
+            form?.name ||
+            undecidedShapeName(shapeCode) ||
+            'Your Mimu for this check-in',
         description:
             form?.description ||
             'Some dimensions have no numeric responses. Your selected answers are retained without assigning a complete form.',
