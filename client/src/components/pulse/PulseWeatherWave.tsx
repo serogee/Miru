@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
     PULSE_DIMENSIONS,
     type PulseDimensionId,
@@ -71,6 +71,12 @@ export function PulseWeatherWave({
         energy: true,
     });
     const [selectedIdx, setSelectedIdx] = useState<number | null>(null);
+    const [hoverPos, setHoverPos] = useState<{
+        x: number;
+        y: number;
+        flipBelow: boolean;
+    } | null>(null);
+    const chartRef = useRef<HTMLDivElement>(null);
 
     const plotW = W - PAD.left - PAD.right;
     const plotH = H - PAD.top - PAD.bottom;
@@ -83,14 +89,26 @@ export function PulseWeatherWave({
     };
 
     const points = wave.points;
-    const activePoint: PulseWavePoint | null =
-        points.length === 0
-            ? null
-            : points[
-                  selectedIdx !== null && selectedIdx < points.length
-                      ? selectedIdx
-                      : points.length - 1
-              ]!;
+    const hoveredPoint: PulseWavePoint | null =
+        selectedIdx !== null && selectedIdx < points.length
+            ? points[selectedIdx]!
+            : null;
+
+    function updateHoverPosition(clientX: number, clientY: number) {
+        const container = chartRef.current;
+        if (!container) return;
+        const rect = container.getBoundingClientRect();
+        const pad = 120;
+        const x = Math.max(
+            Math.min(pad, rect.width / 2),
+            Math.min(
+                rect.width - Math.min(pad, rect.width / 2),
+                clientX - rect.left,
+            ),
+        );
+        const y = Math.max(8, Math.min(rect.height - 8, clientY - rect.top));
+        setHoverPos({ x, y, flipBelow: y < 96 });
+    }
 
     const seriesPaths = useMemo(() => {
         return PULSE_DIMENSIONS.map((dim) => {
@@ -254,46 +272,72 @@ export function PulseWeatherWave({
                         })}
                     </div>
 
-                    {activePoint && (
-                        <div
-                            className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-paper-subtle bg-paper-raised px-3.5 py-2 text-xs"
-                            aria-live="polite"
-                        >
-                            <span className="font-semibold text-paper-ink">
-                                {shortDate(activePoint.date)} (
-                                {activePoint.entries} check-ins in rolling
-                                window)
-                            </span>
-                            <div className="flex flex-wrap gap-3 tabular-nums">
-                                {PULSE_DIMENSIONS.map((dim) => {
-                                    const val = activePoint[dim.id];
-                                    return (
-                                        <span
-                                            key={dim.id}
-                                            className="inline-flex items-center gap-1.5 text-paper-muted"
-                                        >
-                                            <span
-                                                aria-hidden="true"
-                                                className="size-2 rounded-full"
-                                                style={{
-                                                    backgroundColor:
-                                                        TRAIT_COLORS[dim.id],
-                                                }}
-                                            />
-                                            <span>{dim.wellnessLabel}:</span>
-                                            <strong className="text-paper-ink">
-                                                {typeof val === 'number'
-                                                    ? `T ${val.toFixed(1)}`
-                                                    : 'n/a'}
-                                            </strong>
-                                        </span>
-                                    );
-                                })}
-                            </div>
-                        </div>
-                    )}
+                    <span className="sr-only" aria-live="polite">
+                        {hoveredPoint
+                            ? `${shortDate(hoveredPoint.date)}, ${hoveredPoint.entries} check-ins in rolling window`
+                            : ''}
+                    </span>
 
-                    <div className="mt-4 w-full overflow-hidden">
+                    <div
+                        ref={chartRef}
+                        className="relative mt-4 w-full"
+                        onMouseLeave={() => {
+                            setSelectedIdx(null);
+                            setHoverPos(null);
+                        }}
+                    >
+                        {hoveredPoint && hoverPos && (
+                            <div
+                                data-wave-tooltip
+                                role="tooltip"
+                                style={{
+                                    left: hoverPos.x,
+                                    top: hoverPos.y,
+                                    transform: hoverPos.flipBelow
+                                        ? 'translate(-50%, 14px)'
+                                        : 'translate(-50%, calc(-100% - 14px))',
+                                }}
+                                className="pointer-events-none absolute z-20 w-[236px] rounded-lg border border-paper-border bg-paper px-3 py-2.5 text-xs text-paper-ink shadow-lg"
+                            >
+                                <p className="font-semibold text-paper-ink">
+                                    {shortDate(hoveredPoint.date)}
+                                </p>
+                                <p className="text-[11px] text-paper-muted">
+                                    {hoveredPoint.entries} check-ins in rolling
+                                    window
+                                </p>
+                                <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 tabular-nums">
+                                    {PULSE_DIMENSIONS.map((dim) => {
+                                        const val = hoveredPoint[dim.id];
+                                        return (
+                                            <div
+                                                key={dim.id}
+                                                className="flex items-center justify-between gap-1 text-[11px]"
+                                            >
+                                                <dt className="inline-flex items-center gap-1 text-paper-muted">
+                                                    <span
+                                                        aria-hidden="true"
+                                                        className="size-2 shrink-0 rounded-full"
+                                                        style={{
+                                                            backgroundColor:
+                                                                TRAIT_COLORS[
+                                                                    dim.id
+                                                                ],
+                                                        }}
+                                                    />
+                                                    {dim.wellnessLabel}
+                                                </dt>
+                                                <dd className="font-semibold text-paper-ink">
+                                                    {typeof val === 'number'
+                                                        ? `T ${val.toFixed(1)}`
+                                                        : 'n/a'}
+                                                </dd>
+                                            </div>
+                                        );
+                                    })}
+                                </dl>
+                            </div>
+                        )}
                         <svg
                             viewBox={`0 0 ${W} ${H}`}
                             role="img"
@@ -361,7 +405,7 @@ export function PulseWeatherWave({
                                     plotW / Math.max(1, points.length),
                                 );
                                 const isSelected =
-                                    activePoint?.date === pt.date;
+                                    hoveredPoint?.date === pt.date;
                                 return (
                                     <g key={pt.date}>
                                         {isSelected && (
@@ -404,10 +448,26 @@ export function PulseWeatherWave({
                                             height={plotH}
                                             fill="transparent"
                                             className="cursor-pointer"
-                                            onMouseEnter={() =>
-                                                setSelectedIdx(idx)
-                                            }
-                                            onClick={() => setSelectedIdx(idx)}
+                                            onMouseEnter={(event) => {
+                                                setSelectedIdx(idx);
+                                                updateHoverPosition(
+                                                    event.clientX,
+                                                    event.clientY,
+                                                );
+                                            }}
+                                            onMouseMove={(event) => {
+                                                updateHoverPosition(
+                                                    event.clientX,
+                                                    event.clientY,
+                                                );
+                                            }}
+                                            onClick={(event) => {
+                                                setSelectedIdx(idx);
+                                                updateHoverPosition(
+                                                    event.clientX,
+                                                    event.clientY,
+                                                );
+                                            }}
                                         />
                                     </g>
                                 );
