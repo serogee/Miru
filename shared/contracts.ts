@@ -164,6 +164,15 @@ export const ResultSchema = z
     .object({
         status: z.enum(['complete', 'partial']),
         code: z.string().nullable(),
+        /**
+         * One character per dimension: its letter, or `?` when the answers
+         * left it undecided. Results saved before this field existed leave it
+         * out, so read it through `shapeCodeOf`.
+         */
+        shapeCode: z
+            .string()
+            .regex(/^[A-Za-z?]+$/)
+            .optional(),
         name: z.string(),
         description: z.string(),
         dimensions: z.array(DimensionSchema),
