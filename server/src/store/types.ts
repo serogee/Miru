@@ -16,6 +16,7 @@ import {
     type Reflection,
 } from '../../../shared/contracts.ts';
 import type { BadgeDay, EarnedBadge } from '../../../shared/badges.ts';
+import { DEFAULT_REMINDER_TIME } from '../../../shared/reminder.ts';
 
 export const defaultPreferences: Preferences = {
     weekStartsOn: 1,
@@ -25,6 +26,8 @@ export const defaultPreferences: Preferences = {
     bodyProportion: 'original',
     theme: 'system',
     timeZone: null,
+    reminderEnabled: false,
+    reminderTime: DEFAULT_REMINDER_TIME,
 };
 
 export const OwnerSchema = z

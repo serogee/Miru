@@ -9,6 +9,7 @@ import {
     ProfileSchema,
     ThemeSchema,
 } from '../../../shared/contracts.ts';
+import { REMINDER_TIME_PATTERN } from '../../../shared/reminder.ts';
 import { validateProfile } from '../assessment.ts';
 import { completedYears, normalizeTimeZone, today } from '../dates.ts';
 import { ServiceError } from '../errors.ts';
@@ -276,12 +277,19 @@ export function registerAccountRoutes(
             bodyProportion: true,
             theme: true,
             timeZone: true,
+            reminderEnabled: true,
+            reminderTime: true,
         })
             .extend({
                 autoAdvance: z.boolean().optional(),
                 bodyProportion: BodyProportionSchema.optional(),
                 theme: ThemeSchema.optional(),
                 timeZone: z.string().nullable().optional(),
+                reminderEnabled: z.boolean().optional(),
+                reminderTime: z
+                    .string()
+                    .regex(REMINDER_TIME_PATTERN)
+                    .optional(),
             })
             .parse(request.body);
         const normalizedTz =

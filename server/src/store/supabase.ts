@@ -61,6 +61,8 @@ type SettingsRow = {
     body_proportion: string;
     theme: string;
     time_zone?: string | null;
+    reminder_enabled?: boolean | null;
+    reminder_time?: string | null;
 };
 
 type CheckinSessionRow = {
@@ -227,7 +229,7 @@ export async function readLiveSettings(
     const rest = userRestConfig(config);
     if (!rest) return null;
     try {
-        const url = `${rest.base}/rest/v1/user_settings?user_id=eq.${encodeURIComponent(userId)}&select=week_starts_on,reduced_motion,suggestions,auto_advance,body_proportion,theme,time_zone&limit=1`;
+        const url = `${rest.base}/rest/v1/user_settings?user_id=eq.${encodeURIComponent(userId)}&select=week_starts_on,reduced_motion,suggestions,auto_advance,body_proportion,theme,time_zone,reminder_enabled,reminder_time&limit=1`;
         const response = await fetch(url, {
             headers: userHeaders(accessToken, rest.anonKey),
             signal: AbortSignal.timeout(8000),
@@ -244,6 +246,11 @@ export async function readLiveSettings(
             bodyProportion: row.body_proportion,
             theme: row.theme,
             timeZone: row.time_zone ?? null,
+            reminderEnabled: row.reminder_enabled ?? false,
+            // Postgres returns time values as HH:MM:SS.
+            ...(row.reminder_time
+                ? { reminderTime: row.reminder_time.slice(0, 5) }
+                : {}),
         });
         return parsed.success ? parsed.data : null;
     } catch {
@@ -283,6 +290,8 @@ export async function writeLiveSettings(
                 body_proportion: preferences.bodyProportion,
                 theme: preferences.theme,
                 time_zone: preferences.timeZone,
+                reminder_enabled: preferences.reminderEnabled,
+                reminder_time: preferences.reminderTime,
                 updated_at: new Date().toISOString(),
             }),
             signal: AbortSignal.timeout(8000),
