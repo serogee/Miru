@@ -262,3 +262,23 @@ test('a saved check-in keeps the outfit it started with', async (t) => {
     ).json();
     assert.equal(next.outfit, null);
 });
+
+test('opening a finished week recap gives Dew once and needs a check-in that week', async (t) => {
+    const { call, setDay, checkIn, wallet } = await setup(t);
+    await setDay('2026-12-20');
+    await checkIn();
+    const open = (weekStart: string) =>
+        call('POST', `/api/v1/recaps/${weekStart}/open`);
+    // Weeks start on Monday by default, so Dec 14 to Dec 20 is still going.
+    assert.equal((await open('2026-12-14')).statusCode, 409);
+    await setDay('2026-12-21');
+    const opened = await open('2026-12-14');
+    assert.equal(opened.statusCode, 200, opened.body);
+    assert.equal((opened.json() as Wallet).balance, 50 + 15 + 25);
+    assert.equal(((await open('2026-12-14')).json() as Wallet).balance, 90);
+    assert.equal((await open('2026-12-07')).statusCode, 404);
+    assert.equal((await open('2026-12-15')).statusCode, 400);
+    assert.ok(
+        (await wallet()).entries.some((e) => e.eventKey === 'recap:2026-12-14'),
+    );
+});
