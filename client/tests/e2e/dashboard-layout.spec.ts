@@ -187,11 +187,16 @@ for (const viewport of [
                         exact: true,
                     }),
                 ).not.toBeVisible();
-                expect(
-                    (await page
-                        .getByRole('link', { name: 'Check in', exact: true })
-                        .boundingBox())!.width,
-                ).toBeLessThanOrEqual(90);
+                await expect(
+                    page.locator('header [data-header-checkin]'),
+                ).toBeHidden();
+                await page.locator('[data-account-menu-trigger]').click();
+                const menuCheckin = page.locator(
+                    'nav[aria-label="Account navigation"] [data-menu-checkin]',
+                );
+                await expect(menuCheckin).toBeVisible();
+                await expect(menuCheckin).toHaveText(/New check-in/);
+                await page.keyboard.press('Escape');
                 await page.screenshot({
                     path: testInfo.outputPath('clearing-collapsed.png'),
                 });
@@ -283,6 +288,23 @@ for (const viewport of [
             expect(geometry.aiTop).toBeGreaterThanOrEqual(
                 geometry.statisticsBottom,
             );
+            if (viewport.width > 760) {
+                const headerOrder = await page.evaluate(() => {
+                    const account = document
+                        .querySelector('[data-account-menu-trigger]')!
+                        .getBoundingClientRect();
+                    const checkin = document
+                        .querySelector('header [data-header-checkin]')!
+                        .getBoundingClientRect();
+                    return {
+                        accountRight: account.right,
+                        checkinLeft: checkin.left,
+                    };
+                });
+                expect(headerOrder.checkinLeft).toBeGreaterThanOrEqual(
+                    headerOrder.accountRight,
+                );
+            }
             if (viewport.width >= 640) {
                 expect(geometry.aiBottom).toBeLessThanOrEqual(
                     geometry.actionsTop,
@@ -320,10 +342,18 @@ for (const viewport of [
                         exact: true,
                     })
                     .boundingBox())!;
-                expect(row.x).toBeGreaterThanOrEqual(
-                    leftAction.x + leftAction.width,
+                expect(leftAction.x + leftAction.width).toBeLessThanOrEqual(
+                    rightAction.x + 1,
                 );
-                expect(row.x + row.width).toBeLessThanOrEqual(rightAction.x);
+                expect(rightAction.x + rightAction.width).toBeLessThanOrEqual(
+                    row.x + 1,
+                );
+                expect(
+                    Math.abs(row.x - geometry.statisticsLeft),
+                ).toBeLessThanOrEqual(1);
+                expect(
+                    Math.abs(row.x + row.width - geometry.statisticsRight),
+                ).toBeLessThanOrEqual(1);
                 await tools
                     .getByRole('button', { name: 'Trends', exact: true })
                     .click();
@@ -593,5 +623,60 @@ test.describe('signed-in mobile dashboard regressions', () => {
         const signOut = menu.getByRole('button', { name: /Sign out/i });
         await signOut.scrollIntoViewIfNeeded();
         await expect(signOut).toBeInViewport({ ratio: 1 });
+    });
+
+    test('floating welcome-back notice keeps Mimu position stable and stays dismissed across reload', async ({
+        page,
+    }) => {
+        await page.setViewportSize({ width: 1280, height: 800 });
+        await previewLogin(page, 'returning');
+        const history = (
+            await (
+                await page.request.get('/api/v1/reflections?limit=50')
+            ).json()
+        ).items;
+        const olderOnly = history.slice(4);
+        await page.route('**/api/v1/reflections?*', async (route) => {
+            await route.fulfill({
+                status: 200,
+                contentType: 'application/json',
+                body: JSON.stringify({ items: olderOnly, nextCursor: null }),
+            });
+        });
+
+        await page.goto('/dashboard');
+        const slot = page.locator('[data-clearing-notice]');
+        await expect(slot).toHaveAttribute('aria-live', 'polite');
+        const welcome = slot.locator('[data-welcome-back]');
+        await expect(welcome).toBeVisible();
+        const noticeBox = (await welcome.boundingBox())!;
+        expect(noticeBox.width).toBeLessThanOrEqual(340.5);
+
+        const portrait = page.locator('[data-clearing-scene] :is(img, canvas)');
+        await expect(portrait).toBeVisible();
+        const withNoticeBox = (await portrait.boundingBox())!;
+
+        await welcome
+            .getByRole('button', { name: 'Dismiss', exact: true })
+            .click();
+        await expect(welcome).toHaveCount(0);
+
+        const withoutNoticeBox = (await portrait.boundingBox())!;
+        expect(
+            Math.abs(withNoticeBox.x - withoutNoticeBox.x),
+        ).toBeLessThanOrEqual(0.5);
+        expect(
+            Math.abs(withNoticeBox.y - withoutNoticeBox.y),
+        ).toBeLessThanOrEqual(0.5);
+        expect(
+            Math.abs(withNoticeBox.width - withoutNoticeBox.width),
+        ).toBeLessThanOrEqual(0.5);
+        expect(
+            Math.abs(withNoticeBox.height - withoutNoticeBox.height),
+        ).toBeLessThanOrEqual(0.5);
+
+        await page.reload();
+        await expect(portrait).toBeVisible();
+        await expect(page.locator('[data-welcome-back]')).toHaveCount(0);
     });
 });

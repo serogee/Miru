@@ -165,7 +165,7 @@ export function ResultDetails({ record }: { record: Reflection }) {
             <section>
                 <h3 className="font-display text-xl">Form and build</h3>
                 <p className="mt-3">{result.description}</p>
-                <dl className="mt-4 grid grid-cols-2 gap-4 border-y border-[#b6c59b] py-4 text-xs">
+                <dl className="mt-4 grid grid-cols-2 gap-4 border-y border-paper-border py-4 text-xs">
                     <div>
                         <dt>Form code</dt>
                         <dd className="mt-1 font-semibold">
@@ -190,7 +190,7 @@ export function ResultDetails({ record }: { record: Reflection }) {
                 {tScoreDimensions.length > 0 && (
                     <dl
                         data-tscore-details
-                        className="mt-4 grid gap-2 border-t border-[#b6c59b] pt-4 text-xs"
+                        className="mt-4 grid gap-2 border-t border-paper-border pt-4 text-xs"
                     >
                         {tScoreDimensions.map((d) => {
                             const rounded = Math.round(d.tScore!);
@@ -211,7 +211,7 @@ export function ResultDetails({ record }: { record: Reflection }) {
                                         {d.nearCut && (
                                             <span
                                                 data-near-cut
-                                                className="ml-1.5 inline-block rounded border border-[#9db494] bg-[#eaf0dc] px-1.5 py-0.5 text-[10px] font-medium text-[#385247]"
+                                                className="ml-1.5 inline-block rounded border border-paper-border bg-paper-accent px-1.5 py-0.5 text-[10px] font-medium text-paper-muted"
                                             >
                                                 Near the cut
                                             </span>
@@ -270,7 +270,7 @@ export function ResultDetails({ record }: { record: Reflection }) {
                     </p>
                 )}
             </section>
-            <details className="border-t border-[#b6c59b] pt-2">
+            <details className="border-t border-paper-border pt-2">
                 <summary className="min-h-11 cursor-pointer py-3 text-xs hover:underline">
                     Assessment details
                 </summary>
@@ -338,7 +338,7 @@ export function AnswersPanel({
     const uncertain = answers.filter((a) => a.notSure).length;
     return (
         <div className="grid gap-6">
-            <div className="border-b border-[#b6c59b] pb-4">
+            <div className="border-b border-paper-border pb-4">
                 <p className="text-sm">{entryDateLabel(record.entryDate)}</p>
                 <p className="mt-2 text-xs">
                     {answers.length - uncertain} numeric answers | {uncertain}{' '}
@@ -364,20 +364,20 @@ export function AnswersPanel({
                             />
                             {rows[0].category}
                         </h3>
-                        <ol className="divide-y divide-[#c4cfb2]">
+                        <ol className="divide-y divide-paper-subtle">
                             {rows.map((answer) => (
                                 <li
                                     key={answer.questionId}
                                     className="grid gap-2 py-3 first:pt-0 sm:grid-cols-[1fr_130px] sm:gap-6"
                                 >
                                     <p className="flex gap-3 text-sm leading-relaxed">
-                                        <span className="w-5 shrink-0 text-xs tabular-nums text-[#476650]">
+                                        <span className="w-5 shrink-0 text-xs tabular-nums text-paper-muted">
                                             {answers.indexOf(answer) + 1}
                                         </span>
                                         <span>{answer.question}</span>
                                     </p>
                                     <p
-                                        className={`pl-8 text-sm font-semibold sm:pl-0 ${answer.notSure ? 'text-[#526553]' : ''}`}
+                                        className={`pl-8 text-sm font-semibold sm:pl-0 ${answer.notSure ? 'text-paper-muted' : ''}`}
                                     >
                                         {answer.choice}
                                     </p>
@@ -387,13 +387,13 @@ export function AnswersPanel({
                     </section>
                 );
             })}
-            <section className="rounded border border-[#b6c59b] bg-[#e9edd9] p-4">
+            <section className="rounded border border-paper-border bg-paper-sunken p-4">
                 <h3 className="font-display text-xl">Check-in note</h3>
                 <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed">
                     {data.value.note || 'No note added for this check-in.'}
                 </p>
             </section>
-            <details className="border-t border-[#b6c59b] pt-2">
+            <details className="border-t border-paper-border pt-2">
                 <summary className="min-h-11 cursor-pointer py-3 text-xs hover:underline">
                     Assessment details
                 </summary>
@@ -484,7 +484,7 @@ export function ComparePanel({
                 {[current, other].map((item) => (
                     <section
                         key={item.id}
-                        className="min-w-0 rounded border border-[#8fa57e] p-4"
+                        className="min-w-0 rounded border border-paper-border p-4"
                     >
                         <Portrait
                             rig={resultRig(item.result)}
@@ -512,7 +512,7 @@ export function ComparePanel({
                 <section
                     data-tscore-comparison
                     aria-label="T-score comparison"
-                    className="mt-5 rounded border border-[#b6c59b] bg-[#e9edd9] p-4"
+                    className="mt-5 rounded border border-paper-border bg-paper-sunken p-4"
                 >
                     <h3 className="font-display text-lg">T-score shifts</h3>
                     <dl className="mt-3 grid gap-2 text-xs">
@@ -539,7 +539,7 @@ export function ComparePanel({
                             );
                         })}
                     </dl>
-                    <p className="mt-3 text-xs leading-relaxed text-[#385247]">
+                    <p className="mt-3 text-xs leading-relaxed text-paper-muted">
                         Short 4-item PROMIS forms carry a standard error of
                         about 3 to 5 points. Across entries at least{' '}
                         {MIN_COMPARE_DAYS} days apart on the same release, a
@@ -552,7 +552,7 @@ export function ComparePanel({
             {comparison?.kind === 'too-close' && (
                 <p
                     data-tscore-comparison-gap
-                    className="mt-4 text-xs leading-relaxed text-[#385247]"
+                    className="mt-4 text-xs leading-relaxed text-paper-muted"
                 >
                     T-score shift notes appear for entries at least{' '}
                     {MIN_COMPARE_DAYS} days apart so their 7-day recall windows

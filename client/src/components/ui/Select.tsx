@@ -19,6 +19,16 @@ type Props = Omit<
     onChange?: (event: { target: { value: string } }) => void;
 };
 
+const SEARCHABLE_MIN = 8;
+
+function normalize(value: string) {
+    return value.toLowerCase().replace(/[_/]/g, ' ').trim();
+}
+
+function matchesQuery(label: string, query: string) {
+    return normalize(label).includes(normalize(query));
+}
+
 function text(node: ReactNode): string {
     return Children.toArray(node)
         .map((value) =>
@@ -38,7 +48,8 @@ export function Select({
     disabled,
     ...props
 }: Props) {
-    const [open, setOpen] = useState(false);
+    const [open, setOpenState] = useState(false);
+    const [query, setQuery] = useState('');
     const options = Children.toArray(children)
         .filter(
             isValidElement<{
@@ -56,6 +67,16 @@ export function Select({
         (option) => option.value === String(value),
     );
     const [active, setActive] = useState(selected);
+    const searchable = options.length >= SEARCHABLE_MIN;
+    const filtering = searchable && open;
+    const shown = options
+        .map((option, index) => ({ option, index }))
+        .filter(
+            ({ option }) => !filtering || matchesQuery(option.label, query),
+        );
+    const enabled = shown
+        .filter(({ option }) => !option.disabled)
+        .map(({ index }) => index);
     const [position, setPosition] = useState({
         top: 0,
         left: 0,
@@ -67,6 +88,11 @@ export function Select({
     const list = useRef<HTMLDivElement>(null);
     const listId = useId();
     const search = useRef({ text: '', time: 0 });
+
+    function setOpen(next: boolean) {
+        setOpenState(next);
+        if (!next) setQuery('');
+    }
 
     useLayoutEffect(() => {
         if (!open) return;
@@ -146,7 +172,9 @@ export function Select({
                 aria-expanded={open}
                 aria-controls={listId}
                 aria-haspopup="listbox"
-                aria-activedescendant={open ? `${listId}-${active}` : undefined}
+                aria-activedescendant={
+                    open && !filtering ? `${listId}-${active}` : undefined
+                }
                 className={`${className || ''} flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 text-left transition-colors`}
                 onClick={() => {
                     setActive(selected >= 0 ? selected : 0);
@@ -208,6 +236,24 @@ export function Select({
                     if (
                         event.key.length === 1 &&
                         !event.ctrlKey &&
+                        !event.metaKey &&
+                        searchable
+                    ) {
+                        event.preventDefault();
+                        setQuery(event.key);
+                        setActive(
+                            options.findIndex(
+                                (option) =>
+                                    !option.disabled &&
+                                    matchesQuery(option.label, event.key),
+                            ),
+                        );
+                        setOpenState(true);
+                        return;
+                    }
+                    if (
+                        event.key.length === 1 &&
+                        !event.ctrlKey &&
                         !event.metaKey
                     ) {
                         const now = Date.now();
@@ -240,6 +286,87 @@ export function Select({
                     aria-hidden="true"
                 />
             </button>
+            {filtering && (
+                <input
+                    autoFocus
+                    type="text"
+                    role="combobox"
+                    autoComplete="off"
+                    spellCheck={false}
+                    aria-label={props['aria-label'] || 'Filter options'}
+                    aria-expanded={open}
+                    aria-controls={listId}
+                    aria-autocomplete="list"
+                    aria-activedescendant={
+                        enabled.includes(active)
+                            ? `${listId}-${active}`
+                            : undefined
+                    }
+                    placeholder={options[selected]?.label}
+                    value={query}
+                    className={`${className || ''} absolute inset-0 w-full focus:outline-2 focus:outline-offset-2 focus:outline-current`}
+                    onChange={(event) => {
+                        const next = event.target.value;
+                        setQuery(next);
+                        setActive(
+                            options.findIndex(
+                                (option) =>
+                                    !option.disabled &&
+                                    matchesQuery(option.label, next),
+                            ),
+                        );
+                    }}
+                    onKeyDown={(event) => {
+                        if (event.key === 'Tab') {
+                            setOpen(false);
+                            return;
+                        }
+                        if (event.key === 'Escape') {
+                            event.preventDefault();
+                            event.stopPropagation();
+                            setOpen(false);
+                            trigger.current?.focus({ preventScroll: true });
+                            return;
+                        }
+                        if (
+                            event.key === 'ArrowDown' ||
+                            event.key === 'ArrowUp'
+                        ) {
+                            event.preventDefault();
+                            if (enabled.length === 0) return;
+                            const current = enabled.indexOf(active);
+                            setActive(
+                                current < 0
+                                    ? enabled[
+                                          event.key === 'ArrowDown'
+                                              ? 0
+                                              : enabled.length - 1
+                                      ]
+                                    : enabled[
+                                          Math.max(
+                                              0,
+                                              Math.min(
+                                                  enabled.length - 1,
+                                                  current +
+                                                      (event.key === 'ArrowDown'
+                                                          ? 1
+                                                          : -1),
+                                              ),
+                                          )
+                                      ],
+                            );
+                            return;
+                        }
+                        if (event.key === 'Enter') {
+                            event.preventDefault();
+                            const pick = enabled.includes(active)
+                                ? active
+                                : enabled[0];
+                            if (pick !== undefined) choose(pick);
+                        }
+                    }}
+                />
+            )}
             {open && (
                 <div
                     ref={list}
@@ -247,9 +374,16 @@ export function Select({
                     role="listbox"
                     aria-label={props['aria-label'] || 'Options'}
                     style={position}
+                    onPointerDown={(event) => event.preventDefault()}
+                    onMouseDown={(event) => event.preventDefault()}
                     className="fixed z-50 overflow-y-auto overscroll-contain rounded-xl border border-mint/25 bg-[#0b3538] p-1.5 text-cream shadow-2xl"
                 >
-                    {options.map((option, index) => (
+                    {shown.length === 0 && (
+                        <div className="px-3 py-2 text-sm opacity-75">
+                            No matches
+                        </div>
+                    )}
+                    {shown.map(({ option, index }) => (
                         <div
                             key={option.value}
                             id={`${listId}-${index}`}

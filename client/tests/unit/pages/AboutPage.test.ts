@@ -44,19 +44,21 @@ function mockServices(isDemo: boolean, theme?: 'light' | 'dark') {
 describe('AboutPage', () => {
     beforeEach(() => {
         vi.resetModules();
+        localStorage.clear();
+        delete document.documentElement.dataset.theme;
     });
     afterEach(() => {
         cleanup();
         vi.doUnmock('../../../src/app/Services');
     });
 
-    it('renders Field Dossier heading, featured animated Mimu, contributors, built-with icons, and light theme by default', async () => {
+    it('renders Field Dossier heading, featured animated Mimu, contributors, built-with icons, and system-dark default', async () => {
         mockServices(false);
         const { AboutPage } = await import('../../../src/pages/AboutPage');
         render(createElement(MemoryRouter, null, createElement(AboutPage)));
 
         const main = screen.getByRole('main');
-        expect(main.getAttribute('data-about-theme')).toBe('light');
+        expect(main.getAttribute('data-about-theme')).toBe('dark');
         expect(main.textContent).not.toMatch(/[\u2014\u2013\u00B7]/);
         expect(
             screen.getByRole('heading', { name: 'About the project.' }),
@@ -123,7 +125,7 @@ describe('AboutPage', () => {
         expect(screen.getByText(/local development demo/i)).toBeTruthy();
     });
 
-    it('renders dark theme across both crew and dossier cards when account preference is dark', async () => {
+    it('renders semantic token surfaces and dark theme when account preference is dark', async () => {
         mockServices(false, 'dark');
         const { AboutPage } = await import('../../../src/pages/AboutPage');
         render(createElement(MemoryRouter, null, createElement(AboutPage)));
@@ -133,9 +135,9 @@ describe('AboutPage', () => {
         );
         expect(
             screen.getByText('@mimu').closest('article')?.className,
-        ).toContain('bg-[#0d373b]');
+        ).toContain('bg-paper');
         expect(
             screen.getByText('DOSSIER #001').closest('aside')?.className,
-        ).toContain('bg-[#0d373b]');
+        ).toContain('bg-paper');
     });
 });

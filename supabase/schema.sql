@@ -24,8 +24,8 @@ create table user_settings (
   auto_advance boolean not null default true,
   body_proportion text not null default 'original'
     check (body_proportion in ('original', 'chibi', 'lanky', 'stubby', 'sprout')),
-  theme text not null default 'light'
-    check (theme in ('light', 'dark')),
+  theme text not null default 'system'
+    check (theme in ('light', 'dark', 'system')),
   time_zone text,
   created_at timestamptz default now(),
   updated_at timestamptz default now(),

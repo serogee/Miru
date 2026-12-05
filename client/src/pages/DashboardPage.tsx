@@ -47,9 +47,34 @@ type Panel =
     | 'rollover'
     | null;
 
+const WELCOME_BACK_DISMISS_PREFIX = 'miru-welcome-back-dismissed:';
+
+function readWelcomeBackDismissedDay(accountKey: string): string | null {
+    try {
+        return localStorage.getItem(WELCOME_BACK_DISMISS_PREFIX + accountKey);
+    } catch {
+        return null;
+    }
+}
+
+function saveWelcomeBackDismissedDay(accountKey: string, day: string): void {
+    try {
+        localStorage.setItem(WELCOME_BACK_DISMISS_PREFIX + accountKey, day);
+    } catch {
+        // localStorage unavailable.
+    }
+}
+
 export function DashboardPage() {
-    const { api, account, accountError, refreshAccount, signedIn, isDemo } =
-        useServices();
+    const {
+        api,
+        account,
+        authUser,
+        accountError,
+        refreshAccount,
+        signedIn,
+        isDemo,
+    } = useServices();
     const historyCursor = useRef<string | null>(null);
     const navigate = useNavigate();
     const [params, setParams] = useSearchParams();
@@ -71,7 +96,13 @@ export function DashboardPage() {
     const [rollover, setRollover] = useState<NonNullable<
         ApiError['midnightRollover']
     > | null>(null);
-    const [welcomeBackDismissed, setWelcomeBackDismissed] = useState(false);
+    const welcomeBackKey = authUser?.id || (account?.demo ? 'demo' : 'account');
+    const [welcomeBackDismissedDay, setWelcomeBackDismissedDay] = useState<
+        string | null
+    >(() => readWelcomeBackDismissedDay(welcomeBackKey));
+    useEffect(() => {
+        setWelcomeBackDismissedDay(readWelcomeBackDismissedDay(welcomeBackKey));
+    }, [welcomeBackKey]);
     const saveKey = useRef(crypto.randomUUID()),
         replaceKey = useRef(crypto.randomUUID()),
         rolloverKey = useRef(crypto.randomUUID());
@@ -365,12 +396,17 @@ export function DashboardPage() {
     const weekStartsOn = account?.preferences.weekStartsOn ?? 1;
     const weekGroups = groupEntriesByWeek(items, weekStartsOn);
     const latestSaved = items[0];
+    const welcomeBackDismissed = welcomeBackDismissedDay === todayStr;
     const showWelcomeBack =
         signedIn &&
         !isPreview &&
         !welcomeBackDismissed &&
         Boolean(latestSaved) &&
         daysBetween(latestSaved.entryDate, todayStr) > 7;
+    function dismissWelcomeBack() {
+        saveWelcomeBackDismissedDay(welcomeBackKey, todayStr);
+        setWelcomeBackDismissedDay(todayStr);
+    }
     const historyContent = (
         <>
             <h2 className="font-display text-2xl">Saved check-ins</h2>
@@ -496,33 +532,17 @@ export function DashboardPage() {
                 className="pointer-events-none absolute inset-0 h-full w-full object-cover object-bottom opacity-80 [image-rendering:pixelated]"
             />
             <Header
-                caption="My reflections"
                 actions={
-                    <>
-                        <button
-                            className={
-                                quiet +
-                                ' size-11 px-0 hover:text-mint lg:hidden'
-                            }
-                            aria-label="Saved check-ins"
-                            title="Saved check-ins"
-                            onClick={() => open('history')}
-                        >
-                            <History className="size-4" aria-hidden="true" />
-                        </button>
-                        <Link
-                            className={
-                                primary +
-                                ' whitespace-nowrap max-sm:px-3 max-sm:py-2 max-[359px]:px-2.5'
-                            }
-                            to="/checkin"
-                        >
-                            <span className="sm:hidden">Check in</span>
-                            <span className="hidden sm:inline">
-                                New check-in
-                            </span>
-                        </Link>
-                    </>
+                    <button
+                        className={
+                            quiet + ' size-11 px-0 hover:text-mint lg:hidden'
+                        }
+                        aria-label="Saved check-ins"
+                        title="Saved check-ins"
+                        onClick={() => open('history')}
+                    >
+                        <History className="size-4" aria-hidden="true" />
+                    </button>
                 }
             />
             <div className="relative flex min-h-0 flex-1">
@@ -575,46 +595,46 @@ export function DashboardPage() {
                       selectedId ? (
                         <Loading message="Finding your clearing…" />
                     ) : record ? (
-                        <>
-                            {showWelcomeBack && (
-                                <div
-                                    data-welcome-back
-                                    role="status"
-                                    className="mx-auto mb-2 flex w-full max-w-[1130px] shrink-0 flex-wrap items-center justify-between gap-2 rounded border border-[#6e8975] bg-[#123d3e]/95 px-4 py-2 text-xs text-cream"
-                                >
-                                    <p className="leading-relaxed">
-                                        Welcome back. It has been a little while
-                                        since your last check-in. You can pick
-                                        up whenever you feel ready, with no
-                                        catch-up needed.
-                                    </p>
-                                    <button
-                                        type="button"
-                                        className={quiet + ' min-h-8 py-1'}
-                                        onClick={() =>
-                                            setWelcomeBackDismissed(true)
-                                        }
+                        <ReflectionOverview
+                            record={record}
+                            preview={isPreview}
+                            signedIn={signedIn}
+                            sessionId={sessionId}
+                            busy={actionBusy}
+                            buildChanged={params.get('buildChanged') === '1'}
+                            canUpdate={
+                                !isPreview && record.entryDate === todayStr
+                            }
+                            notice={
+                                showWelcomeBack ? (
+                                    <div
+                                        data-welcome-back
+                                        role="status"
+                                        className="miru-toast pointer-events-auto w-full max-w-[340px] rounded border border-[#6e8975] bg-[#123d3e] px-3.5 py-3 text-xs text-cream shadow-[0_6px_20px_rgba(4,30,32,0.35)]"
                                     >
-                                        Dismiss
-                                    </button>
-                                </div>
-                            )}
-                            <ReflectionOverview
-                                record={record}
-                                preview={isPreview}
-                                signedIn={signedIn}
-                                sessionId={sessionId}
-                                busy={actionBusy}
-                                buildChanged={
-                                    params.get('buildChanged') === '1'
-                                }
-                                canUpdate={
-                                    !isPreview && record.entryDate === todayStr
-                                }
-                                save={() => save()}
-                                open={open}
-                            />
-                        </>
+                                        <div className="flex items-start gap-3">
+                                            <p className="min-w-0 flex-1 leading-relaxed">
+                                                Welcome back. It has been a
+                                                little while since your last
+                                                check-in. You can pick up
+                                                whenever you feel ready, with no
+                                                catch-up needed.
+                                            </p>
+                                            <button
+                                                type="button"
+                                                aria-label="Dismiss"
+                                                className="-mr-1 -mt-1 rounded px-1.5 text-base leading-none text-cream/70 hover:text-cream"
+                                                onClick={dismissWelcomeBack}
+                                            >
+                                                ×
+                                            </button>
+                                        </div>
+                                    </div>
+                                ) : null
+                            }
+                            save={() => save()}
+                            open={open}
+                        />
                     ) : (
                         <div className="m-auto grid max-w-lg justify-items-center text-center">
                             <SeatedMimu className="h-[min(24dvh,180px)] w-40" />

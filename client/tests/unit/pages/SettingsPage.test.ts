@@ -13,6 +13,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 describe('SettingsPage preferences', () => {
     beforeEach(() => {
         vi.resetModules();
+        localStorage.clear();
+        delete document.documentElement.dataset.theme;
     });
 
     afterEach(() => {
@@ -20,7 +22,7 @@ describe('SettingsPage preferences', () => {
         vi.doUnmock('../../../src/app/Services');
     });
 
-    it('toggles Dark mode and saves theme preference', async () => {
+    it('switches Theme choice and saves theme preference', async () => {
         const savePreferences = vi.fn(async (preferences) => preferences);
         const setAccount = vi.fn();
         const account = {
@@ -67,11 +69,13 @@ describe('SettingsPage preferences', () => {
             await import('../../../src/pages/AccountPages');
         render(createElement(MemoryRouter, null, createElement(SettingsPage)));
 
-        const toggle = screen.getByRole('switch', { name: /Dark mode/i });
-        expect(toggle.getAttribute('aria-checked')).toBe('false');
+        const lightRadio = screen.getByRole('radio', { name: 'Light' });
+        const darkRadio = screen.getByRole('radio', { name: 'Dark' });
+        expect(lightRadio.getAttribute('aria-checked')).toBe('true');
+        expect(darkRadio.getAttribute('aria-checked')).toBe('false');
 
-        fireEvent.click(toggle);
-        expect(toggle.getAttribute('aria-checked')).toBe('true');
+        fireEvent.click(darkRadio);
+        expect(darkRadio.getAttribute('aria-checked')).toBe('true');
 
         const tzSelect = screen.getByLabelText('Time zone');
         expect(tzSelect.getAttribute('data-value')).toBe('UTC');

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { Check, Copy, Heart, Mail } from 'lucide-react';
 import { useServices } from '../app/Services';
+import { useResolvedTheme } from '../lib/theme';
 import {
     Header,
     inputStyle,
@@ -12,13 +13,13 @@ import {
 import clearingBanner from '../assets/images/home/clearing-base-wide.webp';
 
 const CONTACT_EMAIL = 'miru.mimu.dev@gmail.com';
+const MAX_WEB_COMPOSE_URL_LENGTH = 1800;
 const TOPICS = ['General', 'Bug', 'Privacy'] as const;
 type Topic = (typeof TOPICS)[number];
 
 export function ContactPage() {
     const { isDemo, account, authUser } = useServices();
-    const theme = account?.preferences.theme ?? 'light';
-    const isDark = theme === 'dark';
+    const theme = useResolvedTheme(account?.preferences.theme);
 
     const [topic, setTopic] = useState<Topic>('General');
     const [email, setEmail] = useState(authUser?.email ?? '');
@@ -59,11 +60,20 @@ export function ContactPage() {
         return `mailto:${CONTACT_EMAIL}?subject=${subject}&body=${body}`;
     }
 
+    function buildWebComposeHref(kind: 'gmail' | 'outlook') {
+        const subject = encodeURIComponent(`[Miru - ${topic}]`);
+        const body = encodeURIComponent(formatBody());
+        const to = encodeURIComponent(CONTACT_EMAIL);
+        return kind === 'gmail'
+            ? `https://mail.google.com/mail/?view=cm&fs=1&to=${to}&su=${subject}&body=${body}`
+            : `https://outlook.live.com/mail/0/deeplink/compose?to=${to}&subject=${subject}&body=${body}`;
+    }
+
     function handleSubmit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
         if (!message.trim()) {
             setError(
-                'Please write a short message before opening your email app.',
+                'Please write a short message before preparing your note.',
             );
             setSentNote(null);
             return;
@@ -72,7 +82,7 @@ export function ContactPage() {
         setCopyError(null);
         setCopiedMessage(false);
         setSentNote(
-            'Draft ready for your email app. Open it below or copy the message to paste it yourself.',
+            'Your note is ready. Open it in Gmail or Outlook, use your email app, or copy it and paste it anywhere.',
         );
     }
 
@@ -130,9 +140,13 @@ export function ContactPage() {
         }
     }
 
-    const fieldClass = isDark
-        ? 'mt-1.5 min-h-11 w-full rounded-[4px] border border-[#496b60] bg-[#07282c] px-3 py-2 text-sm text-cream placeholder:text-[#86a395] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-mint'
-        : inputStyle + ' mt-1.5';
+    const fieldClass = inputStyle + ' mt-1.5';
+    const gmailHref = sentNote ? buildWebComposeHref('gmail') : '';
+    const outlookHref = sentNote ? buildWebComposeHref('outlook') : '';
+    const isLongNote =
+        Boolean(sentNote) &&
+        Math.max(gmailHref.length, outlookHref.length) >
+            MAX_WEB_COMPOSE_URL_LENGTH;
 
     return (
         <>
@@ -159,36 +173,18 @@ export function ContactPage() {
 
                 <section
                     aria-label="Contact letter composer"
-                    className={`mt-7 grid overflow-hidden rounded-xl border shadow-xl md:grid-cols-[minmax(0,1.35fr)_minmax(0,0.85fr)] ${
-                        isDark ? 'border-[#496b60]' : 'border-[#b6c59b]'
-                    }`}
+                    className="mt-7 grid overflow-hidden rounded-xl border border-paper-border shadow-xl md:grid-cols-[minmax(0,1.35fr)_minmax(0,0.85fr)]"
                 >
                     <form
                         onSubmit={handleSubmit}
                         noValidate
-                        className={`space-y-4 p-5 sm:p-7 ${
-                            isDark
-                                ? 'bg-[#0b3135] text-cream'
-                                : 'bg-cream text-ink'
-                        }`}
+                        className="space-y-4 bg-paper p-5 text-paper-ink sm:p-7"
                     >
-                        <div
-                            className={`flex items-center justify-between border-b pb-3 ${
-                                isDark ? 'border-[#496b60]' : 'border-[#b6c59b]'
-                            }`}
-                        >
-                            <h2
-                                className={`font-display text-xl tracking-[-0.03em] ${
-                                    isDark ? 'text-cream' : 'text-ink'
-                                }`}
-                            >
+                        <div className="flex items-center justify-between border-b border-paper-border pb-3">
+                            <h2 className="font-display text-xl tracking-[-0.03em] text-paper-ink">
                                 Your note
                             </h2>
-                            <span
-                                className={`font-mono text-xs ${
-                                    isDark ? 'text-mint' : 'text-[#2d6254]'
-                                }`}
-                            >
+                            <span className="font-mono text-xs text-paper-accent-ink">
                                 LETTER #01
                             </span>
                         </div>
@@ -208,12 +204,8 @@ export function ContactPage() {
                                         onClick={() => setTopic(item)}
                                         className={`inline-flex min-h-11 cursor-pointer items-center rounded-full border px-4 py-2 text-xs font-medium transition-colors ${
                                             active
-                                                ? isDark
-                                                    ? 'border-mint bg-mint text-ink'
-                                                    : 'border-[#2d6254] bg-[#2d6254] text-cream'
-                                                : isDark
-                                                  ? 'border-[#496b60] bg-[#124347] text-[#d6e6d3] hover:border-mint hover:text-cream'
-                                                  : 'border-[#9db494] bg-[#faf9ed] text-[#385247] hover:border-[#2d6254] hover:text-ink'
+                                                ? 'border-paper-primary bg-paper-primary text-paper-primary-ink'
+                                                : 'border-paper-border bg-paper-raised text-paper-muted hover:border-paper-accent-ink hover:text-paper-ink'
                                         }`}
                                     >
                                         {item}
@@ -225,18 +217,10 @@ export function ContactPage() {
                         <div>
                             <label
                                 htmlFor="contact-email"
-                                className={`block text-xs font-semibold ${
-                                    isDark ? 'text-cream' : 'text-ink'
-                                }`}
+                                className="block text-xs font-semibold text-paper-ink"
                             >
                                 Email address{' '}
-                                <span
-                                    className={`font-normal ${
-                                        isDark
-                                            ? 'text-[#9db8a8]'
-                                            : 'text-[#4b6359]'
-                                    }`}
-                                >
+                                <span className="font-normal text-paper-muted">
                                     (optional)
                                 </span>
                             </label>
@@ -257,9 +241,7 @@ export function ContactPage() {
                         <div>
                             <label
                                 htmlFor="contact-message"
-                                className={`block text-xs font-semibold ${
-                                    isDark ? 'text-cream' : 'text-ink'
-                                }`}
+                                className="block text-xs font-semibold text-paper-ink"
                             >
                                 Message
                             </label>
@@ -280,11 +262,7 @@ export function ContactPage() {
                         {error && (
                             <p
                                 role="alert"
-                                className={`rounded border px-3 py-2 text-xs ${
-                                    isDark
-                                        ? 'border-[#c78671] bg-[#2b1a18] text-[#f6cfc2]'
-                                        : 'border-[#a96751] bg-[#fff1e2] text-[#703d2d]'
-                                }`}
+                                className="rounded border border-paper-warn-border bg-paper-warn px-3 py-2 text-xs text-paper-warn-ink"
                             >
                                 {error}
                             </p>
@@ -293,49 +271,99 @@ export function ContactPage() {
                         {sentNote && (
                             <div
                                 role="status"
-                                className={`space-y-2 rounded border p-3 text-xs ${
-                                    isDark
-                                        ? 'border-[#496b60] bg-[#124347] text-cream'
-                                        : 'border-[#8fa57e] bg-[#e8ecd4] text-ink'
-                                }`}
+                                className="space-y-2.5 rounded border border-paper-border bg-paper-accent p-3 text-xs text-paper-ink"
                             >
                                 <p>{sentNote}</p>
-                                <div className="flex flex-wrap items-center gap-3">
-                                    <a
-                                        href={buildMailtoHref()}
-                                        className={`font-semibold underline underline-offset-4 ${
-                                            isDark
-                                                ? 'text-mint'
-                                                : 'text-[#215149]'
-                                        }`}
-                                    >
-                                        Open email draft
-                                    </a>
-                                    <button
-                                        type="button"
-                                        onClick={handleCopyMessage}
-                                        className={`cursor-pointer font-medium underline underline-offset-4 ${
-                                            isDark
-                                                ? 'text-mint'
-                                                : 'text-[#215149]'
-                                        }`}
-                                    >
-                                        {copiedMessage
-                                            ? 'Message copied'
-                                            : 'Copy message'}
-                                    </button>
-                                </div>
+                                {isLongNote ? (
+                                    <>
+                                        <p className="text-paper-muted">
+                                            This note is long, so webmail links
+                                            may trim the end. Copy the full
+                                            message first, then paste it into
+                                            your draft.
+                                        </p>
+                                        <div className="flex flex-wrap items-center gap-2">
+                                            <button
+                                                type="button"
+                                                onClick={handleCopyMessage}
+                                                className="inline-flex min-h-10 cursor-pointer items-center rounded-[5px] bg-paper-primary px-3.5 text-xs font-semibold text-paper-primary-ink transition-opacity hover:opacity-90"
+                                            >
+                                                {copiedMessage
+                                                    ? 'Message copied'
+                                                    : 'Copy message'}
+                                            </button>
+                                            <a
+                                                href={gmailHref}
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                className="inline-flex min-h-10 items-center rounded-[5px] border border-paper-border bg-paper-raised px-3.5 text-xs font-semibold text-paper-ink hover:border-paper-accent-ink"
+                                            >
+                                                Open in Gmail
+                                            </a>
+                                            <a
+                                                href={outlookHref}
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                className="inline-flex min-h-10 items-center rounded-[5px] border border-paper-border bg-paper-raised px-3.5 text-xs font-semibold text-paper-ink hover:border-paper-accent-ink"
+                                            >
+                                                Open in Outlook
+                                            </a>
+                                        </div>
+                                        <div className="flex flex-wrap items-center gap-3">
+                                            <a
+                                                href={buildMailtoHref()}
+                                                className="font-semibold text-paper-accent-ink underline underline-offset-4"
+                                            >
+                                                Use my email app
+                                            </a>
+                                        </div>
+                                    </>
+                                ) : (
+                                    <>
+                                        <div className="flex flex-wrap items-center gap-2">
+                                            <a
+                                                href={gmailHref}
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                className="inline-flex min-h-10 items-center rounded-[5px] bg-paper-primary px-3.5 text-xs font-semibold text-paper-primary-ink transition-opacity hover:opacity-90"
+                                            >
+                                                Open in Gmail
+                                            </a>
+                                            <a
+                                                href={outlookHref}
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                className="inline-flex min-h-10 items-center rounded-[5px] bg-paper-primary px-3.5 text-xs font-semibold text-paper-primary-ink transition-opacity hover:opacity-90"
+                                            >
+                                                Open in Outlook
+                                            </a>
+                                        </div>
+                                        <div className="flex flex-wrap items-center gap-3">
+                                            <a
+                                                href={buildMailtoHref()}
+                                                className="font-semibold text-paper-accent-ink underline underline-offset-4"
+                                            >
+                                                Use my email app
+                                            </a>
+                                            <button
+                                                type="button"
+                                                onClick={handleCopyMessage}
+                                                className="cursor-pointer font-medium text-paper-accent-ink underline underline-offset-4"
+                                            >
+                                                {copiedMessage
+                                                    ? 'Message copied'
+                                                    : 'Copy message'}
+                                            </button>
+                                        </div>
+                                    </>
+                                )}
                             </div>
                         )}
 
                         {copyError && (
                             <p
                                 role="alert"
-                                className={`rounded border px-3 py-2 text-xs ${
-                                    isDark
-                                        ? 'border-[#c78671] bg-[#2b1a18] text-[#f6cfc2]'
-                                        : 'border-[#a96751] bg-[#fff1e2] text-[#703d2d]'
-                                }`}
+                                className="rounded border border-paper-warn-border bg-paper-warn px-3 py-2 text-xs text-paper-warn-ink"
                             >
                                 {copyError}
                             </p>
@@ -350,13 +378,7 @@ export function ContactPage() {
                         </button>
                     </form>
 
-                    <aside
-                        className={`flex flex-col justify-between space-y-5 border-t p-5 md:border-l md:border-t-0 sm:p-6 ${
-                            isDark
-                                ? 'border-[#496b60] bg-[#0d373b] text-cream'
-                                : 'border-[#b6c59b] bg-[#e8edd9] text-ink'
-                        }`}
-                    >
+                    <aside className="flex flex-col justify-between space-y-5 border-t border-paper-border bg-paper-sunken p-5 text-paper-ink md:border-l md:border-t-0 sm:p-6">
                         <div>
                             <div className="relative h-32 overflow-hidden rounded-lg border border-[#496b60] bg-[#07282c]">
                                 <img
@@ -376,13 +398,7 @@ export function ContactPage() {
 
                             <div className="mt-4 space-y-4 text-xs">
                                 <div>
-                                    <p
-                                        className={`font-mono uppercase tracking-wider ${
-                                            isDark
-                                                ? 'text-mint'
-                                                : 'text-[#2d6254]'
-                                        }`}
-                                    >
+                                    <p className="font-mono uppercase tracking-wider text-paper-accent-ink">
                                         Direct email
                                     </p>
                                     <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2">
@@ -395,11 +411,7 @@ export function ContactPage() {
                                         <button
                                             type="button"
                                             onClick={handleCopyEmail}
-                                            className={`inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded border px-3 py-1.5 text-xs font-medium ${
-                                                isDark
-                                                    ? 'border-[#496b60] bg-[#124347] text-mint hover:border-mint'
-                                                    : 'border-[#9db494] bg-[#faf9ed] text-[#264b3f] hover:border-[#2d6254]'
-                                            }`}
+                                            className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded border border-paper-border bg-paper-raised px-3 py-1.5 text-xs font-medium text-paper-accent-ink hover:border-paper-accent-ink"
                                         >
                                             {copiedEmail ? (
                                                 <Check
@@ -420,31 +432,15 @@ export function ContactPage() {
                                 </div>
 
                                 <div>
-                                    <p
-                                        className={`font-mono uppercase tracking-wider ${
-                                            isDark
-                                                ? 'text-mint'
-                                                : 'text-[#2d6254]'
-                                        }`}
-                                    >
+                                    <p className="font-mono uppercase tracking-wider text-paper-accent-ink">
                                         Data &amp; deletion
                                     </p>
-                                    <p
-                                        className={`mt-1 leading-relaxed ${
-                                            isDark
-                                                ? 'text-[#c4d7c7]'
-                                                : 'text-[#385247]'
-                                        }`}
-                                    >
+                                    <p className="mt-1 leading-relaxed text-paper-muted">
                                         Manage exports or clear your history
                                         anytime in{' '}
                                         <Link
                                             to="/account-settings"
-                                            className={`font-semibold underline underline-offset-4 ${
-                                                isDark
-                                                    ? 'text-mint'
-                                                    : 'text-[#215149]'
-                                            }`}
+                                            className="font-semibold text-paper-accent-ink underline underline-offset-4"
                                         >
                                             Account settings
                                         </Link>
@@ -454,15 +450,9 @@ export function ContactPage() {
                             </div>
                         </div>
 
-                        <div
-                            className={`rounded-lg border p-3.5 text-xs leading-relaxed ${
-                                isDark
-                                    ? 'border-[#496b60] bg-[#124347] text-[#c4d7c7]'
-                                    : 'border-[#c6d3ae] bg-[#faf9ed] text-[#385247]'
-                            }`}
-                        >
+                        <div className="rounded-lg border border-paper-subtle bg-paper-raised p-3.5 text-xs leading-relaxed text-paper-muted">
                             {isDemo
-                                ? 'Local demo mode: submitting prepares a draft for your own email app. No external mail service is connected.'
+                                ? 'Local demo mode: submitting prepares your note for Gmail, Outlook, your email app, or copying. No external mail service is connected.'
                                 : 'Quiet inbox: messages are read directly by the Miru team, with no bots and no spam.'}
                         </div>
                     </aside>
@@ -470,16 +460,10 @@ export function ContactPage() {
 
                 <section
                     aria-label="Care boundary"
-                    className={`mt-6 flex items-start gap-3 rounded-xl border px-5 py-4 text-xs leading-relaxed ${
-                        isDark
-                            ? 'border-[#496b60] bg-[#0d373b] text-[#d6e6d3]'
-                            : 'border-[#b6c59b] bg-cream text-[#385247]'
-                    }`}
+                    className="mt-6 flex items-start gap-3 rounded-xl border border-paper-border bg-paper px-5 py-4 text-xs leading-relaxed text-paper-muted"
                 >
                     <Heart
-                        className={`mt-0.5 size-4 shrink-0 ${
-                            isDark ? 'text-mint' : 'text-[#2d6254]'
-                        }`}
+                        className="mt-0.5 size-4 shrink-0 text-paper-accent-ink"
                         aria-hidden="true"
                     />
                     <p>

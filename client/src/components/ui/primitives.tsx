@@ -1,11 +1,13 @@
-import { X } from 'lucide-react';
+import { ArrowRight, X } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router';
-import type { MimuRig } from '../../../../shared/contracts';
+import type { MimuRig, Theme } from '../../../../shared/contracts';
 import { useServices } from '../../app/Services';
 import { MimuDoll } from '../mimu/MimuDoll';
 import { ApiFailure } from '../../integrations/contracts';
 import { AccountMenu } from './AccountMenu';
+import { AppTabs, SiteHeader } from './SiteHeader';
+import { ThemeToggle } from './ThemeControls';
 import logo from '../../assets/icons/mimu-logo-reflection.svg';
 import seated from '../../assets/characters/mimu/mimu-camp-seated.png';
 
@@ -16,9 +18,9 @@ export const secondary =
 export const quiet =
     'inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 px-2 py-2 text-xs underline-offset-4 hover:underline active:translate-y-px disabled:cursor-not-allowed disabled:opacity-45';
 export const inputStyle =
-    'min-h-11 w-full rounded-[4px] border border-[#73866a] bg-[#faf9ed] px-3 py-2 text-sm text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest';
+    'min-h-11 w-full rounded-[4px] border border-paper-input bg-paper-raised px-3 py-2 text-sm text-paper-ink placeholder:text-paper-muted/80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-paper-accent-ink';
 export const paper =
-    'rounded-[7px] border border-[#b6c59b] bg-cream p-5 text-ink sm:p-7';
+    'rounded-[7px] border border-paper-border bg-paper p-5 text-paper-ink sm:p-7';
 export const title =
     'font-display text-[clamp(30px,3.5vw,48px)] font-normal leading-[1.1] tracking-[-0.045em]';
 
@@ -26,15 +28,15 @@ export function Brand() {
     return (
         <Link
             to="/"
-            className="inline-flex min-h-11 items-center gap-1.5 text-[26px] font-bold tracking-[-1.5px] min-[360px]:gap-2 min-[360px]:text-[30px]"
+            className="inline-flex min-h-11 items-center gap-[9px] text-[28px] font-[750] leading-none tracking-[-2px] min-[360px]:text-[31px] expanded:text-[34px] narrow:gap-[6px]"
             aria-label="Miru homepage"
         >
             <img
                 src={logo}
-                width={30}
-                height={28}
+                width={36}
+                height={32}
                 alt=""
-                className="h-6 w-[26px] [image-rendering:pixelated] min-[360px]:h-7 min-[360px]:w-[30px]"
+                className="h-7 w-[30px] shrink-0 object-contain [image-rendering:pixelated] expanded:h-8 expanded:w-9"
             />
             <span>
                 miru<span className="text-mint">.</span>
@@ -51,24 +53,43 @@ export function Header({
     actions?: ReactNode;
     simple?: boolean;
 }) {
-    const { account, authUser, signedIn, isDemo, signOut } = useServices();
+    const { api, account, authUser, signedIn, isDemo, signOut, setAccount } =
+        useServices();
     const location = useLocation();
     const loginHref = ['/login', '/register'].includes(location.pathname)
         ? '/login'
         : `/login?returnTo=${encodeURIComponent(location.pathname + location.search)}`;
     const [menuError, setMenuError] = useState<Error | null>(null);
+    const hideCheckin =
+        simple ||
+        location.pathname === '/checkin' ||
+        location.pathname === '/checkin-test';
+
+    function handleThemeSelect(next: Theme) {
+        if (!signedIn || !account || !api?.savePreferences) return;
+        const nextPreferences = { ...account.preferences, theme: next };
+        setAccount?.({ ...account, preferences: nextPreferences });
+        api.savePreferences(nextPreferences).catch(() => {
+            // Keep the locally chosen theme even if the background save fails.
+        });
+    }
+
     return (
-        <header className="relative z-20 flex min-h-[68px] shrink-0 items-center gap-2 border-b border-[#496b60] px-3 min-[360px]:gap-3 min-[360px]:px-4 sm:gap-5 sm:px-[30px] short-view:min-h-12">
-            <Brand />
-            {caption && (
-                <span className="hidden text-xs text-[#c4d7c7] sm:block">
-                    {caption}
-                </span>
-            )}
-            <div className="ml-auto flex items-center gap-1.5 min-[360px]:gap-2 sm:gap-4">
-                {actions}
-                {!simple && (
+        <SiteHeader
+            brand={<Brand />}
+            tabs={!simple ? <AppTabs signedIn={signedIn} /> : undefined}
+            caption={simple ? caption : undefined}
+            themeButton={
+                <ThemeToggle
+                    className="hidden expanded:flex"
+                    onSelect={handleThemeSelect}
+                />
+            }
+            actions={actions}
+            accountMenu={
+                !simple ? (
                     <AccountMenu
+                        showCheckin={!hideCheckin}
                         signedIn={signedIn}
                         isDemo={isDemo}
                         displayName={account?.displayName || authUser?.fullName}
@@ -77,18 +98,42 @@ export function Header({
                         loginHref={loginHref}
                         onSignOut={signOut}
                         onError={setMenuError}
+                        onThemeSelect={handleThemeSelect}
                     />
-                )}
-            </div>
-            {menuError && (
-                <div className="absolute right-4 top-full max-w-sm">
-                    <Notice
-                        error={menuError}
-                        onRetry={() => setMenuError(null)}
-                    />
-                </div>
-            )}
-        </header>
+                ) : undefined
+            }
+            checkinButton={
+                !hideCheckin ? (
+                    <span className="hidden expanded:flex">
+                        <Link
+                            to="/checkin"
+                            data-header-checkin
+                            className={`${primary} gap-2.5 whitespace-nowrap`}
+                        >
+                            New check-in
+                            <ArrowRight className="size-4" aria-hidden="true" />
+                        </Link>
+                    </span>
+                ) : undefined
+            }
+            subRow={
+                signedIn && !simple ? (
+                    <div className="expanded:hidden">
+                        <AppTabs signedIn variant="row" />
+                    </div>
+                ) : undefined
+            }
+            notice={
+                menuError ? (
+                    <div className="absolute right-4 top-full z-40 max-w-sm">
+                        <Notice
+                            error={menuError}
+                            onRetry={() => setMenuError(null)}
+                        />
+                    </div>
+                ) : undefined
+            }
+        />
     );
 }
 export function Dialog({
@@ -120,7 +165,7 @@ export function Dialog({
         <dialog
             ref={ref}
             aria-labelledby={id}
-            className={`fixed inset-0 m-auto max-h-[88dvh] ${compact ? 'w-[min(92vw,560px)]' : 'w-[min(92vw,760px)]'} overflow-y-auto rounded-lg border border-[#8fa57e] bg-cream p-5 text-ink shadow-2xl backdrop:bg-black/60 sm:p-7`}
+            className={`fixed inset-0 m-auto max-h-[88dvh] ${compact ? 'w-[min(92vw,560px)]' : 'w-[min(92vw,760px)]'} overflow-y-auto rounded-lg border border-paper-border bg-paper p-5 text-paper-ink shadow-2xl backdrop:bg-black/60 sm:p-7`}
             onCancel={(event) => {
                 event.preventDefault();
                 onClose();
@@ -179,7 +224,7 @@ export function Notice({
     return (
         <div
             role={error ? 'alert' : 'status'}
-            className={`my-3 rounded border p-3 text-sm leading-relaxed ${error ? 'border-[#a96751] bg-[#fff1e2] text-[#703d2d]' : 'border-[#8fa57e] bg-[#e8ecd4] text-ink'}`}
+            className={`my-3 rounded border p-3 text-sm leading-relaxed ${error ? 'border-paper-warn-border bg-paper-warn text-paper-warn-ink' : 'border-paper-border bg-paper-accent text-paper-ink'}`}
         >
             {error?.message || children}
             {error instanceof ApiFailure && error.detail.fieldErrors && (

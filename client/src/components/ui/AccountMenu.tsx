@@ -1,4 +1,5 @@
 import {
+    ArrowRight,
     BookOpen,
     ChevronDown,
     LogIn,
@@ -10,6 +11,8 @@ import {
 } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router';
+import type { Theme } from '../../../../shared/contracts';
+import { ThemeChoiceRow } from './ThemeControls';
 
 export function UserAvatar({
     avatarUrl,
@@ -60,6 +63,7 @@ const menuItemClass =
     'flex min-h-10 w-full cursor-pointer items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-xs font-medium text-cream transition-colors hover:bg-[#1a5052] hover:text-mint';
 
 export function AccountMenuContent({
+    showCheckin = true,
     signedIn,
     isDemo = false,
     displayName,
@@ -69,7 +73,9 @@ export function AccountMenuContent({
     onSignOut,
     onError,
     onNavigate,
+    onThemeSelect,
 }: {
+    showCheckin?: boolean;
     signedIn: boolean;
     isDemo?: boolean;
     displayName?: string | null;
@@ -79,6 +85,7 @@ export function AccountMenuContent({
     onSignOut: () => Promise<void>;
     onError?: (error: Error) => void;
     onNavigate: () => void;
+    onThemeSelect?: (theme: Theme) => void;
 }) {
     const resolvedName =
         displayName?.trim() || (isDemo ? 'Demo account' : 'Miru account');
@@ -106,6 +113,18 @@ export function AccountMenuContent({
                         )}
                     </div>
                 </div>
+            )}
+
+            {showCheckin && (
+                <Link
+                    to="/checkin"
+                    data-menu-checkin
+                    onClick={onNavigate}
+                    className="mb-2 flex min-h-11 items-center justify-between rounded-xl bg-mint px-3 text-xs font-semibold text-ink transition-colors hover:bg-[#dcf0c3] expanded:hidden"
+                >
+                    New check-in
+                    <ArrowRight className="size-4" aria-hidden="true" />
+                </Link>
             )}
 
             <p className="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-sage">
@@ -165,6 +184,13 @@ export function AccountMenuContent({
             </div>
 
             <div className="my-1.5 border-t border-[#496b60]/70" />
+            <p className="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-sage">
+                Theme
+            </p>
+            <div className="px-1 pb-1.5">
+                <ThemeChoiceRow tone="dark" onSelect={onThemeSelect} />
+            </div>
+            <div className="my-1.5 border-t border-[#496b60]/70" />
 
             {signedIn ? (
                 <button
@@ -199,6 +225,7 @@ export function AccountMenuContent({
 }
 
 export function AccountMenu({
+    showCheckin = true,
     signedIn,
     isDemo = false,
     displayName,
@@ -207,8 +234,10 @@ export function AccountMenu({
     loginHref,
     onSignOut,
     onError,
+    onThemeSelect,
     className = '',
 }: {
+    showCheckin?: boolean;
     signedIn: boolean;
     isDemo?: boolean;
     displayName?: string | null;
@@ -217,6 +246,7 @@ export function AccountMenu({
     loginHref: string;
     onSignOut: () => Promise<void>;
     onError?: (error: Error) => void;
+    onThemeSelect?: (theme: Theme) => void;
     className?: string;
 }) {
     const [open, setOpen] = useState(false);
@@ -295,6 +325,7 @@ export function AccountMenu({
                     className="absolute right-0 top-full z-40 mt-2 max-h-[calc(100dvh-76px)] w-64 overflow-y-auto overscroll-contain rounded-2xl border border-mint/20 bg-[#0d3a3d] p-2 text-left text-cream shadow-2xl"
                 >
                     <AccountMenuContent
+                        showCheckin={showCheckin}
                         signedIn={signedIn}
                         isDemo={isDemo}
                         displayName={displayName}
@@ -304,6 +335,7 @@ export function AccountMenu({
                         onSignOut={onSignOut}
                         onError={onError}
                         onNavigate={() => setOpen(false)}
+                        onThemeSelect={onThemeSelect}
                     />
                 </nav>
             )}
