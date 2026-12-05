@@ -3,6 +3,7 @@ import type {
     AiTarget,
     ApiError,
     AnswersResponse,
+    BadgesResponse,
     CheckinSession,
     DraftInput,
     HistoryPage,
@@ -120,6 +121,8 @@ export interface ApplicationServices {
     clearData(): Promise<Account>;
     /** Reads Dew, unlocked items and the default outfit for a signed-in account. */
     getWallet(signal?: AbortSignal): Promise<Wallet>;
+    /** Reads earned badges, filling in any that past check-ins qualify for. */
+    getBadges(signal?: AbortSignal): Promise<BadgesResponse>;
     exportReflection(
         id: string,
         input: { answers: boolean; result: boolean; format: 'json' | 'text' },

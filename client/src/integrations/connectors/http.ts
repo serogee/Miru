@@ -3,6 +3,7 @@ import {
     AccountSchema,
     AppErrorSchema,
     AnswersResponseSchema,
+    BadgesResponseSchema,
     FormSchema,
     HistoryPageSchema,
     PreferencesSchema,
@@ -464,6 +465,8 @@ export function createHttpServices(
             }),
         getWallet: (signal) =>
             request('GET', '/wallet', WalletSchema, undefined, signal),
+        getBadges: (signal) =>
+            request('GET', '/badges', BadgesResponseSchema, undefined, signal),
         exportReflection: async (key, input) =>
             (
                 await send('POST', `/reflections/${id(key)}/export`, input)

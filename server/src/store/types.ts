@@ -8,12 +8,14 @@ import {
     ProfileSchema,
     ReflectionSchema,
     type DewEntry,
+    type EarnedBadgeRecord,
     type HistoryPage,
     type Outfit,
     type Preferences,
     type Profile,
     type Reflection,
 } from '../../../shared/contracts.ts';
+import type { BadgeDay, EarnedBadge } from '../../../shared/badges.ts';
 
 export const defaultPreferences: Preferences = {
     weekStartsOn: 1,
@@ -111,6 +113,18 @@ export const StateSchema = z
         wardrobe: z
             .record(z.string(), z.record(z.string(), z.string()))
             .default({}),
+        /** Earned badges by owner id, then badge id. */
+        badges: z
+            .record(
+                z.string(),
+                z.record(
+                    z.string(),
+                    z
+                        .object({ earnedOn: z.string(), awardedAt: z.string() })
+                        .strict(),
+                ),
+            )
+            .default({}),
     })
     .strict();
 
@@ -130,6 +144,7 @@ export const newState = (): State => ({
     saveKeys: {},
     dew: {},
     wardrobe: {},
+    badges: {},
 });
 
 export interface DemoRepository {
@@ -243,6 +258,15 @@ export interface LiveStore {
         accessToken: string,
         outfit: Outfit | null,
     ): Promise<void>;
+    /** Reads the caller's earned badges. */
+    readBadges?(
+        userId: string,
+        accessToken: string,
+    ): Promise<EarnedBadgeRecord[]>;
+    /** Lists every saved check-in day, as the badge rules see it. */
+    listBadgeDays?(userId: string, accessToken: string): Promise<BadgeDay[]>;
+    /** Stores badges with the service-role key, skipping ones already held. */
+    grantBadges?(userId: string, badges: EarnedBadge[]): Promise<void>;
 }
 
 export type LiveWallet = {

@@ -5,7 +5,7 @@ import { useServices } from '../../app/Services';
 
 /**
  * Shows the signed-in account's Dew balance in the header. It reads the wallet
- * again on each page change, so a saved check-in shows up on the next page.
+ * again after each navigation, including the one that follows a save.
  * Nothing shows while signed out, while loading or when the wallet fails.
  */
 export function DewPill({ className = '' }: { className?: string }) {
@@ -25,7 +25,7 @@ export function DewPill({ className = '' }: { className?: string }) {
                 if (!controller.signal.aborted) setBalance(null);
             });
         return () => controller.abort();
-    }, [api, signedIn, location.pathname]);
+    }, [api, signedIn, location.key]);
 
     if (balance === null) return null;
     return (

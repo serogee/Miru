@@ -14,6 +14,7 @@ import { resumeAfterProfile, returnDestination } from '../app/navigation';
 import { clearGuestDraft, restoreGuestDraft } from '../lib/draft';
 import { clearOAuthReturnTo, consumeOAuthReturnTo } from '../lib/auth';
 import { clearStoredAiSuggestions } from '../lib/chat-session';
+import { BadgeShelf } from '../components/badges/BadgeShelf';
 import { ProfileSettingsCard } from './ProfileSettingsCard';
 import {
     Dialog,
@@ -365,6 +366,7 @@ export function ProfilePage() {
                     )
                 )}
             </div>
+            <BadgeShelf className="mt-6" />
             <section className="mt-6 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[#496b60] bg-[#0d373b] p-5 text-cream sm:px-7">
                 <div className="max-w-lg">
                     <h2 className="font-display text-2xl">
@@ -376,7 +378,8 @@ export function ProfilePage() {
                             : signedIn
                               ? 'Your profile and saved check-ins are stored with your account.'
                               : 'You are browsing as a guest.'}{' '}
-                        Clear your profile, settings and saved check-ins.
+                        Clear your profile, settings, saved check-ins, Dew,
+                        items and badges.
                     </p>
                 </div>
                 <button
@@ -396,7 +399,8 @@ export function ProfilePage() {
                     onClose={() => setClear(false)}
                 >
                     <p className="text-sm leading-relaxed">
-                        This deletes your profile, settings and saved check-ins
+                        This deletes your profile, settings, saved check-ins,
+                        Dew, items and badges
                         {isDemo ? ' from this demo server' : ''}. It cannot be
                         undone.
                     </p>

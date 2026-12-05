@@ -349,6 +349,7 @@ export function registerAccountRoutes(
                 if (key.startsWith(id + ':')) delete state.saveKeys[key];
             delete state.dew[id];
             delete state.wardrobe[id];
+            delete state.badges[id];
             browser.ownerId = newOwner(state);
             browser.lastAccountId = null;
             browser.signedIn = false;
