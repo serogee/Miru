@@ -62,13 +62,7 @@ export function Header() {
                     </span>
                 </a>
             }
-            tabs={
-                <AppTabs
-                    signedIn={signedIn}
-                    isHome
-                    className="ml-[60px] below-wide:ml-[10px]"
-                />
-            }
+            tabs={<AppTabs signedIn={signedIn} isHome />}
             dewPill={
                 signedIn ? (
                     <StandaloneDewPill

@@ -588,3 +588,42 @@ test.describe('guest header menu', () => {
         );
     });
 });
+
+test('the landing nav keeps its section links, centered, and marks the section in view', async ({
+    page,
+}) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await previewLogin(page, 'returning');
+    await page.goto('/');
+    await ready(page);
+    const nav = page.locator('header nav[aria-label="Main navigation"]');
+    await expect(nav.getByRole('link')).toHaveText([
+        'How it works',
+        'Meet Mimu',
+        'Our little story',
+    ]);
+    const box = (await nav.boundingBox())!;
+    expect(Math.abs(box.x + box.width / 2 - 720)).toBeLessThanOrEqual(2);
+    await expect(nav.locator('[aria-current="page"]')).toHaveCount(0);
+
+    await page.evaluate(() =>
+        document.getElementById('meet-mimu')!.scrollIntoView(),
+    );
+    await expect(nav.getByRole('link', { name: 'Meet Mimu' })).toHaveAttribute(
+        'aria-current',
+        'page',
+    );
+    await page.evaluate(() =>
+        window.scrollTo(0, document.documentElement.scrollHeight),
+    );
+    await expect(
+        nav.getByRole('link', { name: 'Our little story' }),
+    ).toHaveAttribute('aria-current', 'page');
+
+    await page.goto('/dashboard');
+    await expect(nav.getByRole('link')).toHaveText([
+        'Clearing',
+        'Mimu forms',
+        'Settings',
+    ]);
+});
