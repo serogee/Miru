@@ -19,7 +19,8 @@ test('guests can switch themes without an account, reload without flashing, and 
         'dark',
     );
 
-    await page.locator('[data-theme-toggle]').click();
+    await page.getByRole('button', { name: 'Menu', exact: true }).click();
+    await page.getByRole('radio', { name: 'Light' }).click();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
     await expect(page.getByRole('main')).toHaveAttribute(
         'data-about-theme',

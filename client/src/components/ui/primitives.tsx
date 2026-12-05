@@ -8,7 +8,6 @@ import { ApiFailure } from '../../integrations/contracts';
 import { AccountMenu } from './AccountMenu';
 import { DewPill } from './DewPill';
 import { AppTabs, SiteHeader } from './SiteHeader';
-import { ThemeToggle } from './ThemeControls';
 import logo from '../../assets/icons/mimu-logo-reflection.svg';
 import seated from '../../assets/characters/mimu/mimu-camp-seated.png';
 
@@ -80,12 +79,6 @@ export function Header({
             brand={<Brand />}
             tabs={!simple ? <AppTabs signedIn={signedIn} /> : undefined}
             caption={simple ? caption : undefined}
-            themeButton={
-                <ThemeToggle
-                    className="hidden expanded:flex"
-                    onSelect={handleThemeSelect}
-                />
-            }
             dewPill={
                 !simple ? (
                     <DewPill className="hidden expanded:flex" />

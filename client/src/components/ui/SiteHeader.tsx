@@ -166,7 +166,6 @@ export function SiteHeader({
     brand,
     tabs,
     caption,
-    themeButton,
     dewPill,
     actions,
     accountMenu,
@@ -183,7 +182,6 @@ export function SiteHeader({
     brand: ReactNode;
     tabs?: ReactNode;
     caption?: ReactNode;
-    themeButton?: ReactNode;
     dewPill?: ReactNode;
     actions?: ReactNode;
     accountMenu?: ReactNode;
@@ -213,7 +211,6 @@ export function SiteHeader({
                     )
                 )}
                 <div className={actionsClassName}>
-                    {themeButton}
                     {dewPill}
                     {actions}
                     {accountMenu}
