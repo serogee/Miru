@@ -1,4 +1,5 @@
 import {
+    Activity,
     ArrowRight,
     Backpack,
     BookOpen,
@@ -157,6 +158,17 @@ export function AccountMenuContent({
                         aria-hidden="true"
                     />
                     History
+                </Link>
+                <Link
+                    className={menuItemClass}
+                    to="/pulse"
+                    onClick={onNavigate}
+                >
+                    <Activity
+                        className="size-4 text-mint/85"
+                        aria-hidden="true"
+                    />
+                    Clearing Pulse
                 </Link>
                 <Link
                     className={menuItemClass}

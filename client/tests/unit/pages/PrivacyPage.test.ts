@@ -99,6 +99,9 @@ describe('PrivacyPage', () => {
         expect(screen.getByText('Never sent to Mimu AI')).toBeTruthy();
         expect(screen.getByText(/excluding crisis exchanges/i)).toBeTruthy();
         expect(
+            screen.getByRole('link', { name: 'Clearing Pulse' }),
+        ).toBeTruthy();
+        expect(
             screen.getByRole('link', { name: 'Manage or clear my data' }),
         ).toBeTruthy();
     });

@@ -2,6 +2,7 @@ import { Header } from '../components/home/Header';
 import { Hero } from '../components/home/Hero';
 import { HowItWorks } from '../components/home/HowItWorks';
 import { FeaturedMimu } from '../components/home/FeaturedMimu';
+import { ClearingPulsePreview } from '../components/home/ClearingPulsePreview';
 import { ClosingInvitation } from '../components/home/ClosingInvitation';
 import { Footer } from '../components/home/Footer';
 import { IconDefinitions } from '../components/home/Icons';
@@ -18,6 +19,7 @@ export function HomePage() {
                 <Hero />
                 <HowItWorks />
                 <FeaturedMimu />
+                <ClearingPulsePreview />
                 <ClosingInvitation />
             </main>
             <Footer />

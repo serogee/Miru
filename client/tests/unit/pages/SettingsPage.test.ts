@@ -45,6 +45,7 @@ describe('SettingsPage preferences', () => {
                 bodyProportion: 'original' as const,
                 theme: 'light' as const,
                 timeZone: 'UTC',
+                shareAnonymousPulse: true,
             },
             setupStatus: 'completed' as const,
             needsProfileSetup: false,
@@ -89,6 +90,13 @@ describe('SettingsPage preferences', () => {
         fireEvent.click(screen.getByRole('option', { name: 'Asia/Manila' }));
         expect(tzSelect.getAttribute('data-value')).toBe('Asia/Manila');
 
+        const pulseOptOut = screen.getByRole('switch', {
+            name: /Don't include my check-ins in Clearing Pulse/i,
+        });
+        expect(pulseOptOut.getAttribute('aria-checked')).toBe('false');
+        fireEvent.click(pulseOptOut);
+        expect(pulseOptOut.getAttribute('aria-checked')).toBe('true');
+
         fireEvent.click(
             screen.getByRole('button', { name: 'Save preferences' }),
         );
@@ -98,6 +106,7 @@ describe('SettingsPage preferences', () => {
                 expect.objectContaining({
                     theme: 'dark',
                     timeZone: 'Asia/Manila',
+                    shareAnonymousPulse: false,
                 }),
             );
         });
@@ -106,6 +115,7 @@ describe('SettingsPage preferences', () => {
                 preferences: expect.objectContaining({
                     theme: 'dark',
                     timeZone: 'Asia/Manila',
+                    shareAnonymousPulse: false,
                 }),
             }),
         );
