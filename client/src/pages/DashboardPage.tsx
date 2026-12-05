@@ -34,6 +34,13 @@ import trees from '../assets/images/home/distant-trees.webp';
 import clearing from '../assets/images/home/clearing-base-wide.webp';
 import { resultRig } from '../../../shared/presentation';
 import { DEW } from '../../../shared/rewards';
+import { RewardNotice } from '../components/badges/RewardNotice';
+import {
+    rewardBetween,
+    snapshotOf,
+    type Reward,
+    type RewardSnapshot,
+} from '../lib/rewards';
 
 type Panel =
     | 'answers'
@@ -97,6 +104,30 @@ export function DashboardPage() {
     const [rollover, setRollover] = useState<NonNullable<
         ApiError['midnightRollover']
     > | null>(null);
+    const [reward, setReward] = useState<Reward | null>(null);
+    const rewardsBefore = useRef<Promise<RewardSnapshot | null> | null>(null);
+    /** Reads Dew and badges; null when either is unavailable. */
+    async function readRewards() {
+        try {
+            const [wallet, badges] = await Promise.all([
+                api.getWallet(),
+                api.getBadges(),
+            ]);
+            return { wallet, badges };
+        } catch {
+            return null;
+        }
+    }
+    useEffect(() => {
+        // Remember what the account held before saving this preview, so the
+        // notice after saving shows only what the save earned.
+        rewardsBefore.current =
+            signedIn && sessionId && previewId
+                ? readRewards().then(
+                      (held) => held && snapshotOf(held.wallet, held.badges),
+                  )
+                : null;
+    }, [api, signedIn, sessionId, previewId]);
     const welcomeBackKey = authUser?.id || (account?.demo ? 'demo' : 'account');
     const [welcomeBackDismissedDay, setWelcomeBackDismissedDay] = useState<
         string | null
@@ -306,6 +337,7 @@ export function DashboardPage() {
                 : options?.replaceSample
                   ? replaceKey.current
                   : saveKey.current;
+            const before = await rewardsBefore.current;
             const saved = await api.save(sessionId, previewId, key, options);
             if (epoch !== accessEpoch.current) return;
             clearGuestDraft();
@@ -314,6 +346,9 @@ export function DashboardPage() {
             setRollover(null);
             setParams({ id: saved.id }, { replace: !isDemo });
             await fetchAndSetHistory();
+            const after = before ? await readRewards() : null;
+            if (before && after && epoch === accessEpoch.current)
+                setReward(rewardBetween(before, after.wallet, after.badges));
         } catch (reason) {
             if (epoch !== accessEpoch.current) return;
             if (
@@ -607,7 +642,12 @@ export function DashboardPage() {
                                 !isPreview && record.entryDate === todayStr
                             }
                             notice={
-                                showWelcomeBack ? (
+                                reward ? (
+                                    <RewardNotice
+                                        reward={reward}
+                                        onClose={() => setReward(null)}
+                                    />
+                                ) : showWelcomeBack ? (
                                     <div
                                         data-welcome-back
                                         role="status"
