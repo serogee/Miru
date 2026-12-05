@@ -6,7 +6,12 @@ import type { FastifyInstance } from 'fastify';
 import type { Wallet } from '../../shared/contracts.ts';
 import { checkinAwards } from '../../shared/rewards.ts';
 import { createApp } from '../src/server.ts';
-import { grantLiveDew, unlockLiveItem } from '../src/store/supabase.ts';
+import {
+    clearLiveUserData,
+    grantLiveDew,
+    grantLiveStarter,
+    unlockLiveItem,
+} from '../src/store/supabase.ts';
 import { answersFor, fixture, serverRoot } from './test-fixture.ts';
 
 async function client(app: FastifyInstance) {
@@ -280,5 +285,144 @@ test('opening a finished week recap gives Dew once and needs a check-in that wee
     assert.equal((await open('2026-12-15')).statusCode, 400);
     assert.ok(
         (await wallet()).entries.some((e) => e.eventKey === 'recap:2026-12-14'),
+    );
+});
+
+test('clearLiveUserData scopes every DELETE URL to user_id and uses service key for retention tables', async () => {
+    const requests: { url: string; method?: string; auth?: string }[] = [];
+    const original = globalThis.fetch;
+    globalThis.fetch = (async (input, init) => {
+        const headers = init?.headers as Record<string, string> | undefined;
+        requests.push({
+            url: String(input),
+            method: init?.method,
+            auth: headers?.Authorization,
+        });
+        return new Response(null, { status: 204 });
+    }) as typeof fetch;
+    try {
+        await clearLiveUserData('user-42', 'user-jwt', {
+            supabaseUrl: 'https://example.supabase.co',
+            supabaseAnonKey: 'anon-key',
+            supabaseServiceRoleKey: 'service-key',
+        });
+        assert.equal(requests.length, 7);
+        for (const req of requests) {
+            assert.equal(req.method, 'DELETE');
+            assert.ok(
+                req.url.includes('?user_id=eq.user-42'),
+                `expected user_id filter on ${req.url}`,
+            );
+        }
+        const byTable = new Map(
+            requests.map((r) => [
+                new URL(r.url).pathname.replace('/rest/v1/', ''),
+                r.auth,
+            ]),
+        );
+        for (const table of ['dew_ledger', 'wardrobe_items', 'user_badges']) {
+            assert.equal(
+                byTable.get(table),
+                'Bearer service-key',
+                `${table} must delete via service key`,
+            );
+        }
+        for (const table of [
+            'checkin_sessions',
+            'weekly_checkins',
+            'profiles',
+            'user_settings',
+        ]) {
+            assert.equal(
+                byTable.get(table),
+                'Bearer user-jwt',
+                `${table} must delete via caller JWT`,
+            );
+        }
+    } finally {
+        globalThis.fetch = original;
+    }
+});
+
+test('grantLiveStarter invokes miru_grant_starter with service key and migration drops retention delete policies', async () => {
+    const requests: { url: string; body?: string; auth?: string }[] = [];
+    const original = globalThis.fetch;
+    globalThis.fetch = (async (input, init) => {
+        const headers = init?.headers as Record<string, string> | undefined;
+        requests.push({
+            url: String(input),
+            body: init?.body ? String(init.body) : undefined,
+            auth: headers?.Authorization,
+        });
+        return new Response(null, { status: 204 });
+    }) as typeof fetch;
+    try {
+        await grantLiveStarter('user-1', 50, ['acorn-cap', 'campfire-scarf'], {
+            supabaseUrl: 'https://example.supabase.co',
+            supabaseServiceRoleKey: 'service-key',
+        });
+        assert.equal(requests.length, 1);
+        assert.match(requests[0]!.url, /\/rest\/v1\/rpc\/miru_grant_starter$/);
+        assert.equal(requests[0]!.auth, 'Bearer service-key');
+        assert.deepEqual(JSON.parse(requests[0]!.body!), {
+            p_user_id: 'user-1',
+            p_amount: 50,
+            p_items: ['acorn-cap', 'campfire-scarf'],
+        });
+    } finally {
+        globalThis.fetch = original;
+    }
+
+    const migrationSql = readFileSync(
+        join(
+            serverRoot,
+            '../supabase/migrations/20261209000000_restrict_retention_deletes.sql',
+        ),
+        'utf8',
+    );
+    assert.match(
+        migrationSql,
+        /drop policy if exists "own dew delete" on dew_ledger/i,
+    );
+    assert.match(
+        migrationSql,
+        /drop policy if exists "own wardrobe delete" on wardrobe_items/i,
+    );
+    assert.match(
+        migrationSql,
+        /drop policy if exists "own badges delete" on user_badges/i,
+    );
+    assert.match(
+        migrationSql,
+        /on conflict \(user_id, event_key\) do nothing/i,
+    );
+    assert.match(migrationSql, /on conflict \(user_id, item_id\) do nothing/i);
+    assert.match(
+        migrationSql,
+        /grant execute on function miru_grant_starter[^;]*to service_role/i,
+    );
+    assert.match(migrationSql, /from public, anon, authenticated/i);
+
+    const schemaSql = readFileSync(
+        join(serverRoot, '../supabase/schema.sql'),
+        'utf8',
+    );
+    for (const expected of [
+        'default_outfit jsonb',
+        'outfit jsonb',
+        'create table dew_ledger',
+        'create table wardrobe_items',
+        'create table user_badges',
+        'function miru_unlock_item',
+        'function miru_grant_starter',
+    ]) {
+        assert.ok(
+            schemaSql.includes(expected),
+            `schema.sql missing ${expected}`,
+        );
+    }
+    assert.doesNotMatch(
+        schemaSql,
+        /create policy "own (dew|wardrobe|badges) delete"/i,
     );
 });
