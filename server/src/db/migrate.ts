@@ -59,6 +59,10 @@ export const MIGRATIONS: readonly MigrationDefinition[] = [
         version: '20261208000000',
         filename: '20261208000000_add_checkin_reminder.sql',
     },
+    {
+        version: '20261209000000',
+        filename: '20261209000000_restrict_retention_deletes.sql',
+    },
 ] as const;
 
 export const BASELINE_VERSION = MIGRATIONS[0]!.version;

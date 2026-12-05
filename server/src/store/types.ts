@@ -254,6 +254,12 @@ export interface LiveStore {
         awards: { eventKey: string; amount: number }[],
         items?: string[],
     ): Promise<void>;
+    /** Grants starter Dew and starter items atomically and idempotently. */
+    grantStarter?(
+        userId: string,
+        amount: number,
+        items: string[],
+    ): Promise<void>;
     /** Spends Dew on an item in one transaction. Owned items cost nothing. */
     unlockItem?(userId: string, itemId: string, price: number): Promise<void>;
     writeDefaultOutfit?(
