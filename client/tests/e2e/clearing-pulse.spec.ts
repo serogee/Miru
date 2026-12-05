@@ -27,7 +27,9 @@ test('guests can explore Clearing Pulse from the landing preview and AccountMenu
     await expect(page.locator('[data-pulse-field-note]')).toBeVisible();
     await expect(page.locator('[data-pulse-weather-wave] svg')).toBeVisible();
     await expect(page.locator('[data-pulse-radar] svg')).toBeVisible();
-    await expect(page.locator('[data-pulse-drift-flow] svg')).toBeVisible();
+    await expect(
+        page.locator('[data-pulse-drift-flow] svg[role="img"]'),
+    ).toBeVisible();
 
     // Switch Weather Wave release norms and Drift Flow dimensions & scope.
     await page.getByRole('button', { name: '13-17 norms' }).click();
@@ -43,12 +45,32 @@ test('guests can explore Clearing Pulse from the landing preview and AccountMenu
         'Traits (3/4):',
     );
 
+    // Add a starting filter via dropdown, override with its opposite, and clear.
+    await page.getByRole('button', { name: /Add filter/i }).click();
+    await page.getByRole('menuitem', { name: 'Rest: Sleepy' }).click();
+    await expect(page.locator('[data-drift-filter-pill="rest"]')).toContainText(
+        'Rest: Sleepy',
+    );
+    await page.getByRole('button', { name: /Add filter/i }).click();
+    await page.getByRole('menuitem', { name: 'Rest: Rested' }).click();
+    await expect(page.locator('[data-drift-filter-pill="rest"]')).toContainText(
+        'Rest: Rested',
+    );
+    await page
+        .getByRole('button', { name: 'Remove Rest: Rested filter' })
+        .click();
+    await expect(page.locator('[data-drift-filter-pill="rest"]')).toHaveCount(
+        0,
+    );
+
     await page.getByRole('button', { name: 'My drifts' }).click();
     await expect(
         page.getByRole('link', { name: /Log in to view My drifts/i }),
     ).toBeVisible();
     await page.getByRole('button', { name: 'Clearing', exact: true }).click();
-    await expect(page.locator('[data-pulse-drift-flow] svg')).toBeVisible();
+    await expect(
+        page.locator('[data-pulse-drift-flow] svg[role="img"]'),
+    ).toBeVisible();
 
     // Check zero horizontal overflow on desktop and mobile.
     const desktopOverflow = await page.evaluate(

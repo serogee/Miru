@@ -264,11 +264,35 @@ describe('PulsePage', () => {
             );
         });
 
-        // Filter drift flow by Sleepy starting lean -> shows k-anonymity narrow notice.
-        fireEvent.click(screen.getByRole('button', { name: 'Sleepy' }));
+        // Add starting filter via dropdown -> renders dimension-colored pill and shows k-anonymity narrow notice.
+        fireEvent.click(screen.getByRole('button', { name: /Add filter/i }));
+        fireEvent.click(screen.getByRole('menuitem', { name: 'Rest: Sleepy' }));
         expect(
             await screen.findByText(/matches fewer than 10 people/i),
         ).toBeTruthy();
+        expect(screen.getByText('Rest: Sleepy')).toBeTruthy();
+
+        // Adding the opposite type for the same dimension overrides the current pill.
+        fireEvent.click(screen.getByRole('button', { name: /Add filter/i }));
+        fireEvent.click(screen.getByRole('menuitem', { name: 'Rest: Rested' }));
+        await waitFor(() => {
+            expect(getPulseDrift).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    leans: expect.objectContaining({ rest: 'R' }),
+                }),
+                expect.any(AbortSignal),
+            );
+        });
+        expect(screen.getByText('Rest: Rested')).toBeTruthy();
+        expect(screen.queryByText('Rest: Sleepy')).toBeNull();
+
+        // Removing the pill clears that filter.
+        fireEvent.click(
+            screen.getByRole('button', {
+                name: 'Remove Rest: Rested filter',
+            }),
+        );
+        expect(screen.queryByText('Rest: Rested')).toBeNull();
 
         // Switch to My drifts as guest -> shows sign-in invitation.
         fireEvent.click(screen.getByRole('button', { name: 'My drifts' }));

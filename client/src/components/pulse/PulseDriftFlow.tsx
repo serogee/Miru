@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { Check, ChevronDown, Plus, X } from 'lucide-react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import {
     PULSE_DIMENSIONS,
@@ -9,6 +10,13 @@ import {
     type PulseLeanFilters,
 } from '../../../../shared/pulse';
 import { Skeleton } from '../ui/primitives';
+
+const DIMENSION_COLORS: Record<PulseDimensionId, string> = {
+    rest: 'var(--trend-rest)',
+    feelings: 'var(--trend-feelings)',
+    pressure: 'var(--trend-pressure)',
+    energy: 'var(--trend-energy)',
+};
 
 const W = 720;
 const H = 310;
@@ -60,6 +68,32 @@ export function PulseDriftFlow({
     onLeansChange: (next: PulseLeanFilters) => void;
 }) {
     const [hoveredRibbon, setHoveredRibbon] = useState<string | null>(null);
+    const [filterMenuOpen, setFilterMenuOpen] = useState(false);
+    const filterMenuRoot = useRef<HTMLDivElement>(null);
+    const filterTrigger = useRef<HTMLButtonElement>(null);
+    const filterMenuId = useId();
+
+    useEffect(() => {
+        if (!filterMenuOpen) return;
+        const onPointerDown = (event: PointerEvent) => {
+            if (!filterMenuRoot.current?.contains(event.target as Node)) {
+                setFilterMenuOpen(false);
+            }
+        };
+        const onKeyDown = (event: KeyboardEvent) => {
+            if (event.key === 'Escape') {
+                event.preventDefault();
+                setFilterMenuOpen(false);
+                filterTrigger.current?.focus();
+            }
+        };
+        document.addEventListener('pointerdown', onPointerDown);
+        document.addEventListener('keydown', onKeyDown);
+        return () => {
+            document.removeEventListener('pointerdown', onPointerDown);
+            document.removeEventListener('keydown', onKeyDown);
+        };
+    }, [filterMenuOpen]);
 
     const layout = useMemo(() => {
         if (!drift || drift.status !== 'ready') return null;
@@ -329,53 +363,143 @@ export function PulseDriftFlow({
                 <span className="font-semibold text-paper-muted">
                     Started as:
                 </span>
-                {PULSE_DIMENSIONS.map((dim) => {
-                    const current = leans[dim.id];
-                    return (
+
+                <div ref={filterMenuRoot} className="relative">
+                    <button
+                        ref={filterTrigger}
+                        type="button"
+                        aria-haspopup="menu"
+                        aria-expanded={filterMenuOpen}
+                        aria-controls={filterMenuId}
+                        onClick={() => setFilterMenuOpen((open) => !open)}
+                        className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full border border-paper-border bg-paper px-3 py-1.5 text-xs font-medium text-paper-ink transition-colors hover:border-paper-accent-ink hover:bg-paper-accent"
+                    >
+                        <Plus className="size-3.5" aria-hidden="true" />
+                        Add filter
+                        <ChevronDown
+                            className={`size-3.5 text-paper-muted transition-transform duration-150 ${filterMenuOpen ? 'rotate-180' : ''}`}
+                            aria-hidden="true"
+                        />
+                    </button>
+
+                    {filterMenuOpen && (
                         <div
-                            key={dim.id}
-                            role="group"
-                            aria-label={`${dim.label} starting lean`}
-                            className="inline-flex items-center rounded-md border border-paper-subtle bg-paper p-0.5"
+                            id={filterMenuId}
+                            role="menu"
+                            aria-label="Add starting filter"
+                            className="absolute left-0 top-full z-30 mt-1.5 w-60 rounded-xl border border-paper-border bg-paper p-1.5 text-paper-ink shadow-xl"
                         >
-                            <span className="px-2 text-[11px] font-medium text-paper-muted">
-                                {dim.label}
-                            </span>
-                            {(
-                                [
-                                    { val: null, label: 'Any' },
-                                    {
-                                        val: dim.highLetter,
-                                        label: dim.highLabel,
-                                    },
-                                    {
-                                        val: dim.lowLetter,
-                                        label: dim.lowLabel,
-                                    },
-                                ] as const
-                            ).map((choice) => {
-                                const active = current === choice.val;
+                            {PULSE_DIMENSIONS.map((dim) => {
+                                const color = DIMENSION_COLORS[dim.id];
+                                const current = leans[dim.id];
                                 return (
-                                    <button
-                                        key={choice.label}
-                                        type="button"
-                                        aria-pressed={active}
-                                        onClick={() =>
-                                            setLean(dim.id, choice.val)
-                                        }
-                                        className={`min-h-8 cursor-pointer rounded px-2 py-1 text-[11px] font-medium transition-colors ${
-                                            active
-                                                ? 'bg-paper-primary text-paper-primary-ink'
-                                                : 'text-paper-muted hover:text-paper-ink'
-                                        }`}
+                                    <div
+                                        key={dim.id}
+                                        className="border-b border-paper-subtle/60 py-1 last:border-b-0"
                                     >
-                                        {choice.label}
-                                    </button>
+                                        <p className="flex items-center gap-1.5 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-paper-muted">
+                                            <span
+                                                aria-hidden="true"
+                                                className="size-2 rounded-full"
+                                                style={{
+                                                    backgroundColor: color,
+                                                }}
+                                            />
+                                            {dim.label}
+                                        </p>
+                                        {(
+                                            [
+                                                {
+                                                    val: dim.highLetter,
+                                                    label: dim.highLabel,
+                                                },
+                                                {
+                                                    val: dim.lowLetter,
+                                                    label: dim.lowLabel,
+                                                },
+                                            ] as const
+                                        ).map((choice) => {
+                                            const active =
+                                                current === choice.val;
+                                            return (
+                                                <button
+                                                    key={choice.val}
+                                                    type="button"
+                                                    role="menuitem"
+                                                    onClick={() => {
+                                                        setLean(
+                                                            dim.id,
+                                                            choice.val,
+                                                        );
+                                                        setFilterMenuOpen(
+                                                            false,
+                                                        );
+                                                    }}
+                                                    className={`flex min-h-8 w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 py-1 text-left text-xs transition-colors hover:bg-paper-sunken ${
+                                                        active
+                                                            ? 'font-semibold text-paper-ink'
+                                                            : 'text-paper-muted hover:text-paper-ink'
+                                                    }`}
+                                                >
+                                                    <span>
+                                                        {dim.label}:{' '}
+                                                        {choice.label}
+                                                    </span>
+                                                    {active && (
+                                                        <Check
+                                                            className="size-3.5 shrink-0"
+                                                            style={{ color }}
+                                                            aria-hidden="true"
+                                                        />
+                                                    )}
+                                                </button>
+                                            );
+                                        })}
+                                    </div>
                                 );
                             })}
                         </div>
+                    )}
+                </div>
+
+                {PULSE_DIMENSIONS.map((dim) => {
+                    const current = leans[dim.id];
+                    if (!current) return null;
+                    const typeLabel =
+                        current === dim.highLetter
+                            ? dim.highLabel
+                            : dim.lowLabel;
+                    const color = DIMENSION_COLORS[dim.id];
+                    return (
+                        <span
+                            key={dim.id}
+                            data-drift-filter-pill={dim.id}
+                            style={{
+                                borderColor: `color-mix(in srgb, ${color} 45%, transparent)`,
+                                backgroundColor: `color-mix(in srgb, ${color} 15%, transparent)`,
+                            }}
+                            className="inline-flex min-h-9 items-center gap-1.5 rounded-full border pl-2.5 pr-1.5 py-1 text-xs font-medium text-paper-ink"
+                        >
+                            <span
+                                aria-hidden="true"
+                                className="size-2 shrink-0 rounded-full"
+                                style={{ backgroundColor: color }}
+                            />
+                            <span>
+                                {dim.label}: {typeLabel}
+                            </span>
+                            <button
+                                type="button"
+                                aria-label={`Remove ${dim.label}: ${typeLabel} filter`}
+                                onClick={() => setLean(dim.id, null)}
+                                className="inline-flex size-6 cursor-pointer items-center justify-center rounded-full text-paper-muted transition-colors hover:bg-paper-sunken hover:text-paper-ink"
+                            >
+                                <X className="size-3" aria-hidden="true" />
+                            </button>
+                        </span>
                     );
                 })}
+
                 {hasAnyLean && (
                     <button
                         type="button"
