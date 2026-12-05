@@ -34,7 +34,9 @@ import trees from '../assets/images/home/distant-trees.webp';
 import clearing from '../assets/images/home/clearing-base-wide.webp';
 import { resultRig } from '../../../shared/presentation';
 import { DEW } from '../../../shared/rewards';
+import { RecapDialog, RecapNotice } from '../components/badges/Recap';
 import { RewardNotice } from '../components/badges/RewardNotice';
+import { lastWeekRecap } from '../lib/recap';
 import {
     rewardBetween,
     snapshotOf,
@@ -56,6 +58,24 @@ type Panel =
     | null;
 
 const WELCOME_BACK_DISMISS_PREFIX = 'miru-welcome-back-dismissed:';
+const RECAP_DONE_PREFIX = 'miru-recap-done:';
+
+/** Reads the week whose recap notice was opened or put off for later. */
+function readRecapDoneWeek(accountKey: string): string | null {
+    try {
+        return localStorage.getItem(RECAP_DONE_PREFIX + accountKey);
+    } catch {
+        return null;
+    }
+}
+
+function saveRecapDoneWeek(accountKey: string, weekStart: string): void {
+    try {
+        localStorage.setItem(RECAP_DONE_PREFIX + accountKey, weekStart);
+    } catch {
+        // The notice may come back on the next visit; nothing else breaks.
+    }
+}
 
 function readWelcomeBackDismissedDay(accountKey: string): string | null {
     try {
@@ -132,8 +152,13 @@ export function DashboardPage() {
     const [welcomeBackDismissedDay, setWelcomeBackDismissedDay] = useState<
         string | null
     >(() => readWelcomeBackDismissedDay(welcomeBackKey));
+    const [recapDoneWeek, setRecapDoneWeek] = useState<string | null>(() =>
+        readRecapDoneWeek(welcomeBackKey),
+    );
+    const [recapOpen, setRecapOpen] = useState(false);
     useEffect(() => {
         setWelcomeBackDismissedDay(readWelcomeBackDismissedDay(welcomeBackKey));
+        setRecapDoneWeek(readRecapDoneWeek(welcomeBackKey));
     }, [welcomeBackKey]);
     const saveKey = useRef(crypto.randomUUID()),
         replaceKey = useRef(crypto.randomUUID()),
@@ -443,6 +468,19 @@ export function DashboardPage() {
         saveWelcomeBackDismissedDay(welcomeBackKey, todayStr);
         setWelcomeBackDismissedDay(todayStr);
     }
+    const recapWeek =
+        signedIn && !isPreview
+            ? lastWeekRecap(items, todayStr, weekStartsOn)
+            : null;
+    const showRecap = Boolean(
+        recapWeek && recapDoneWeek !== recapWeek.weekStart,
+    );
+    function finishRecapNotice(open: boolean) {
+        if (!recapWeek) return;
+        saveRecapDoneWeek(welcomeBackKey, recapWeek.weekStart);
+        setRecapDoneWeek(recapWeek.weekStart);
+        setRecapOpen(open);
+    }
     const historyContent = (
         <>
             <h2 className="font-display text-2xl">Saved check-ins</h2>
@@ -674,6 +712,11 @@ export function DashboardPage() {
                                             </button>
                                         </div>
                                     </div>
+                                ) : showRecap ? (
+                                    <RecapNotice
+                                        onOpen={() => finishRecapNotice(true)}
+                                        onLater={() => finishRecapNotice(false)}
+                                    />
                                 ) : null
                             }
                             save={() => save()}
@@ -713,6 +756,13 @@ export function DashboardPage() {
                     )}
                 </main>
             </div>
+            {recapOpen && recapWeek && (
+                <RecapDialog
+                    week={recapWeek}
+                    items={items}
+                    onClose={() => setRecapOpen(false)}
+                />
+            )}
             {actionError && !panel && (
                 <Dialog
                     title="This action could not finish"
