@@ -1152,6 +1152,32 @@ export async function grantLiveBadges(
         );
 }
 
+/** Reads every matching service-role row across PostgREST 1,000-row Range pages. */
+async function readAllServiceRows<T>(
+    base: string,
+    headers: Record<string, string>,
+    path: string,
+    failure: string,
+): Promise<T[]> {
+    const all: T[] = [];
+    for (let offset = 0; ; offset += POSTGREST_PAGE_SIZE) {
+        const response = await fetch(`${base}/rest/v1/${path}`, {
+            headers: {
+                ...headers,
+                Range: `${offset}-${offset + POSTGREST_PAGE_SIZE - 1}`,
+                'Range-Unit': 'items',
+            },
+            signal: AbortSignal.timeout(8000),
+        });
+        if (!response.ok) throw new ServiceError('UNAVAILABLE', failure);
+        const page = (await response.json()) as unknown;
+        if (!Array.isArray(page))
+            throw new ServiceError('UNAVAILABLE', failure);
+        all.push(...(page as T[]));
+        if (page.length < POSTGREST_PAGE_SIZE) return all;
+    }
+}
+
 /**
  * Read minimal non-PII check-in fields across non-opted-out users using the
  * server-only service-role key for k-anonymized Clearing Pulse aggregation.
@@ -1176,37 +1202,25 @@ export async function readLivePulseSourceRows(
         headers.Authorization = `Bearer ${serviceRoleKey}`;
     }
 
-    const optOutRes = await fetch(
-        `${base}/rest/v1/user_settings?share_anonymous_pulse=eq.false&select=user_id&limit=10000`,
-        { headers, signal: AbortSignal.timeout(8000) },
+    const failure = 'Clearing Pulse data could not be loaded right now.';
+    // Fail closed: without the full opt-out list nobody's check-ins are read.
+    const optRows = await readAllServiceRows<{ user_id?: string }>(
+        base,
+        headers,
+        'user_settings?share_anonymous_pulse=eq.false&select=user_id&order=user_id.asc',
+        failure,
     );
     const optedOut = new Set<string>();
-    if (optOutRes.ok) {
-        const optRows = (await optOutRes.json()) as Array<{ user_id?: string }>;
-        if (Array.isArray(optRows)) {
-            for (const row of optRows) {
-                if (typeof row.user_id === 'string') optedOut.add(row.user_id);
-            }
-        }
+    for (const row of optRows) {
+        if (typeof row.user_id === 'string') optedOut.add(row.user_id);
     }
 
     const query = new URLSearchParams({
         select: 'user_id,entry_date,release_version,result',
-        order: 'entry_date.desc',
-        limit: '5000',
+        order: 'entry_date.asc,id.asc',
     });
     if (sinceDate) query.set('entry_date', `gte.${sinceDate}`);
-    const response = await fetch(`${base}/rest/v1/weekly_checkins?${query}`, {
-        headers,
-        signal: AbortSignal.timeout(8000),
-    });
-    if (!response.ok) {
-        throw new ServiceError(
-            'UNAVAILABLE',
-            'Clearing Pulse data could not be loaded right now.',
-        );
-    }
-    const rawRows = (await response.json()) as Array<{
+    const rawRows = await readAllServiceRows<{
         user_id?: string;
         entry_date?: string;
         release_version?: string;
@@ -1220,8 +1234,7 @@ export async function readLivePulseSourceRows(
                 orientation?: 'high' | 'low';
             }>;
         };
-    }>;
-    if (!Array.isArray(rawRows)) return [];
+    }>(base, headers, `weekly_checkins?${query}`, failure);
 
     const out: PulseSourceRow[] = [];
     for (const row of rawRows) {

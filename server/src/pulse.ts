@@ -5,6 +5,7 @@ import {
     driftStateLabel,
     MIMU_FORM_NAMES,
     PULSE_DIMENSIONS,
+    PULSE_MIN_CELL_USERS,
     PULSE_MIN_USERS,
     pulseWellnessTScore,
     type PulseDemoMode,
@@ -49,14 +50,13 @@ export type PulseOverviewInput = {
 };
 
 export function resolvePulseDemoMode(
-    backendMode: 'demo' | 'live',
+    _backendMode: 'demo' | 'live',
     rawEnv: string | undefined = process.env.MIRU_PULSE_DEMO_DATA,
 ): PulseDemoMode {
     const cleaned = rawEnv?.trim().toLowerCase();
     if (cleaned === 'true' || cleaned === '1') return 'true';
     if (cleaned === 'false' || cleaned === '0') return 'false';
-    if (cleaned === 'auto') return 'auto';
-    return backendMode === 'demo' ? 'true' : 'false';
+    return 'auto';
 }
 
 export function resolvePulseMinUsers(
@@ -432,6 +432,12 @@ function extractDriftPairs(
     return pairs;
 }
 
+function hasLeanFilter(leans: PulseLeanFilters): boolean {
+    return Boolean(
+        leans.rest || leans.feelings || leans.pressure || leans.energy,
+    );
+}
+
 function matchesLeans(code: string, leans: PulseLeanFilters): boolean {
     if (leans.rest && code[0] !== leans.rest) return false;
     if (leans.feelings && code[1] !== leans.feelings) return false;
@@ -541,45 +547,84 @@ export function buildDriftFlow(
         }
     }
 
-    const rawLeft = new Map<string, number>();
-    const rawRight = new Map<string, number>();
-    for (const p of filtered) {
-        const lk = driftStateKey(p.fromCode, activeDims);
-        const rk = driftStateKey(p.toCode, activeDims);
-        rawLeft.set(lk, (rawLeft.get(lk) || 0) + 1);
-        rawRight.set(rk, (rawRight.get(rk) || 0) + 1);
-    }
+    const leftKeyOf = (p: DriftPair) => driftStateKey(p.fromCode, activeDims);
+    const rightKeyOf = (p: DriftPair) => driftStateKey(p.toCode, activeDims);
+    const countBy = (
+        pairs: DriftPair[],
+        keyOf: (p: DriftPair) => string,
+    ): { pairs: Map<string, number>; users: Map<string, Set<string>> } => {
+        const pairCounts = new Map<string, number>();
+        const users = new Map<string, Set<string>>();
+        for (const p of pairs) {
+            const k = keyOf(p);
+            pairCounts.set(k, (pairCounts.get(k) || 0) + 1);
+            const set = users.get(k);
+            if (set) set.add(p.userId);
+            else users.set(k, new Set([p.userId]));
+        }
+        return { pairs: pairCounts, users };
+    };
+    const rawLeft = countBy(filtered, leftKeyOf);
+    const rawRight = countBy(filtered, rightKeyOf);
 
-    // In Clearing mode with 3-4 dimensions, fold tiny cells into "OTHER" to prevent
-    // small-cell leakage and visual spaghetti.
+    // Shared (Clearing) flows never show a node or ribbon describing fewer than
+    // cellMinUsers distinct people. With 3-4 dimensions, tiny cells also fold
+    // into "OTHER" to keep the chart readable.
+    const cellMinUsers =
+        input.scope === 'clearing'
+            ? Math.min(input.minUsers, PULSE_MIN_CELL_USERS)
+            : 0;
     const foldThreshold =
         input.scope === 'clearing' && activeDims.length >= 3
             ? Math.max(4, Math.floor(filtered.length * 0.04))
             : 0;
     let foldedSmallBuckets = false;
-    const mapLeft = (k: string) => {
-        if (foldThreshold > 0 && (rawLeft.get(k) || 0) < foldThreshold) {
-            foldedSmallBuckets = true;
-            return 'OTHER';
-        }
-        return k;
-    };
-    const mapRight = (k: string) => {
-        if (foldThreshold > 0 && (rawRight.get(k) || 0) < foldThreshold) {
-            foldedSmallBuckets = true;
-            return 'OTHER';
-        }
-        return k;
-    };
+    const folder =
+        (raw: ReturnType<typeof countBy>) =>
+        (k: string): string => {
+            const tooFewPairs =
+                foldThreshold > 0 && (raw.pairs.get(k) || 0) < foldThreshold;
+            const tooFewUsers = (raw.users.get(k)?.size || 0) < cellMinUsers;
+            if (tooFewPairs || tooFewUsers) {
+                foldedSmallBuckets = true;
+                return 'OTHER';
+            }
+            return k;
+        };
+    const mapLeft = folder(rawLeft);
+    const mapRight = folder(rawRight);
+
+    const flowUsers = new Map<string, Set<string>>();
+    for (const p of filtered) {
+        const fk = `${mapLeft(leftKeyOf(p))}|${mapRight(rightKeyOf(p))}`;
+        const set = flowUsers.get(fk);
+        if (set) set.add(p.userId);
+        else flowUsers.set(fk, new Set([p.userId]));
+    }
+    // Drop ribbons (including any OTHER flow) that still describe too few
+    // people, so node counts only ever sum what is shown.
+    const visible = filtered.filter((p) => {
+        const fk = `${mapLeft(leftKeyOf(p))}|${mapRight(rightKeyOf(p))}`;
+        if ((flowUsers.get(fk)?.size || 0) >= cellMinUsers) return true;
+        foldedSmallBuckets = true;
+        return false;
+    });
+    if (visible.length === 0) {
+        return emptyBase(
+            hasLeanFilter(input.leans) ? 'filtered-too-narrow' : 'insufficient',
+            distinctUsers,
+            0,
+        );
+    }
 
     const leftCounts = new Map<string, number>();
     const rightCounts = new Map<string, number>();
     const flowCounts = new Map<string, number>();
     let latestRibbonKey: string | null = null;
 
-    for (const p of filtered) {
-        const lk = mapLeft(driftStateKey(p.fromCode, activeDims));
-        const rk = mapRight(driftStateKey(p.toCode, activeDims));
+    for (const p of visible) {
+        const lk = mapLeft(leftKeyOf(p));
+        const rk = mapRight(rightKeyOf(p));
         leftCounts.set(lk, (leftCounts.get(lk) || 0) + 1);
         rightCounts.set(rk, (rightCounts.get(rk) || 0) + 1);
         const fk = `${lk}|${rk}`;
@@ -589,7 +634,7 @@ export function buildDriftFlow(
         }
     }
 
-    const total = filtered.length;
+    const total = visible.length;
     const sortNodes = (map: Map<string, number>): PulseDriftNode[] =>
         [...map.entries()]
             .sort((a, b) => {
@@ -643,8 +688,8 @@ export function buildDriftFlow(
         ribbons,
         latestPair: latestRaw
             ? {
-                  from: mapLeft(driftStateKey(latestRaw.fromCode, activeDims)),
-                  to: mapRight(driftStateKey(latestRaw.toCode, activeDims)),
+                  from: mapLeft(leftKeyOf(latestRaw)),
+                  to: mapRight(rightKeyOf(latestRaw)),
                   fromDate: latestRaw.fromDate,
                   toDate: latestRaw.toDate,
               }
