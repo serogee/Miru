@@ -1,383 +1,349 @@
-# Miru
+<h1 align="center">
+  <img src=".github/assets/miru-header.svg" alt="Miru" width="230" height="80" />
+</h1>
 
-Miru is a wellbeing reflection app featuring **Mimu**, a blue slime companion.
-It pairs a daily check-in (using a 7-day recall window and age-matched PROMIS v1
-short forms) with an interactive campsite homepage, the Quiet Focus
-questionnaire, the Forest Clearing dashboard, a flowing history timeline, the
-Camp Pack wardrobe, a 16-form guide, and optional AI suggestions and chat.
+<p align="center">
+  <a href="#development">
+    <img src="https://img.shields.io/badge/React_19-20232A?style=for-the-badge&amp;logo=react&amp;logoColor=61DAFB" alt="React 19" />
+    <img src="https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&amp;logo=typescript&amp;logoColor=white" alt="TypeScript" />
+    <img src="https://img.shields.io/badge/Vite_8-646CFF?style=for-the-badge&amp;logo=vite&amp;logoColor=white" alt="Vite 8" />
+    <img src="https://img.shields.io/badge/Tailwind_CSS_4-06B6D4?style=for-the-badge&amp;logo=tailwindcss&amp;logoColor=white" alt="Tailwind CSS 4" />
+    <img src="https://img.shields.io/badge/Fastify_5-000000?style=for-the-badge&amp;logo=fastify&amp;logoColor=white" alt="Fastify 5" />
+    <img src="https://img.shields.io/badge/Node.js_24-5FA04E?style=for-the-badge&amp;logo=nodedotjs&amp;logoColor=white" alt="Node.js 24" />
+    <img src="https://img.shields.io/badge/Supabase-3ECF8E?style=for-the-badge&amp;logo=supabase&amp;logoColor=white" alt="Supabase" />
+  </a>
+</p>
 
-Built with React, TypeScript, Tailwind CSS 4, Fastify, and optional Supabase +
-Gemini backends.
+Miru is a quiet daily and weekly wellness reflection web app where your past-7-day check-ins shape **Mimu**, a shapeshifting pixel-art slime companion. It pairs HealthMeasures PROMIS short-form scoring with 16 Mimu forms, personal trend tracking, a cozy Camp Pack wardrobe, and anonymous community weather in **Clearing Pulse**.
 
-## Features
+**[Try Miru live](https://miru.serogee.dev)** · [Clearing Pulse](https://miru.serogee.dev/pulse) · [Mimu forms](https://miru.serogee.dev/mimu-forms) · [References](https://miru.serogee.dev/references)
 
-- **Daily check-ins with 7-day recall**: Record one entry per local day
-  (`entry_date`) with server-side time-zone resolution, past-entry edit locks,
-  explicit midnight-rollover handling for unsaved drafts, and one opt-in
-  check-in reminder (`.ics` calendar export).
-- **Age-matched PROMIS v1 scoring**: Defaults to the verified `miru-weekly-v1`
-  release pair (`miru-weekly-v1-pediatric` for ages 13–17 and
-  `miru-weekly-v1-adult` for ages 18+), scoring T-scores, standard errors
-  (`± SE`), official HealthMeasures cut-point bands, and `Near the cut` cues in
-  Result Details and exports.
-- **16 Mimu forms, undecided melting form & pixel rig**: Maps the 4 core domains
-  to 16 forms (or preserves undecided letters as a shape code with the melting
-  form) plus 3 independent context letters (e.g. `RPTE-MFA`), rendered locally
-  by `shared/mimu-rig/` across `slender`, `medium`, and `fuller` builds.
-- **Forest Clearing dashboard & History timeline**: History grouped dynamically
-  by your chosen week start, a dedicated `/history` flowing timeline with modal
-  stepping, `ReflectionTrends` on a real date axis (with dotted segments across
-    > 7-day gaps), 7-day meaningful-shift comparison (`ComparePanel`), Week in
-    > Review recaps, a dismissible Welcome Back banner, and reflection/full-account
-    > exports.
-- **Dew ledger, Camp Pack wardrobe & badges**: Earn Dew from check-ins and
-  weekly recaps, track check-in badges, and unlock/equip cosmetics for Mimu on
-  `/camp-pack` with Dew balance synced across the header, Camp Pack, recaps, and
-  mobile menu.
-- **Mimu AI companion**: Optional personalized suggestions and multi-turn chat
-  with strict server-side target ownership checks, under-18 safety flags, input
-  and output guardrails, rate limiting, and graceful static fallbacks.
-- **Site-wide theming & unified navigation**: Shared `SiteHeader` with
-  Light / Dark / System theme switching in the header menus and Settings across
-  the homepage, dashboard, Camp Pack, history, and info pages.
+> [!NOTE]
+> Miru is a personal reflection space, not a medical, diagnostic, or emergency service.
 
-## Run locally
+## 📑 Contents
 
-Use Node 24. Run from the repository root:
+- [🚀 1. Quick start](#quick-start)
+- [🖥️ 2. Demo](#demo)
+- [✨ 3. Features](#features)
+- [🔒 4. Privacy](#privacy)
+- [🛠️ 5. Development](#development)
+- [📜 6. Credits and license](#credits-and-license)
+- [💬 7. Contact and support](#contact-and-support)
 
-```sh
+<a id="quick-start"></a>
+
+## 🚀 1. Quick start
+
+1. Open **[miru.serogee.dev](https://miru.serogee.dev)** and select **Start my check-in**.
+2. Answer the 24-item check-in about your past 7 days (about 5 minutes) to meet today's Mimu form—no account required to preview your result.
+3. Sign in with Google to save check-ins to your **Clearing**, track trends and weekly recaps, collect **Dew**, and try on cozy items in your **Camp Pack**.
+4. Visit **[Clearing Pulse](https://miru.serogee.dev/pulse)** to see anonymous, k-anonymized mood weather across the community and how your week compares.
+
+Guest previews work without signing in and expire after 24 hours. Signed-in accounts can edit today's check-in until local midnight, export entries anytime, and opt out of Clearing Pulse aggregation in **Settings**.
+
+<a id="demo"></a>
+
+## 🖥️ 2. Demo
+
+|                                               Landing Clearing                                                |                                               My Clearing Dashboard                                                |
+| :-----------------------------------------------------------------------------------------------------------: | :----------------------------------------------------------------------------------------------------------------: |
+|              <img src=".github/assets/demo-home.jpg" alt="Miru landing clearing" width="440" />               | <img src=".github/assets/demo-dashboard.jpg" alt="Miru dashboard with Sunny Mimu and PROMIS scores" width="440" /> |
+| Parallax pixel-art forest clearing with animated campfire, pond reflection, and instant guest check-in entry. |   Saved check-in timeline, procedural Mimu form, PROMIS T-score bars, context cards, Mimu's ideas, and exports.    |
+
+|                                                  Clearing Pulse                                                  |                                                        Camp Pack                                                        |
+| :--------------------------------------------------------------------------------------------------------------: | :---------------------------------------------------------------------------------------------------------------------: |
+|         <img src=".github/assets/demo-pulse.jpg" alt="Clearing Pulse weather wave chart" width="440" />          | <img src=".github/assets/demo-camppack.jpg" alt="Camp Pack wardrobe with Sunny Mimu trying on cosmetics" width="440" /> |
+| Anonymous community check-in weather with rolling PROMIS medians, You vs. Clearing radar, and 7-day drift flows. |     Desktop-sticky Mimu try-on stage, non-monetized Dew wallet, Pond Finds catalog, and Outfit of the Day controls.     |
+
+<a id="features"></a>
+
+## ✨ 3. Features
+
+### Daily check-ins and PROMIS scoring
+
+- Guided 7-day reflection built on HealthMeasures PROMIS short forms (`miru-weekly-v1`) across four core dimensions: **Rest** (`R`/`S`), **Feelings** (`P`/`L`), **Pressure** (`C`/`T`), and **Energy** (`E`/`D`).
+- Age-aware scoring automatically selects adult (`18+`) or pediatric (`13-17`) PROMIS T-score lookup tables while keeping date of birth private.
+- Three lightweight context cards—**Movement** (`M`/`H`), **Food & drinks** (`F`/`I`), and **Access** (`A`/`B`)—add everyday context without affecting your core form code.
+- Guest previews let anyone try a check-in before signing in. Signed-in users can revisit and update today's check-in until local midnight, after which the day locks cleanly into history.
+
+### 16 Mimu forms and pixel rig
+
+- Every check-in maps deterministically to one of **16 Mimu forms** (such as Sunny `RPCE`, Cozy `RPCD`, Rainy `RLTD`, or Stormy `SLTD`) paired with its 3-letter context code.
+- A shared procedural pixel-art rig renders Mimu across multiple customizable body shapes and layered cosmetics without relying on static sprite sheets.
+- Public **[Mimu forms](https://miru.serogee.dev/mimu-forms)** field guide lets anyone explore all 16 forms (`/mimu-forms/:code`) and tracks which forms signed-in users have met.
+
+### My Clearing, history, and weekly recaps
+
+- **My Clearing (`/dashboard`)** groups saved check-ins by week with form cards, PROMIS T-score bars, answer review, trend lines, side-by-side comparison, and plain-text or JSON export.
+- **History (`/history`)** provides a dedicated archive across past check-ins and met forms.
+- **Weekly recaps** summarize completed weeks once they close and award bonus Dew when opened.
+
+### Clearing Pulse
+
+- **Clearing Pulse (`/pulse`)** surfaces anonymous community mood weather using k-anonymized aggregates (`>= 10` opted-in people overall and `>= 5` people per shared drift transition).
+- **Clearing Field Note** generates a shared 6-hour cached AI summary grounded strictly in anonymous group counts—never personal notes or profiles—and switches to minor-safe wording for users under 18.
+- **Clearing Weather Wave** plots rolling 3-day median PROMIS T-scores across `14d`, `30d`, and `90d` windows with `18+` and `13-17` norm toggles and a floating hover readout.
+- **You vs. Clearing Radar** overlays your latest check-in against the 7-day community median (one entry per person).
+- **7-Day Drift Flow** visualizes how check-in groups shift 7 days later with 1–4 trait filters via dimension-colored pills, a `Clearing` vs. `My drifts` toggle, floating hover tooltips showing both starting-group and ending-group shares, and an accessible data table fallback.
+
+### Dew, Camp Pack, Outfit of the Day, and Badges
+
+- Earn **Dew** naturally through daily check-ins (`+15`), welcome-back visits after a break (`+20`), and opening weekly recaps (`+25`). Dew never expires and is never sold.
+- **Camp Pack (`/camp-pack`)** features a desktop-sticky Mimu try-on stage, free try-ons across Head, Face, and Neck accessories, **Outfit of the Day** (`PUT /api/v1/wardrobe/today`) separate from your default new-day look, and a **Pond Finds** unlock catalog.
+- **Badges** celebrate reflection milestones and met Mimu forms on a uniform-height shelf without streak pressure.
+
+### Mimu AI companion and safety
+
+- Optional AI suggestions and in-app chat respond in the voice of your current Mimu form, grounded in your check-in's scores and context.
+- Enforces age-aware guardrails for users under 18 and routes crisis language directly to human support resources instead of casual AI chat.
+- Supports pluggable providers (`stub`, `gemini`, `openai-compatible`, `anthropic`) with configurable fallback models for transient upstream errors.
+
+### Themes, accessibility, and navigation
+
+- Four site-wide themes: **Light**, **Mixed** (default), **Dark**, and **System**.
+- Sticky top navigation across all pages, reduced-motion and auto-advance toggles, first-paint skeleton loaders, and keyboard-accessible charts with tabular fallbacks.
+
+<a id="privacy"></a>
+
+## 🔒 4. Privacy
+
+- **No ad trackers:** Miru does not run third-party analytics, advertising pixels, or behavioral trackers.
+- **Clearing Pulse anonymity:** Clearing Pulse uses only first-party, anonymous, k-anonymized group summaries (`>= 10` people overall, `>= 5` per drift cell). You can opt out anytime with **"Don't include my check-ins in Clearing Pulse"** in **Settings**.
+- **Private profile fields:** Date of birth and body measurements are used only for age-band scoring, Mimu build personalization, and under-18 AI safety rules. They never appear in check-in results, exports, or AI prompts.
+- **AI data boundary:** Mimu AI receives only your check-in's Mimu form, dimension scores, context codes, and the current conversation turn—never your real name, email, date of birth, or measurements. Chat threads stay in your current tab's `sessionStorage` (excluding crisis exchanges) and clear when you sign out or close the tab.
+- **Full data control:** Export individual check-ins or your full account data as plain text or JSON, delete individual entries from your Clearing, or wipe all saved data anytime in **Account settings**.
+
+### Browser storage and cookies
+
+| Storage           | What Miru stores                                                                                        | When it clears                                 |
+| :---------------- | :------------------------------------------------------------------------------------------------------ | :--------------------------------------------- |
+| `localStorage`    | Theme choice (`miru-theme-choice`), Supabase Auth session tokens (live mode), and local UI preferences. | On sign-out or when you clear site data.       |
+| `sessionStorage`  | Active Mimu chat messages (excluding crisis exchanges) and transient guest/navigation state.            | On sign-out or when you close the browser tab. |
+| `HttpOnly` cookie | Anonymous guest preview session or local demo session (24-hour expiry).                                 | After 24 hours or on sign-out.                 |
+
+<a id="development"></a>
+
+## 🛠️ 5. Development
+
+### Repository layout
+
+| Path        | Role                                                                                                                                                                                           |
+| :---------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `client/`   | React 19 + TypeScript + Vite 8 + Tailwind CSS 4 SPA (`src/app`, `src/pages`, `src/components`, `src/lib`, `tests`).                                                                            |
+| `server/`   | Fastify 5 + TypeScript API server with modular feature routes (`src/features/`), PROMIS scoring engine, AI connectors, and demo/live stores.                                                   |
+| `shared/`   | Shared TypeScript contracts, dimension and PROMIS helpers, cosmetic/badge definitions, Clearing Pulse types, and procedural `mimu-rig` renderer.                                               |
+| `supabase/` | SQL migrations (`migrations/`) and reference schema (`schema.sql`) for PostgreSQL with Row Level Security.                                                                                     |
+| `scripts/`  | Local dev launcher (`dev.mjs`), workspace boundary checker (`check-boundaries.mjs`), changed-file Prettier helper (`format-changed.mjs`), and sprite sheet generator (`render-mimu-sheet.ts`). |
+| `.github/`  | CI workflows (`workflows/client-ci.yml`) and README visual assets (`assets/`).                                                                                                                 |
+
+### Requirements
+
+- **Node.js 24+** and **npm** (checked by `scripts/dev.mjs`).
+- **No external credentials** are needed for local demo mode.
+- Optional for live mode and deployment: a **Supabase** project, **Google OAuth** credentials, a **Gemini** (or compatible) AI API key, **Google Cloud Run**, and **Vercel**.
+
+### Run locally (zero-credential demo mode)
+
+Install dependencies for the root workspace, client, and server:
+
+```bash
+npm install
+npm run c:install
+npm run s:install
+```
+
+Start both the Vite client and Fastify demo server with one command:
+
+```bash
 npm run dev
 ```
 
-This creates `client/.env` and `server/.env` from their `.env.example` files if
-missing, validates configuration for the active backend mode, installs
-dependencies if needed, checks that ports `5173` and `5187` are free, and starts
-both the API and client. It prints `Ready — open http://localhost:5173/` once
-the API responds; `Ctrl+C` stops both servers and their child processes.
+| Service               | Local URL                      |
+| :-------------------- | :----------------------------- |
+| Frontend (Vite)       | `http://localhost:5173`        |
+| Backend API (Fastify) | `http://localhost:8787`        |
+| Health check          | `http://localhost:8787/health` |
 
-To scaffold and validate env files without starting servers:
+Verify ports, binaries, and installs without starting servers:
 
-```sh
+```bash
 npm run dev:check
 ```
 
-If a port is already in use, `npm run dev` names the conflicting port instead of
-starting a duplicate server. Stop the existing process first (`Ctrl+C` in its
-terminal, or `Stop-Process` on its PID).
+Or run each workspace individually in separate terminals:
 
-### Manual / production-mode local commands
-
-Install packages individually if needed with `npm ci`, `npm ci --prefix server`,
-and `npm ci --prefix client`, then run `npm run s:dev` and `npm run c:dev` in
-separate terminals. The API listens on `127.0.0.1:5187` and Vite proxies
-`/api/v1` to it.
-
-Root `s:*` scripts operate on `server/`; `c:*` scripts operate on `client/`.
-For a production-mode local preview, run `npm run s:build`, `npm run s:start`,
-`npm run c:build`, and `npm run c:preview`.
-
-### Backend modes (`demo` vs `live`)
-
-Miru runs in two explicit modes configured in `server/.env`:
-
-- **Demo mode (default, zero credentials required)**:
-  `MIRU_BACKEND_MODE=demo` and `AI_CONNECTOR=stub`. Runs locally with no
-  Supabase keys and no Gemini API key, using `server/.data/state.json` storage,
-  demo preview sign-in, and the built-in stub AI connector.
-- **Live mode (Supabase + Gemini)**:
-  `MIRU_BACKEND_MODE=live` and `AI_CONNECTOR=gemini`. Requires:
-    - `client/.env`: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`
-    - `server/.env`: `SUPABASE_URL`, `SUPABASE_ANON_KEY`,
-      `SUPABASE_SERVICE_ROLE_KEY`, `AI_API_KEY`, and optional `AI_MODEL`,
-      `AI_FALLBACK_MODELS`, `DATABASE_URL`
-
-`SUPABASE_URL` and `SUPABASE_ANON_KEY` must match between `client/.env` and
-`server/.env`. Keep `SUPABASE_SERVICE_ROLE_KEY`, `DATABASE_URL`, and
-`AI_API_KEY` strictly in `server/.env` — never in `VITE_` variables. Both `.env`
-files are git-ignored. Live mode fails fast at startup if required server
-credentials are missing.
-
-## Architecture
-
-Miru uses a three-boundary, feature-split structure shared across `demo` and
-`live` modes:
-
-1. **Shared boundary (`shared/`)**:
-    - `contracts.ts`: Single Zod schema and TypeScript contract boundary for
-      accounts, profiles, preferences, check-in sessions, previews, reflections,
-      recaps, badges, wallet/wardrobe, exports, and AI targets.
-    - `dates.ts`, `dimensions.ts`, `presentation.ts`: Shared date/week helpers,
-      T-score orientation helpers, and presentation utilities.
-    - `mimu-rig/`: Shared pixel-art Mimu renderer (including cosmetics and
-      melting form) used client- and server-side.
-2. **Client (`client/src/`)**:
-    - Pages and components (`pages/`, `components/`, `app/AppRoutes.tsx`) talk
-      only to Miru's API via `useServices()` (`ApplicationServices`). They never
-      query Supabase PostgREST directly.
-    - `integrations/connectors/http.ts` sends the `miru-demo` cookie in demo mode
-      and attaches the caller's Supabase Bearer token in live mode.
-    - `lib/auth.ts` and lazy `lib/supabase.ts` handle live Google OAuth sign-in
-      and stay dormant when `VITE_SUPABASE_*` is unset.
-    - `lib/theme.ts`, `components/ui/SiteHeader.tsx`, and
-      `components/ui/ThemeControls.tsx` manage unified navigation and site-wide
-      Light / Dark / System theming.
-3. **Server (`server/src/`)**:
-    - Thin composition root `server.ts` wires error mapping, hooks, and eight
-      feature modules: `features/catalog.ts`, `features/account.ts`,
-      `features/checkins.ts`, `features/history.ts`, `features/recaps.ts`,
-      `features/wardrobe.ts`, `features/badges.ts`, and `features/ai.ts`.
-    - Persistence sits behind `store/types.ts` with `store/json.ts` (demo) and
-      `store/supabase.ts` (live), startup SQL migrations in `db/migrate.ts`,
-      auth resolution in `auth/resolve.ts`, versioned scoring calculators in
-      `calculators/`, and AI connectors (`gemini`, `stub`) in `connectors/`.
-    - Pure domain modules (`assessment.ts`, `dates.ts`, `errors.ts`,
-      `mimu-context.ts`) carry zero HTTP, Fastify, Supabase, or filesystem
-      dependencies.
-
-Import boundaries for both client UI files and pure server modules are enforced
-by `npm run boundaries:check` and run in CI.
-
-## Pages
-
-| Route                              | Behavior                                                                                             |
-| ---------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| `/`                                | Campsite homepage with parallax, themed header menu, and reflections overview                        |
-| `/login`, `/register`              | Google sign-in / demo chooser; registration redirects to login                                       |
-| `/welcome`                         | Optional profile setup after first sign-in                                                           |
-| `/checkin`                         | Quiet Focus questionnaire, draft persistence, midnight rollover, and result preview                  |
-| `/dashboard`                       | Guest results; signed-in history, `ReflectionTrends`, 7-day compare, recaps, and editable samples    |
-| `/history`                         | Flowing history timeline with modal entry stepping                                                   |
-| `/camp-pack`                       | Camp Pack wardrobe to unlock cosmetics with Dew and customize Mimu's default outfit                  |
-| `/settings`                        | Time zone, week start, opt-in check-in reminder (`.ics`), reduced motion, theme, and Mimu body shape |
-| `/account-settings`                | Profile editing, full JSON account export download, and local demo data removal                      |
-| `/mimu-forms`, `/mimu-forms/:code` | Sixteen forms and traits with medium artwork                                                         |
-| `/checkin-test`, `/mimu`           | Compatibility redirects for legacy links                                                             |
-| `/about`, `/privacy`, `/contact`   | Themed project overview, privacy guide, and contact email composer                                   |
-| `/references`                      | Active instruments, HealthMeasures manuals, cut points, and Miru design choices                      |
-| Other paths                        | Recovery (404) page                                                                                  |
-
-Direct links and refresh work through Vite. Any host must serve the client entry
-point for SPA routes and proxy `/api/v1/*` to the API service.
-
-## Data & assessment engine
-
-Miru's server owns questions, scoring calculators, BMI-for-age rules, versioned
-releases, check-in calculation, canonical saves, edit locks, Dew/wardrobe/badge
-state, and AI safety guardrails. The browser requests display data through
-`/api/v1` rather than downloading private rules or WHO tables, draws every Mimu
-locally with `shared/mimu-rig/`, and never queries Supabase PostgREST directly.
-
-### Live persistence & Row Level Security
-
-In live mode, Supabase Auth provides Google sign-in and Postgres Row Level
-Security enforces per-user isolation across `profiles`, `user_settings`,
-`checkin_sessions`, `weekly_checkins`, and retention/progression tables (Dew
-ledger, wardrobe, badges, and recaps):
-
-- All reads, profile/settings updates, live check-in drafts/previews
-  (`checkin_sessions`), and allowed deletes execute through Miru's server using
-  the **caller's own Bearer JWT** so RLS remains active.
-- `weekly_checkins` RLS allows `SELECT` and `DELETE` for `auth.uid() = user_id`
-  only; direct client `INSERT` and `UPDATE` are blocked. Canonical server-scored
-  writes go through the isolated `writeCanonicalCheckin` path in
-  `server/src/store/supabase.ts` using `SUPABASE_SERVICE_ROLE_KEY`. Retention
-  tables restrict direct client deletes as well.
-- Check-ins are keyed by `(user_id, entry_date)` with optimistic `revision`
-  checks. Past entries are locked from editing (`403 editLocked`), and unsaved
-  drafts crossing local midnight return `409 midnightRollover` so the user can
-  explicitly choose to save for today, update today's entry, or discard.
-- `checkin_sessions` rows are created lazily when a signed-in user starts a
-  check-in (keeping anonymous catalog and account reads DB-write-free) and expire
-  via `expires_at` TTL cleanup.
-
-### Assessment configuration
-
-The active assessment has 28 questions and 16 form codes (plus the undecided
-melting form when any dimension is tied or incomplete). Movement, Food & drinks,
-and Access add three independent context letters (such as `RPTE-MFA`) without
-changing appearance. Each form has three builds (`slender`, `medium`, `fuller`)
-drawn by `shared/mimu-rig/`. Date of birth determines age at measurement; height
-and weight choose the build separately using WHO BMI-for-age z-scores for ages
-13–17 (z below `-2` → slender, `-2` through `+1` → medium, above `+1` → fuller;
-numeric table extracted from
-[WHO AnthroPlus commit 7cfcdb3](https://github.com/WorldHealthOrganization/anthroplus/blob/7cfcdb39026e9a55de55732bc3cf14c82261bcf7/data-raw/growthstandards/bfawho2007.txt)).
-Incomplete or unsupported profiles use a labeled default. These are artwork
-rules, not clinical interpretations.
-
-Assessment content and scoring rules live as immutable JSON releases under
-`server/config/` (active pointer in `server/config/active.json`, defaulting to
-the age-matched PROMIS pair `miru-weekly-v1`: `miru-weekly-v1-pediatric` for
-ages 13–17 and `miru-weekly-v1-adult` for ages 18+; override optionally via
-`MIRU_RELEASE_ID`, e.g. `miru-weekly-demo-8`):
-
-| Document             | Owns                                                                                  |
-| -------------------- | ------------------------------------------------------------------------------------- |
-| `questions.json`     | Stable IDs, display order, stems, help, choices, citations, and scoring values        |
-| `rules.json`         | Dimension membership, scoring method (`promis-sum-t@1` or `weighted-mean`), and bands |
-| `context-rules.json` | Independent context membership, coverage, pair letters, visibility, and meanings      |
-| `body-rules.json`    | Ages, month conversion, z-score cutoffs, variant mapping, and fallback                |
-| `forms.json`         | Codes, names, descriptions, traits, and form metadata                                 |
-| `reference.json`     | Versioned WHO monthly LMS numbers and attribution                                     |
-| `references.json`    | Instrument citations, HealthMeasures scoring table sources, and scoring notes         |
-| `manifest.json`      | Release ID and document SHA-256 references                                            |
-
-To validate or publish a draft release:
-
-```sh
-npm run s:config:check -- config/drafts/your-new-draft
-npm run s:config:publish -- config/drafts/your-new-draft
-npm run s:config:check
+```bash
+npm run s:dev   # Fastify server on :8787 (demo mode by default)
+npm run c:dev   # Vite dev server on :5173 (proxies /api to :8787)
 ```
 
-### HTTP API (`/api/v1`)
+---
 
-All JSON routes are served under `/api/v1` and return typed errors in the shape
-`{ error: { code, message, retryable, fieldErrors? } }`:
+### Backend modes and environment variables
 
-| Routes                                                           | Purpose                                                        |
-| ---------------------------------------------------------------- | -------------------------------------------------------------- |
-| `GET /account`, `POST /auth/preview`, `POST /auth/signout`       | Demo identity & account state                                  |
-| `GET/PUT /profile`, `PUT /preferences`                           | Profile revisions and preferences (theme, time zone, reminder) |
-| `POST /profile/skip`                                             | Acknowledge setup without saving optional fields               |
-| `GET /account/export`, `POST /account/clear`                     | Full JSON account export and demo data removal                 |
-| `POST /checkins`, `GET /checkins/:id`, `PUT /checkins/:id/draft` | Start, resume, or update a check-in draft                      |
-| `POST /checkins/:id/profile`                                     | Create an unsaved session with the current profile             |
-| `POST /checkins/:id/submit`                                      | Calculate an unsaved preview                                   |
-| `GET /checkins/:id/previews/:previewId` and `/answers`           | Restore preview or read answers                                |
-| `POST /checkins/:id/previews/:previewId/export`                  | Export selected preview data without saving                    |
-| `POST /checkins/:id/save`                                        | Save or update today's entry (with rollover/edit checks)       |
-| `GET /reflections`, `GET /reflections/:id` and `/answers`        | Signed-in, owned personal/sample history                       |
-| `DELETE /reflections/:id`, `POST /reflections/:id/export`        | Revision-checked delete and selected text/JSON export          |
-| `POST /recaps/:weekStart/open`                                   | Open a Week in Review recap and claim recap Dew                |
-| `GET /wallet`, `POST /wardrobe/unlock`, `PUT /wardrobe/default`  | Dew balance/ledger and Camp Pack cosmetic unlocks/outfit       |
-| `GET /badges`                                                    | Earned and available check-in badges                           |
-| `POST /ai/suggestions`, `POST /ai/chat`                          | Server-owned target AI suggestions and SSE chat                |
-| `GET /forms`, `GET /forms/:code`, `GET /references`              | Public form catalog and release-aware references               |
-| `GET /health`                                                    | Health check                                                   |
+Miru's server supports two modes controlled by `MIRU_BACKEND_MODE`:
 
-Guests answer directly and view their result before signing in. Pressing Save
-while signed out preserves the draft in `localStorage`, opens sign-in, and
-returns to the unsaved result for review and an explicit Save. History, Trends,
-Compare, Recaps, Badges, and Camp Pack require sign-in. Saved entries keep their
-original questionnaire release and measurement context. Saved results, unsaved
-previews, and full account data can be exported cleanly.
+- **`demo` (default):** Zero-credential local mode backed by an in-memory/file demo store, stub AI responses, synthetic Clearing Pulse data, and instant demo preview sign-in (`POST /api/v1/auth/preview`).
+- **`live`:** Production mode backed by Supabase Auth (Google OAuth), Supabase Postgres with Row Level Security, and an external AI provider (or `stub`).
 
-## AI wellbeing suggestions and chat
+#### Server environment (`server/.env`)
 
-Signed-in users (both live Google accounts and signed-in demo sessions) can
-request short habit-level suggestions and follow-up chat inside the AI card.
-Guests see a sign-in prompt there instead; the questionnaire and guest result
-are unaffected.
+Copy `server/.env.example` to `server/.env` and configure only what you need:
 
-Calls go through `POST /api/v1/ai/suggestions` and `POST /api/v1/ai/chat`. The
-browser sends only a server-owned target identifier
-(`{ kind: 'preview', checkinId, previewId }` or `{ kind: 'reflection', id }`)
-plus chat user turns. The server verifies caller identity and target ownership,
-derives the under-18 safety flag server-side (from stored
-`ageAtMeasurementYears` on saved reflections or the caller's profile on
-previews), resolves form copy from the stored snapshot or server catalog,
-applies rate limits, and validates model output before returning plain text.
-Nothing is stored. The model is a non-clinical reflection aid, not a diagnosis,
-and crisis or out-of-scope input receives a safe, caring response; a static
-fallback is shown when the provider is unavailable or a response is blocked.
+| Variable                        | Default                 | Description                                                                                                                                                             |
+| :------------------------------ | :---------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `MIRU_BACKEND_MODE`             | `demo`                  | `demo` for local zero-credential mode, `live` for Supabase Auth + Postgres.                                                                                             |
+| `PORT` / `HOST`                 | `8787` / `0.0.0.0`      | HTTP port and bind address.                                                                                                                                             |
+| `MIRU_CORS_ORIGINS`             | `http://localhost:5173` | Comma-separated allowed frontend origins.                                                                                                                               |
+| `AI_PROVIDER`                   | `stub`                  | `stub`, `gemini`, `openai-compatible`, or `anthropic`.                                                                                                                  |
+| `AI_API_KEY`                    | —                       | Provider API key (leave blank for `stub`).                                                                                                                              |
+| `AI_MODEL`                      | —                       | Primary model ID (e.g., `gemini-2.5-flash`).                                                                                                                            |
+| `AI_FALLBACK_MODELS`            | —                       | Optional comma-separated fallback models for transient `429`/`5xx`/`404` responses.                                                                                     |
+| `AI_TIMEOUT_MS` / `AI_BASE_URL` | `15000` / —             | Optional upstream timeout and custom base URL.                                                                                                                          |
+| `SUPABASE_URL`                  | —                       | Required in `live` mode.                                                                                                                                                |
+| `SUPABASE_ANON_KEY`             | —                       | Required in `live` mode (user-scoped RLS queries).                                                                                                                      |
+| `SUPABASE_SERVICE_ROLE_KEY`     | —                       | Required in `live` mode (account clearing & Clearing Pulse aggregation).                                                                                                |
+| `DATABASE_URL`                  | —                       | Optional Postgres URI for automatic startup migrations in `live` mode (use Supabase's IPv4 Session Pooler URI on Cloud Run).                                            |
+| `MIRU_PULSE_DEMO_DATA`          | `auto`                  | Clearing Pulse demo data mode: `true` (always deterministic demo data), `false` (real DB only), or `auto` (demo data until at least 10 opted-in real users contribute). |
 
-### Switching AI models
+#### Client environment (`client/.env`)
 
-Vendor adapters live in `server/src/connectors/`. Prompts, Mimu personas, input
-guards, output validators, rate limits, and SSE framing are shared across every
-connector. Configure in `server/.env`:
+Copy `client/.env.example` to `client/.env`:
 
-```sh
-AI_CONNECTOR=stub                    # stub (default in demo) or gemini
-AI_API_KEY=<provider key>            # required for gemini; server-only
-AI_MODEL=<model id>                  # optional; defaults per connector
-AI_FALLBACK_MODELS=                  # optional comma-separated fallback models (e.g. gemini-2.5-flash)
-AI_TIMEOUT_MS=15000                  # optional request timeout in ms
-AI_BASE_URL=                         # optional custom/local endpoint URL
+| Variable                 | Default   | Description                                                                |
+| :----------------------- | :-------- | :------------------------------------------------------------------------- |
+| `VITE_API_BASE_URL`      | `/api/v1` | API base path (proxied by Vite in dev and by `vercel.json` in production). |
+| `VITE_SUPABASE_URL`      | —         | Required in `live` mode; leave empty in `demo` mode.                       |
+| `VITE_SUPABASE_ANON_KEY` | —         | Required in `live` mode; leave empty in `demo` mode.                       |
+
+---
+
+### Pages and API routes
+
+#### Client pages
+
+| Route                                                  | Purpose                                                                                                                 |
+| :----------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------- |
+| `/`                                                    | Landing clearing with parallax forest, live Clearing Pulse preview, and guest check-in entry.                           |
+| `/checkin`                                             | Guided 24-item PROMIS v1 check-in and guest/signed-in result reveal.                                                    |
+| `/dashboard`                                           | **My Clearing** — weekly timeline, active Mimu form, T-score bars, Mimu AI ideas/chat, trends, comparison, and exports. |
+| `/pulse`                                               | **Clearing Pulse** — AI Field Note, Weather Wave, You vs. Clearing Radar, and 7-Day Drift Flow.                         |
+| `/camp-pack`                                           | **Camp Pack** — sticky try-on Mimu, Dew wallet, Pond Finds catalog, Outfit of the Day, and Badges.                      |
+| `/history`                                             | Chronological check-in archive and met forms overview.                                                                  |
+| `/mimu-forms` & `/mimu-forms/:code`                    | Public field guide for all 16 Mimu forms.                                                                               |
+| `/welcome`, `/login`, `/settings`, `/account-settings` | Sign-in, onboarding, preferences (theme, week start, reminders, Clearing Pulse opt-out), and exports/deletion.          |
+| `/about`, `/privacy`, `/contact`, `/references`        | Project story, privacy policy, contact page, and PROMIS instrument references.                                          |
+
+#### Server API highlights (`server/src/features/`)
+
+| Module                    | Endpoints                                                                                                                                                                                                                      |
+| :------------------------ | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `catalog.ts`              | `GET /health`, `GET /api/v1/questionnaire`, `GET /api/v1/forms`, `GET /api/v1/forms/:code`                                                                                                                                     |
+| `account.ts`              | `GET /api/v1/account`, `POST /api/v1/auth/preview`, `POST /api/v1/auth/signout`, `GET/PUT /api/v1/profile`, `POST /api/v1/profile/skip`, `PUT /api/v1/preferences`, `GET /api/v1/account/export`, `POST /api/v1/account/clear` |
+| `checkins.ts`             | `POST /api/v1/checkins`, `GET/PUT /api/v1/checkins/:id`, answer/submit/preview/save flows                                                                                                                                      |
+| `history.ts`              | `GET /api/v1/met-forms`, `GET /api/v1/reflections`, `GET/DELETE /api/v1/reflections/:id`, export & reflection detail routes                                                                                                    |
+| `pulse.ts`                | `GET /api/v1/pulse`, `GET /api/v1/pulse/drift`, `GET /api/v1/pulse/overview`                                                                                                                                                   |
+| `wardrobe.ts`             | `GET /api/v1/wallet`, `POST /api/v1/wardrobe/unlock`, `PUT /api/v1/wardrobe/default`, `PUT /api/v1/wardrobe/today`                                                                                                             |
+| `badges.ts` & `recaps.ts` | `GET /api/v1/badges`, `POST /api/v1/recaps/:weekStart/open`                                                                                                                                                                    |
+| `ai.ts`                   | `POST /api/v1/ai/suggestions`, `POST /api/v1/ai/chat`                                                                                                                                                                          |
+
+---
+
+### Assessment configuration and pixel rig tools
+
+Questionnaire releases and PROMIS lookup tables live under `server/config/`. The active default release is `miru-weekly-v1`.
+
+```bash
+npm run s:config:check     # Validate questionnaire schema, PROMIS tables, and form mappings
+npm run s:config:publish   # Publish validated release snapshot
+npm run mimu:sheet --      # Render procedural Mimu pixel sprite inspection sheets
 ```
 
-## Supabase setup and migrations
+---
 
-1. Create a Supabase project.
-2. In Google Cloud Console, create a Web OAuth client with redirect URI
-   `https://<PROJECT_REF>.supabase.co/auth/v1/callback`.
-3. In Supabase, enable **Authentication > Providers > Google** and paste the
-   client ID and secret.
-4. In **Authentication > URL Configuration**, set Site URL to
-   `http://localhost:5173` (or your deployed origin) and add
-   `http://localhost:5173/**` to Redirect URLs.
-5. Apply database schema/migrations (two options):
-    - **Automatic on startup (recommended for Cloud Run)**: set `DATABASE_URL`
-      in `server/.env` (or Cloud Run env vars) to your Supabase **Session
-      Pooler** URI (`Project Settings > Database > Connect > Session pooler`).
-      When `MIRU_BACKEND_MODE=live` and `DATABASE_URL` is set, Miru runs
-      `supabase/migrations/` automatically on startup inside per-migration
-      transactions under a Postgres advisory lock, tracks versions in private
-      `miru_internal.schema_migrations`, rejects stale servers against a newer
-      DB, and automatically adopts an existing `schema.sql` baseline up to its
-      embedded version marker. You can also run the runner manually via
-      `npm run db:migrate`.
-    - **Manual / Supabase CLI**: for a fresh project run `supabase/schema.sql`,
-      or for an existing project mark the baseline applied and push:
-        ```sh
-        supabase migration repair --status applied 20261115000000
-        supabase db push
-        ```
-6. Configure `client/.env` (`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`) and
-   `server/.env` (`MIRU_BACKEND_MODE=live`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`,
-   `SUPABASE_SERVICE_ROLE_KEY`, `DATABASE_URL`, `AI_CONNECTOR=gemini`,
-   `AI_API_KEY`, and optional `AI_MODEL` / `AI_FALLBACK_MODELS`).
+### Full production setup (Supabase + Cloud Run + Vercel)
 
-Row Level Security can be verified against a local Supabase instance with
-`supabase start`, `supabase db reset`, and `supabase/tests/rls.sql` (checking
-per-user isolation on `weekly_checkins` and `checkin_sessions`, direct
-`INSERT`/`UPDATE` denial on `weekly_checkins`, restricted deletes on retention
-tables, and anonymous denial). This check is optional and is not part of
-`npm run c:test` or `npm run s:test`.
+Miru deploys as a static frontend on **Vercel** (`client/`) proxying `/api/*` via `vercel.json` to a containerized **Fastify** API on **Google Cloud Run** (`Dockerfile`), backed by **Supabase** (Auth + Postgres).
 
-## Deploy (Google Cloud Run + Vercel)
+#### Step 1: Google OAuth credentials
 
-- **Backend (`Dockerfile`)**: Multi-stage Node 24 container serving `/api/v1/*`
-  and `/health`. On Cloud Run (`K_SERVICE` + `PORT=8080`), the server
-  automatically binds `0.0.0.0:8080`, enables Fastify `trustProxy`, and runs
-  pending migrations from `DATABASE_URL` on boot. Configure live env vars on the
-  Cloud Run service (`MIRU_BACKEND_MODE=live`, `AI_CONNECTOR=gemini`,
-  `AI_MODEL`, optional `AI_FALLBACK_MODELS=gemini-2.5-flash`, `AI_API_KEY`,
-  optional `AI_BASE_URL`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`,
-  `SUPABASE_SERVICE_ROLE_KEY`, and `DATABASE_URL`). Use `--max-instances=1` so
-  guest check-in previews during Google OAuth redirects and in-memory AI rate
-  limits remain on one instance.
-- **Frontend (`vercel.json`)**: Builds `client/dist` from the repository root
-  (so `client/` shares `shared/` and root `zod`) with immutable `/assets/*`
-  caching, SPA routing, and a same-origin `/api/v1/*` rewrite pointing to the
-  Cloud Run API URL.
+1. In [Google Cloud Console](https://console.cloud.google.com/), open **APIs & Services > Credentials** and create an **OAuth client ID** of type **Web application**.
+2. Add your Supabase callback URI under **Authorized redirect URIs**:
+   `https://<project-ref>.supabase.co/auth/v1/callback`
+3. Add your production frontend origin (e.g., `https://miru.serogee.dev`) under **Authorized JavaScript origins**.
+4. Copy the **Client ID** and **Client Secret**.
 
-## Validate & test
+#### Step 2: Supabase Auth and Postgres
 
-Formatting is enforced with Prettier (`.prettierrc.json`). Run
-`npm run format:changed` to format modified files against `HEAD` or
-`npm run format:check` to verify without writing (`FORMAT_BASE` can be set to
-check across multiple commits).
+1. Create a Supabase project and enable **Authentication > Providers > Google** using the Client ID and Client Secret from Step 1.
+2. Under **Authentication > URL Configuration**, set **Site URL** to your production URL and add redirect URLs for your production domain, preview deployments, and `http://localhost:5173/**`.
+3. Copy `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, and the **IPv4 Session Pooler** `DATABASE_URL`.
+4. Apply the SQL migrations in `supabase/migrations/` (either automatically on server startup when `DATABASE_URL` is set, or manually via `npm run db:migrate`).
 
-Keep all test files and test-only helpers inside a package's `tests` directory:
-client unit tests in `client/tests/unit`, browser tests in `client/tests/e2e`,
-visual comparisons in `client/tests/visual`, and backend tests in
-`server/tests`. Both TypeScript builds include unit/backend tests in their type
-checks.
+> [!CAUTION]
+> Keep `SUPABASE_SERVICE_ROLE_KEY` and `DATABASE_URL` strictly on the server (Cloud Run secrets/env vars). Never expose them in `client/.env` or `VITE_*` variables.
 
-```sh
-npm run format:changed
-npm run format:check
-npm run boundaries:check
-npm run s:config:check
-npm run s:test
-npm run c:test
-npm run c:test:e2e:install
-npm run c:test:e2e
+#### Step 3: Deploy the Fastify backend to Cloud Run
+
+1. Deploy from the repository root using the included `Dockerfile` (multi-stage Node 24 build targeting `server/dist/main.js`).
+2. Set environment variables on the Cloud Run service:
+    - `MIRU_BACKEND_MODE=live`
+    - `MIRU_CORS_ORIGINS=https://miru.serogee.dev`
+    - `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `DATABASE_URL`
+    - `AI_PROVIDER=gemini` (or `openai-compatible` / `anthropic`), `AI_API_KEY`, `AI_MODEL`, optional `AI_FALLBACK_MODELS`
+    - `MIRU_PULSE_DEMO_DATA=auto` (switches automatically from demo weather to real community counts once 10+ opted-in users contribute)
+3. Confirm `https://<your-cloud-run-url>/health` returns `{"status":"ok","mode":"live"}`.
+
+> [!NOTE]
+> Use Supabase's **Session Pooler** IPv4 connection string for `DATABASE_URL` on Cloud Run, since Cloud Run egress defaults to IPv4 while direct Supabase Postgres hosts may resolve to IPv6.
+
+#### Step 4: Deploy the React frontend to Vercel
+
+1. Import the repository into Vercel and verify `vercel.json` rewrites `/api/:path*` to your Cloud Run URL.
+2. Configure the Vercel environment variables:
+    - `VITE_API_BASE_URL=/api/v1`
+    - `VITE_SUPABASE_URL`
+    - `VITE_SUPABASE_ANON_KEY`
+3. Deploy and attach your custom domain (if used).
+
+#### Step 5: Verify end to end
+
+1. Open `/` and confirm the landing clearing and Clearing Pulse preview load with zero console errors.
+2. Complete a guest check-in, sign in with Google, save the result, and confirm it persists on `/dashboard`.
+3. Visit `/pulse` and `/camp-pack`, verify theme switching and Clearing Pulse opt-out in `/settings`, and test an export in `/account-settings`.
+
+---
+
+### Validate and test
+
+```bash
+npm run dev:check          # Check local environment, ports, and installs
+npm run boundaries:check   # Verify client/server/shared module boundaries
+npm run s:config:check     # Validate assessment releases and PROMIS tables
+npm run s:test             # Run all server unit and integration tests
+npm run c:test             # Run client Vitest unit tests
+npm run c:test:e2e         # Build server + client and run Playwright E2E suite
+npm run c:build            # Type-check and build the client bundle
+npm run s:build            # Type-check and bundle the server
+npm run format:changed     # Format changed files with Prettier
+npm run format:check       # Verify Prettier formatting without modifying files
 ```
 
-`npm run c:test:e2e` builds both applications and runs Chromium, Firefox, and
-WebKit against local services using a separate ignored data file. On Linux, you
-may need `npx playwright install --with-deps chromium firefox webkit` from
-`client/`. CI installs root, server, and client dependencies and runs
-formatting, boundary, configuration, server, client unit, and browser checks.
+<a id="credits-and-license"></a>
+
+## 📜 6. Credits and license
+
+Built by [serogee](https://github.com/serogee), [lazyroldy](https://github.com/lazyroldy), and [FrnzV](https://github.com/FrnzV).
+
+Check-in scoring references public HealthMeasures **PROMIS®** short-form instruments (see the in-app [References](https://miru.serogee.dev/references) page for full citations). Third-party libraries, icons, and fonts retain their own licenses and notices.
+
+No open-source `LICENSE` file has been added to this repository yet; all rights remain with the authors unless stated otherwise.
+
+<a id="contact-and-support"></a>
+
+## 💬 7. Contact and support
+
+For bug reports, feature requests, or questions, [open a GitHub issue](https://github.com/serogee/Miru/issues), use the in-app [Contact page](https://miru.serogee.dev/contact), or email `miru.mimu.dev@gmail.com`.
+
+When reporting a bug, include the page URL, browser and device, whether you were signed in or running locally in demo mode, reproduction steps, and what you expected versus what happened.
