@@ -9,9 +9,12 @@ export type DewWalletLoader = (
 type DewState = {
     balance: number | null;
     version: number;
+    loadedVersion: number | null;
 };
 
-let state: DewState = { balance: null, version: 0 };
+let state: DewState = { balance: null, version: 0, loadedVersion: null };
+let inFlightVersion: number | null = null;
+let requestSeq = 0;
 const listeners = new Set<() => void>();
 let fallbackLoader: DewWalletLoader | null = null;
 
@@ -35,19 +38,33 @@ export function subscribeDewBalance(listener: () => void): () => void {
 }
 
 export function publishDewBalance(balance: number | null): void {
-    if (state.balance === balance) return;
-    state = { ...state, balance };
+    const nextLoaded = balance === null ? null : state.version;
+    if (state.balance === balance && state.loadedVersion === nextLoaded) return;
+    state = { ...state, balance, loadedVersion: nextLoaded };
+    if (balance === null) {
+        inFlightVersion = null;
+        requestSeq++;
+    }
     notify();
 }
 
 export function invalidateDewBalance(): void {
-    state = { ...state, version: state.version + 1 };
+    inFlightVersion = null;
+    requestSeq++;
+    state = { ...state, version: state.version + 1, loadedVersion: null };
     notify();
 }
 
 export function resetDewBalance(): void {
-    if (state.balance === null && state.version === 0) return;
-    state = { balance: null, version: state.version + 1 };
+    inFlightVersion = null;
+    requestSeq++;
+    if (
+        state.balance === null &&
+        state.version === 0 &&
+        state.loadedVersion === null
+    )
+        return;
+    state = { balance: null, version: state.version + 1, loadedVersion: null };
     notify();
 }
 
@@ -62,17 +79,15 @@ export function getFallbackDewLoader(): DewWalletLoader {
 /**
  * Reads the signed-in account's Dew balance from the shared store so header
  * pills, mobile account menu rows, and the Camp Pack stay in sync without
- * waiting for a route change.
+ * refetching on every navigation.
  */
 export function useDewBalance({
     signedIn,
     loadWallet,
-    refreshKey,
     fetch = true,
 }: {
     signedIn: boolean;
     loadWallet?: DewWalletLoader | null;
-    refreshKey?: string;
     fetch?: boolean;
 }): number | null {
     const balance = useSyncExternalStore(
@@ -95,22 +110,35 @@ export function useDewBalance({
             publishDewBalance(null);
             return;
         }
+        if (state.loadedVersion === version || inFlightVersion === version) {
+            return;
+        }
         const loader = loaderRef.current;
         if (!loader) return;
-        const controller = new AbortController();
-        loader(controller.signal)
+        inFlightVersion = version;
+        const seq = ++requestSeq;
+        loader()
             .then((wallet) => {
-                if (!controller.signal.aborted) {
-                    publishDewBalance(wallet.balance);
-                }
+                if (inFlightVersion === version) inFlightVersion = null;
+                if (seq !== requestSeq) return;
+                state = {
+                    ...state,
+                    balance: wallet.balance,
+                    loadedVersion: version,
+                };
+                notify();
             })
             .catch(() => {
-                if (!controller.signal.aborted) {
-                    publishDewBalance(null);
-                }
+                if (inFlightVersion === version) inFlightVersion = null;
+                if (seq !== requestSeq) return;
+                state = {
+                    ...state,
+                    balance: null,
+                    loadedVersion: version,
+                };
+                notify();
             });
-        return () => controller.abort();
-    }, [fetch, signedIn, hasLoader, refreshKey, version]);
+    }, [fetch, signedIn, hasLoader, version]);
 
     return signedIn ? balance : null;
 }
