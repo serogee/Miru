@@ -221,10 +221,6 @@ export function useServices() {
     if (!value) throw new Error('Application services are unavailable.');
     return value;
 }
-/** Returns the services context when inside the app shell, or null outside it. */
-export function useOptionalServices() {
-    return useContext(Context);
-}
 /** Returns the signed-in account's preferences, or null outside the app shell. */
 export function useOptionalPreferences() {
     return useContext(Context)?.account?.preferences ?? null;

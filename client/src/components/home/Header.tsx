@@ -9,7 +9,7 @@ import {
 import { clearStoredAiSuggestions } from '../../lib/chat-session';
 import { resetDewBalance } from '../../lib/dew';
 import { AccountMenu, AccountMenuContent } from '../ui/AccountMenu';
-import { DewPill } from '../ui/DewPill';
+import { StandaloneDewPill } from '../ui/DewPill';
 import { AppTabs, MobileTabLinks, SiteHeader } from '../ui/SiteHeader';
 import { ThemeChoiceRow, ThemeToggle } from '../ui/ThemeControls';
 import { homeAssets } from './assets';
@@ -72,7 +72,10 @@ export function Header() {
             themeButton={<ThemeToggle className="hidden expanded:flex" />}
             dewPill={
                 signedIn ? (
-                    <DewPill className="hidden expanded:flex" signedIn />
+                    <StandaloneDewPill
+                        className="hidden expanded:flex"
+                        signedIn
+                    />
                 ) : undefined
             }
             actions={

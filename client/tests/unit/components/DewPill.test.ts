@@ -14,7 +14,6 @@ const wallet = {
 async function renderPill(services: object) {
     vi.doMock('../../../src/app/Services', () => ({
         useServices: () => services,
-        useOptionalServices: () => services,
     }));
     const dew = await import('../../../src/lib/dew');
     dew.resetDewBalance();
