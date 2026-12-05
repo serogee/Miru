@@ -113,6 +113,7 @@ export const PreferencesSchema = z
             .string()
             .regex(REMINDER_TIME_PATTERN)
             .default(DEFAULT_REMINDER_TIME),
+        shareAnonymousPulse: z.boolean().default(true),
     })
     .strict();
 export const AnswerSchema = z

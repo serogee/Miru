@@ -298,6 +298,7 @@ export function registerAccountRoutes(
             timeZone: true,
             reminderEnabled: true,
             reminderTime: true,
+            shareAnonymousPulse: true,
         })
             .extend({
                 autoAdvance: z.boolean().optional(),
@@ -309,6 +310,7 @@ export function registerAccountRoutes(
                     .string()
                     .regex(REMINDER_TIME_PATTERN)
                     .optional(),
+                shareAnonymousPulse: z.boolean().optional(),
             })
             .parse(request.body);
         const normalizedTz =

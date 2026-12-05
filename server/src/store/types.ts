@@ -28,6 +28,7 @@ export const defaultPreferences: Preferences = {
     timeZone: null,
     reminderEnabled: false,
     reminderTime: DEFAULT_REMINDER_TIME,
+    shareAnonymousPulse: true,
 };
 
 export const OwnerSchema = z
@@ -281,7 +282,26 @@ export interface LiveStore {
     listBadgeDays?(userId: string, accessToken: string): Promise<BadgeDay[]>;
     /** Stores badges with the service-role key, skipping ones already held. */
     grantBadges?(userId: string, badges: EarnedBadge[]): Promise<void>;
+    /**
+     * Reads minimal non-PII rows across non-opted-out users via the server-only
+     * service-role key for k-anonymized Clearing Pulse aggregation.
+     */
+    readPulseSourceRows?(sinceDate: string | null): Promise<PulseSourceRow[]>;
 }
+
+export type PulseSourceRow = {
+    userId: string;
+    entryDate: string;
+    releaseVersion: string;
+    code: string | null;
+    contextCode: string | null;
+    dimensions: Array<{
+        id: string;
+        letter: string | null;
+        tScore?: number | null;
+        orientation?: 'high' | 'low';
+    }>;
+};
 
 export type LiveWallet = {
     entries: DewEntry[];

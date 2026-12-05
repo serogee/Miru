@@ -30,6 +30,7 @@ create table user_settings (
   default_outfit jsonb,
   reminder_enabled boolean not null default false,
   reminder_time time not null default '19:00',
+  share_anonymous_pulse boolean not null default true,
   created_at timestamptz default now(),
   updated_at timestamptz default now(),
   unique (user_id)
@@ -192,5 +193,5 @@ create table if not exists miru_internal.schema_baseline (
   version text primary key
 );
 insert into miru_internal.schema_baseline (version)
-  values ('20261209000000')
+  values ('20261211000000')
   on conflict (version) do nothing;
