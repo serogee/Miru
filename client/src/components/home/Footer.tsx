@@ -24,7 +24,14 @@ export function Footer() {
                             </span>
                         </a>
                         <p className="text-[length:var(--text-xs)] [color:rgb(195,_209,_189)] mt-[12px]">
-                            A little reflection of your past 7 days.
+                            Made with care{' '}
+                            <span
+                                className="footer-heart mx-[4px] [color:rgb(196,_206,_146)]"
+                                aria-hidden="true"
+                            >
+                                ♡
+                            </span>{' '}
+                            A little reflection of your past 7 days
                         </p>
                     </div>
                     <nav
@@ -72,15 +79,6 @@ export function Footer() {
                 <div className={styles.footerBottom}>
                     <span>
                         © 2026 Miru. A little reflection of your past 7 days.
-                    </span>
-                    <span className="compact:hidden">
-                        Made with care{' '}
-                        <span
-                            className="footer-heart ml-[4px] [color:rgb(196,_206,_146)]"
-                            aria-hidden="true"
-                        >
-                            ♡
-                        </span>
                     </span>
                     <a
                         className="inline-flex min-h-[44px] items-center"
