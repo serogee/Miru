@@ -44,6 +44,35 @@ class ErrorBoundary extends Component<
     }
 }
 
+/** Page skeleton while the app code loads. Plain markup keeps it in the first download. */
+function OpeningMiru() {
+    const block = 'block motion-safe:animate-pulse rounded bg-current/10';
+    return (
+        <div
+            role="status"
+            aria-busy="true"
+            data-loading="page"
+            className="min-h-dvh bg-forest font-body text-cream"
+        >
+            <span className="sr-only">Opening Miru…</span>
+            <div
+                aria-hidden="true"
+                className="flex h-[90px] items-center gap-6 border-b border-chrome-border px-[30px] compact:h-[77px] compact:px-4"
+            >
+                <span className={`${block} h-8 w-28`} />
+                <span className={`${block} ml-auto h-11 w-32`} />
+            </div>
+            <div
+                aria-hidden="true"
+                className="mx-auto w-full max-w-[1180px] px-5 py-10 sm:px-8 sm:py-14"
+            >
+                <span className={`${block} h-10 w-72 max-w-full`} />
+                <span className={`${block} mt-4 h-3 w-96 max-w-full`} />
+                <span className={`${block} mt-10 h-64 w-full rounded-xl`} />
+            </div>
+        </div>
+    );
+}
 function HomeRoute() {
     useEffect(() => {
         document.title = 'Miru';
@@ -60,16 +89,7 @@ export function App() {
                     <Route
                         path="*"
                         element={
-                            <Suspense
-                                fallback={
-                                    <p
-                                        role="status"
-                                        className="min-h-dvh bg-forest p-8 font-body text-cream"
-                                    >
-                                        Opening Miru…
-                                    </p>
-                                }
-                            >
+                            <Suspense fallback={<OpeningMiru />}>
                                 <AppRoutes />
                             </Suspense>
                         }

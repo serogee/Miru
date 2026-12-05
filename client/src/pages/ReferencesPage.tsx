@@ -316,7 +316,11 @@ export function ReferencesPage() {
 
                     {data.loading ? (
                         <div className="mt-4">
-                            <Loading message="Loading references…" />
+                            <Loading
+                                message="Loading references…"
+                                shape="list"
+                                count={3}
+                            />
                         </div>
                     ) : data.error ? (
                         <div className="mt-4">

@@ -250,15 +250,171 @@ export function Notice({
         </div>
     );
 }
+/** A block that pulses while content loads. It takes the text color around it, so it fits every theme. */
+export function Skeleton({ className = '' }: { className?: string }) {
+    return (
+        <span
+            aria-hidden="true"
+            data-skeleton-block
+            className={`block animate-pulse rounded bg-current/10 ${className}`}
+        />
+    );
+}
+const lineWidths = ['w-3/4', 'w-full', 'w-2/3', 'w-5/6', 'w-1/2'];
+function SkeletonLines({ count }: { count: number }) {
+    return (
+        <div className="space-y-3">
+            {Array.from({ length: count }, (_, index) => (
+                <Skeleton
+                    key={index}
+                    className={`h-3 ${lineWidths[index % lineWidths.length]}`}
+                />
+            ))}
+        </div>
+    );
+}
+function SkeletonCard() {
+    return (
+        <div className="rounded-lg border border-current/15 p-3">
+            <Skeleton className="aspect-square w-full" />
+            <Skeleton className="mt-3 h-3 w-2/3" />
+            <Skeleton className="mt-2 h-2.5 w-full" />
+        </div>
+    );
+}
+/**
+ * The layout a loading area takes while it waits:
+ * lines for short text, list for check-in rows, cards for a grid,
+ * form for settings rows, question for the check-in, clearing for
+ * the dashboard result and feature for a large picture beside a grid.
+ */
+export type LoadingShape =
+    | 'lines'
+    | 'list'
+    | 'cards'
+    | 'form'
+    | 'question'
+    | 'clearing'
+    | 'feature';
+function SkeletonShape({
+    shape,
+    count,
+}: {
+    shape: LoadingShape;
+    count?: number;
+}) {
+    switch (shape) {
+        case 'list':
+            return (
+                <div className="mt-4 space-y-3">
+                    {Array.from({ length: count ?? 4 }, (_, index) => (
+                        <div
+                            key={index}
+                            className="flex items-center gap-3 rounded border border-current/15 px-3 py-3"
+                        >
+                            <Skeleton className="size-12 shrink-0" />
+                            <div className="min-w-0 flex-1 space-y-2">
+                                <Skeleton className="h-3 w-1/2" />
+                                <Skeleton className="h-3 w-3/4" />
+                                <Skeleton className="h-2.5 w-1/3" />
+                            </div>
+                        </div>
+                    ))}
+                </div>
+            );
+        case 'cards':
+            return (
+                <div className="mt-8 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+                    {Array.from({ length: count ?? 8 }, (_, index) => (
+                        <SkeletonCard key={index} />
+                    ))}
+                </div>
+            );
+        case 'form':
+            return (
+                <div className="divide-y divide-current/10 p-5 sm:p-7">
+                    {Array.from({ length: count ?? 5 }, (_, index) => (
+                        <div
+                            key={index}
+                            className="flex flex-wrap items-center justify-between gap-4 py-4"
+                        >
+                            <div className="min-w-0 flex-1 space-y-2">
+                                <Skeleton className="h-3 w-40 max-w-full" />
+                                <Skeleton className="h-2.5 w-64 max-w-full" />
+                            </div>
+                            <Skeleton className="h-10 w-full sm:w-56" />
+                        </div>
+                    ))}
+                </div>
+            );
+        case 'question':
+            return (
+                <div className="py-6">
+                    <Skeleton className="h-3 w-24" />
+                    <Skeleton className="mt-4 h-6 w-3/4" />
+                    <Skeleton className="mt-2 h-6 w-1/2" />
+                    <div className="mt-8 space-y-3">
+                        {Array.from({ length: count ?? 4 }, (_, index) => (
+                            <Skeleton key={index} className="h-12 w-full" />
+                        ))}
+                    </div>
+                </div>
+            );
+        case 'clearing':
+            return (
+                <div className="flex min-h-0 flex-1 flex-col gap-6 sm:flex-row sm:justify-between">
+                    <div className="space-y-3">
+                        <Skeleton className="h-3 w-32" />
+                        <Skeleton className="h-8 w-56 max-w-full" />
+                        <Skeleton className="h-3 w-20" />
+                    </div>
+                    <div className="hidden w-full max-w-[500px] flex-col justify-center gap-3 sm:flex">
+                        <Skeleton className="h-40 rounded-lg" />
+                        <Skeleton className="h-64 rounded-lg" />
+                    </div>
+                </div>
+            );
+        case 'feature':
+            return (
+                <div className="mt-8 grid gap-6 lg:grid-cols-[minmax(260px,340px)_1fr]">
+                    <Skeleton className="h-80 rounded-xl" />
+                    <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+                        {Array.from({ length: count ?? 6 }, (_, index) => (
+                            <SkeletonCard key={index} />
+                        ))}
+                    </div>
+                </div>
+            );
+        default:
+            return (
+                <div className="py-6">
+                    <SkeletonLines count={count ?? 3} />
+                </div>
+            );
+    }
+}
+/** A skeleton of the content on its way, with the message kept for screen readers. */
 export function Loading({
     message = 'Opening your clearing…',
+    shape = 'lines',
+    count,
 }: {
     message?: string;
+    shape?: LoadingShape;
+    count?: number;
 }) {
     return (
-        <p role="status" className="p-8 text-sm">
-            {message}
-        </p>
+        <div
+            role="status"
+            aria-busy="true"
+            data-loading={shape}
+            className={
+                shape === 'clearing' ? 'flex min-h-0 flex-1 flex-col' : ''
+            }
+        >
+            <span className="sr-only">{message}</span>
+            <SkeletonShape shape={shape} count={count} />
+        </div>
     );
 }
 type PortraitProps = {
