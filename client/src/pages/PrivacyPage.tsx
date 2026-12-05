@@ -46,7 +46,7 @@ const SAVED_ITEMS = [
     {
         icon: SlidersHorizontal,
         title: 'Preferences',
-        detail: 'Your chosen week start day, reduced motion toggle, auto-advance toggle, light or dark theme, and Mimu body shape.',
+        detail: 'Your chosen week start day, reduced motion toggle, auto-advance toggle, theme choice, Mimu body shape, daily reminder settings, and Clearing Pulse sharing preference.',
     },
 ] as const;
 
@@ -268,7 +268,17 @@ export function PrivacyPage() {
                                     <span>
                                         We do not run third-party analytics,
                                         advertising pixels, or behavioral
-                                        trackers.
+                                        trackers. Clearing Pulse uses only
+                                        first-party, anonymous group summaries
+                                        (at least 10 people) that you can opt
+                                        out of anytime in{' '}
+                                        <Link
+                                            to="/settings"
+                                            className="font-semibold text-paper-accent-ink underline underline-offset-4"
+                                        >
+                                            Preferences
+                                        </Link>
+                                        .
                                     </span>
                                 </li>
                                 <li className="flex items-start gap-2.5">
