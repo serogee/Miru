@@ -471,6 +471,12 @@ export function createHttpServices(
             request('POST', '/wardrobe/unlock', WalletSchema, { itemId }),
         setDefaultOutfit: (outfit) =>
             request('PUT', '/wardrobe/default', WalletSchema, { outfit }),
+        openRecap: (weekStart) =>
+            request(
+                'POST',
+                `/recaps/${encodeURIComponent(weekStart)}/open`,
+                WalletSchema,
+            ),
         exportReflection: async (key, input) =>
             (
                 await send('POST', `/reflections/${id(key)}/export`, input)

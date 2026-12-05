@@ -128,6 +128,8 @@ export interface ApplicationServices {
     unlockItem(itemId: string): Promise<Wallet>;
     /** Sets the outfit each new day starts from. Null is Classic Mimu. */
     setDefaultOutfit(outfit: Outfit | null): Promise<Wallet>;
+    /** Opens a finished week's recap, which awards its Dew once. */
+    openRecap(weekStart: string): Promise<Wallet>;
     exportReflection(
         id: string,
         input: { answers: boolean; result: boolean; format: 'json' | 'text' },
