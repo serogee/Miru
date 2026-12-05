@@ -425,25 +425,24 @@
     }
 }
 
-.miru-toast {
-    animation: miru-toast-in 220ms ease-out both;
-}
-
-.miru-toast-timer {
-    transform-origin: left;
-    animation: miru-toast-timer 9s linear forwards;
-}
-
-.miru-toast:hover .miru-toast-timer,
-.miru-toast:focus-within .miru-toast-timer {
-    animation-play-state: paused;
-}
-
-@media (prefers-reduced-motion: reduce) {
+@layer components {
     .miru-toast {
-        animation: none;
+        animation: miru-toast-in 220ms ease-out both;
     }
+
     .miru-toast-timer {
-        animation-duration: 9s;
+        transform-origin: left;
+        animation: miru-toast-timer 9s linear forwards;
+    }
+
+    .miru-toast:hover .miru-toast-timer,
+    .miru-toast:focus-within .miru-toast-timer {
+        animation-play-state: paused;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .miru-toast {
+            animation: none;
+        }
     }
 }

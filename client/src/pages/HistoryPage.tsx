@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type KeyboardEvent } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import type { MimuForm, Reflection } from '../../../shared/contracts';
 import {
@@ -20,6 +20,7 @@ import {
 } from '../components/ui/primitives';
 import { layoutTimeline, recallWindow } from '../lib/timeline';
 import {
+    ContextStrip,
     compareTScoreShifts,
     defaultCompareEntry,
     entryGapDays,
@@ -296,7 +297,7 @@ export function HistoryPage() {
                                     </span>
                                     <span className="block text-[#c4d7c7]">
                                         {nameOf(entry)}
-                                        {entry.sample ? ' · Sample' : ''}
+                                        {entry.sample ? ' | Sample' : ''}
                                     </span>
                                 </span>
                             </button>
@@ -347,18 +348,54 @@ function EntryDialog({
     onStep: (step: -1 | 1) => void;
     onClose: () => void;
 }) {
+    const { api } = useServices();
+    const bodyRef = useRef<HTMLDivElement>(null);
+    const [note, setNote] = useState<string | null>(null);
     const other = defaultCompareEntry(record, older);
     const shift = other ? compareTScoreShifts(record, other) : null;
     const scored = record.result.dimensions.filter(
         (dim) => typeof dim.tScore === 'number',
     );
-    function onKeyDown(event: KeyboardEvent) {
-        if (event.key === 'ArrowLeft' && hasNewer) onStep(-1);
-        if (event.key === 'ArrowRight' && hasOlder) onStep(1);
-    }
+    useEffect(() => {
+        const controller = new AbortController();
+        setNote(null);
+        api.getAnswers(record.id, controller.signal)
+            .then((response) => {
+                if (!controller.signal.aborted) {
+                    const trimmed = response.note.trim();
+                    setNote(trimmed ? trimmed : null);
+                }
+            })
+            .catch(() => {
+                if (!controller.signal.aborted) setNote(null);
+            });
+        return () => controller.abort();
+    }, [api, record.id]);
+    useEffect(() => {
+        function handleKeyDown(event: KeyboardEvent) {
+            if (event.metaKey || event.ctrlKey || event.altKey) return;
+            const target = event.target as HTMLElement | null;
+            if (
+                target &&
+                ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)
+            )
+                return;
+            if (event.key === 'ArrowLeft' && hasNewer) {
+                event.preventDefault();
+                onStep(-1);
+                bodyRef.current?.focus({ preventScroll: true });
+            } else if (event.key === 'ArrowRight' && hasOlder) {
+                event.preventDefault();
+                onStep(1);
+                bodyRef.current?.focus({ preventScroll: true });
+            }
+        }
+        window.addEventListener('keydown', handleKeyDown);
+        return () => window.removeEventListener('keydown', handleKeyDown);
+    }, [hasNewer, hasOlder, onStep]);
     return (
         <Dialog title={nameOf(record)} onClose={onClose}>
-            <div data-entry-dialog onKeyDown={onKeyDown}>
+            <div ref={bodyRef} tabIndex={-1} data-entry-dialog>
                 <div className="flex items-center gap-4">
                     <Portrait
                         rig={resultRig(record.result)}
@@ -371,7 +408,7 @@ function EntryDialog({
                         </p>
                         <p className="text-xs">
                             Shape code {shapeOf(record)}
-                            {record.sample ? ' · Sample entry' : ''}
+                            {record.sample ? ' | Sample entry' : ''}
                         </p>
                     </div>
                 </div>
@@ -389,6 +426,20 @@ function EntryDialog({
                             </li>
                         ))}
                     </ul>
+                )}
+                <div className="mt-4 border-t border-paper-border pt-3">
+                    <ContextStrip result={record.result} />
+                </div>
+                {note && (
+                    <div
+                        data-entry-note
+                        className="mt-3 rounded border border-paper-border bg-paper-raised p-3 text-xs leading-relaxed"
+                    >
+                        <p className="font-semibold text-paper-muted">
+                            Your note
+                        </p>
+                        <p className="mt-1 whitespace-pre-wrap">{note}</p>
+                    </div>
                 )}
                 <div className="mt-4 text-xs leading-relaxed">
                     {!other || !shift ? (

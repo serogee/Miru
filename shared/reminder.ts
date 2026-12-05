@@ -2,10 +2,13 @@
 export const DEFAULT_REMINDER_TIME = '19:00';
 export const REMINDER_TITLE = "Mimu's wondering how your day went";
 export const REMINDER_TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
+const START_DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 /** Escapes text for an iCalendar TEXT value. */
 function icsText(value: string): string {
     return value
+        .replaceAll('\r\n', '\n')
+        .replaceAll('\r', '\n')
         .replaceAll('\\', '\\\\')
         .replaceAll(';', '\\;')
         .replaceAll(',', '\\,')
@@ -42,10 +45,8 @@ function stamp(date: Date): string {
 }
 
 export type ReminderCalendarInput = {
-    /** HH:MM in the person's time zone. */
+    /** HH:MM floating local time on the device clock. */
     time: string;
-    /** IANA time zone. Without one the event floats with the device. */
-    timeZone: string | null;
     /** The first day the reminder appears, as YYYY-MM-DD. */
     startDay: string;
     /** The site origin the event links back to. */
@@ -54,13 +55,17 @@ export type ReminderCalendarInput = {
 };
 
 /**
- * Builds one daily calendar event that links to a new check-in. It is
- * the only reminder Miru sends: pausing it in Settings stops the in-app
- * nudge, and deleting the event stops the calendar one.
+ * Builds one daily calendar event in RFC 5545 floating local time that links
+ * to a new check-in. Floating time stays valid without a VTIMEZONE block and
+ * follows the device's clock across travel.
  */
 export function reminderCalendar(input: ReminderCalendarInput): string {
     if (!REMINDER_TIME_PATTERN.test(input.time))
         throw new Error(`Reminder time must be HH:MM, got ${input.time}.`);
+    if (!START_DAY_PATTERN.test(input.startDay))
+        throw new Error(
+            `Reminder startDay must be YYYY-MM-DD, got ${input.startDay}.`,
+        );
     const [hour, minute] = input.time.split(':');
     const start = `${input.startDay.replaceAll('-', '')}T${hour}${minute}00`;
     const link = `${input.origin.replace(/\/$/, '')}/checkin`;
@@ -71,13 +76,10 @@ export function reminderCalendar(input: ReminderCalendarInput): string {
         'PRODID:-//Miru//Check-in reminder//EN',
         'CALSCALE:GREGORIAN',
         'METHOD:PUBLISH',
-        ...(input.timeZone ? [`X-WR-TIMEZONE:${input.timeZone}`] : []),
         'BEGIN:VEVENT',
         `UID:checkin-reminder@${host}`,
         `DTSTAMP:${stamp(input.now ?? new Date())}`,
-        input.timeZone
-            ? `DTSTART;TZID=${input.timeZone}:${start}`
-            : `DTSTART:${start}`,
+        `DTSTART:${start}`,
         'DURATION:PT10M',
         'RRULE:FREQ=DAILY',
         `SUMMARY:${icsText(REMINDER_TITLE)}`,

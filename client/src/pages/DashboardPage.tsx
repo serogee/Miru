@@ -28,7 +28,7 @@ import {
     ResultDetails,
     weeklyCodeLabel,
 } from './DashboardPanels';
-import { ReflectionOverview } from './ReflectionOverview';
+import { ClearingNotice, ReflectionOverview } from './ReflectionOverview';
 import { ReflectionTrends, entryProvenance } from './ReflectionTrends';
 import trees from '../assets/images/home/distant-trees.webp';
 import clearing from '../assets/images/home/clearing-base-wide.webp';
@@ -778,34 +778,45 @@ export function DashboardPage() {
                             open={open}
                         />
                     ) : (
-                        <div className="m-auto grid max-w-lg justify-items-center text-center">
-                            <SeatedMimu className="h-[min(24dvh,180px)] w-40" />
-                            <h1 className="font-display text-3xl">
-                                {signedIn
-                                    ? 'Room for your next check-in.'
-                                    : params.has('id')
-                                      ? 'Log in to open your saved check-in.'
-                                      : 'A little space for today.'}
-                            </h1>
-                            <p className="mt-3 text-sm leading-relaxed">
-                                {signedIn
-                                    ? 'Start a check-in to add an entry to your clearing.'
-                                    : 'Answer the check-in to meet today’s Mimu. You can see your result before logging in.'}
-                            </p>
-                            <div className="mt-4 flex flex-wrap justify-center gap-3">
-                                <Link className={primary} to="/checkin">
-                                    Start my check-in
-                                </Link>
-                                {!signedIn && (
-                                    <Link
-                                        className={secondary + ' bg-forest/85'}
-                                        to={loginUrl}
-                                    >
-                                        {isDemo
-                                            ? 'Log in to a test account'
-                                            : 'Log in with Google'}
+                        <div className="relative mx-auto flex min-h-0 w-full max-w-[1130px] flex-1 flex-col">
+                            <ClearingNotice>
+                                {showReminder ? (
+                                    <ReminderNotice
+                                        onDismiss={dismissReminder}
+                                    />
+                                ) : null}
+                            </ClearingNotice>
+                            <div className="m-auto grid max-w-lg justify-items-center text-center">
+                                <SeatedMimu className="h-[min(24dvh,180px)] w-40" />
+                                <h1 className="font-display text-3xl">
+                                    {signedIn
+                                        ? 'Room for your next check-in.'
+                                        : params.has('id')
+                                          ? 'Log in to open your saved check-in.'
+                                          : 'A little space for today.'}
+                                </h1>
+                                <p className="mt-3 text-sm leading-relaxed">
+                                    {signedIn
+                                        ? 'Start a check-in to add an entry to your clearing.'
+                                        : 'Answer the check-in to meet today’s Mimu. You can see your result before logging in.'}
+                                </p>
+                                <div className="mt-4 flex flex-wrap justify-center gap-3">
+                                    <Link className={primary} to="/checkin">
+                                        Start my check-in
                                     </Link>
-                                )}
+                                    {!signedIn && (
+                                        <Link
+                                            className={
+                                                secondary + ' bg-forest/85'
+                                            }
+                                            to={loginUrl}
+                                        >
+                                            {isDemo
+                                                ? 'Log in to a test account'
+                                                : 'Log in with Google'}
+                                        </Link>
+                                    )}
+                                </div>
                             </div>
                         </div>
                     )}

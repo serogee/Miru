@@ -15,6 +15,7 @@ import { clearGuestDraft, restoreGuestDraft } from '../lib/draft';
 import { clearOAuthReturnTo, consumeOAuthReturnTo } from '../lib/auth';
 import { clearStoredAiSuggestions } from '../lib/chat-session';
 import { downloadReminder } from '../lib/reminder';
+import { REMINDER_TIME_PATTERN } from '../../../shared/reminder';
 import { ProfileSettingsCard } from './ProfileSettingsCard';
 import {
     Dialog,
@@ -699,6 +700,11 @@ function PreferencesEditor({ initial }: { initial: Preferences }) {
                                 <button
                                     type="button"
                                     className={secondary}
+                                    disabled={
+                                        !REMINDER_TIME_PATTERN.test(
+                                            draft.reminderTime,
+                                        )
+                                    }
                                     onClick={() =>
                                         downloadReminder(
                                             draft,
@@ -709,11 +715,9 @@ function PreferencesEditor({ initial }: { initial: Preferences }) {
                                     Add to calendar
                                 </button>
                                 <p className="mt-2 text-xs leading-relaxed text-paper-muted">
-                                    Downloads one daily event at this time in{' '}
-                                    {draft.timeZone ??
-                                        detectedBrowserTimeZone()}
-                                    . To stop it there, delete the event from
-                                    your calendar.
+                                    Downloads one daily event at this time on
+                                    your device&apos;s clock. To stop it there,
+                                    delete the event from your calendar.
                                 </p>
                             </div>
                         </div>

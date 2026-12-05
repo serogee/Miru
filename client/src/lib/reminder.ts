@@ -1,5 +1,8 @@
 import type { Preferences } from '../../../shared/contracts';
-import { reminderCalendar } from '../../../shared/reminder';
+import {
+    REMINDER_TIME_PATTERN,
+    reminderCalendar,
+} from '../../../shared/reminder';
 
 function resolvedZone(timeZone: string | null | undefined): string {
     if (timeZone) return timeZone;
@@ -29,14 +32,14 @@ export function localClock(
     }
 }
 
-/** Saves the daily reminder as an .ics file the person adds to a calendar. */
+/** Saves the daily reminder as a floating-time .ics file. */
 export function downloadReminder(
-    preferences: Pick<Preferences, 'reminderTime' | 'timeZone'>,
+    preferences: Pick<Preferences, 'reminderTime'>,
     startDay: string,
-): void {
+): boolean {
+    if (!REMINDER_TIME_PATTERN.test(preferences.reminderTime)) return false;
     const text = reminderCalendar({
         time: preferences.reminderTime,
-        timeZone: resolvedZone(preferences.timeZone),
         startDay,
         origin: window.location.origin,
     });
@@ -50,4 +53,5 @@ export function downloadReminder(
     link.click();
     link.remove();
     setTimeout(() => URL.revokeObjectURL(url), 0);
+    return true;
 }

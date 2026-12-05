@@ -29,7 +29,8 @@ test('the check-in reminder is off until turned on, downloads a calendar event a
     const ics = await readFile((await file.path())!, 'utf8');
     expect(ics).toContain("SUMMARY:Mimu's wondering how your day went");
     expect(ics).toContain('RRULE:FREQ=DAILY');
-    expect(ics).toMatch(/DTSTART;TZID=[^:]+:\d{8}T000000/);
+    expect(ics).toMatch(/DTSTART:\d{8}T000000/);
+    expect(ics).not.toContain('TZID=');
     expect(ics).toContain('/checkin');
     await page.getByRole('button', { name: 'Save preferences' }).click();
     await expect(page.getByText('Preferences saved.')).toBeVisible();
@@ -72,4 +73,43 @@ test('Not today puts the check-in nudge away until tomorrow', async ({
     await page.reload();
     await expect(page.locator('[data-dew-pill]')).toBeVisible();
     await expect(page.locator('[data-reminder-notice]')).toHaveCount(0);
+});
+
+test('reminder nudge still floats above an empty clearing on desktop and phone', async ({
+    page,
+}) => {
+    await previewLogin(page);
+    const account = await (await page.request.get('/api/v1/account')).json();
+    await page.request.put('/api/v1/preferences', {
+        data: {
+            ...account.preferences,
+            reminderEnabled: true,
+            reminderTime: '00:00',
+        },
+    });
+    await page.route('**/api/v1/reflections?*', async (route) => {
+        await route.fulfill({
+            status: 200,
+            contentType: 'application/json',
+            body: JSON.stringify({ items: [], nextCursor: null }),
+        });
+    });
+    for (const viewport of [
+        { width: 1280, height: 800 },
+        { width: 360, height: 640 },
+    ]) {
+        await page.setViewportSize(viewport);
+        await page.goto('/dashboard');
+        const notice = page.locator('[data-reminder-notice]');
+        await expect(notice).toBeVisible();
+        const heading = page.getByRole('heading', {
+            name: 'Room for your next check-in.',
+        });
+        await expect(heading).toBeVisible();
+        const noticeBox = (await notice.boundingBox())!;
+        const headingBox = (await heading.boundingBox())!;
+        expect(noticeBox.y + noticeBox.height).toBeLessThanOrEqual(
+            headingBox.y + 4,
+        );
+    }
 });
