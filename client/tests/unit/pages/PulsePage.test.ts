@@ -300,4 +300,60 @@ describe('PulsePage', () => {
             await screen.findByText(/Log in to view My drifts/i),
         ).toBeTruthy();
     });
+
+    it('keeps the previous Drift Flow chart mounted with aria-busy while refetching dimensions', async () => {
+        let resolveThreeTraitDrift:
+            | ((value: PulseDriftResponse) => void)
+            | null = null;
+        const getPulse = vi.fn(async () => makePulse());
+        const getPulseOverview = vi.fn(async () => makeOverview());
+        const getPulseDrift = vi.fn((input?: { dims?: readonly string[] }) => {
+            if (input?.dims?.includes('feelings')) {
+                return new Promise<PulseDriftResponse>((resolve) => {
+                    resolveThreeTraitDrift = resolve;
+                });
+            }
+            return Promise.resolve(makeDrift());
+        });
+        const api = { getPulse, getPulseOverview, getPulseDrift };
+
+        vi.doMock('../../../src/app/Services', () => ({
+            asError: (reason: unknown) =>
+                reason instanceof Error ? reason : new Error(String(reason)),
+            useOptionalPreferences: () => null,
+            useServices: () => ({
+                api,
+                account: null,
+                authUser: null,
+                signedIn: false,
+                isDemo: true,
+                signOut: vi.fn(async () => {}),
+                setAccount: vi.fn(),
+            }),
+        }));
+
+        const { PulsePage } = await import('../../../src/pages/PulsePage');
+        render(createElement(MemoryRouter, null, createElement(PulsePage)));
+
+        const driftSection = await waitFor(() => {
+            const section = document.querySelector('[data-pulse-drift-flow]');
+            expect(section?.querySelector('svg[role="img"]')).toBeTruthy();
+            expect(section?.getAttribute('aria-busy')).toBe('false');
+            return section!;
+        });
+
+        fireEvent.click(screen.getByRole('button', { name: 'Feelings' }));
+        await waitFor(() => {
+            expect(driftSection.getAttribute('aria-busy')).toBe('true');
+        });
+        expect(driftSection.querySelector('svg[role="img"]')).toBeTruthy();
+        expect(screen.queryByText('Loading 7-Day Drift Flow...')).toBeNull();
+
+        resolveThreeTraitDrift!(
+            makeDrift({ dims: ['rest', 'feelings', 'pressure'] }),
+        );
+        await waitFor(() => {
+            expect(driftSection.getAttribute('aria-busy')).toBe('false');
+        });
+    });
 });
