@@ -137,6 +137,7 @@ test('all check-in CTAs navigate, and history remounts a working hero', async ({
     test.slow();
     await page.goto('/');
     await ready(page);
+    await page.waitForLoadState('networkidle');
     const ctas = page.locator('a.checkin-trigger');
     expect(await ctas.count()).toBe(3);
     for (let i = 0; i < 3; i++) {
@@ -146,6 +147,7 @@ test('all check-in CTAs navigate, and history remounts a working hero', async ({
         await expectDestination(page);
         await page.goBack();
         await ready(page);
+        await page.waitForLoadState('networkidle');
     }
     await expect
         .poll(async () => {

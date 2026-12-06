@@ -18,7 +18,12 @@ test('the Camp Pack tries items on for free, unlocks with Dew and sets the daily
     await page.getByRole('tab', { name: 'Pond Finds' }).click();
 
     // Header stays sticky at the top and Try-on Mimu stays pinned cleanly below it.
-    await page.evaluate(() => window.scrollTo(0, 500));
+    await page.evaluate(() =>
+        window.scrollTo({ top: 500, behavior: 'instant' }),
+    );
+    await expect
+        .poll(() => page.evaluate(() => window.scrollY))
+        .toBeGreaterThanOrEqual(500);
     const headerBox = await page.locator('header').first().boundingBox();
     expect(headerBox).not.toBeNull();
     expect(Math.abs(headerBox!.y)).toBeLessThanOrEqual(1);
@@ -28,7 +33,8 @@ test('the Camp Pack tries items on for free, unlocks with Dew and sets the daily
     expect(tryOnBox).not.toBeNull();
     expect(tryOnBox!.y).toBeGreaterThanOrEqual(90);
     expect(tryOnBox!.y).toBeLessThanOrEqual(130);
-    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
 
     // All badge cards share a constant width and height across the shelf.
     const badgeSizes = await page.evaluate(() =>
