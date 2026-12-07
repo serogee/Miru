@@ -342,6 +342,7 @@ export function PulseDriftFlow({
     return (
         <section
             aria-labelledby="pulse-drift-heading"
+            aria-busy={loading}
             data-pulse-drift-flow
             className="rounded-xl border border-paper-border bg-paper p-5 text-paper-ink shadow-sm sm:p-7"
         >
@@ -618,7 +619,7 @@ export function PulseDriftFlow({
                 )}
             </div>
 
-            {loading ? (
+            {loading && !drift ? (
                 <div className="mt-5 space-y-3" role="status" aria-busy="true">
                     <span className="sr-only">Loading 7-Day Drift Flow...</span>
                     <Skeleton className="h-64 w-full rounded-lg" />
@@ -685,7 +686,7 @@ export function PulseDriftFlow({
 
                     <div
                         ref={chartRef}
-                        className="relative mt-4 w-full"
+                        className={`relative mt-4 w-full transition-opacity ${loading ? 'opacity-60' : ''}`}
                         onMouseLeave={() => {
                             setHoveredRibbon(null);
                             setHoverPos(null);

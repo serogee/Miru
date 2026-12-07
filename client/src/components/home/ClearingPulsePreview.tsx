@@ -28,17 +28,44 @@ function sparkPath(values: Array<number | null>): string {
         .join(' ');
 }
 
+const PREVIEW_CACHE_TTL_MS = 60_000;
+
+interface PreviewCacheEntry {
+    apiBase: string;
+    pulse: PulseResponse;
+    overview: PulseOverviewResponse | null;
+    fetchedAt: number;
+}
+
+let previewCache: PreviewCacheEntry | null = null;
+
+function readFreshPreviewCache(apiBase: string): PreviewCacheEntry | null {
+    if (
+        previewCache &&
+        previewCache.apiBase === apiBase &&
+        Date.now() - previewCache.fetchedAt < PREVIEW_CACHE_TTL_MS
+    ) {
+        return previewCache;
+    }
+    return null;
+}
+
 export function ClearingPulsePreview() {
-    const [pulse, setPulse] = useState<PulseResponse | null>(null);
+    const apiBase = (import.meta.env.VITE_API_BASE_URL || '/api/v1').replace(
+        /\/$/,
+        '',
+    );
+    const cached = readFreshPreviewCache(apiBase);
+    const [pulse, setPulse] = useState<PulseResponse | null>(
+        cached?.pulse ?? null,
+    );
     const [overview, setOverview] = useState<PulseOverviewResponse | null>(
-        null,
+        cached?.overview ?? null,
     );
 
     useEffect(() => {
+        if (readFreshPreviewCache(apiBase)) return;
         const controller = new AbortController();
-        const apiBase = (
-            import.meta.env.VITE_API_BASE_URL || '/api/v1'
-        ).replace(/\/$/, '');
 
         Promise.all([
             fetch(`${apiBase}/pulse?window=14d`, {
@@ -65,12 +92,20 @@ export function ClearingPulsePreview() {
                 .catch(() => null),
         ]).then(([pulseData, overviewData]) => {
             if (controller.signal.aborted) return;
+            if (pulseData) {
+                previewCache = {
+                    apiBase,
+                    pulse: pulseData,
+                    overview: overviewData,
+                    fetchedAt: Date.now(),
+                };
+            }
             setPulse(pulseData);
             setOverview(overviewData);
         });
 
         return () => controller.abort();
-    }, []);
+    }, [apiBase]);
 
     if (
         !pulse ||

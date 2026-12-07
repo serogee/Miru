@@ -72,18 +72,39 @@ test('guests can explore Clearing Pulse from the landing preview and AccountMenu
     );
 
     // Switch Weather Wave release norms and Drift Flow dimensions & scope.
+    const pediatricResponse = page.waitForResponse(
+        (response) =>
+            response.ok() &&
+            response.url().includes('/api/v1/pulse?') &&
+            response.url().includes('release=pediatric'),
+    );
     await page.getByRole('button', { name: '13-17 norms' }).click();
+    await pediatricResponse;
     await expect(
         page.getByRole('button', { name: '13-17 norms' }),
     ).toHaveAttribute('aria-pressed', 'true');
 
+    const threeTraitDriftResponse = page.waitForResponse(
+        (response) =>
+            response.ok() &&
+            response.url().includes('/api/v1/pulse/drift?') &&
+            response.url().includes('feelings'),
+    );
     await page
         .locator('[data-pulse-drift-flow]')
         .getByRole('button', { name: 'Feelings', exact: true })
         .click();
+    await threeTraitDriftResponse;
     await expect(page.locator('[data-pulse-drift-flow]')).toContainText(
         'Traits (3/4):',
     );
+    await expect(page.locator('[data-pulse-drift-flow]')).toHaveAttribute(
+        'aria-busy',
+        'false',
+    );
+    await expect(
+        page.locator('[data-pulse-drift-flow] svg[role="img"]'),
+    ).toBeVisible();
 
     // Add a starting filter via dropdown (must not grow page height), override with opposite, and clear.
     const heightBeforeMenu = await page.evaluate(
