@@ -11,8 +11,14 @@
     <img src="https://img.shields.io/badge/Fastify_5-000000?style=for-the-badge&amp;logo=fastify&amp;logoColor=white" alt="Fastify 5" />
     <img src="https://img.shields.io/badge/Node.js_24-5FA04E?style=for-the-badge&amp;logo=nodedotjs&amp;logoColor=white" alt="Node.js 24" />
     <img src="https://img.shields.io/badge/Supabase-3ECF8E?style=for-the-badge&amp;logo=supabase&amp;logoColor=white" alt="Supabase" />
+    <img src="https://img.shields.io/badge/Unmaintained-64748B?style=for-the-badge&amp;logo=github&amp;logoColor=white" alt="Unmaintained" />
   </a>
 </p>
+
+> [!IMPORTANT]
+> **Archived Repository**
+>
+> Miru is no longer actively maintained and this repository has been archived as read-only. The source code remains available for reference (including local demo mode), with no further updates or support planned.
 
 Miru is a quiet daily and weekly wellness reflection web app where your past-7-day check-ins shape **Mimu**, a shapeshifting pixel-art slime companion. It pairs HealthMeasures PROMIS short-form scoring with 16 Mimu forms, personal trend tracking, a cozy Camp Pack wardrobe, and anonymous community weather in **Clearing Pulse**.
 
